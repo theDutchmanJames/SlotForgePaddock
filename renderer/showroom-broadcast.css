@@ -38,9 +38,9 @@ dialog.showroom-viewer.presentation.broadcast[open]{display:block;padding:0;over
 .tvb-plate{display:flex;align-items:stretch;margin-bottom:14px;max-width:100%}
 /* The white number box leans at the same angle as the red stripe; the number itself stays upright italic. */
 .tvb-num{display:grid;place-items:center;min-width:92px;margin-left:8px;padding:0 16px;background:#000c;color:#fff;backdrop-filter:blur(6px);font:700 italic 60px/1.05 var(--tvb-cond);transform:skewX(-12deg)}
-.tvb-num>span{display:block;transform:skewX(12deg)}
+/* The font sits low in its line; lift the number to the middle of the box. */
+.tvb-num>span{display:block;transform:skewX(12deg) translateY(-.045em)}
 .tvb-stripe{flex:none;width:10px;background:var(--accent);transform:skewX(-12deg);margin-left:3px}
-.tvb-num+.tvb-stripe{margin-right:4px}
 .tvb-plate>.tvb-stripe:first-child{margin-left:0}
 /* The dark box leans like the stripe and the number box, so all three edges run parallel; its text stays upright. */
 .tvb-who{display:flex;flex-direction:column;justify-content:center;min-width:0;margin-left:3px;padding:6px 24px 6px 20px;background:#fff;color:#111;transform:skewX(-12deg)}
