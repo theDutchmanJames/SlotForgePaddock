@@ -394,7 +394,7 @@ class PaddockPortal {
       throw fault('INVALID_ROUTE', 'Unknown Portal action.', 404);
     } catch (e) {
       // Refused before the upload was read: read the rest first (up to the size limit, for at
-      // most 5 seconds), so the phone gets the reason. Closing while it is still sending gives
+      // most 30 seconds, like reading an upload), so the phone gets the reason. Closing while it is still sending gives
       // it a broken connection instead (seen on macOS as EPIPE).
       if (
         !req.complete &&
@@ -403,7 +403,7 @@ class PaddockPortal {
         Number(req.headers['content-length'] || 0) <= MAX_PHOTOS_BODY
       )
         await new Promise(resolve => {
-          const timer = setTimeout(resolve, 5000);
+          const timer = setTimeout(resolve, 30000);
           timer.unref?.();
           const done = () => {
             clearTimeout(timer);

@@ -72,6 +72,23 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }) => {
   await new Promise(r => setTimeout(r, 1500));
   await capture('garage-dark.png');
   checks.push('the Overview shows the latest car in the broadcast look');
+  // The car page (Race weekend): side panel, broadcast hero with the photo, cards.
+  await js(`(async()=>{page='Cars';carId=${JSON.stringify(ids[1])};section='Overview';await loadView();render()})()`);
+  await wait('!!document.querySelector(".car-race .car-hero .hero-photo img")&&!viewPendingKey');
+  assert.equal(await js('document.querySelector(".car-side h1").textContent'), 'BMW M1');
+  assert.equal(await js('document.querySelector(".car-hero .tvb-num").textContent'), '2');
+  assert.ok(await js('!!document.querySelector(".car-side-nav [data-action=section][data-id=History] em")'));
+  await capture('car-page-dark.png');
+  await new Promise(r => setTimeout(r, 1500));
+  await capture('car-page-dark.png');
+  await js('document.querySelector(".overview-racing-history").scrollIntoView({block:"start"})');
+  await capture('car-page-cards.png');
+  await js('scrollTo(0,0)');
+  await js(`db.settings.theme='light';document.documentElement.dataset.theme='light';render()`);
+  await new Promise(r => setTimeout(r, 1200));
+  await capture('car-page-light.png');
+  await js(`db.settings.theme='dark';document.documentElement.dataset.theme='dark';render()`);
+  checks.push('the car page shows the side panel, the broadcast hero with the photo and the cards');
   await js(`(async()=>{page='Showroom';showroom.context='';await loadView()})()`);
   await wait('!!document.querySelector(".showroom-hero")&&!viewPendingKey');
   // The cover in the same look: the photo fills the banner, the caption sits on it.
@@ -115,7 +132,8 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }) => {
   assert.match(await text('.tvb-tower-head h3'), /Spec sheet/);
   assert.match(await text('.tvb-hint'), /Next car in 8 seconds/);
   assert.equal((await text('.tvb-hint')).includes('$' + '{'), false);
-  assert.equal(await js('getComputedStyle(document.querySelector("#showroom-viewer .tvb-controls")).opacity'), '0');
+  assert.equal(await js('document.querySelector("#showroom-viewer").classList.contains("tvb-awake")'), false);
+  assert.equal(await js('!!document.querySelector("#showroom-viewer .tvb-controls :focus-visible")'), false);
   // A hidden test window only runs the slide-in while it paints: paint once, then take the picture.
   await capture('broadcast-showing.png');
   await new Promise(r => setTimeout(r, 1200));
@@ -125,7 +143,8 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }) => {
   // Controls appear on mouse movement and hide again.
   await js(`document.querySelector('#showroom-viewer').dispatchEvent(new MouseEvent('mousemove',{bubbles:true}))`);
   await new Promise(r => setTimeout(r, 400));
-  assert.equal(await js('getComputedStyle(document.querySelector("#showroom-viewer .tvb-controls")).opacity'), '1');
+  // The controls show while the viewer is awake (a hidden test window may not have run the fade yet).
+  assert.equal(await js('document.querySelector("#showroom-viewer").classList.contains("tvb-awake")'), true);
   await capture('broadcast-controls.png');
   await new Promise(r => setTimeout(r, 2800));
   assert.equal(await js('document.querySelector("#showroom-viewer").classList.contains("tvb-awake")'), false);

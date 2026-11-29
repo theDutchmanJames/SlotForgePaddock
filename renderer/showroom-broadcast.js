@@ -155,4 +155,7 @@ async function broadcastWipe(nextCar, change) {
   }
 }
 document.getElementById('showroom-viewer').addEventListener('mousemove', broadcastWake);
-document.getElementById('showroom-viewer').addEventListener('focusin', broadcastWake);
+// Keyboard focus (Tab) wakes the controls; the automatic focus when the presentation opens does not.
+document.getElementById('showroom-viewer').addEventListener('focusin', e => {
+  if (e.target.matches?.(':focus-visible')) broadcastWake();
+});

@@ -280,23 +280,6 @@ function renderExchangeDesign() {
     `<details class="panel transfer-help mt"><summary>What is included in a Timing import?</summary><p class="muted mt">SlotForge Timing version 1 JSON exports can contain one or several cars. Timing tyre information becomes rear tyres. Lap/service counters and custom values are retained as reference notes, not live statistics. Photo framing and race sessions are not imported. Previously imported Timing IDs are recognised; separately entered cars are not matched by name.</p><p class="muted">Car-sharing packages exclude private ownership, storage, prices and documents. Timing and RaceCoordinatorAI live connections remain planned for a later release.</p></details>`
   );
 }
-function renderCarOverviewDesign(c) {
-  const d = current(),
-    events = d.events.filter(e => e.carId === c.id),
-    job = local() ? d.jobs.find(j => j.carId === c.id && j.status === 'active') : null;
-  const work = job
-    ? uiPanel(
-        'On the workbench',
-        `<div class="row">${badge(job.kind === 'general' ? JobTypes.get(job.category).label : 'Setup job', 'warn')}${badge('Active', 'good')}</div><h3 class="mt">${esc(job.name)}</h3><p class="prewrap muted">${esc(job.notes || 'Work towards the saved configuration.')}</p><div class="actions">${btn('Open job ' + icon('next'), 'open-job', '', job.id)}</div>`,
-        'overview-workbench'
-      )
-    : uiPanel(
-        'Maintenance',
-        timeline(d._view?.maintenance || events.filter(e => e.type === 'maintenance').slice(0, 2)),
-        'overview-workbench'
-      );
-  return `<div class="profile-top"><div class="stack"><section class="profile-photo-card"><div class="hero-photo">${photo(c)}</div><div class="profile-photo-footer">${c.picture ? photoFitControls() : ''}${btn(icon('photos') + ' Photos & documents', 'section', 'ghost small', 'Photos & documents')}</div></section>${slotforgeDomain.isWishlist(c) ? '' : work}</div><div class="stack">${renderRealHistorySummary(c)}${renderOverviewPanel(c, 'details')}${renderRebuildLinks(c)}</div></div><div class="mt">${panel('Recent activity', timeline(events.slice(0, 4)))}</div>`;
-}
 function renderSettingsDesign() {
   if (!local())
     return (

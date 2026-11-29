@@ -59,7 +59,7 @@ dialog.showroom-viewer.presentation.broadcast[open]{display:block;padding:0;over
 
 /* Controls: hidden until the mouse moves or a control has focus */
 .tvb-controls{position:absolute;left:clamp(18px,3vw,44px);right:clamp(18px,3vw,44px);bottom:20px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;opacity:0;transform:translateY(8px);transition:opacity .25s,transform .25s;pointer-events:none}
-.showroom-viewer.tvb-awake .tvb-controls,.tvb-controls:focus-within{opacity:1;transform:none;pointer-events:auto}
+.showroom-viewer.tvb-awake .tvb-controls,.tvb-controls:has(:focus-visible){opacity:1;transform:none;pointer-events:auto}
 .showroom-viewer.tvb-awake .tvb-lower{bottom:clamp(86px,12vh,110px);transition:bottom .25s}
 .tvb-grow{flex:1}
 .btn.tvb-ctl{min-height:34px;padding:0 14px;border:1px solid #ffffff2e;border-radius:8px;background:#000a;color:#fff;backdrop-filter:blur(6px);font-size:13px}
@@ -68,7 +68,7 @@ dialog.showroom-viewer.presentation.broadcast[open]{display:block;padding:0;over
 .btn.tvb-ctl:disabled{opacity:.4}
 .tvb-photo-count{font:500 13px var(--tvb-mono);opacity:.8}
 .tvb-hint{position:absolute;right:clamp(18px,3vw,44px);bottom:16px;margin:0;font-size:12px;opacity:.5;text-align:right}
-.showroom-viewer.tvb-awake .tvb-hint,.tvb:has(.tvb-controls:focus-within) .tvb-hint{opacity:0}
+.showroom-viewer.tvb-awake .tvb-hint,.tvb:has(.tvb-controls :focus-visible) .tvb-hint{opacity:0}
 
 /* The progress line to the next car */
 .tvb-progress{position:absolute;left:0;right:0;bottom:0;height:4px;background:#ffffff1a}

@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Car page redesign</title>
+<!-- Car photos come from .qa/car-preview (ignored by git), made from a copy of the local library; they are not part of the repository. -->
+<style>
+@font-face{font-family:'SF Barlow Condensed';src:url('../../../renderer/fonts/barlowcondensed/BarlowCondensed-BoldItalic.ttf') format('truetype');font-weight:700;font-style:italic}
+@font-face{font-family:'SF Roboto Mono';src:url('../../../renderer/fonts/robotomono/RobotoMono[wght].ttf') format('truetype');font-weight:100 700}
+:root{--bg:#171b21;--panel:#222831;--raised:#2a313b;--ink:#e8e6e1;--ink2:#c4c8ce;--muted:#98a0ab;--faint:#6b7380;--line:#343b47;--line2:#2b313b;--accent:#e5484d;--ok:#3ecf8e;--amber:#edbd6a;--purple:#b48cff;--blue:#79b8ff;
+  --cond:'SF Barlow Condensed','Bahnschrift',sans-serif;--mono:'SF Roboto Mono',Consolas,monospace;--ui:'Segoe UI',system-ui,sans-serif;color-scheme:dark}
+[data-theme=light]{--bg:#f1efea;--panel:#fff;--raised:#f0eee9;--ink:#1d2229;--ink2:#3a414c;--muted:#656c76;--faint:#8a929d;--line:#d9d6cf;--line2:#e6e3dd;--accent:#c92424;--ok:#1d8a5a;--amber:#a7741c;--purple:#7a4fd6;--blue:#236db5;color-scheme:light}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--ui)}
+button{font:inherit;color:inherit;cursor:pointer}
+h1,h2,h3,.cond{font-family:var(--cond);font-style:italic;font-weight:700;text-transform:uppercase;letter-spacing:.01em;margin:0}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.eye{font:700 11px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.muted{color:var(--muted)}
+/* preview switcher */
+.switch{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:7px 16px;background:#0d1014;border-bottom:1px solid #2b313b;color:#c4c8ce;font-size:12.5px}
+.switch b{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#98a0ab}
+.seg{display:inline-flex;gap:2px;padding:3px;border:1px solid #343b47;border-radius:9px}
+.seg button{height:26px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:#98a0ab}
+.seg button.on{background:#343b47;color:#fff;font-weight:600}
+body.shot .switch{display:none}
+/* app chrome */
+.chrome{display:flex;align-items:center;gap:22px;height:62px;padding:0 22px;background:var(--panel);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px}.logo i{width:34px;height:34px;border-radius:9px;background:var(--accent)}
+.logo b{font:700 italic 24px var(--cond);letter-spacing:.02em}
+.nav{display:flex;gap:4px;flex-wrap:wrap}.nav span{padding:6px 11px;border-radius:7px;color:var(--muted);font-size:13.5px}.nav span.on{background:var(--raised);color:var(--ink);font-weight:600}
+.dbbar{display:flex;align-items:center;gap:12px;height:44px;padding:0 22px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.dbbar .grow{flex:1}.dbbar .ok{color:var(--ok)}
+main{max-width:1500px;margin:0 auto;padding:22px 26px 60px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:32px;padding:5px 13px;border:1px solid var(--line);border-radius:8px;background:color-mix(in srgb,var(--ink) 6%,var(--panel));color:var(--ink);font-size:13px;white-space:nowrap}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--muted)}
+.btn.glass{background:#000a;border-color:#ffffff30;color:#fff;backdrop-filter:blur(6px)}
+.btn svg{width:15px;height:15px}
+.card{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.card-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:14px 18px 10px}
+.card-head h3{font-size:20px}.card-head .tag{font-size:12px;color:var(--muted)}
+.card-body{padding:4px 18px 16px}
+.card-foot{display:flex;justify-content:space-between;align-items:center;padding:10px 18px;border-top:1px solid var(--line2);font-size:12.5px;color:var(--muted)}
+.card-foot a{color:var(--ink);text-decoration:none}
+.photo{background:#111 center/cover no-repeat}
+/* broadcast bits (same as the Showroom) */
+.plate{display:flex;align-items:stretch}
+.plate .num{display:grid;place-items:center;min-width:60px;margin-left:7px;padding:0 13px;background:#000c;color:#fff;font:700 italic 38px/1.05 var(--cond);transform:skewX(-12deg)}
+.plate .num span{transform:skewX(12deg) translateY(-.045em)}
+.plate .stripe{width:9px;margin-left:3px;background:var(--accent);transform:skewX(-12deg)}
+.plate .who{display:flex;flex-direction:column;justify-content:center;margin-left:3px;padding:5px 22px 5px 18px;background:#fff;color:#111;transform:skewX(-12deg)}
+.plate .who>*{transform:skewX(12deg)}
+.plate .who small{font:700 10.5px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:#555}
+.plate .who strong{font:600 14px var(--ui)}
+.live{display:inline-flex;align-items:center;gap:7px;height:24px;padding:0 10px;border-radius:4px;background:var(--accent);color:#fff;font:700 10.5px var(--ui);letter-spacing:.14em;text-transform:uppercase}
+.chip{display:inline-flex;align-items:center;height:24px;padding:0 10px;border:1px solid #ffffff33;border-radius:4px;background:#000a;color:#fff;font-size:12px}
+.digits{display:inline-flex;gap:3px}.digits i{display:grid;place-items:center;min-width:24px;height:34px;padding:0 3px;border-radius:4px;background:#0b0e12;color:#fff;font:600 20px var(--mono);font-style:normal}
+[data-theme=light] .digits i{background:#1d2229}
+.bar{height:8px;border-radius:5px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden}.bar i{display:block;height:100%;border-radius:5px;background:var(--ok)}
+.tl{list-style:none;margin:0;padding:0}.tl li{position:relative;padding:8px 0 8px 22px;border-bottom:1px solid var(--line2)}.tl li:last-child{border-bottom:0}
+.tl li::before{content:'';position:absolute;left:2px;top:13px;width:9px;height:9px;border:2px solid var(--accent);border-radius:50%}
+.tl li.mod::before{border-color:var(--amber)}.tl li.share::before{border-color:var(--blue)}
+.tl b{display:block;font-weight:600}.tl small{color:var(--muted);font-size:12px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:0}.kv div{display:contents}.kv dt,.kv dd{padding:8px 0;border-bottom:1px solid var(--line2);margin:0}.kv dt{color:var(--muted);font-size:12.5px;padding-right:16px}.kv dd{text-align:right;font-weight:600;overflow-wrap:anywhere}
+.kv div:last-child dt,.kv div:last-child dd{border-bottom:0}
+.empty{color:var(--faint)}
+
+/* ===== A · Race weekend ===== */
+.a-hero{position:relative;height:460px;border-radius:14px;overflow:hidden;color:#fff;background:#111}
+.a-hero .photo{position:absolute;inset:0;transform:scale(1.04)}
+.a-hero .shade{position:absolute;inset:0;background:linear-gradient(90deg,#0009 0%,#0004 32%,#0000 55%),linear-gradient(0deg,#000b 0%,#0000 45%)}
+.a-back{position:absolute;left:24px;top:20px;display:flex;gap:8px;align-items:center}
+.a-hero .cap{position:absolute;left:28px;bottom:26px;max-width:62%;text-shadow:0 1px 12px #000a}
+.a-hero h1{margin-top:12px;font-size:clamp(56px,6vw,96px);line-height:.88;text-shadow:0 4px 30px #0008}
+.a-hero .sub{margin-top:10px;display:flex;gap:0;flex-wrap:wrap;font-size:15px;opacity:.9}
+.a-hero .sub span+span::before{content:'';display:inline-block;width:5px;height:5px;margin:0 12px 3px;background:var(--accent);transform:rotate(45deg)}
+.a-actions{position:absolute;right:24px;bottom:26px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:40%}
+.a-strip{display:flex;gap:2px;margin:16px 0 18px;padding:4px;border:1px solid var(--line);border-radius:11px;background:var(--panel);overflow-x:auto}
+.a-strip span{display:flex;align-items:center;gap:7px;padding:8px 14px;border-radius:8px;color:var(--muted);white-space:nowrap;font-size:13.5px}
+.a-strip span.on{background:color-mix(in srgb,var(--ink) 10%,var(--panel));color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.a-strip em{font:normal 600 11px var(--mono);padding:1px 6px;border-radius:9px;background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--muted)}
+.a-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.a-wide{grid-column:span 2}
+.record .big{display:flex;align-items:baseline;gap:4px;font:600 64px/1 var(--mono);color:var(--purple)}.record .big small{font-size:22px;color:var(--muted)}
+.spark{display:block;width:100%;height:56px;margin-top:10px}
+.odo{display:grid;grid-template-columns:1fr 1fr;gap:0}.odo>div{padding:12px 0}.odo>div:nth-child(odd){padding-right:14px;border-right:1px solid var(--line2)}.odo>div:nth-child(even){padding-left:14px}.odo>div:nth-child(-n+2){border-bottom:1px solid var(--line2)}
+.odo small{display:block;margin-top:6px;color:var(--muted);font-size:12px}
+.tower .r{display:grid;grid-template-columns:24px auto 1fr;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line2)}.tower .r:last-child{border-bottom:0}
+.tower .p{font:700 12px var(--mono);color:var(--faint)}.tower .k{font:600 11px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}.tower .v{font:600 14px var(--mono);text-align:right}
+.gauge{display:flex;align-items:center;gap:16px}
+.gauge>svg{flex:none;width:112px;height:112px}
+.story{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;margin:12px 0 0;font-size:14px;line-height:1.6;color:var(--ink2)}
+.bench{display:flex;align-items:center;gap:14px;padding:12px 18px;border:1px solid color-mix(in srgb,var(--amber) 40%,var(--line));border-radius:12px;background:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--amber) 10%,var(--panel)) 0 14px,var(--panel) 14px 28px)}
+.bench b{font:700 italic 18px var(--cond);text-transform:uppercase}.bench .grow{flex:1}
+.bench>svg{flex:none;width:24px;height:24px;color:var(--amber)}
+
+/* ===== B · Dossier ===== */
+.b{display:grid;grid-template-columns:360px minmax(0,1fr);gap:28px;align-items:start}
+.b-side{position:sticky;top:20px;display:flex;flex-direction:column;gap:14px}
+.b-photo{aspect-ratio:4/3;border-radius:12px;border:1px solid var(--line)}
+.b-side h1{font-size:44px;line-height:.9}
+.b-chips{display:flex;flex-wrap:wrap;gap:6px}.b-chips span{padding:3px 9px;border:1px solid var(--line);border-radius:5px;font-size:12px;color:var(--ink2)}
+.b-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.b-acts .btn{justify-content:flex-start}.b-acts .btn.primary{grid-column:1/-1;justify-content:center;min-height:38px}
+.b-index{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:8px}
+.b-index a{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:7px;color:var(--muted);text-decoration:none;font-size:13.5px}
+.b-index a .n{font:600 11px var(--mono);color:var(--faint);width:20px}
+.b-index a em{margin-left:auto;font:normal 600 11px var(--mono);color:var(--faint)}
+.b-index a.on{background:color-mix(in srgb,var(--ink) 9%,var(--panel));color:var(--ink);font-weight:600;box-shadow:inset 3px 0 0 var(--accent)}
+.b-glance{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:12px;background:var(--panel);margin-bottom:26px}
+.b-glance>div{padding:16px 18px;border-right:1px solid var(--line2)}.b-glance>div:last-child{border-right:0}
+.b-glance .v{display:block;margin-top:6px;font:600 28px/1 var(--mono)}.b-glance .v.purple{color:var(--purple)}.b-glance small{display:block;margin-top:6px;font-size:12px;color:var(--muted)}
+.b-sec{padding:6px 0 26px;border-top:1px solid var(--line)}
+.b-sec-head{display:flex;align-items:baseline;gap:14px;margin:16px 0 14px}
+.b-sec-head .n{font:700 italic 44px/1 var(--cond);color:transparent;-webkit-text-stroke:1.5px var(--faint)}
+.b-sec-head h2{font-size:30px}.b-sec-head .edit{margin-left:auto}
+.b-cols{display:grid;grid-template-columns:1fr 1fr;gap:10px 40px}
+.b-article{font-size:16px;line-height:1.75;color:var(--ink2);max-width:72ch}
+.b-quote{margin:18px 0;padding:6px 0 6px 18px;border-left:3px solid var(--accent);font:700 italic 26px/1.15 var(--cond);text-transform:uppercase;color:var(--ink)}
+
+/* ===== D · Race weekend with B's side menu ===== */
+.d{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start}
+.d .b-side{top:20px}
+.d .a-hero{height:440px}
+.d .a-hero .cap{max-width:78%}
+.d-main>*+*{margin-top:16px}
+.d .a-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:640px){.d{grid-template-columns:1fr}.d .b-side{position:static}.d .a-hero{height:420px}.d .a-hero .cap{bottom:24px}}
+/* ===== C · Garage bays ===== */
+.c-stage{position:relative;height:340px;border-radius:14px;overflow:hidden;color:#fff;background:#111}
+.c-stage .photo{position:absolute;inset:0}
+.c-stage .shade{position:absolute;inset:0;background:linear-gradient(90deg,#000a 0%,#0004 40%,#0000 65%),linear-gradient(0deg,#000a 0%,#0000 50%)}
+.c-stage .cap{position:absolute;left:28px;bottom:24px;text-shadow:0 1px 12px #000a}
+.c-stage h1{margin-top:10px;font-size:72px;line-height:.88}
+.c-stage .top{position:absolute;left:24px;top:20px;right:24px;display:flex;gap:8px;align-items:center}
+.c-stage .top .grow{flex:1}
+.c-floor{position:relative;margin-top:18px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.bay{position:relative;display:flex;flex-direction:column;min-height:230px;padding:16px 18px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden;cursor:pointer}
+.bay::before{content:'';position:absolute;left:0;right:0;top:0;height:6px;background:repeating-linear-gradient(-45deg,var(--amber) 0 10px,#0000 10px 20px);opacity:.75}
+.bay:hover{border-color:var(--muted)}
+.bay .no{display:flex;justify-content:space-between;align-items:center;margin-top:4px}
+.bay .no span{font:700 italic 15px var(--cond);letter-spacing:.06em;color:var(--amber);text-transform:uppercase}
+.bay .no em{font-style:normal;font-size:12px;color:var(--muted)}
+.bay h3{margin-top:6px;font-size:24px}
+.bay .sum{flex:1;margin-top:10px;display:flex;flex-direction:column;justify-content:center}
+.bay .go{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--line2);font-size:12.5px;color:var(--muted)}
+.bay .go b{color:var(--ink);font-weight:600}
+.bay .huge{font:600 46px/1 var(--mono)}.bay .huge.purple{color:var(--purple)}.bay .huge small{font-size:18px;color:var(--muted)}
+.bay .year{font:700 italic 76px/.8 var(--cond);color:transparent;-webkit-text-stroke:2px var(--ink)}
+.bay .thumbs{display:flex;gap:6px}.bay .thumbs i{flex:1;height:70px;border-radius:6px;background:#111 center/cover}
+.bay.focus{grid-column:span 2}
+
+@media (max-width:640px){
+  .chrome .nav,.dbbar .db{display:none}main{padding:14px 14px 40px}
+  .a-hero{height:520px}.a-hero .cap{left:16px;right:16px;bottom:120px;max-width:none}.a-hero h1{font-size:48px}.a-actions{left:16px;right:16px;bottom:16px;max-width:none;justify-content:flex-start}
+  .a-grid{grid-template-columns:1fr}.a-wide{grid-column:auto}
+  .b{grid-template-columns:1fr}.b-side{position:static}.b-glance{grid-template-columns:1fr 1fr}.b-glance>div:nth-child(2){border-right:0}.b-cols{grid-template-columns:1fr}.b-index{display:none}
+  .c-stage{height:300px}.c-stage h1{font-size:46px}.c-floor{grid-template-columns:1fr 1fr;gap:10px}.bay{min-height:170px;padding:14px}.bay.focus{grid-column:span 2}.bay .huge{font-size:32px}.bay .year{font-size:52px}.bay h3{font-size:19px}
+}
+</style>
+</head>
+<body>
+<div class="switch">
+  <b>Option</b><span class="seg" id="opt"><button data-v="a">A · Race weekend</button><button data-v="b">B · Dossier</button><button data-v="c">C · Garage bays</button><button data-v="d">D · Race weekend + side menu</button></span>
+  <b>Car</b><span class="seg" id="car"><button data-v="0">BMW M1</button><button data-v="1">Viper SR-T</button></span>
+  <b>Theme</b><span class="seg" id="theme"><button data-v="dark">Dark</button><button data-v="light">Light</button></span>
+</div>
+<div id="app"></div>
+<script>
+const P = '../../../.qa/car-preview/';
+const cars = [
+  { name: 'BMW M1', maker: 'Sideways', scale: '1:32', ref: 'SW85', cls: 'Group 5', photo: 'car-0.jpg', pos: 12, total: 57,
+    team: 'AC München', drivers: 'Hans Holnburger', event: 'Spezial-Tourenwagen-Trophy, Nürburgring', year: '1988', number: '2', finish: '2nd', qualifying: '',
+    story: 'Sideways SW85 represents Hans Holnburger’s No. 2 BMW M1 Turbo in Holnburger Wurst colours during the 1988 Spezial-Tourenwagen-Trophy season. Circuits de Légende identifies the depicted appearance with the July Nürburgring meeting and reports second place. That event identification and result remain to be confirmed against a period race report.',
+    quote: 'Second at the Nürburgring, July 1988',
+    spec: [['Motor', '25K RPM King Evo'], ['Rear tyres', 'Stock'], ['Compound', 'H (Timing)'], ['Chassis', '—'], ['Gearing', '—']], filled: 2, fields: 40,
+    timing: { races: 1, best: '5.351', avg: '5.692', laps: 3, lifetime: 1000, since: 0, interval: 1000, services: 1, lastService: '19 Oct 2026' },
+    setups: 0, photos: 1, docs: 0, events: 4,
+    job: 'Tune Gearing',
+    activity: [['share', 'Submission accepted', '30 Oct 2026 · SlotForge Timing'], ['mod', 'Started workshop job: Tune Gearing', '30 Oct 2026 · work planned'], ['', 'Details updated', '13 Nov 2026 · correction'], ['', 'Details updated', '13 Nov 2026 · correction']],
+    details: [['Product reference', 'SW85'], ['Class', 'Group 5'], ['Condition', ''], ['Location', ''], ['Owner', '']] },
+  { name: 'Viper SR-T', maker: 'ScaleAuto', scale: '1:32', ref: 'SC-6137R', cls: 'GTLM', photo: 'car-1.jpg', pos: 50, total: 57,
+    team: 'SRT Motorsports', drivers: 'Bomarito · Wittmer · Goossens', event: 'Sahlen’s Six Hours of The Glen', year: '2014', number: '93', finish: '3rd GTLM · 13th overall', qualifying: '5th GTLM (1:44.606)',
+    story: 'For the 2014 IMSA Tudor United SportsCar Championship, Chrysler Group reintegrated the SRT brand back into Dodge, officially renaming the factory race cars from SRT Viper GTS-R to Dodge Viper SRT GTS-R ahead of the Sahlen’s Six Hours of The Glen at Watkins Glen International on June 29, 2014.',
+    quote: 'Third in GTLM at the Six Hours of The Glen',
+    spec: [['Motor', 'SC-0011b · 20,000 rpm'], ['Chassis', 'R-Series Double in-Flex'], ['Layout', 'Anglewinder'], ['Gear', '27 crown'], ['Front tyres', 'Rubber 18×9 mm']], filled: 24, fields: 40,
+    timing: null, setups: 0, photos: 1, docs: 0, events: 7, job: '',
+    activity: [['', 'Details updated', '13 Nov 2026 · correction'], ['share', 'Submission accepted', '30 Oct 2026 · SlotForge Timing'], ['', 'Car added', '29 Oct 2026 · created']],
+    details: [['Product reference', 'SC-6137R'], ['Class', 'GTLM'], ['Condition', ''], ['Location', ''], ['Owner', '']] }
+];
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const ic = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const I = { back: ic('<path d="M20 12H4m6-6-6 6 6 6"/>'), wrench: ic('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>'), edit: ic('<path d="M4 20h4L19 9l-4-4L4 16z"/>'), plus: ic('<path d="M12 5v14M5 12h14"/>'), next: ic('<path d="M4 12h16m-6-6 6 6-6 6"/>'), more: ic('<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'), search: ic('<circle cx="11" cy="11" r="6"/><path d="m20 20-4-4"/>'), compare: ic('<path d="M8 4v16M16 4v16M4 8h4M16 16h4"/>'), rebuild: ic('<path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/>') };
+const q = new URLSearchParams(location.search);
+const st = { o: q.get('o') || 'a', car: +(q.get('car') || 0), theme: q.get('theme') || 'dark' };
+if (q.has('shot')) document.body.classList.add('shot');
+const bg = c => `style="background-image:url('${P + c.photo}')"`;
+const plate = c => `<div class="plate">${c.number ? `<span class="num"><span>${esc(c.number)}</span></span>` : ''}<span class="stripe"></span><span class="who"><small>${esc(c.year)} · ${esc(c.event)}</small><strong>${esc(c.drivers)} · ${esc(c.team)}</strong></span></div>`;
+const digits = n => `<span class="digits">${String(n).padStart(4, '0').split('').map(d => `<i>${d}</i>`).join('')}</span>`;
+const kv = rows => `<dl class="kv">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd class="${v ? '' : 'empty'}">${esc(v || '—')}</dd></div>`).join('')}</dl>`;
+const timeline = c => `<ul class="tl">${c.activity.map(([cls, t, s]) => `<li class="${cls}"><b>${esc(t)}</b><small>${esc(s)}</small></li>`).join('')}</ul>`;
+const sections = c => [['Overview'], ['Identity & ownership'], ['Technical & parts', c.filled], ['Real Car History'], ['Setups', c.setups], ['Maintenance'], ['Performance', c.timing ? c.timing.races : 0], ['Photos & documents', c.photos + c.docs], ['History', c.events]];
+const spark = t => {
+  if (!t) return '';
+  const w = 300, h = 56, min = Math.min(...t) - 0.05, max = Math.max(...t) + 0.05;
+  const pts = t.map((v, i) => [(i / (t.length - 1)) * w, h - ((max - v) / (max - min)) * h * 0.9 - 3]);
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path d="M${pts.map(p => p.join(',')).join(' L')} L${w},${h} L0,${h}Z" fill="color-mix(in srgb,var(--purple) 18%,transparent)"/><path d="M${pts.map(p => p.join(',')).join(' L')}" fill="none" stroke="var(--purple)" stroke-width="2"/></svg>`;
+};
+const gauge = (since, interval) => {
+  const pct = interval ? since / interval : 0, r = 46, len = Math.PI * 1.5 * r;
+  return `<svg viewBox="0 0 112 112"><circle cx="56" cy="56" r="${r}" fill="none" stroke="color-mix(in srgb,var(--ink) 10%,transparent)" stroke-width="10" stroke-dasharray="${len} 999" transform="rotate(135 56 56)" stroke-linecap="round"/><circle cx="56" cy="56" r="${r}" fill="none" stroke="var(--ok)" stroke-width="10" stroke-dasharray="${Math.max(2, len * pct)} 999" transform="rotate(135 56 56)" stroke-linecap="round"/><text x="56" y="60" text-anchor="middle" font-family="SF Roboto Mono,Consolas" font-size="22" font-weight="600" fill="var(--ink)">${since}</text><text x="56" y="80" text-anchor="middle" font-size="10" fill="var(--muted)">of ${interval} laps</text></svg>`;
+};
+const chrome = () => `<div class="chrome"><div class="logo"><i></i><b>PADDOCK</b></div><div class="nav">${['Overview', 'Showroom', 'Cars', 'Parts', 'Shopping List', 'Build from Scratch', 'Workshop', 'Library', 'Connections', 'Import & Export', 'Settings'].map(n => `<span class="${n === 'Cars' ? 'on' : ''}">${n}</span>`).join('')}</div></div><div class="dbbar"><span class="db">Database · My collection · Local database</span><span class="grow"></span><span class="ok">● Saved on this computer</span></div>`;
+
+function A(c, side = false) {
+  const t = c.timing;
+  return `${side ? '' : '<main>'}
+  <section class="a-hero"><div class="photo" ${bg(c)}></div><div class="shade"></div>
+    <div class="a-back">${side ? '' : `<button class="btn glass">${I.back} Cars</button>`}<span class="live">Car ${c.pos} / ${c.total}</span>${c.cls ? `<span class="chip">${esc(c.cls)}</span>` : ''}</div>
+    <div class="cap">${plate(c)}<h1>${esc(c.name)}</h1><p class="sub"><span>${esc(c.maker)}</span><span>${esc(c.scale)}</span><span>${esc(c.ref)}</span>${c.finish ? `<span>${esc(c.finish)}</span>` : ''}</p></div>
+    ${side ? '' : `<div class="a-actions"><button class="btn primary">${I.wrench} Record work</button><button class="btn glass">${I.edit} Edit details</button><button class="btn glass">${I.plus} Add setup</button><button class="btn glass">${I.rebuild} Start a Rebuild</button><button class="btn glass">${I.more} More</button></div>`}
+  </section>
+  ${side ? '' : `<nav class="a-strip">${sections(c).map(([n, k], i) => `<span class="${i === 0 ? 'on' : ''}">${n}${k ? `<em>${k}</em>` : ''}</span>`).join('')}</nav>`}
+  ${c.job ? `<div class="bench" style="margin-bottom:16px">${I.wrench}<div><span class="eye">On the workbench</span><br><b>${esc(c.job)}</b></div><span class="grow"></span><button class="btn">Open job ${I.next}</button></div>` : ''}
+  <div class="a-grid">
+    <section class="card record"><div class="card-head"><h3>Record to beat</h3><span class="tag">${t ? 'SlotForge Timing' : 'no races yet'}</span></div><div class="card-body">${t ? `<div class="big">${t.best}<small>s</small></div><div style="margin-top:14px"><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted)"><span>best</span><span>average ${t.avg} s</span></div><div class="bar" style="margin-top:5px"><i style="width:${Math.round((parseFloat(t.best) / parseFloat(t.avg)) * 100)}%;background:var(--purple)"></i></div></div><p class="muted" style="margin:8px 0 0">${t.races} race · average ${t.avg} s · ${t.laps} valid laps</p>` : `<div class="big" style="color:var(--faint)">–.–––<small>s</small></div><p class="muted">Race it in Timing and its best lap shows here.</p>`}</div><div class="card-foot"><span>Lane records and pace</span><a href="#">Performance →</a></div></section>
+    <section class="card"><div class="card-head"><h3>Odometer</h3><span class="tag">all time</span></div><div class="card-body"><div class="odo"><div>${digits(t ? t.lifetime : 0)}<small>lifetime laps</small></div><div>${digits(t ? t.races : 0)}<small>races</small></div><div>${digits(t ? t.services : 0)}<small>services</small></div><div>${digits(c.setups)}<small>saved setups</small></div></div></div></section>
+    <section class="card"><div class="card-head"><h3>Service</h3><span class="tag">${t ? 'every ' + t.interval + ' laps' : 'no interval set'}</span></div><div class="card-body"><div class="gauge">${gauge(t ? t.since : 0, t ? t.interval : 1000)}<div><b>${t ? 'Fresh: serviced ' + t.lastService : 'No service recorded'}</b><p class="muted" style="margin:6px 0 10px">${t ? 'Next service due in ' + (t.interval - t.since) + ' laps.' : 'Set a lap interval in Record work.'}</p><button class="btn">${I.wrench} Record work</button></div></div></div></section>
+    <section class="card a-wide"><div class="card-head"><h3>The car behind the model</h3><span class="tag">Real Car History</span></div><div class="card-body">${plate(c).replace('class="plate"', 'class="plate" style="margin-top:4px"')}<p class="story">${esc(c.story)}</p></div><div class="card-foot"><span>${c.qualifying ? 'Qualified ' + esc(c.qualifying) : 'Real Racing Car'}</span><a href="#">Read the full history →</a></div></section>
+    <section class="card tower"><div class="card-head"><h3>Spec sheet</h3><span class="tag">${c.filled} of ${c.fields} filled</span></div><div class="card-body">${c.spec.map(([k, v], i) => `<div class="r"><span class="p">${String(i + 1).padStart(2, '0')}</span><span class="k">${esc(k)}</span><span class="v ${v === '—' ? 'empty' : ''}">${esc(v)}</span></div>`).join('')}</div><div class="card-foot"><span>Technical & parts</span><a href="#">All specifications →</a></div></section>
+    <section class="card"><div class="card-head"><h3>Car details</h3><span class="tag">Choose fields</span></div><div class="card-body">${kv(c.details)}</div></section>
+    <section class="card a-wide"><div class="card-head"><h3>Recent activity</h3><span class="tag">${c.events} entries</span></div><div class="card-body">${timeline(c)}</div><div class="card-foot"><span>Everything that happened to this car</span><a href="#">History →</a></div></section>
+  </div>${side ? '' : '</main>'}`;
+}
+function D(c) {
+  const secs = sections(c);
+  return `<main><div class="d">
+  <aside class="b-side">
+    <button class="btn ghost" style="justify-content:flex-start;padding-left:0">${I.back} Cars</button>
+    <div><span class="eye">${esc(c.maker)} · ${esc(c.scale)}</span><h1 style="margin-top:6px;font-size:44px;line-height:.9">${esc(c.name)}</h1></div>
+    <div class="b-chips"><span>${esc(c.ref)}</span><span>${esc(c.cls)}</span><span>${esc(c.year)} · No. ${esc(c.number)}</span></div>
+    <div class="b-acts"><button class="btn primary">${I.wrench} Record work</button><button class="btn">${I.edit} Edit details</button><button class="btn">${I.plus} Add setup</button><button class="btn">${I.rebuild} Rebuild</button><button class="btn">${I.compare} Compare</button><button class="btn">${I.search} Google</button><button class="btn">${I.more} More</button></div>
+    <nav class="b-index"><span class="eye" style="display:block;padding:6px 10px">Sections</span>${secs.map(([n, k], i) => `<a href="#" class="${i === 0 ? 'on' : ''}"><span class="n">${String(i).padStart(2, '0')}</span>${n}${k !== undefined ? `<em>${k}</em>` : ''}</a>`).join('')}</nav>
+  </aside>
+  <div class="d-main">${A(c, true)}</div>
+  </div></main>`;
+}
+function B(c) {
+  const t = c.timing, secs = sections(c).slice(1);
+  return `<main><div class="b">
+  <aside class="b-side">
+    <button class="btn ghost" style="justify-content:flex-start;padding-left:0">${I.back} Cars</button>
+    <div class="photo b-photo" ${bg(c)}></div>
+    <div><span class="eye">${esc(c.maker)} · ${esc(c.scale)}</span><h1 style="margin-top:6px">${esc(c.name)}</h1></div>
+    <div class="b-chips"><span>${esc(c.ref)}</span><span>${esc(c.cls)}</span><span>${esc(c.year)} · No. ${esc(c.number)}</span></div>
+    <div class="b-acts"><button class="btn primary">${I.wrench} Record work</button><button class="btn">${I.edit} Edit details</button><button class="btn">${I.plus} Add setup</button><button class="btn">${I.rebuild} Rebuild</button><button class="btn">${I.compare} Compare</button><button class="btn">${I.search} Google</button><button class="btn">${I.more} More</button></div>
+    <nav class="b-index"><span class="eye" style="display:block;padding:6px 10px">Jump to</span>${secs.map(([n, k], i) => `<a href="#" class="${i === 0 ? 'on' : ''}"><span class="n">${String(i + 1).padStart(2, '0')}</span>${n}${k !== undefined ? `<em>${k}</em>` : ''}</a>`).join('')}</nav>
+  </aside>
+  <div>
+    <div class="b-glance"><div><span class="eye">Best lap</span><span class="v ${t ? 'purple' : ''}">${t ? t.best + ' s' : '—'}</span><small>${t ? t.races + ' race in Timing' : 'no races yet'}</small></div><div><span class="eye">Lifetime laps</span><span class="v">${t ? t.lifetime.toLocaleString('en') : '—'}</span><small>${t ? t.since + ' since service' : 'not tracked'}</small></div><div><span class="eye">Specs filled</span><span class="v">${c.filled}<span class="muted" style="font-size:16px"> / ${c.fields}</span></span><small>Technical & parts</small></div><div><span class="eye">Setups</span><span class="v">${c.setups}</span><small>saved configurations</small></div></div>
+    ${c.job ? `<div class="bench" style="margin-bottom:22px">${I.wrench}<div><span class="eye">On the workbench</span><br><b>${esc(c.job)}</b></div><span class="grow"></span><button class="btn">Open job ${I.next}</button></div>` : ''}
+    <section class="b-sec"><div class="b-sec-head"><span class="n">01</span><h2>Identity &amp; ownership</h2><button class="btn ghost edit">${I.edit} Edit</button></div><div class="b-cols">${kv([['Manufacturer', c.maker], ['Product reference', c.ref], ['Scale', c.scale], ['Class', c.cls]])}${kv([['Owner', ''], ['Location', ''], ['Condition', ''], ['Purchase price', '']])}</div></section>
+    <section class="b-sec"><div class="b-sec-head"><span class="n">02</span><h2>Technical &amp; parts</h2><span class="muted">${c.filled} of ${c.fields} filled</span><button class="btn ghost edit">${I.edit} Edit specifications</button></div><div class="b-cols">${kv(c.spec.slice(0, 3))}${kv(c.spec.slice(3))}</div></section>
+    <section class="b-sec"><div class="b-sec-head"><span class="n">03</span><h2>Real Car History</h2><button class="btn ghost edit">${I.edit} Edit</button></div>${plate(c)}<p class="b-quote">${esc(c.quote)}</p><p class="b-article">${esc(c.story)}</p></section>
+  </div></div></main>`;
+}
+function C(c) {
+  const t = c.timing;
+  const bays = [
+    ['Maintenance', t ? 'Due in ' + (t.interval - t.since) + ' laps' : '', `<div class="gauge">${gauge(t ? t.since : 0, t ? t.interval : 1000)}<div><b>${t ? 'Serviced ' + t.lastService : 'No service yet'}</b><p class="muted" style="margin:6px 0 0">${t ? t.services + ' service · every ' + t.interval + ' laps' : 'Record work to start the log.'}</p></div></div>`, 'Record work', 'focus'],
+    ['Performance', t ? t.races + ' race' : 'No races', t ? `<div class="huge purple">${t.best}<small> s</small></div><p class="muted" style="margin:8px 0 0">best lap · average ${t.avg} s</p>` : `<div class="huge" style="color:var(--faint)">–.–––</div><p class="muted" style="margin:8px 0 0">Race it in Timing.</p>`, 'Compare pace'],
+    ['Real Car History', c.number ? 'No. ' + c.number : '', `<div class="year">${esc(c.year)}</div><p style="margin:10px 0 0;font-weight:600">${esc(c.team)}</p><p class="muted" style="margin:2px 0 0;font-size:12.5px">${esc(c.finish)}</p>`, 'Read the story'],
+    ['Technical & parts', c.filled + ' of ' + c.fields, `<p style="margin:0;font:600 15px var(--mono)">${esc(c.spec[0][1])}</p><p class="muted" style="margin:4px 0 12px">${esc(c.spec[1][0])}: ${esc(c.spec[1][1])}</p><div class="bar"><i style="width:${Math.round((c.filled / c.fields) * 100)}%;background:var(--blue)"></i></div>`, 'All specifications'],
+    ['Setups', c.setups + ' saved', `<div class="huge">${c.setups}</div><p class="muted" style="margin:8px 0 0">Save today’s configuration to compare it later.</p>`, 'Add setup'],
+    ['Identity & ownership', c.cls, kv([['Reference', c.ref], ['Location', ''], ['Condition', '']]), 'Edit details'],
+    ['Photos & documents', c.photos + ' photo', `<div class="thumbs"><i ${bg(c)}></i><i style="background:color-mix(in srgb,var(--ink) 6%,var(--panel))"></i><i style="background:color-mix(in srgb,var(--ink) 6%,var(--panel))"></i></div>`, 'Add photo'],
+    ['History', c.events + ' entries', `<ul class="tl">${c.activity.slice(0, 2).map(([cls, tt, s]) => `<li class="${cls}"><b>${esc(tt)}</b><small>${esc(s)}</small></li>`).join('')}</ul>`, 'Full history']
+  ];
+  return `<main>
+  <section class="c-stage"><div class="photo" ${bg(c)}></div><div class="shade"></div>
+    <div class="top"><button class="btn glass">${I.back} Cars</button><span class="live">Car ${c.pos} / ${c.total}</span><span class="grow"></span><button class="btn glass">${I.compare} Compare</button><button class="btn glass">${I.search} Google</button><button class="btn glass">${I.more} More</button></div>
+    <div class="cap">${plate(c)}<h1>${esc(c.name)}</h1><p style="margin:8px 0 0;opacity:.9">${esc(c.maker)} · ${esc(c.scale)} · ${esc(c.ref)}</p></div>
+  </section>
+  ${c.job ? `<div class="bench" style="margin-top:16px">${I.wrench}<div><span class="eye">On the workbench</span><br><b>${esc(c.job)}</b></div><span class="grow"></span><button class="btn">Open job ${I.next}</button></div>` : ''}
+  <div class="c-floor">${bays.map(([name, tag, body, go, cls], i) => `<section class="bay ${cls || ''}"><div class="no"><span>Bay ${String(i + 1).padStart(2, '0')}</span><em>${esc(tag)}</em></div><h3>${name}</h3><div class="sum">${body}</div><div class="go"><b>${go}</b><span>Open →</span></div></section>`).join('')}</div>
+  </main>`;
+}
+function render() {
+  document.documentElement.dataset.theme = st.theme;
+  const c = cars[st.car];
+  document.getElementById('app').innerHTML = chrome() + { a: A, b: B, c: C, d: D }[st.o](c);
+  for (const [id, key] of [['opt', 'o'], ['car', 'car'], ['theme', 'theme']])
+    for (const b of document.querySelectorAll('#' + id + ' button')) b.classList.toggle('on', String(st[key]) === b.dataset.v);
+}
+for (const [id, key] of [['opt', 'o'], ['car', 'car'], ['theme', 'theme']])
+  document.getElementById(id).addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    st[key] = key === 'car' ? +b.dataset.v : b.dataset.v;
+    render();
+  });
+render();
+</script>
+</body>
+</html>

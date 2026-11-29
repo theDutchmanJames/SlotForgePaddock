@@ -1,0 +1,126 @@
+/* Car page "Race weekend" (docs/ui-reference/car-page-2026-11, option D): a pinned side panel
+   with the name, actions and sections; on the overview a broadcast hero above Timing-style cards. */
+#main[data-page="Cars"] .profile-layout.car-race{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start}
+.car-race{--car-cond:var(--font-cond,'Bahnschrift',sans-serif);--car-mono:var(--font-mono,Consolas,monospace)}
+
+/* Side panel */
+.car-side{position:sticky;top:12px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.car-side .btn.car-side-back{align-self:flex-start;padding-left:0}
+.car-side-title .label{display:block;font:700 11px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.car-side-title h1{margin:6px 0 0;font:700 italic clamp(32px,2.6vw,44px)/.92 var(--car-cond);text-transform:uppercase;letter-spacing:.01em;overflow-wrap:anywhere}
+.car-side-chips{display:flex;flex-wrap:wrap;gap:6px}
+.car-side-chips span{padding:3px 9px;border:1px solid var(--line);border-radius:5px;font-size:12px;color:color-mix(in srgb,var(--ink) 80%,var(--muted))}
+.car-side .btn.car-side-main{width:100%;min-height:40px;justify-content:center}
+.car-side-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.car-side-actions .btn{justify-content:flex-start;min-width:0}
+.car-side-actions .btn svg{width:15px;height:15px}
+.car-side-nav{display:flex;flex-direction:column;gap:2px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.car-side-nav>.label{padding:6px 10px;font:700 11px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.car-side-nav button{display:flex;align-items:center;gap:10px;min-height:36px;padding:7px 10px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:13.5px;text-align:left}
+.car-side-nav button:hover{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
+.car-side-nav button.active{background:color-mix(in srgb,var(--ink) 10%,var(--panel));color:var(--ink);font-weight:600;box-shadow:inset 3px 0 0 var(--accent)}
+.car-side-nav button svg{width:16px;height:16px;flex:none;color:var(--muted)}
+.car-side-nav button.active svg{color:var(--accent)}
+.car-side-no{width:18px;flex:none;font:600 11px var(--car-mono);color:color-mix(in srgb,var(--muted) 70%,transparent)}
+.car-side-label{flex:1;min-width:0}
+.car-side-nav em{font:normal 600 11px var(--car-mono);color:var(--muted)}
+
+/* Broadcast hero */
+.car-hero{position:relative;height:440px;border-radius:14px;overflow:hidden;background:#111;color:#fff;isolation:isolate;--tvb-cond:var(--car-cond);--tvb-mono:var(--car-mono)}
+.car-hero .hero-photo{position:absolute;inset:0;aspect-ratio:auto;height:100%;width:100%;background:#111}
+.car-hero .hero-photo>img{object-fit:var(--photo-fit,cover)}
+.car-hero-shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#0009 0%,#0004 32%,#0000 55%),linear-gradient(0deg,#000b 0%,#0000 45%)}
+.car-hero-bug{position:absolute;left:24px;top:20px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.car-hero-cap{position:absolute;left:28px;bottom:26px;max-width:min(860px,74%);text-shadow:0 1px 12px #000a}
+.car-hero-cap .tvb-num{min-width:60px;font-size:38px}
+.car-hero-cap .tvb-who strong{font-size:14px}
+.car-hero-cap .tvb-plate{margin-bottom:12px}
+.car-hero-name{margin:0;color:#fff;font:700 italic clamp(52px,5.6vw,96px)/.88 var(--car-cond);text-transform:uppercase;letter-spacing:.01em;text-shadow:0 4px 30px #0008;overflow-wrap:anywhere}
+.car-hero-sub{margin:10px 0 0;display:flex;flex-wrap:wrap;font-size:15px;opacity:.9}
+.car-hero-sub span+span::before{content:'';display:inline-block;width:5px;height:5px;margin:0 12px 3px;background:var(--accent);transform:rotate(45deg)}
+.car-hero-tools{position:absolute;right:20px;bottom:20px;display:flex;gap:8px;align-items:center}
+#main[data-page="Cars"] .car-hero .photo-fit-control{border-color:#ffffff2e;background:#000a;backdrop-filter:blur(6px)}
+#main[data-page="Cars"] .car-hero .photo-fit-control .btn{color:#ffffffb0}
+#main[data-page="Cars"] .car-hero .photo-fit-control .btn[aria-pressed="true"]{background:#ffffff26;color:#fff}
+.btn.car-hero-btn{border-color:#ffffff2e;background:#000a;color:#fff;backdrop-filter:blur(6px)}
+.btn.car-hero-btn svg{width:15px;height:15px}
+
+/* On the workbench */
+.car-bench{display:flex;align-items:center;gap:14px;margin-top:16px;padding:12px 18px;border:1px solid color-mix(in srgb,var(--amber) 40%,var(--line));border-radius:12px;background:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--amber) 10%,var(--panel)) 0 14px,var(--panel) 14px 28px)}
+.car-bench>svg{flex:none;width:24px;height:24px;color:var(--amber)}
+.car-bench .label{display:block;font:700 11px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.car-bench strong{display:block;font:700 italic 19px var(--car-cond);text-transform:uppercase}
+.car-grow{flex:1}
+
+/* Cards */
+.car-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px;align-items:stretch}
+.car-wide{grid-column:span 2}
+.car-card{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.car-card-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:14px 18px 8px}
+.car-card-head h3{margin:0;font:700 italic 20px var(--car-cond);text-transform:uppercase;letter-spacing:.01em}
+.car-card-head span{font-size:12px;color:var(--muted)}
+.car-card-body{flex:1;padding:4px 18px 16px;min-width:0}
+.car-card-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 18px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);font-size:12.5px;color:var(--muted)}
+.car-card-go{display:inline-flex;align-items:center;gap:6px;padding:0;border:0;background:none;color:var(--ink);font-size:12.5px;cursor:pointer}
+.car-card-go svg{width:14px;height:14px}
+.car-card-go:hover{color:var(--accent)}
+.car-card-note{margin:8px 0 0;color:var(--muted);font-size:13px}
+.car-record{display:flex;align-items:baseline;gap:4px;font:600 60px/1 var(--car-mono);color:var(--purple,#b48cff)}
+:root[data-theme=light] .car-record{color:#7a4fd6}
+.car-record small{font-size:22px;color:var(--muted)}
+.car-record.is-empty{color:color-mix(in srgb,var(--muted) 60%,transparent)}
+.car-vs{display:flex;justify-content:space-between;margin-top:14px;font-size:12px;color:var(--muted)}
+.car-bar{height:8px;margin-top:5px;border-radius:5px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden}
+.car-bar i{display:block;height:100%;border-radius:5px;background:var(--purple,#b48cff)}
+.car-odo{display:grid;grid-template-columns:1fr 1fr}
+.car-odo>div{padding:12px 0}
+.car-odo>div:nth-child(odd){padding-right:14px;border-right:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.car-odo>div:nth-child(even){padding-left:14px}
+.car-odo>div:nth-child(-n+2){border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.car-odo small{display:block;margin-top:6px;color:var(--muted);font-size:12px}
+.car-digits{display:inline-flex;gap:3px}
+.car-digits i{display:grid;place-items:center;min-width:24px;height:34px;padding:0 3px;border-radius:4px;background:#0b0e12;color:#fff;font:600 20px var(--car-mono);font-style:normal}
+:root[data-theme=light] .car-digits i{background:#1d2229}
+.car-service{display:flex;align-items:center;gap:16px}
+.car-service strong{display:block}
+.car-service .btn{margin-top:10px}
+.car-gauge{flex:none;width:112px;height:112px}
+.car-gauge-n{font:600 22px var(--car-mono);fill:var(--ink)}
+.car-gauge-of{font-size:10px;fill:var(--muted)}
+.car-story{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;margin:12px 0 0;font-size:14px;line-height:1.6;color:color-mix(in srgb,var(--ink) 82%,var(--muted));white-space:pre-line}
+.overview-racing-history .tvb-plate{--tvb-cond:var(--car-cond);margin-top:4px}
+.overview-racing-history .tvb-num{min-width:56px;font-size:34px}
+.overview-racing-history .tvb-who strong{font-size:14px}
+.car-tower>div{display:grid;grid-template-columns:24px auto minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.car-tower>div:last-child{border-bottom:0}
+.car-tower-p{font:700 12px var(--car-mono);color:color-mix(in srgb,var(--muted) 70%,transparent)}
+.car-tower-k{font:600 11px "Segoe UI",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.car-tower-v{font:600 14px var(--car-mono);text-align:right;overflow-wrap:anywhere}
+.car-details-card{display:flex;min-width:0}
+.car-details-card>*{flex:1;margin:0}
+
+@media (max-width:1180px){
+  .car-grid{grid-template-columns:1fr 1fr}
+  .car-wide{grid-column:span 2}
+}
+@media (max-width:900px){
+  #main[data-page="Cars"] .profile-layout.car-race{grid-template-columns:1fr}
+  .car-side{position:static}
+}
+@media (max-width:640px){
+  .car-hero{height:420px}
+  .car-hero-cap{left:16px;right:16px;bottom:70px;max-width:none}
+  .car-hero-name{font-size:44px}
+  .car-hero-tools{left:16px;right:auto;bottom:16px}
+  .car-grid{grid-template-columns:1fr}
+  .car-wide{grid-column:auto}
+}
+/* Without a photo: only a faint car in the hero, no text behind the caption. */
+.car-hero .hero-photo>.placeholder{background:radial-gradient(90% 90% at 70% 40%,color-mix(in srgb,var(--accent) 22%,#1b1f26),#111 70%)}
+.car-hero .hero-photo>.placeholder span{display:none}
+.car-hero .hero-photo>.placeholder svg{width:34%;height:auto;margin-left:30%;color:#ffffff1f}
+:root[data-theme=light] .car-record.is-empty{color:color-mix(in srgb,var(--muted) 60%,transparent)}
+/* Fit (whole photo): a blurred copy of the photo fills the sides of the wide hero. */
+.car-hero-backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(28px) saturate(1.15) brightness(.7);transform:scale(1.15);opacity:0}
+:root[data-photo-fit="contain"] .car-hero-backdrop{opacity:1}
+:root[data-photo-fit="contain"] .car-hero .hero-photo{background:transparent}

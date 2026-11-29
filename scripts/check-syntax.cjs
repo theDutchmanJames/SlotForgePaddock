@@ -215,6 +215,7 @@ const files=[
   "renderer/car-sort.js",
   "renderer/custom-fields.js",
   "renderer/showroom-broadcast.js",
+  "renderer/car-page.js",
   "renderer/custom-field-library.js",
   "renderer/ui-scale.js",
   "src/guides.cjs",

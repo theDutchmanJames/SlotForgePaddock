@@ -404,42 +404,15 @@ function renderProfile() {
     archived = false;
     matchAll = false;
   }
-  return (
-    `<div class="row">${btn(icon('arrow') + (wish ? ' Wishlist' : ' Cars'), 'back-cars', 'ghost small')}</div>` +
-    heading(
-      c.name,
-      [c.number, c.maker, c.scale].filter(Boolean).join(' · '),
-      local()
-        ? btn('Compare', 'car-compare', 'outline', c.id) +
-            btn(icon('search') + ' Google', 'google-car', 'outline', c.id) +
-            btn('Edit details', 'edit-car', '', c.id) +
-            (wish && wishlistUi && !c.archived
-              ? db._view?.wishlistPurchasePending
-                ? badge('Purchase awaiting Review', 'warn')
-                : btn('Mark purchased', 'purchase-car', 'primary', c.id)
-              : '') +
-            btn('Add setup', 'save-setup', '', c.id) +
-            (wish ? '' : btn(icon('tool') + ' Record work', 'add-work', 'primary', c.id)) +
-            (!wish && !c.archived && !c.rebuild?.to ? btn('Start a Rebuild', 'rebuild-start', '', c.id) : '') +
-            btn('More', 'car-more', 'outline', c.id)
-        : badge('Shared · Read only')
-    ) +
+  // Race weekend layout: the side panel (name, actions, sections) and the section itself.
+  const notices =
     (wish
       ? `<div class="note info wishlist-notice"><strong>Wishlist</strong> · A planned addition to your collection. Ownership text does not move this car to My Cars.</div>`
       : '') +
     (c.rebuild?.to
       ? `<div class="note info rebuild-history-notice"><strong>Rebuilt · historical record</strong><span> New work and races belong to ${esc(c.rebuild.to.name)}.</span>${btn('Continue with rebuilt car ' + icon('next'), 'rebuild-open', 'small', c.rebuild.to.id)}</div>`
-      : '') +
-    `<div class="profile-layout"><aside class="rail" aria-label="Car sections"><div class="row">${(c.usage || []).map(u => badge(u, 'usage')).join('')}</div><hr>${sections
-      .filter(s => !wish || !['Maintenance', 'Performance'].includes(s))
-      .map(
-        s =>
-          `<button class="${section === s ? 'active' : ''}" data-action="section" data-id="${s}" aria-current="${section === s ? 'page' : 'false'}">${icon(uiSectionIcons[s])}${s}</button>`
-      )
-      .join(
-        ''
-      )}</aside><div class="profile-section-stack">${profileContent(c)}${local() ? viewPager(db._view?.history) : ''}</div></div>`
-  );
+      : '');
+  return `<div class="profile-layout car-race">${renderCarSide(c, wish)}<div class="profile-section-stack">${notices}${profileContent(c)}${local() ? viewPager(db._view?.history) : ''}</div></div>`;
 }
 // The specification groups live in tech-groups.js (shared with the PDF reports).
 const techGroups = TechGroups;

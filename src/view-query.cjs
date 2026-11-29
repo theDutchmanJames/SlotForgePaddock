@@ -338,6 +338,8 @@ function view(store, request = {}) {
         p => p.action === 'car.purchase' && p.status === 'pending' && p.payload.id === request.carId
       );
       const section = request.section || 'Overview';
+      // Counts for the side menu on every section; Timing and service figures for the overview cards.
+      info.carFigures = require('./car-figures.cjs').figures(r, request.carId);
       if (section === 'Overview') {
         const c = data.cars.find(c => c.id === request.carId);
         info.rebuildLinks = {};
