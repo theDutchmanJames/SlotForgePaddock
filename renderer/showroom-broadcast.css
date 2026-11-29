@@ -42,7 +42,9 @@ dialog.showroom-viewer.presentation.broadcast[open]{display:block;padding:0;over
 .tvb-stripe{flex:none;width:10px;background:var(--accent);transform:skewX(-12deg);margin-left:3px}
 .tvb-num+.tvb-stripe{margin-right:4px}
 .tvb-plate>.tvb-stripe:first-child{margin-left:0}
-.tvb-who{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:6px 18px;background:#000b;backdrop-filter:blur(6px)}
+/* The dark box leans like the stripe and the number box, so all three edges run parallel; its text stays upright. */
+.tvb-who{display:flex;flex-direction:column;justify-content:center;min-width:0;margin-left:3px;padding:6px 24px 6px 20px;background:#000b;backdrop-filter:blur(6px);transform:skewX(-12deg)}
+.tvb-who>*{transform:skewX(12deg)}
 .tvb-when{font:700 11px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:.75}
 .tvb-who strong{font:600 18px "Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere}
 .tvb-name{margin:0;font:700 italic clamp(48px,7.2vw,118px)/.9 var(--tvb-cond);text-transform:uppercase;letter-spacing:.01em;text-shadow:0 4px 30px #0008;overflow-wrap:anywhere}
