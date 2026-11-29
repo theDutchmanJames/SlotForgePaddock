@@ -100,9 +100,14 @@ function homeDigits(value) {
 function homeFeature(c) {
   if (!c)
     return `<section class="home-feature no-photo"><div class="home-feature-photo">${icon('car')}</div><div class="home-feature-copy"><span class="home-kicker">Your garage</span><h2 class="home-feature-name">No cars yet</h2><span class="home-feature-sub">The car you changed last is parked here.</span></div></section>`;
+  // With a photo: the broadcast look of the Showroom (photo fills the card, caption bottom left).
+  if (c.picture) return homeBroadcastFeature(c);
   const meta = [c.maker, c.scale].filter(Boolean).join(' · '),
     sub = [c.updated ? 'Updated ' + date(c.updated) : '', c.number].filter(Boolean).join(' · ');
   return `<section class="home-feature${c.picture ? '' : ' no-photo'}">${c.picture ? `<span class="home-feature-backdrop" aria-hidden="true"><img src="${esc(thumbnailSource(c.picture))}" alt="" decoding="async"></span>` : ''}<div class="home-feature-photo">${c.picture ? `<img src="${esc(c.picture)}" alt="" data-focus-car="${esc(c.id)}" data-focus-photo="main" decoding="async">` : icon('car')}</div><div class="home-feature-copy"><span class="home-kicker">Latest in the garage</span>${meta ? `<span class="home-feature-meta">${esc(meta)}</span>` : ''}<h2 class="home-feature-name">${esc(c.name)}</h2>${sub ? `<span class="home-feature-sub">${esc(sub)}</span>` : ''}<div class="home-feature-actions">${btn('Open car ' + icon('next'), 'open-car', 'primary', c.id)}${btn(icon('showroom') + ' Visit the Showroom', 'nav', 'outline', 'Showroom')}</div></div></section>`;
+}
+function homeBroadcastFeature(c) {
+  return `<section class="home-feature tvb-garage"><div class="home-feature-photo"><img src="${esc(c.picture)}" alt="" data-focus-car="${esc(c.id)}" data-focus-photo="main" decoding="async"></div><div class="tvb-shade"></div><div class="tvb-cover-bug"><span class="tvb-live">Latest in the garage</span>${c.updated ? `<span class="tvb-chip">Updated ${esc(date(c.updated))}</span>` : ''}</div><div class="home-feature-copy tvb-garage-copy">${broadcastPlate(c)}<h2 class="tvb-name">${esc(c.name)}</h2><p class="tvb-sub">${broadcastSub(c)}</p><div class="home-feature-actions">${btn('Open car ' + icon('next'), 'open-car', 'primary', c.id)}${btn(icon('showroom') + ' Visit the Showroom', 'nav', 'tvb-ctl', 'Showroom')}</div></div></section>`;
 }
 function homeJobCards(jobs) {
   return `<div class="home-jobs">${jobs

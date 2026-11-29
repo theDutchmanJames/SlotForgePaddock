@@ -124,3 +124,18 @@ dialog.showroom-viewer.presentation.broadcast[open]{display:block;padding:0;over
   .showroom-hero.tvb-cover .showroom-hero-copy>h2.tvb-name{font-size:42px}
   .tvb-cover .tvb-num{min-width:56px;font-size:36px}.tvb-cover .tvb-who strong{font-size:14px}
 }
+
+/* Overview "Latest in the garage" in the same look: the photo fills the card, caption bottom left. */
+.home-feature.tvb-garage{display:flex;flex-direction:column;justify-content:flex-end;border:0;background:#111;color:#fff;--tvb-cond:var(--font-cond,'Bahnschrift',sans-serif);--tvb-mono:var(--font-mono,Consolas,monospace)}
+.tvb-garage .home-feature-photo{inset:0;z-index:0;max-width:none;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none;background:#111}
+.tvb-garage .home-feature-photo img{width:100%;height:100%;object-fit:cover;transform-origin:60% 50%;animation:tvb-drift 24s ease-out forwards}
+.tvb-garage .tvb-shade{z-index:1}
+.tvb-garage .tvb-cover-bug{left:24px;top:22px}
+.tvb-garage .home-feature-copy.tvb-garage-copy{position:relative;z-index:2;width:auto;max-width:100%;padding:70px 24px 22px;text-shadow:0 1px 12px #000a}
+.tvb-garage .tvb-plate{margin-bottom:10px;max-width:100%}
+.tvb-garage .tvb-num{min-width:58px;font-size:36px}
+.tvb-garage .tvb-who strong{font-size:14px}
+.tvb-garage h2.tvb-name{margin:0;color:#fff;font:700 italic clamp(38px,4vw,64px)/.9 var(--tvb-cond);text-transform:uppercase;letter-spacing:.01em;text-shadow:0 4px 30px #0008;overflow-wrap:anywhere;text-wrap:balance}
+.tvb-garage p.tvb-sub{margin:10px 0 0;color:#fff;font-size:14px;opacity:.9}
+.tvb-garage .home-feature-actions{margin-top:14px;padding-top:0}
+@media (prefers-reduced-motion:reduce){.tvb-garage .home-feature-photo img{animation:none}}

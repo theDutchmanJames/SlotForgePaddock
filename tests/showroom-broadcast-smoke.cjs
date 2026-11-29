@@ -63,6 +63,15 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }) => {
     }
   ].map(data => store.mutate('car.save', { data }).result);
   win.setSize(1600, 1000);
+  // The Overview's latest car in the same look (the BMW was saved last).
+  await js("(async()=>{page='Overview';carId=null;await loadView();render()})()");
+  await wait('!!document.querySelector(".home-feature.tvb-garage .tvb-name")&&!viewPendingKey');
+  assert.equal(await js('document.querySelector(".tvb-garage .tvb-name").textContent'), 'BMW M1');
+  assert.equal(await js('document.querySelector(".tvb-garage .tvb-num").textContent'), '2');
+  await capture('garage-dark.png');
+  await new Promise(r => setTimeout(r, 1500));
+  await capture('garage-dark.png');
+  checks.push('the Overview shows the latest car in the broadcast look');
   await js(`(async()=>{page='Showroom';showroom.context='';await loadView()})()`);
   await wait('!!document.querySelector(".showroom-hero")&&!viewPendingKey');
   // The cover in the same look: the photo fills the banner, the caption sits on it.
