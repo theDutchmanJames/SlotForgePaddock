@@ -45,6 +45,34 @@ function broadcastDriftDelay(key) {
   }
   return -((Date.now() - showroomBroadcast.drift.get(key)) / 1000);
 }
+// The race-number plate: white number box, red stripe and the year/event and drivers/team box,
+// all leaning at the same angle. Shared by the presentation and the Showroom cover.
+function broadcastPlate(c) {
+  const history = c.realHistory || {},
+    number = history.raceNumber || c.raceNumber || '',
+    when = [history.year, history.event].filter(Boolean).join(' · '),
+    who = [history.drivers, history.team].filter(Boolean).join(' · ');
+  if (!when && !who && !number) return '';
+  return `<div class="tvb-plate">${number ? `<span class="tvb-num"><span>${esc(number)}</span></span>` : ''}<span class="tvb-stripe"></span>${when || who ? `<span class="tvb-who">${when ? `<span class="tvb-when">${esc(when)}</span>` : ''}${who ? `<strong>${esc(who)}</strong>` : ''}</span>` : ''}</div>`;
+}
+function broadcastSub(c) {
+  return [c.maker, c.scale, c.realHistory?.finish]
+    .filter(Boolean)
+    .map(v => `<span>${esc(v)}</span>`)
+    .join('');
+}
+// The Showroom cover in the same look: the photo fills the banner, the caption sits bottom left.
+function renderShowroomCover(c) {
+  const story = c.realHistory?.history || '';
+  return `<section class="showroom-hero tvb-cover" aria-label="In the spotlight: ${esc(c.name)}"><button class="showroom-hero-photo" data-action="showroom-open" data-id="${esc(c.id)}" aria-label="View photographs of ${esc(c.name)}">${showroomPhoto(c, true)}</button><div class="tvb-shade"></div><div class="tvb-cover-bug"><span class="tvb-live">In the spotlight</span>${(
+    c.usage || []
+  )
+    .slice(0, 3)
+    .map(u => `<span class="tvb-chip">${esc(u)}</span>`)
+    .join(
+      ''
+    )}</div><div class="showroom-hero-copy tvb-cover-copy">${broadcastPlate(c)}<h2 class="tvb-name">${esc(c.name)}</h2><p class="tvb-sub">${broadcastSub(c)}</p>${story ? `<p class="tvb-line">${esc(story)}</p>${btn('Read full history →', 'showroom-history', 'tvb-more', c.id)}` : ''}<div class="actions">${btn('View photos', 'showroom-open', 'primary', c.id)}${btn('View car →', 'showroom-car', 'tvb-ctl', c.id)}${showroom.preferences.cover.mode === 'rotate' ? btn(showroom.coverPaused ? 'Resume cover' : 'Pause cover', 'showroom-cover-pause', 'tvb-ctl') : ''}</div></div></section>`;
+}
 function renderShowroomBroadcast(c, state, photos, list) {
   const photo = photos[state.photo],
     position = list.findIndex(x => x.id === c.id) + 1,

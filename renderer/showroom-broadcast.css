@@ -95,3 +95,30 @@ dialog.showroom-viewer.presentation.broadcast[open]{display:block;padding:0;over
   .tvb-hint{display:none}
 }
 .tvb-lower,.tvb-bug{text-shadow:0 1px 12px #000a}
+
+/* Showroom cover in the broadcast look: the photo fills the banner, a dark shade (in both themes)
+   and the caption bottom left. The banner grows with its text, so long names and zoom never clip. */
+.showroom-hero.tvb-cover{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:480px;margin-bottom:24px;padding:0;border:0;border-radius:14px;overflow:hidden;isolation:isolate;background:#111;color:#fff;--tvb-cond:var(--font-cond,'Bahnschrift',sans-serif);--tvb-mono:var(--font-mono,Consolas,monospace)}
+.tvb-cover .showroom-hero-photo{position:absolute;inset:0;z-index:0;width:100%;height:100%;max-width:none;aspect-ratio:auto;margin:0;padding:0;border:0;border-radius:0;background:#111;box-shadow:none;overflow:hidden;cursor:zoom-in}
+.tvb-cover .showroom-hero-photo img{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:cover;transform-origin:60% 50%;animation:tvb-drift 24s ease-out forwards}
+.tvb-cover .showroom-hero-photo .showroom-placeholder{position:absolute;inset:0;height:100%}
+.tvb-cover .tvb-shade{z-index:1}
+.tvb-cover-bug{position:absolute;z-index:2;left:clamp(18px,2.4vw,32px);top:clamp(16px,2.4vw,28px);display:flex;flex-wrap:wrap;align-items:center;gap:8px;pointer-events:none;text-shadow:0 1px 12px #000a}
+.tvb-chip{display:inline-flex;align-items:center;height:24px;padding:0 10px;border:1px solid #ffffff33;border-radius:4px;background:#000a;color:#fff;font-size:12px;backdrop-filter:blur(6px)}
+.showroom-hero.tvb-cover .showroom-hero-copy.tvb-cover-copy{position:relative;z-index:2;width:auto;max-width:min(920px,72%);margin:0;padding:clamp(18px,2.4vw,32px);padding-top:84px;background:none;display:flex;flex-direction:column;align-items:flex-start;gap:0;overflow:visible;pointer-events:none;text-shadow:0 1px 12px #000a}
+.tvb-cover-copy>*{pointer-events:auto}
+.showroom-hero.tvb-cover .showroom-hero-copy>h2.tvb-name{margin:0;color:#fff;font:700 italic clamp(44px,5.4vw,96px)/.9 var(--tvb-cond);text-transform:uppercase;letter-spacing:.01em;text-shadow:0 4px 30px #0008;overflow-wrap:anywhere;text-wrap:balance}
+.showroom-hero.tvb-cover .showroom-hero-copy>p.tvb-sub{margin:12px 0 0;color:#fff;font-size:15px;opacity:.9}
+.showroom-hero.tvb-cover .showroom-hero-copy>p.tvb-line{margin:12px 0 0;color:#fff;font-size:15px;line-height:1.55;opacity:.82;max-width:720px}
+.showroom-hero.tvb-cover .actions{margin-top:16px;flex-wrap:wrap;gap:8px}
+.tvb-cover .tvb-plate{margin-bottom:12px}
+.tvb-cover .tvb-num{min-width:76px;font-size:48px}
+.tvb-cover .tvb-who strong{font-size:16px}
+.tvb-cover .btn.tvb-more{color:#fff}
+@media (prefers-reduced-motion:reduce){.tvb-cover .showroom-hero-photo img{animation:none}}
+@media (max-width:760px){
+  .showroom-hero.tvb-cover{min-height:420px}
+  .showroom-hero.tvb-cover .showroom-hero-copy.tvb-cover-copy{max-width:none}
+  .showroom-hero.tvb-cover .showroom-hero-copy>h2.tvb-name{font-size:42px}
+  .tvb-cover .tvb-num{min-width:56px;font-size:36px}.tvb-cover .tvb-who strong{font-size:14px}
+}

@@ -65,6 +65,29 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }) => {
   win.setSize(1600, 1000);
   await js(`(async()=>{page='Showroom';showroom.context='';await loadView()})()`);
   await wait('!!document.querySelector(".showroom-hero")&&!viewPendingKey');
+  // The cover in the same look: the photo fills the banner, the caption sits on it.
+  await js(
+    `(async()=>{showroom.preferences.cover={...showroom.preferences.cover,mode:'fixed',carId:${JSON.stringify(ids[1])}};await loadView()})()`
+  );
+  await wait('!!document.querySelector(".showroom-hero.tvb-cover .tvb-name")&&!viewPendingKey');
+  assert.equal(await js('document.querySelector(".tvb-cover .tvb-name").textContent'), 'BMW M1');
+  assert.equal(await js('document.querySelector(".tvb-cover .tvb-num").textContent'), '2');
+  assert.ok(
+    await js(
+      '(()=>{const h=document.querySelector(".tvb-cover").getBoundingClientRect(),p=document.querySelector(".tvb-cover .showroom-hero-photo").getBoundingClientRect();return Math.abs(h.width-p.width)<2&&Math.abs(h.height-p.height)<2})()'
+    ),
+    'the cover photo fills the whole banner'
+  );
+  // A hidden test window paints a large photo late: paint once, wait, then take the picture.
+  await capture('cover-dark.png');
+  await new Promise(r => setTimeout(r, 1500));
+  await capture('cover-dark.png');
+  await js(`db.settings.theme='light';document.documentElement.dataset.theme='light';render()`);
+  await capture('cover-light.png');
+  await new Promise(r => setTimeout(r, 1500));
+  await capture('cover-light.png');
+  await js(`db.settings.theme='dark';document.documentElement.dataset.theme='dark';render()`);
+  checks.push('the Showroom cover fills the banner with the photo and shows the broadcast caption');
   await click('[data-action="showroom-presentation"]');
   await fill({ source: 'usage', layout: 'history', seconds: '8' });
   await js(`document.querySelector('[name="source"]').dispatchEvent(new Event('change',{bubbles:true}))`);
