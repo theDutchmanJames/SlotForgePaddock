@@ -130,24 +130,29 @@ jobs:
         with:
           ref: ${{ needs.source.outputs.sha }}
           persist-credentials: false
-      - name: Attach the parts lists that are not on the release yet
+      # One download instead of one per manufacturer: a "Parts lists" folder holding every list
+      # exactly as supplied, plus the README. Releases stay tidy; importing works as before.
+      - name: Attach the parts lists as one bundle
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.source.outputs.tag }}
+          VERSION: ${{ needs.source.outputs.version }}
         run: |
           shopt -s nullglob
           files=(parts-lists/*.zip)
           if [ "${#files[@]}" -eq 0 ]; then echo 'This version has no parts lists.'; exit 0; fi
-          existing="$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')"
-          for file in "${files[@]}"; do
-            name="$(basename "$file")"
-            if grep -Fxq -- "$name" <<<"$existing"; then
-              echo "Already attached, left as it is: $name"
-            else
-              gh release upload "$RELEASE_TAG" "$file"
-            fi
-          done
+          name="SlotForgePaddock-${VERSION}-parts-lists.zip"
+          if gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -Fxq -- "$name"; then
+            echo "Already attached, left as it is: $name"
+            exit 0
+          fi
+          stage="$(mktemp -d)"
+          mkdir "$stage/Parts lists"
+          cp -- "${files[@]}" parts-lists/README.md "$stage/Parts lists/"
+          (cd "$stage" && zip -q -r -X "$GITHUB_WORKSPACE/$name" "Parts lists")
+          unzip -l "$name"
+          gh release upload "$RELEASE_TAG" "$name"
 
   publish:
     needs: [source, build]
