@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Showroom presentation redesign</title>
+<!-- Car photos come from .qa/showroom-preview (ignored by git), made from a copy of the local library; they are not part of the repository. Without them the page shows stand-in pictures. -->
+<style>
+@font-face{font-family:'SF Barlow Condensed';src:url('../../../renderer/fonts/barlowcondensed/BarlowCondensed-BoldItalic.ttf') format('truetype');font-weight:700;font-style:italic}
+@font-face{font-family:'SF Roboto Mono';src:url('../../../renderer/fonts/robotomono/RobotoMono[wght].ttf') format('truetype');font-weight:100 700}
+:root{--bg:#171b21;--panel:#222831;--raised:#2a313b;--ink:#e8e6e1;--ink2:#c4c8ce;--muted:#98a0ab;--faint:#6b7380;--line:#343b47;--accent:#e5484d;--amber:#edbd6a;--ok:#3ecf8e;--purple:#b48cff;
+  --cond:'SF Barlow Condensed','Bahnschrift',sans-serif;--mono:'SF Roboto Mono',Consolas,monospace;--ui:'Segoe UI',system-ui,sans-serif;color-scheme:dark}
+[data-theme=light]{--bg:#f1efea;--panel:#fff;--raised:#f0eee9;--ink:#1d2229;--ink2:#3a414c;--muted:#656c76;--faint:#8a929d;--line:#d9d6cf;--accent:#c92424;--amber:#a7741c;color-scheme:light}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:#000;color:var(--ink);font:14px/1.45 var(--ui);overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+.cond{font-family:var(--cond);font-style:italic;font-weight:700;text-transform:uppercase;letter-spacing:.01em}
+.mono{font-family:var(--mono);font-weight:500;font-variant-numeric:tabular-nums}
+.eye{font:700 11px var(--ui);letter-spacing:.14em;text-transform:uppercase}
+
+/* Preview switcher (not part of the design) */
+.switch{position:fixed;z-index:100;left:0;right:0;top:0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;min-height:44px;padding:6px 16px;background:#0d1014ee;border-bottom:1px solid #2b313b;color:#c4c8ce;font-size:12.5px}
+.switch b{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#98a0ab}
+.seg{display:inline-flex;gap:2px;padding:3px;border:1px solid #343b47;border-radius:9px}
+.seg button{height:26px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:#98a0ab}
+.seg button.on{background:#343b47;color:#fff;font-weight:600}
+body.shot .switch{display:none}
+.stage{position:fixed;inset:44px 0 0;overflow:hidden}
+body.shot .stage{inset:0}
+
+/* Shared: photo layers */
+.photo{position:absolute;inset:0;background:#222 center/cover no-repeat}
+.photo.missing{background:linear-gradient(135deg,#3a1d22,#1b222b 55%,#2a313b)}
+@keyframes drift{from{transform:scale(1.02) translate(0,0)}to{transform:scale(1.14) translate(-2.5%,-1.5%)}}
+@keyframes rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@keyframes wipe{from{transform:translateX(-101%)}to{transform:translateX(0)}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+body.still *{animation-play-state:paused!important}
+body.still .a-photo{transform:scale(1.08) translate(-1.2%,-.8%)}
+
+/* ===== A · Broadcast ===== */
+.a{position:absolute;inset:0;background:#000}
+.a-photo{animation:drift 14s ease-out forwards}
+.a-shade{position:absolute;inset:0;background:linear-gradient(90deg,#000c 0%,#0006 34%,#0000 60%),linear-gradient(0deg,#000d 0%,#0000 38%)}
+[data-theme=light] .a-shade{background:linear-gradient(90deg,#f1efeacc 0%,#f1efea55 32%,#0000 58%),linear-gradient(0deg,#f1efeadd 0%,#0000 36%)}
+.a-bug{position:absolute;left:44px;top:36px;display:flex;align-items:center;gap:12px;color:#fff}
+[data-theme=light] .a-bug{color:var(--ink)}
+.a-bug .live{display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 10px;background:var(--accent);color:#fff;border-radius:4px;font:700 11px var(--ui);letter-spacing:.14em}
+.a-bug .live i{width:7px;height:7px;border-radius:50%;background:#fff;animation:blink 1.4s infinite}
+@keyframes blink{50%{opacity:.25}}
+.a-bug .count{font:500 14px var(--mono);opacity:.85}
+.a-lower{position:absolute;left:44px;bottom:78px;max-width:min(980px,62vw);animation:rise .7s .25s both}
+.a-plate{display:flex;align-items:stretch;gap:0;margin-bottom:14px}
+.a-plate .num{display:grid;place-items:center;min-width:96px;padding:0 14px;background:#fff;color:#111;font:700 italic 64px/1 var(--cond)}
+.a-plate .stripe{width:10px;background:var(--accent);transform:skewX(-12deg);margin-left:-4px}
+.a-plate .who{display:flex;flex-direction:column;justify-content:center;padding:6px 18px;background:#000b;color:#fff;backdrop-filter:blur(6px)}
+[data-theme=light] .a-plate .who{background:#fffd;color:var(--ink)}
+.a-plate .who .eye{color:#ffffffb3}[data-theme=light] .a-plate .who .eye{color:var(--muted)}
+.a-plate .who strong{font:600 18px var(--ui)}
+.a-name{margin:0;font-size:clamp(54px,7.4vw,118px);line-height:.88;color:#fff;text-shadow:0 4px 30px #0008}
+[data-theme=light] .a-name{color:var(--ink);text-shadow:none}
+.a-sub{margin:14px 0 0;display:flex;flex-wrap:wrap;gap:6px 16px;color:#ffffffd0;font-size:16px}
+[data-theme=light] .a-sub{color:var(--ink2)}
+.a-sub span+span::before{content:'';display:inline-block;width:5px;height:5px;margin:0 16px 3px 0;background:var(--accent);transform:rotate(45deg)}
+.a-line{margin:16px 0 0;max-width:720px;color:#ffffffc0;font-size:15.5px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+[data-theme=light] .a-line{color:var(--ink2)}
+.a-tower{position:absolute;right:44px;top:36px;width:300px;border-radius:10px;overflow:hidden;background:#0b0e12d9;backdrop-filter:blur(8px);color:#fff;animation:rise .6s .5s both;box-shadow:0 20px 60px #0007}
+[data-theme=light] .a-tower{background:#ffffffe6;color:var(--ink);box-shadow:0 20px 60px #0002}
+.a-tower .head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--accent);color:#fff}
+.a-tower .head h3{margin:0;font-size:20px}
+.a-tower .row{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:10px;padding:10px 16px;border-top:1px solid #ffffff14}
+[data-theme=light] .a-tower .row{border-top-color:#0000000f}
+.a-tower .row .pos{font:700 12px var(--mono);color:#ffffff70}[data-theme=light] .a-tower .row .pos{color:var(--faint)}
+.a-tower .row .k{font:600 11px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:#ffffffa8}[data-theme=light] .a-tower .row .k{color:var(--muted)}
+.a-tower .row .v{font:600 16px var(--mono)}
+.a-tower .row.best .v{color:var(--purple)}
+.a-tower .note{padding:10px 16px 14px;font-size:12px;color:#ffffff80}[data-theme=light] .a-tower .note{color:var(--muted)}
+.a-progress{position:absolute;left:0;right:0;bottom:0;height:4px;background:#ffffff1a}
+.a-progress i{display:block;height:100%;width:100%;background:var(--accent);transform-origin:left;animation:grow 12s linear both}
+body.still .a-progress i{transform:scaleX(.42)}
+.a-controls{position:absolute;left:44px;right:44px;bottom:22px;display:flex;align-items:center;gap:8px;opacity:0;transition:opacity .3s}
+body.controls .a-controls{opacity:1}
+.ctl{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px;border:1px solid #ffffff26;border-radius:8px;background:#000a;color:#fff;backdrop-filter:blur(6px);font-size:13px}
+[data-theme=light] .ctl{background:#fffd;color:var(--ink);border-color:#0000001a}
+.ctl.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.ctl svg{width:15px;height:15px}
+.grow{flex:1}
+.a-hint{position:absolute;right:44px;bottom:20px;font-size:12px;color:#ffffff70}
+body.controls .a-hint{display:none}
+[data-theme=light] .a-hint{color:var(--faint)}
+.a-wipe{position:absolute;inset:0;background:var(--accent);transform:translateX(-101%);z-index:5;display:none}
+.a-wipe .w2{position:absolute;inset:0 0 0 auto;width:30%;background:#000;transform:skewX(-12deg) translateX(40%)}
+body.wipe .a-wipe{display:block;transform:translateX(-38%)}
+body.wipe .a-wipe .next{position:absolute;left:44%;top:50%;transform:translateY(-50%);color:#fff}
+.a-wipe .next .eye{color:#ffffffc0}
+.a-wipe .next h2{margin:6px 0 0;font-size:72px;line-height:.9}
+
+/* ===== B · Museum exhibit ===== */
+.b{position:absolute;inset:0;background:radial-gradient(ellipse 60% 75% at 36% 40%,#2b3038 0%,#15181d 55%,#0a0c0f 100%);display:grid;grid-template-columns:minmax(0,1.55fr) minmax(360px,1fr);gap:56px;padding:58px 64px 46px}
+[data-theme=light] .b{background:radial-gradient(ellipse 60% 75% at 36% 40%,#ffffff 0%,#efece6 55%,#ddd8cf 100%)}
+.b-wall{position:relative;display:flex;flex-direction:column;min-height:0}
+.b-cone{position:absolute;left:8%;right:8%;top:-58px;height:70%;background:radial-gradient(ellipse 50% 100% at 50% 0%,#fff3 0%,#fff0 70%);pointer-events:none}
+[data-theme=light] .b-cone{background:radial-gradient(ellipse 50% 100% at 50% 0%,#fff 0%,#fff0 70%)}
+.b-frame{position:relative;flex:1;min-height:0;padding:14px;background:#0c0e11;border-radius:4px;box-shadow:0 40px 90px #000c,0 0 0 1px #ffffff12;animation:rise .9s both}
+[data-theme=light] .b-frame{background:#fff;box-shadow:0 40px 80px #0003,0 0 0 1px #0000000d}
+.b-frame .photo{position:absolute;inset:14px;border-radius:2px}
+.b-frame .vig{position:absolute;inset:14px;box-shadow:inset 0 0 120px #0009;border-radius:2px}
+.b-prints{display:flex;gap:14px;margin-top:20px;height:110px}
+.b-print{position:relative;flex:1;border-radius:3px;overflow:hidden;background:#222 no-repeat;box-shadow:0 10px 30px #0008,0 0 0 1px #ffffff14;opacity:.82;transition:.3s}
+[data-theme=light] .b-print{box-shadow:0 10px 24px #0002,0 0 0 1px #0000000f}
+.b-print.on{opacity:1;outline:2px solid var(--accent);outline-offset:3px}
+.b-print span{position:absolute;left:8px;bottom:6px;font:700 10px var(--ui);letter-spacing:.12em;color:#fff;text-shadow:0 1px 6px #000}
+.b-card{align-self:center;position:relative;padding:34px 34px 30px;background:#efe8da;color:#1d1a15;border-radius:3px;box-shadow:0 30px 80px #000b;animation:rise .9s .3s both}
+[data-theme=light] .b-card{background:#1d2229;color:#efe8da;box-shadow:0 30px 70px #0004}
+.b-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--accent)}
+.b-card .ex{display:flex;justify-content:space-between;color:#6c6253;font:700 11px var(--ui);letter-spacing:.16em;text-transform:uppercase}
+[data-theme=light] .b-card .ex{color:#a69c8c}
+.b-year{margin:10px 0 0;font-size:150px;line-height:.8;color:transparent;-webkit-text-stroke:2px #1d1a15}
+[data-theme=light] .b-year{-webkit-text-stroke-color:#efe8da}
+.b-name{margin:12px 0 0;font-size:46px;line-height:.92}
+.b-maker{margin:8px 0 0;color:#6c6253;font-size:14px}
+[data-theme=light] .b-maker{color:#a69c8c}
+.b-facts{margin:22px 0 0;padding:0;list-style:none;border-top:1px solid #1d1a1526}
+[data-theme=light] .b-facts{border-top-color:#efe8da26}
+.b-facts li{display:flex;align-items:baseline;gap:10px;padding:9px 0;border-bottom:1px solid #1d1a1526;font-size:14px}
+[data-theme=light] .b-facts li{border-bottom-color:#efe8da26}
+.b-facts .k{flex:none;width:86px;font:700 10.5px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:#6c6253}
+[data-theme=light] .b-facts .k{color:#a69c8c}
+.b-facts .v{font-weight:600}
+.b-story{position:relative;margin:22px 0 0;padding-left:30px;font:italic 16px/1.6 Georgia,'Times New Roman',serif;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.b-story::before{content:'“';position:absolute;left:-4px;top:-14px;font:700 60px/1 Georgia,serif;color:var(--accent)}
+.b-story .caret{display:inline-block;width:2px;height:1em;margin-left:2px;background:currentColor;vertical-align:-2px;animation:blink 1s infinite}
+.b-foot{position:absolute;left:64px;right:64px;bottom:14px;display:flex;align-items:center;gap:14px;color:#98a0ab;font-size:12px}
+[data-theme=light] .b-foot{color:var(--muted)}
+.b-dots{display:flex;gap:6px}.b-dots i{width:22px;height:3px;border-radius:2px;background:#ffffff26}
+[data-theme=light] .b-dots i{background:#0000001f}
+.b-dots i.on{background:var(--accent)}
+.b .b-ctl{position:absolute;right:64px;top:18px;display:flex;gap:8px;opacity:0;transition:.3s}
+body.controls .b .b-ctl{opacity:1}
+
+/* ===== C · Race day ===== */
+.c{position:absolute;inset:0;background:#07090c;color:#fff;overflow:hidden}
+[data-theme=light] .c{background:#e9e6df;color:var(--ink)}
+.c-photo-wrap{position:absolute;inset:0 0 64px 0;overflow:hidden}
+.c-photo{animation:arrive .9s cubic-bezier(.12,.9,.25,1) both}
+@keyframes arrive{0%{transform:translateX(70%) skewX(-8deg);filter:blur(18px)}70%{filter:blur(0)}100%{transform:none}}
+.c-blur{position:absolute;inset:0;background:center/cover no-repeat;filter:blur(22px) saturate(1.4);opacity:.55;transform:translateX(-14%) scaleX(1.25);mix-blend-mode:screen;mask:linear-gradient(90deg,#000 0%,#0000 45%);-webkit-mask:linear-gradient(90deg,#000 0%,#0000 45%)}
+.c-streaks{position:absolute;inset:0;background:repeating-linear-gradient(0deg,#fff0 0 22px,#ffffff10 22px 24px,#fff0 24px 61px,#ffffff0a 61px 62px);mask:linear-gradient(90deg,#000 0%,#0000 40%);-webkit-mask:linear-gradient(90deg,#000 0%,#0000 40%)}
+.c-shade{position:absolute;inset:0;background:linear-gradient(90deg,#07090cf0 0%,#07090c99 26%,#0000 48%)}
+[data-theme=light] .c-shade{background:linear-gradient(90deg,#e9e6dff5 0%,#e9e6df99 26%,#0000 48%)}
+.c-top{position:absolute;left:0;right:0;top:0;display:flex;align-items:stretch;height:58px;background:#000c;backdrop-filter:blur(6px)}
+[data-theme=light] .c-top{background:#fffd}
+.c-top .lap{display:flex;align-items:center;gap:10px;padding:0 22px;background:var(--accent);color:#fff}
+.c-top .lap b{font:700 11px var(--ui);letter-spacing:.16em}
+.c-top .lap span{font:700 26px var(--mono)}
+.c-top .sectors{display:flex;align-items:center;gap:6px;padding:0 22px}
+.c-top .sectors i{width:64px;height:8px;border-radius:2px;background:#ffffff22}
+[data-theme=light] .c-top .sectors i{background:#00000018}
+.c-top .sectors i.p{background:var(--purple)}.c-top .sectors i.g{background:var(--ok)}
+.c-top .title{display:flex;align-items:center;padding:0 22px;font-size:13px;color:#ffffffb0;gap:10px}
+[data-theme=light] .c-top .title{color:var(--muted)}
+.c-top .grow{flex:1}
+.c-top .clock{display:flex;align-items:center;padding:0 22px;font:600 15px var(--mono);color:#ffffffc0}
+[data-theme=light] .c-top .clock{color:var(--ink2)}
+.c-grid{position:absolute;left:44px;top:96px;width:min(470px,36vw);animation:rise .6s .35s both}
+.c-pos{display:flex;align-items:flex-end;gap:16px}
+.c-pos .p{font:700 italic 150px/.78 var(--cond);color:var(--accent)}
+.c-pos .grid{padding-bottom:10px}
+.c-pos .grid .eye{color:#ffffff90}[data-theme=light] .c-pos .grid .eye{color:var(--muted)}
+.c-pos .grid strong{display:block;font:700 22px var(--mono)}
+.c-name{margin:18px 0 0;font-size:clamp(46px,5.4vw,88px);line-height:.88}
+.c-sub{margin:10px 0 0;color:#ffffffb8;font-size:15px}
+[data-theme=light] .c-sub{color:var(--ink2)}
+.c-board{margin-top:26px;border-left:3px solid var(--accent);background:#0b0e12c4;backdrop-filter:blur(6px)}
+[data-theme=light] .c-board{background:#ffffffd9}
+.c-board .r{display:grid;grid-template-columns:1fr auto;padding:9px 16px;border-top:1px solid #ffffff12}
+[data-theme=light] .c-board .r{border-top-color:#0000000d}
+.c-board .r:first-child{border-top:0}
+.c-board .k{font:700 10.5px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:#ffffff90}
+[data-theme=light] .c-board .k{color:var(--muted)}
+.c-board .v{font:600 15px var(--mono)}
+.c-board .v.purple{color:var(--purple)}
+.c-ticker{position:absolute;left:0;right:0;bottom:0;height:64px;display:flex;align-items:center;background:#000;border-top:3px solid var(--accent);overflow:hidden}
+[data-theme=light] .c-ticker{background:#1d2229;color:#fff}
+.c-ticker .tag{flex:none;display:flex;align-items:center;height:100%;padding:0 20px;background:var(--accent);color:#fff;font:700 italic 24px var(--cond);text-transform:uppercase;z-index:1}
+.c-ticker .run{display:flex;gap:0;white-space:nowrap;animation:crawl 38s linear infinite;padding-left:24px}
+@keyframes crawl{to{transform:translateX(-50%)}}
+.c-ticker .run span{display:inline-flex;align-items:center;font-size:17px}
+.c-ticker .run span::after{content:'';display:inline-block;width:8px;height:8px;margin:0 26px;background:var(--accent);transform:rotate(45deg)}
+.c-ticker .run b{font-weight:700;margin-right:8px;color:#ffffffa0;font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+body.still .c-ticker .run{transform:translateX(-6%)}
+/* Start lights */
+.c-lights{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:40px;background:radial-gradient(ellipse at 50% 60%,#1a1014 0%,#050607 70%);z-index:6;color:#fff}
+body.lights .c-lights{display:flex}
+.gantry{display:flex;gap:26px;padding:22px 30px;background:#111;border-radius:14px;box-shadow:0 0 0 2px #262a31,0 30px 80px #000}
+.gantry .pod{display:grid;gap:12px;padding:12px;background:#000;border-radius:10px}
+.gantry .pod i{width:62px;height:62px;border-radius:50%;background:#2a0b0e;box-shadow:inset 0 4px 10px #000}
+.gantry .pod.on i{background:radial-gradient(circle at 40% 35%,#ffb4b4,#ff2b33 40%,#a3060c 75%);box-shadow:0 0 34px #ff2b33,0 0 80px #ff2b3380}
+.c-lights h2{margin:0;font-size:64px;line-height:.9;text-align:center}
+.c-lights p{margin:0;color:#98a0ab;font-size:15px}
+.c-lights .eye{color:#98a0ab}
+/* Chequered finish */
+.c-finish{position:absolute;inset:0;display:none;z-index:6;background:#050607;align-items:center;justify-content:center;flex-direction:column;gap:26px;color:#fff}
+body.finish .c-finish{display:flex}
+.c-finish .flag{width:min(620px,70vw);aspect-ratio:3/2;background:conic-gradient(#fff 25%,#111 0 50%,#fff 0 75%,#111 0) 0 0/16.66% 25%;transform:perspective(900px) rotateY(-18deg) rotateX(6deg);border-radius:6px;box-shadow:0 40px 90px #000;animation:wave 2.4s ease-in-out infinite alternate}
+@keyframes wave{to{transform:perspective(900px) rotateY(-8deg) rotateX(2deg) skewY(-2deg)}}
+.c-finish h2{margin:0;font-size:76px;line-height:.9}
+.c-finish p{margin:0;color:#98a0ab}
+.c-ctl{position:absolute;right:24px;top:72px;display:flex;gap:8px;opacity:0;transition:.3s}
+body.controls .c-ctl{opacity:1}
+
+/* Phone width */
+@media (max-width:640px){
+  .a-bug{left:18px;top:18px}.a-tower{display:none}.a-lower{left:18px;right:18px;bottom:64px;max-width:none}
+  .a-plate .num{min-width:64px;font-size:42px}.a-plate .who strong{font-size:14px}.a-name{font-size:48px}.a-sub{font-size:13px}.a-line{font-size:13.5px}
+  .a-controls{left:18px;right:18px}.a-hint{right:18px}
+  .b{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;gap:18px;padding:20px 18px 40px}
+  .b-prints{display:none}.b-card{padding:20px 20px 18px}.b-year{font-size:72px}.b-name{font-size:30px}.b-facts li{padding:6px 0;font-size:13px}.b-story{-webkit-line-clamp:3;font-size:14px}
+  .b-foot{left:18px;right:18px}
+  .c-top .sectors,.c-top .title{display:none}.c-grid{left:18px;right:18px;top:auto;bottom:84px;width:auto}
+  .c-pos .p{font-size:84px}.c-name{font-size:40px}.c-board{display:none}.c-shade{background:linear-gradient(0deg,#07090cf5 0%,#07090c80 45%,#0000 70%)}
+  .gantry{gap:10px;padding:12px}.gantry .pod{gap:6px;padding:6px}.gantry .pod i{width:34px;height:34px}.c-lights h2,.c-finish h2{font-size:40px}
+}
+</style>
+</head>
+<body>
+<div class="switch">
+  <b>Option</b><span class="seg" id="opt"><button data-v="a">A · TV broadcast</button><button data-v="b">B · Museum exhibit</button><button data-v="c">C · Race day</button></span>
+  <b>Car</b><span class="seg" id="car"><button data-v="0">Lotus</button><button data-v="1">Viper</button><button data-v="2">BMW M1</button></span>
+  <b>Moment</b><span class="seg" id="moment"><button data-v="">Showing</button><button data-v="controls">Mouse moved</button><button data-v="wipe">Next car</button><button data-v="lights">Start</button><button data-v="finish">Last car</button></span>
+  <b>Theme</b><span class="seg" id="theme"><button data-v="dark">Dark</button><button data-v="light">Light</button></span>
+</div>
+<div class="stage" id="stage"></div>
+<script>
+const P = '../../../.qa/showroom-preview/';
+const cars = [
+  { name: 'Policar Lotus F1', maker: 'Policar', scale: '1:32', photo: 'car-0.jpg', index: 2, total: 28,
+    team: 'Gold Leaf Team Lotus', event: 'Italian Grand Prix', year: '1970', drivers: 'Jochen Rindt', number: '', finish: '',
+    story: 'The No. 24 Gold Leaf Team Lotus entry at the 1970 Italian Grand Prix, held at the high-speed Autodromo Nazionale Monza, is one of the most tragic yet historically monumental cars in motorsport history. Raced by Austrian driver Jochen Rindt, the Lotus 72C was the class of the field during the 1970 Formula 1 season. Seeking maximum straight-line speed to counter the powerful flat-12 Ferraris on Monza’s long straights…',
+    specs: [['Motor', 'Slimline']], timing: null, crops: ['72% 42%', '30% 70%', '56% 78%'] },
+  { name: 'Viper SR-T', maker: 'ScaleAuto', scale: '1:32', photo: 'car-1.jpg', index: 3, total: 28,
+    team: 'SRT Motorsports', event: 'Sahlen’s Six Hours of The Glen', year: '2014', drivers: 'Bomarito · Wittmer · Goossens', number: '93', finish: '3rd GTLM · 13th overall',
+    story: 'For the 2014 IMSA Tudor United SportsCar Championship, Chrysler Group reintegrated the SRT brand back into Dodge, officially renaming the factory race cars from SRT Viper GTS-R to Dodge Viper SRT GTS-R ahead of the Sahlen’s Six Hours of The Glen at Watkins Glen International on June 29, 2014.',
+    specs: [['Motor', 'SC-0011b · 20,000 rpm'], ['Chassis', 'R-Series Double in-Flex'], ['Layout', 'Anglewinder'], ['Gear', '27 crown']], timing: null, crops: ['25% 55%', '60% 40%', '80% 65%'] },
+  { name: 'BMW M1', maker: 'Sideways', scale: '1:32', photo: 'car-2.jpg', index: 7, total: 28,
+    team: 'AC München', event: 'Spezial-Tourenwagen-Trophy, Nürburgring', year: '1988', drivers: 'Hans Holnburger', number: '2', finish: '2nd',
+    story: 'Sideways SW85 represents Hans Holnburger’s No. 2 BMW M1 Turbo in Holnburger Wurst colours during the 1988 Spezial-Tourenwagen-Trophy season. Circuits de Légende identifies the depicted appearance with the July Nürburgring meeting and reports second place.',
+    specs: [['Motor', '25K King Evo'], ['Tyres', 'Stock']], timing: { races: 1, best: '5.351', avg: '5.692', laps: 3, distance: '23.5 m' }, crops: ['35% 50%', '65% 45%', '50% 75%'] }
+];
+const icon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const I = { prev: icon('<path d="M20 12H4m6-6-6 6 6 6"/>'), next: icon('<path d="M4 12h16m-6-6 6 6-6 6"/>'), pause: icon('<path d="M8 5v14M16 5v14"/>'), frame: icon('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'), x: icon('<path d="M6 6l12 12M18 6 6 18"/>') };
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const q = new URLSearchParams(location.search);
+const state = { o: q.get('o') || 'a', car: +(q.get('car') || 0), moment: q.get('m') || '', theme: q.get('theme') || 'dark' };
+if (q.has('shot')) document.body.classList.add('shot');
+if (q.has('still')) document.body.classList.add('still');
+const bg = c => `style="background-image:url('${P + c.photo}')"`;
+const controls = cls => `<div class="${cls}">${['prev', 'next'].map(k => `<button class="ctl">${I[k]}${k === 'prev' ? 'Previous' : 'Next'}</button>`).join('')}<span class="grow"></span><button class="ctl">${I.frame}Frame photo</button><button class="ctl">${I.pause}Pause</button><button class="ctl primary">View car ${I.next}</button><button class="ctl">${I.x}Close</button></div>`;
+const facts = c => [['Team', c.team], ['Driver' + (c.drivers.includes('·') ? 's' : ''), c.drivers], ['Event', c.event], ['Result', c.finish]].filter(([, v]) => v);
+
+function A(c) {
+  const next = cars[(state.car + 1) % cars.length];
+  const tower = c.timing
+    ? [['Races', c.timing.races], ['Best lap', c.timing.best + ' s', 'best'], ['Average', c.timing.avg + ' s'], ['Valid laps', c.timing.laps], ['Distance', c.timing.distance]]
+    : c.specs.map(([k, v]) => [k, v]);
+  return `<div class="a">
+    <div class="photo a-photo" ${bg(c)}></div><div class="a-shade"></div>
+    <div class="a-bug"><span class="live"><i></i>SHOWROOM</span><span class="count">CAR ${String(c.index).padStart(2, '0')} / ${c.total}</span></div>
+    <div class="a-tower"><div class="head"><h3 class="cond">${c.timing ? 'On track' : 'Spec sheet'}</h3><span class="eye" style="color:#fff">${c.timing ? 'SlotForge Timing' : esc(c.maker)}</span></div>
+      ${tower.map(([k, v, cls], i) => `<div class="row ${cls || ''}"><span class="pos">${String(i + 1).padStart(2, '0')}</span><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join('')}
+      ${c.timing ? '' : '<div class="note">No races from Timing yet. Its best lap shows here after the first one.</div>'}</div>
+    <div class="a-lower">
+      <div class="a-plate">${c.number ? `<span class="num">${esc(c.number)}</span><span class="stripe"></span>` : '<span class="stripe" style="margin-left:0"></span>'}<span class="who"><span class="eye">${esc(c.year)} · ${esc(c.event)}</span><strong>${esc(c.drivers)} · ${esc(c.team)}</strong></span></div>
+      <h1 class="a-name cond">${esc(c.name)}</h1>
+      <p class="a-sub"><span>${esc(c.maker)}</span><span>${esc(c.scale)}</span>${c.finish ? `<span>${esc(c.finish)}</span>` : ''}</p>
+      <p class="a-line">${esc(c.story)}</p>
+    </div>
+    ${controls('a-controls')}<span class="a-hint">Move the mouse for controls · Space pauses</span>
+    <div class="a-progress"><i></i></div>
+    <div class="a-wipe"><div class="w2"></div><div class="next"><span class="eye">Up next · car ${String(next.index).padStart(2, '0')}</span><h2 class="cond">${esc(next.name)}</h2></div></div>
+  </div>`;
+}
+function B(c) {
+  const story = esc(c.story);
+  return `<div class="b">
+    <div class="b-wall"><div class="b-cone"></div>
+      <div class="b-frame"><div class="photo" ${bg(c)}></div><div class="vig"></div></div>
+      <div class="b-prints">${[['Full view', 'center'], ...c.crops.map((p, i) => [['Detail', 'Wheel', 'Livery'][i], p])].map(([label, pos], i) => `<div class="b-print ${i === 0 ? 'on' : ''}" style="background-image:url('${P + c.photo}');background-size:${i ? '320%' : 'cover'};background-position:${pos}"><span>${label}</span></div>`).join('')}</div>
+    </div>
+    <div class="b-card">
+      <div class="ex"><span>Exhibit ${String(c.index).padStart(2, '0')} / ${c.total}</span><span>${esc(c.maker)} · ${esc(c.scale)}</span></div>
+      <h2 class="b-year cond">${esc(c.year)}</h2>
+      <h1 class="b-name cond">${esc(c.name)}</h1>
+      <ul class="b-facts">${facts(c).map(([k, v]) => `<li><span class="k">${k}</span><span class="v">${esc(v)}</span></li>`).join('')}${c.specs.slice(0, 1).map(([k, v]) => `<li><span class="k">${k}</span><span class="v">${esc(v)}</span></li>`).join('')}</ul>
+      <p class="b-story">${story.slice(0, Math.round(story.length * 0.72))}<span class="caret"></span></p>
+    </div>
+    <div class="b-ctl">${['prev', 'next'].map(k => `<button class="ctl">${I[k]}${k === 'prev' ? 'Previous' : 'Next'}</button>`).join('')}<button class="ctl">${I.pause}Pause</button><button class="ctl primary">View car ${I.next}</button><button class="ctl">${I.x}Close</button></div>
+    <div class="b-foot"><div class="b-dots">${Array.from({ length: 12 }, (_, i) => `<i class="${i === (c.index - 1) % 12 ? 'on' : ''}"></i>`).join('')}</div><span>Next exhibit in 8 s · Arrow keys move between cars · Space pauses</span></div>
+  </div>`;
+}
+function C(c) {
+  const ticker = [
+    ['Car', c.name + ' · ' + c.maker + ' ' + c.scale],
+    ...facts(c),
+    ['Year', c.year],
+    ...c.specs,
+    ...(c.timing ? [['Best lap', c.timing.best + ' s'], ['Races', c.timing.races]] : [['Timing', 'Waiting for its first race']])
+  ];
+  const run = ticker.map(([k, v]) => `<span><b>${esc(k)}</b>${esc(v)}</span>`).join('');
+  const board = [
+    ['Grid', 'P' + c.index + ' of ' + c.total],
+    ...(c.timing ? [['Best lap', c.timing.best + ' s', 'purple'], ['Average', c.timing.avg + ' s'], ['Races', c.timing.races]] : [['Best lap', '— no races yet']]),
+    ...c.specs.slice(0, 2)
+  ];
+  return `<div class="c">
+    <div class="c-photo-wrap"><div class="c-blur" ${bg(c)}></div><div class="photo c-photo" ${bg(c)}></div><div class="c-streaks"></div><div class="c-shade"></div></div>
+    <div class="c-top"><div class="lap"><b>LAP</b><span>${c.index}/${c.total}</span></div><div class="sectors"><i class="p"></i><i class="g"></i><i></i></div><div class="title">SlotForge Paddock · Showroom</div><span class="grow"></span><div class="clock">00:08.4</div></div>
+    <div class="c-grid">
+      <div class="c-pos"><span class="p">P${c.index}</span><div class="grid"><span class="eye">${esc(c.year)}${c.number ? ' · No. ' + esc(c.number) : ''}</span><strong>${esc(c.team)}</strong></div></div>
+      <h1 class="c-name cond">${esc(c.name)}</h1>
+      <p class="c-sub">${esc(c.maker)} · ${esc(c.scale)} · ${esc(c.event)}</p>
+      <div class="c-board">${board.map(([k, v, cls]) => `<div class="r"><span class="k">${esc(k)}</span><span class="v ${cls || ''}">${esc(v)}</span></div>`).join('')}</div>
+    </div>
+    <div class="c-ticker"><span class="tag">Pit lane</span><div class="run">${run}${run}</div></div>
+    <div class="c-ctl">${['prev', 'next'].map(k => `<button class="ctl">${I[k]}${k === 'prev' ? 'Previous' : 'Next'}</button>`).join('')}<button class="ctl">${I.pause}Pause</button><button class="ctl primary">View car ${I.next}</button><button class="ctl">${I.x}Close</button></div>
+    <div class="c-lights"><span class="eye">Showroom · 28 cars on the grid</span><div class="gantry">${[1, 1, 1, 1, 0].map(on => `<div class="pod ${on ? 'on' : ''}"><i></i><i></i></div>`).join('')}</div><h2 class="cond">Lights out<br>and away we go</h2><p>Four… the presentation starts when the last light goes out</p></div>
+    <div class="c-finish"><div class="flag"></div><h2 class="cond">Chequered flag</h2><p>28 cars shown · the presentation starts again from P1 in 10 s</p></div>
+  </div>`;
+}
+function render() {
+  document.documentElement.dataset.theme = state.theme;
+  document.body.classList.remove('controls', 'wipe', 'lights', 'finish');
+  if (state.moment) document.body.classList.add(state.moment);
+  const c = cars[state.car];
+  document.getElementById('stage').innerHTML = { a: A, b: B, c: C }[state.o](c);
+  for (const [id, key] of [['opt', 'o'], ['car', 'car'], ['moment', 'moment'], ['theme', 'theme']])
+    for (const b of document.querySelectorAll('#' + id + ' button')) b.classList.toggle('on', String(state[key]) === b.dataset.v);
+  const img = new Image();
+  img.onerror = () => document.querySelectorAll('.photo,.b-print,.c-blur').forEach(el => el.classList.add('missing'));
+  img.src = P + c.photo;
+}
+for (const [id, key] of [['opt', 'o'], ['car', 'car'], ['moment', 'moment'], ['theme', 'theme']])
+  document.getElementById(id).addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    state[key] = key === 'car' ? +b.dataset.v : b.dataset.v;
+    render();
+  });
+render();
+</script>
+</body>
+</html>

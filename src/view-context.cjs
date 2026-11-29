@@ -39,6 +39,28 @@ const partChoice = p =>
     'scale',
     'sourcePartId'
   ]);
+// The presentation's "On track" box: the car's Timing races, best and average lap. Null when
+// the car has no accepted Timing race, or the race history cannot be read.
+function viewerTiming(r, carId) {
+  try {
+    const s = require('./shared-history-read.cjs').statistics(
+      r,
+      new URL('http://paddock.local/v1/history/cars/x/statistics'),
+      carId
+    );
+    if (!s.acceptedSessions) return null;
+    return {
+      races: s.acceptedSessions,
+      bestLapMs: s.bestPersonalLapMs ?? null,
+      averageLapMs: s.averageLapMs ?? null,
+      validLaps: s.validLaps,
+      distanceM: s.distanceComplete ? s.distanceM : null,
+      wins: s.overallWins
+    };
+  } catch {
+    return null;
+  }
+}
 function helpers(db, data, r) {
   const add = (bucket, id) => {
     if (!id) return null;
@@ -180,8 +202,10 @@ function extraView(db, data, r, request) {
     });
     info.featuredId = featured?.id;
     h.add('cars', featured?.id);
-    if (all.some(c => require('./car-membership.cjs').active(c) && c.id === filters.viewerId))
+    if (all.some(c => require('./car-membership.cjs').active(c) && c.id === filters.viewerId)) {
       h.add('cars', filters.viewerId);
+      info.viewerTiming = viewerTiming(r, filters.viewerId);
+    }
     data.planning.shelves = cloneJSON(db.planning.shelves);
     return true;
   }

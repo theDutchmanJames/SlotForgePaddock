@@ -129,6 +129,7 @@ function pauseShowroom() {
 }
 function closeShowroom() {
   pauseShowroom();
+  showroomBroadcast.shownId = '';
   showroom.fullscreenGeneration = (showroom.fullscreenGeneration || 0) + 1;
   const id = showroom.viewer?.id;
   showroom.viewer = null;
@@ -166,8 +167,11 @@ function renderShowroomViewer() {
   const photo = photos[state.photo],
     dialog = $('#showroom-viewer'),
     focus = document.activeElement?.closest('#showroom-viewer [data-action]')?.dataset.action;
-  dialog.innerHTML = `<div class="showroom-viewer-head"><div><h2 id="showroom-viewer-title">${esc(c.name)}</h2><p class="muted">${esc([c.maker, c.scale].filter(Boolean).join(' · '))} · Car ${list.findIndex(x => x.id === c.id) + 1} of ${list.length}</p></div><button class="btn" data-action="showroom-close" aria-label="Close photo viewer">✕ Close</button></div><div class="showroom-viewer-stage ${state.layout === 'history' ? 'with-story' : ''}">${state.layout === 'history' ? showroomStory(c) : ''}<div class="showroom-viewer-image">${photo ? `<img src="${esc(photo.data)}" data-focus-car="${esc(c.id)}" data-focus-photo="${esc(photoKey(c, photo))}" alt="${esc(c.name + ' · ' + photo.name)}">` : `<div class="showroom-placeholder">${icon('car')}<span>No photograph yet</span><p>Add photographs from this car’s Photos & documents section.</p></div>`}</div></div><div class="showroom-viewer-footer"><div class="actions">${btn('← Previous car', 'showroom-prev')}${btn('Next car →', 'showroom-next')}</div><div class="actions">${photos.length > 1 ? btn('‹ Photo', 'showroom-photo-prev') + `<span class="tiny muted">Photo ${state.photo + 1} / ${photos.length}</span>` + btn('Photo ›', 'showroom-photo-next') : ''}</div><div class="actions">${local() ? btn('Frame photo', 'viewer-photo-focus', '', c.id) : ''}${btn(state.playing ? 'Pause' : 'Play', 'showroom-toggle-play')}${btn(document.fullscreenElement ? 'Exit full screen' : 'Full screen', 'showroom-fullscreen')}${btn('View car →', 'showroom-car', 'primary', c.id)}</div></div><p class="showroom-viewer-hint muted">Arrow keys: previous / next car · P: pause / play · Escape: close${state.playing ? ' · Advances every ${state.seconds||showroom.preferences.presentation.seconds} seconds' : ''}</p>`;
+  if (state.presentation) dialog.innerHTML = renderShowroomBroadcast(c, state, photos, list);
+  else
+    dialog.innerHTML = `<div class="showroom-viewer-head"><div><h2 id="showroom-viewer-title">${esc(c.name)}</h2><p class="muted">${esc([c.maker, c.scale].filter(Boolean).join(' · '))} · Car ${list.findIndex(x => x.id === c.id) + 1} of ${list.length}</p></div><button class="btn" data-action="showroom-close" aria-label="Close photo viewer">✕ Close</button></div><div class="showroom-viewer-stage ${state.layout === 'history' ? 'with-story' : ''}">${state.layout === 'history' ? showroomStory(c) : ''}<div class="showroom-viewer-image">${photo ? `<img src="${esc(photo.data)}" data-focus-car="${esc(c.id)}" data-focus-photo="${esc(photoKey(c, photo))}" alt="${esc(c.name + ' · ' + photo.name)}">` : `<div class="showroom-placeholder">${icon('car')}<span>No photograph yet</span><p>Add photographs from this car’s Photos & documents section.</p></div>`}</div></div><div class="showroom-viewer-footer"><div class="actions">${btn('← Previous car', 'showroom-prev')}${btn('Next car →', 'showroom-next')}</div><div class="actions">${photos.length > 1 ? btn('‹ Photo', 'showroom-photo-prev') + `<span class="tiny muted">Photo ${state.photo + 1} / ${photos.length}</span>` + btn('Photo ›', 'showroom-photo-next') : ''}</div><div class="actions">${local() ? btn('Frame photo', 'viewer-photo-focus', '', c.id) : ''}${btn(state.playing ? 'Pause' : 'Play', 'showroom-toggle-play')}${btn(document.fullscreenElement ? 'Exit full screen' : 'Full screen', 'showroom-fullscreen')}${btn('View car →', 'showroom-car', 'primary', c.id)}</div></div><p class="showroom-viewer-hint muted">Arrow keys: previous / next car · P: pause / play · Escape: close${state.playing ? ' · Advances every ' + (state.seconds || showroom.preferences.presentation.seconds) + ' seconds' : ''}</p>`;
   dialog.classList.toggle('presentation', !!state.presentation);
+  dialog.classList.toggle('broadcast', !!state.presentation);
   dialog.classList.toggle('with-history', state.layout === 'history');
   applyPhotoFocus();
   for (const action of ['showroom-prev', 'showroom-next'])
@@ -194,6 +198,7 @@ function scheduleShowroom() {
     },
     (showroom.viewer.seconds || showroom.preferences.presentation.seconds) * 1000
   );
+  broadcastProgress();
 }
 async function moveShowroom(direction) {
   if (!showroom.viewer || showroom.moving) return;
@@ -204,11 +209,17 @@ async function moveShowroom(direction) {
   }
   showroom.moving = true;
   try {
-    const index = list.findIndex(c => c.id === showroom.viewer.id);
-    showroom.viewer.id = list[(index + direction + list.length) % list.length].id;
-    showroom.viewer.photo = 0;
-    if (local() && current()._view) await loadView();
-    else renderShowroomViewer();
+    const index = list.findIndex(c => c.id === showroom.viewer.id),
+      next = list[(index + direction + list.length) % list.length];
+    const change = async () => {
+      if (!showroom.viewer) return;
+      showroom.viewer.id = next.id;
+      showroom.viewer.photo = 0;
+      if (local() && current()._view) await loadView();
+      else renderShowroomViewer();
+    };
+    if (showroom.viewer.presentation) await broadcastWipe(next, change);
+    else await change();
   } finally {
     showroom.moving = false;
   }

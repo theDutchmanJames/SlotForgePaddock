@@ -1,0 +1,100 @@
+/* Showroom presentation as a TV race broadcast (option A of docs/ui-reference/showroom-presentation-2026-11).
+   Only the presentation dialog (.broadcast); the normal photo viewer keeps its own look. */
+dialog.showroom-viewer.presentation.broadcast[open]{display:block;padding:0;overflow:hidden;background:#000;color:#fff;border:0}
+.tvb{position:absolute;inset:0;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;--tvb-cond:var(--font-cond,'Bahnschrift',sans-serif);--tvb-mono:var(--font-mono,Consolas,monospace);--tvb-purple:#b48cff}
+.tvb-photo-wrap{position:absolute;inset:0;background:#111}
+.tvb-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:60% 50%;animation:tvb-drift 18s ease-out forwards}
+.tvb.is-paused .tvb-photo{animation-play-state:paused}
+@keyframes tvb-drift{from{transform:scale(1.02)}to{transform:scale(1.14)}}
+.tvb-placeholder{position:absolute;inset:0;min-height:0}
+.tvb-shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#000c 0%,#0006 34%,#0000 60%),linear-gradient(0deg,#000d 0%,#0000 40%)}
+[data-theme=light] .tvb-shade{background:linear-gradient(90deg,#f1efeacc 0%,#f1efea55 32%,#0000 58%),linear-gradient(0deg,#f1efeadd 0%,#0000 38%)}
+[data-theme=light] .tvb{color:var(--ink)}
+
+/* Top left: the "SHOWROOM" bug and the car count */
+.tvb-bug{position:absolute;left:clamp(18px,3vw,44px);top:clamp(16px,3vh,36px);display:flex;align-items:center;gap:12px}
+.tvb-live{display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 10px;border-radius:4px;background:var(--accent);color:#fff;font:700 11px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.tvb.is-paused .tvb-live{background:#000a;border:1px solid #ffffff40}
+[data-theme=light] .tvb.is-paused .tvb-live{background:#fffd;color:var(--ink);border-color:#0002}
+.tvb-live i{width:7px;height:7px;border-radius:50%;background:#fff;animation:tvb-blink 1.4s infinite}
+@keyframes tvb-blink{50%{opacity:.25}}
+.tvb-count{font:500 14px var(--tvb-mono);letter-spacing:.04em;opacity:.88}
+
+/* Top right: the timing tower */
+.tvb-tower{position:absolute;right:clamp(18px,3vw,44px);top:clamp(16px,3vh,36px);width:300px;border-radius:10px;overflow:hidden;background:#0b0e12d9;backdrop-filter:blur(8px);box-shadow:0 20px 60px #0007}
+.tvb-enter .tvb-tower{animation:tvb-rise .6s .45s both}
+[data-theme=light] .tvb-tower{background:#ffffffe6;box-shadow:0 20px 60px #0002}
+.tvb-tower-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;background:var(--accent);color:#fff}
+.tvb-tower-head h3{margin:0;font:700 italic 20px/1 var(--tvb-cond);text-transform:uppercase;letter-spacing:.01em}
+.tvb-tower-head span{font:700 10.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tvb-row{display:grid;grid-template-columns:24px auto minmax(0,1fr);align-items:center;gap:10px;padding:10px 16px;border-top:1px solid #ffffff14}
+[data-theme=light] .tvb-row{border-top-color:#0000000f}
+.tvb-pos{font:700 12px var(--tvb-mono);opacity:.45}
+.tvb-k{font:600 11px "Segoe UI",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;opacity:.68}
+.tvb-v{font:600 15px var(--tvb-mono);text-align:right;overflow-wrap:anywhere}
+.tvb-row.best .tvb-v{color:var(--tvb-purple)}
+[data-theme=light] .tvb-row.best .tvb-v{color:#7a4fd6}
+.tvb-note{margin:0;padding:10px 16px 14px;font-size:12px;opacity:.55}
+
+/* Bottom left: the name caption */
+.tvb-lower{position:absolute;left:clamp(18px,3vw,44px);bottom:clamp(56px,9vh,84px);max-width:min(980px,62vw)}
+.tvb-enter .tvb-lower{animation:tvb-rise .7s .2s both}
+@keyframes tvb-rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+.tvb-plate{display:flex;align-items:stretch;margin-bottom:14px;max-width:100%}
+.tvb-num{display:grid;place-items:center;min-width:92px;padding:0 14px;background:#fff;color:#111;font:700 italic 60px/1.05 var(--tvb-cond)}
+.tvb-stripe{flex:none;width:10px;background:var(--accent);transform:skewX(-12deg);margin-left:-4px}
+.tvb-plate>.tvb-stripe:first-child{margin-left:0}
+.tvb-who{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:6px 18px;background:#000b;backdrop-filter:blur(6px)}
+[data-theme=light] .tvb-who{background:#fffd}
+.tvb-when{font:700 11px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:.75}
+.tvb-who strong{font:600 18px "Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere}
+.tvb-name{margin:0;font:700 italic clamp(48px,7.2vw,118px)/.9 var(--tvb-cond);text-transform:uppercase;letter-spacing:.01em;text-shadow:0 4px 30px #0008;overflow-wrap:anywhere}
+[data-theme=light] .tvb-name{text-shadow:none}
+.tvb-sub{margin:14px 0 0;display:flex;flex-wrap:wrap;gap:6px 0;font-size:16px;opacity:.88}
+.tvb-sub span+span::before{content:'';display:inline-block;width:5px;height:5px;margin:0 14px 3px;background:var(--accent);transform:rotate(45deg)}
+.tvb-sub:empty{display:none}
+.tvb-line{margin:16px 0 0;max-width:720px;font-size:15.5px;line-height:1.55;opacity:.8;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.btn.tvb-more{margin-top:6px;padding:4px 0;border:0;background:none;color:inherit;opacity:.7;font-size:13px}
+.btn.tvb-more:hover{opacity:1;background:none;text-decoration:underline}
+
+/* Controls: hidden until the mouse moves or a control has focus */
+.tvb-controls{position:absolute;left:clamp(18px,3vw,44px);right:clamp(18px,3vw,44px);bottom:20px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;opacity:0;transform:translateY(8px);transition:opacity .25s,transform .25s;pointer-events:none}
+.showroom-viewer.tvb-awake .tvb-controls,.tvb-controls:focus-within{opacity:1;transform:none;pointer-events:auto}
+.showroom-viewer.tvb-awake .tvb-lower{bottom:clamp(86px,12vh,110px);transition:bottom .25s}
+.tvb-grow{flex:1}
+.btn.tvb-ctl{min-height:34px;padding:0 14px;border:1px solid #ffffff2e;border-radius:8px;background:#000a;color:#fff;backdrop-filter:blur(6px);font-size:13px}
+.btn.tvb-ctl:hover{background:#000d;border-color:#ffffff60}
+.btn.tvb-ctl.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.tvb-ctl:disabled{opacity:.4}
+[data-theme=light] .btn.tvb-ctl{background:#fffd;color:var(--ink);border-color:#0000001f}
+[data-theme=light] .btn.tvb-ctl.primary{background:var(--accent);color:#fff}
+.tvb-photo-count{font:500 13px var(--tvb-mono);opacity:.8}
+.tvb-hint{position:absolute;right:clamp(18px,3vw,44px);bottom:16px;margin:0;font-size:12px;opacity:.5;text-align:right}
+.showroom-viewer.tvb-awake .tvb-hint,.tvb:has(.tvb-controls:focus-within) .tvb-hint{opacity:0}
+
+/* The progress line to the next car */
+.tvb-progress{position:absolute;left:0;right:0;bottom:0;height:4px;background:#ffffff1a}
+.tvb-progress i{display:block;height:100%;background:var(--accent);transform-origin:left;animation:tvb-grow linear both}
+.tvb.is-paused .tvb-progress{opacity:.35}.tvb.is-paused .tvb-progress i{animation-play-state:paused}
+@keyframes tvb-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+
+/* The wipe between cars */
+.tvb-wipe{position:absolute;inset:0;z-index:5;pointer-events:none;background:var(--accent);transform:translateX(-140%);visibility:hidden}
+.tvb-wipe.in,.tvb-wipe.hold{visibility:visible}
+.tvb-wipe-black{position:absolute;top:0;bottom:0;right:-30%;width:34%;background:#000;transform:skewX(-12deg)}
+.tvb-wipe-next{position:absolute;left:clamp(24px,8vw,120px);top:50%;transform:translateY(-50%);color:#fff;opacity:0}
+.tvb-wipe-next span{display:block;font:700 12px "Segoe UI",system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;opacity:.8}
+.tvb-wipe-next strong{display:block;margin-top:6px;font:700 italic clamp(44px,6vw,84px)/.92 var(--tvb-cond);text-transform:uppercase}
+.tvb-wipe.in{transition:transform .42s cubic-bezier(.7,0,.3,1);transform:translateX(0)}
+.tvb-wipe.in .tvb-wipe-next{opacity:1;transition:opacity .2s .15s}
+.tvb-wipe.hold{transform:translateX(0)}.tvb-wipe.hold .tvb-wipe-next{opacity:1}
+.tvb-wipe.hold.out{transition:transform .5s cubic-bezier(.7,0,.3,1);transform:translateX(140%)}
+.tvb-wipe.hold.out .tvb-wipe-next{opacity:0;transition:opacity .15s}
+
+@media (prefers-reduced-motion:reduce){.tvb-photo,.tvb-lower,.tvb-tower,.tvb-live i{animation:none}.tvb-wipe{display:none}}
+@media (max-width:760px){
+  .tvb-tower{display:none}
+  .tvb-lower{right:18px;max-width:none}
+  .tvb-num{min-width:60px;font-size:40px}.tvb-who strong{font-size:14px}.tvb-name{font-size:44px}.tvb-sub{font-size:13px}.tvb-line{font-size:13.5px}
+  .tvb-hint{display:none}
+}
