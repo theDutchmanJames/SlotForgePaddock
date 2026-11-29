@@ -53,18 +53,18 @@
 .car-grow{flex:1}
 
 /* Cards */
-.car-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px;align-items:stretch}
-.car-wide{grid-column:span 2}
-.car-card{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
-.car-card-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:14px 18px 8px}
-.car-card-head h3{margin:0;font:700 italic 20px var(--car-cond);text-transform:uppercase;letter-spacing:.01em}
-.car-card-head span{font-size:12px;color:var(--muted)}
-.car-card-body{flex:1;padding:4px 18px 16px;min-width:0}
-.car-card-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 18px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);font-size:12.5px;color:var(--muted)}
-.car-card-go{display:inline-flex;align-items:center;gap:6px;padding:0;border:0;background:none;color:var(--ink);font-size:12.5px;cursor:pointer}
-.car-card-go svg{width:14px;height:14px}
-.car-card-go:hover{color:var(--accent)}
-.car-card-note{margin:8px 0 0;color:var(--muted);font-size:13px}
+.cpg-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px;align-items:stretch}
+.cpg-wide{grid-column:span 2}
+.cpg-card{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.cpg-card-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:14px 18px 8px}
+.cpg-card-head h3{margin:0;font:700 italic 20px var(--car-cond);text-transform:uppercase;letter-spacing:.01em}
+.cpg-card-head span{font-size:12px;color:var(--muted)}
+.cpg-card-body{flex:1;padding:4px 18px 16px;min-width:0}
+.cpg-card-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 18px;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);font-size:12.5px;color:var(--muted)}
+.cpg-card-go{display:inline-flex;align-items:center;gap:6px;padding:0;border:0;background:none;color:var(--ink);font-size:12.5px;cursor:pointer}
+.cpg-card-go svg{width:14px;height:14px}
+.cpg-card-go:hover{color:var(--accent)}
+.cpg-card-note{margin:8px 0 0;color:var(--muted);font-size:13px}
 .car-record{display:flex;align-items:baseline;gap:4px;font:600 60px/1 var(--car-mono);color:var(--purple,#b48cff)}
 :root[data-theme=light] .car-record{color:#7a4fd6}
 .car-record small{font-size:22px;color:var(--muted)}
@@ -100,8 +100,8 @@
 .car-details-card>*{flex:1;margin:0}
 
 @media (max-width:1180px){
-  .car-grid{grid-template-columns:1fr 1fr}
-  .car-wide{grid-column:span 2}
+  .cpg-grid{grid-template-columns:1fr 1fr}
+  .cpg-wide{grid-column:span 2}
 }
 @media (max-width:900px){
   #main[data-page="Cars"] .profile-layout.car-race{grid-template-columns:1fr}
@@ -112,8 +112,8 @@
   .car-hero-cap{left:16px;right:16px;bottom:70px;max-width:none}
   .car-hero-name{font-size:44px}
   .car-hero-tools{left:16px;right:auto;bottom:16px}
-  .car-grid{grid-template-columns:1fr}
-  .car-wide{grid-column:auto}
+  .cpg-grid{grid-template-columns:1fr}
+  .cpg-wide{grid-column:auto}
 }
 /* Without a photo: only a faint car in the hero, no text behind the caption. */
 .car-hero .hero-photo>.placeholder{background:radial-gradient(90% 90% at 70% 40%,color-mix(in srgb,var(--accent) 22%,#1b1f26),#111 70%)}

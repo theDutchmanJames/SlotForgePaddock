@@ -71,10 +71,10 @@ function carDigits(n) {
     .join('')}</span>`;
 }
 function carCard(title, tag, body, foot = '', cls = '') {
-  return `<section class="car-card ${cls}"><div class="car-card-head"><h3>${esc(title)}</h3>${tag ? `<span>${esc(tag)}</span>` : ''}</div><div class="car-card-body">${body}</div>${foot ? `<div class="car-card-foot">${foot}</div>` : ''}</section>`;
+  return `<section class="cpg-card ${cls}"><div class="cpg-card-head"><h3>${esc(title)}</h3>${tag ? `<span>${esc(tag)}</span>` : ''}</div><div class="cpg-card-body">${body}</div>${foot ? `<div class="cpg-card-foot">${foot}</div>` : ''}</section>`;
 }
 function carGo(label, s) {
-  return `<button type="button" class="car-card-go" data-action="section" data-id="${s}">${esc(label)} ${icon('next')}</button>`;
+  return `<button type="button" class="cpg-card-go" data-action="section" data-id="${s}">${esc(label)} ${icon('next')}</button>`;
 }
 function carGauge(driven, interval) {
   const pct = interval ? Math.min(1, driven / interval) : 0,
@@ -112,19 +112,19 @@ function renderCarOverviewDesign(c) {
     ? `<div class="car-bench overview-workbench-job">${icon('tool')}<div><span class="label">On the workbench</span><strong>${esc(job.name)}</strong><span class="tiny muted">${esc(job.kind === 'general' ? JobTypes.get(job.category).label : 'Setup job')}</span></div><span class="car-grow"></span>${btn('Open job ' + icon('next'), 'open-job', '', job.id)}</div>`
     : '';
   const record = t
-    ? `<div class="car-record">${carLap(t.bestLapMs)}<small>s</small></div><div class="car-vs"><span>best</span><span>average ${carLap(t.averageLapMs)} s</span></div><div class="car-bar"><i style="width:${t.averageLapMs ? Math.round((t.bestLapMs / t.averageLapMs) * 100) : 0}%"></i></div><p class="car-card-note">${t.races} ${t.races === 1 ? 'race' : 'races'} · ${t.validLaps} valid laps</p>`
-    : `<div class="car-record is-empty">–.–––<small>s</small></div><p class="car-card-note">Race it in SlotForge Timing and its best lap shows here.</p>`;
+    ? `<div class="car-record">${carLap(t.bestLapMs)}<small>s</small></div><div class="car-vs"><span>best</span><span>average ${carLap(t.averageLapMs)} s</span></div><div class="car-bar"><i data-style-width="${t.averageLapMs ? Math.round((t.bestLapMs / t.averageLapMs) * 100) : 0}"></i></div><p class="cpg-card-note">${t.races} ${t.races === 1 ? 'race' : 'races'} · ${t.validLaps} valid laps</p>`
+    : `<div class="car-record is-empty">–.–––<small>s</small></div><p class="cpg-card-note">Race it in SlotForge Timing and its best lap shows here.</p>`;
   const odometer = `<div class="car-odo"><div>${carDigits(t?.laps || 0)}<small>laps in Timing</small></div><div>${carDigits(t?.races || 0)}<small>races</small></div><div>${carDigits(f.services)}<small>services</small></div><div>${carDigits(f.setups)}<small>saved setups</small></div></div>`;
   const s = f.service;
   const service = s?.laps
-    ? `<div class="car-service">${carGauge(s.laps.driven, s.laps.interval)}<div><strong>${esc(s.task)}</strong><p class="car-card-note">${s.laps.reached ? 'Due now.' : `Due in ${(s.laps.interval - s.laps.driven).toLocaleString()} laps.`}${s.done ? ' Last done ' + esc(date(s.done)) + '.' : ''}</p>${local() ? btn(icon('tool') + ' Record work', 'add-work', 'small', c.id) : ''}</div></div>`
+    ? `<div class="car-service">${carGauge(s.laps.driven, s.laps.interval)}<div><strong>${esc(s.task)}</strong><p class="cpg-card-note">${s.laps.reached ? 'Due now.' : `Due in ${(s.laps.interval - s.laps.driven).toLocaleString()} laps.`}${s.done ? ' Last done ' + esc(date(s.done)) + '.' : ''}</p>${local() ? btn(icon('tool') + ' Record work', 'add-work', 'small', c.id) : ''}</div></div>`
     : s?.due
-      ? `<div class="car-service is-date"><div><strong>${esc(s.task)}</strong><p class="car-card-note">Due ${esc(date(s.due))}.</p>${local() ? btn(icon('tool') + ' Record work', 'add-work', 'small', c.id) : ''}</div></div>`
-      : `<div class="car-service is-empty"><div><strong>No service reminder</strong><p class="car-card-note">Record work with a lap interval or a next date to get a reminder here.</p>${local() ? btn(icon('tool') + ' Record work', 'add-work', 'small', c.id) : ''}</div></div>`;
+      ? `<div class="car-service is-date"><div><strong>${esc(s.task)}</strong><p class="cpg-card-note">Due ${esc(date(s.due))}.</p>${local() ? btn(icon('tool') + ' Record work', 'add-work', 'small', c.id) : ''}</div></div>`
+      : `<div class="car-service is-empty"><div><strong>No service reminder</strong><p class="cpg-card-note">Record work with a lap interval or a next date to get a reminder here.</p>${local() ? btn(icon('tool') + ' Record work', 'add-work', 'small', c.id) : ''}</div></div>`;
   const story = hasHistory
     ? `${broadcastPlate(c)}${h.history ? `<p class="car-story">${esc(h.history)}</p>` : ''}`
     : `<div class="overview-history-empty">${icon('history')}<h3>The story starts here</h3><p class="muted">Add the team, drivers and race represented by this slotcar.</p></div>`;
-  const historyCard = `<section class="car-card car-wide overview-racing-history"><div class="car-card-head"><h3>The car behind the model</h3><span>Real Car History</span></div><div class="car-card-body">${story}</div><div class="car-card-foot"><span>${esc(h.qualifying ? 'Qualified ' + h.qualifying : h.classification || 'Not yet classified')}</span>${carGo(hasHistory ? 'Read the full history' : 'Add the history', 'Real Car History')}</div></section>`;
+  const historyCard = `<section class="cpg-card cpg-wide overview-racing-history"><div class="cpg-card-head"><h3>The car behind the model</h3><span>Real Car History</span></div><div class="cpg-card-body">${story}</div><div class="cpg-card-foot"><span>${esc(h.qualifying ? 'Qualified ' + h.qualifying : h.classification || 'Not yet classified')}</span>${carGo(hasHistory ? 'Read the full history' : 'Add the history', 'Real Car History')}</div></section>`;
   const specCard = carCard(
     'Spec sheet',
     spec.filled.length + ' of ' + spec.total + ' filled',
@@ -136,7 +136,7 @@ function renderCarOverviewDesign(c) {
               `<div><span class="car-tower-p">${String(i + 1).padStart(2, '0')}</span><span class="car-tower-k">${esc(label)}</span><span class="car-tower-v">${esc(c.technical[k])}</span></div>`
           )
           .join('')}</div>`
-      : '<p class="car-card-note">No specifications yet.</p>',
+      : '<p class="cpg-card-note">No specifications yet.</p>',
     `<span>Technical & parts</span>${carGo('All specifications', 'Technical & parts')}`
   );
   const cards = [
@@ -162,7 +162,7 @@ function renderCarOverviewDesign(c) {
     historyCard,
     specCard,
     `<div class="car-details-card">${renderOverviewPanel(c, 'details')}</div>`,
-    `<section class="car-card car-wide"><div class="car-card-head"><h3>Recent activity</h3><span>${f.events} ${f.events === 1 ? 'entry' : 'entries'}</span></div><div class="car-card-body">${timeline(events.slice(0, 4))}</div><div class="car-card-foot"><span>Everything that happened to this car</span>${carGo('History', 'History')}</div></section>`
+    `<section class="cpg-card cpg-wide"><div class="cpg-card-head"><h3>Recent activity</h3><span>${f.events} ${f.events === 1 ? 'entry' : 'entries'}</span></div><div class="cpg-card-body">${timeline(events.slice(0, 4))}</div><div class="cpg-card-foot"><span>Everything that happened to this car</span>${carGo('History', 'History')}</div></section>`
   ].join('');
-  return `${carHero(c)}${bench}<div class="car-grid">${cards}</div>${renderRebuildLinks(c)}`;
+  return `${carHero(c)}${bench}<div class="cpg-grid">${cards}</div>${renderRebuildLinks(c)}`;
 }

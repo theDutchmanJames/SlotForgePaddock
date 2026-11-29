@@ -289,7 +289,9 @@ async function openReports(ids) {
         ([value, tone, symbol, title, text], n) =>
           `<button type="button" class="tu-card ${n ? '' : 'on'}" role="radio" aria-checked="${!n}" data-tone="${tone}" data-action="report-pick" data-id="${value}"><span class="tu-em">${icon(symbol)}</span><b>${title}</b><small>${text}</small></button>`
       )
-      .join('')}</div><div class="tu-grp">Options</div><label class="field">Setup sheet configuration<select id="report-setup"><option value="">Current configuration</option>${setups.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></label><label class="check-row"><input id="report-purchase" type="checkbox">Include purchase details in collection inventory</label><p class="tu-hint" id="report-note">QR links open this collection in the installed desktop app. They are not public web pages.</p></div><div class="tu-print-main"><div class="tu-grp">Preview</div><div id="report-preview" class="report-preview"></div></div></div>`,
+      .join(
+        ''
+      )}</div><div class="tu-grp">Options</div><label class="field">Setup sheet configuration<select id="report-setup"><option value="">Current configuration</option>${setups.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></label><label class="check-row"><input id="report-purchase" type="checkbox">Include purchase details in collection inventory</label><p class="tu-hint" id="report-note">QR links open this collection in the installed desktop app. They are not public web pages.</p></div><div class="tu-print-main"><div class="tu-grp">Preview</div><div id="report-preview" class="report-preview"></div></div></div>`,
     async () => {
       const result = await api('file', 'report.pdf', reportOptions());
       if (result) toast('PDF saved. Open it in your PDF viewer to print.');
@@ -306,7 +308,18 @@ function shelfControls() {
 }
 // (moved to car-picker.js)
 // (moved to car-picker.js)
+// Paddock's security policy (style-src 'self') ignores inline style attributes, so sizes and
+// timings that depend on data are written as data attributes and applied here after each redraw.
+function applyDataStyles(root = document) {
+  for (const el of root.querySelectorAll('[data-style-done]'))
+    el.style.setProperty('--done', el.dataset.styleDone + '%');
+  for (const el of root.querySelectorAll('[data-style-width]')) el.style.width = el.dataset.styleWidth + '%';
+  for (const el of root.querySelectorAll('[data-style-delay]')) el.style.animationDelay = el.dataset.styleDelay + 's';
+  for (const el of root.querySelectorAll('[data-style-duration]'))
+    el.style.animationDuration = el.dataset.styleDuration + 's';
+}
 function applyPhotoFocus() {
+  applyDataStyles();
   for (const img of document.querySelectorAll('[data-focus-car]')) {
     const f = local()
       ? db.planning.focus.find(f => f.carId === img.dataset.focusCar && f.photoKey === img.dataset.focusPhoto)

@@ -126,7 +126,7 @@ function homeJobCards(jobs) {
       const bar = !steps.length
         ? '<i></i>'
         : steps.length > 12
-          ? `<i class="part" style="--done:${Math.round((done / steps.length) * 100)}%"></i>`
+          ? `<i class="part" data-style-done="${Math.round((done / steps.length) * 100)}"></i>`
           : steps.map(s => `<i class="${s.done ? 'done' : ''}"></i>`).join('');
       const when = [
         plan.priority + ' priority',

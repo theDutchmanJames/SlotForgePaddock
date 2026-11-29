@@ -1,0 +1,18 @@
+/* Cars per row (Cars page and Showroom): the chosen number fills the row; a card never gets
+   narrower than --per-row-min, so a narrow window shows fewer. Cards scale their text to their width. */
+.car-grid.per-row,.showroom-grid.per-row{--per-row-gap:16px;--per-row-min:190px;display:grid;gap:var(--per-row-gap);grid-template-columns:repeat(auto-fill,minmax(max(var(--per-row-min),calc((100% - (var(--per-row) - 1) * var(--per-row-gap)) / var(--per-row))),1fr))}
+.showroom-grid.per-row{--per-row-gap:20px;--per-row-min:220px}
+.per-row>.car-card,.per-row>.showroom-card{container-type:inline-size;min-width:0}
+/* Text follows the card width: small cards stay readable, large cards get a bigger title. */
+.per-row>.car-card .car-title{font-size:clamp(15px,6.4cqi,26px)}
+.per-row>.car-card .card-body{padding:clamp(9px,3.6cqi,16px) clamp(10px,4cqi,18px);font-size:clamp(11.5px,3.9cqi,14px)}
+.per-row>.showroom-card .showroom-card-caption h3{font-size:clamp(16px,6.6cqi,30px)}
+.per-row>.showroom-card .showroom-card-caption p{font-size:clamp(11.5px,3.9cqi,15px)}
+
+.per-row-control{display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--line);border-radius:9px;background:color-mix(in srgb,var(--bg) 60%,var(--panel))}
+.per-row-label{padding:0 8px 0 6px;font-size:12px;color:var(--muted);white-space:nowrap}
+.per-row-control button{min-width:26px;height:24px;padding:0 6px;border:0;border-radius:6px;background:transparent;color:var(--muted);font:600 12px var(--font-mono,Consolas,monospace);cursor:pointer}
+.per-row-control button:hover{color:var(--ink)}
+.per-row-control button[aria-pressed="true"]{background:color-mix(in srgb,var(--ink) 12%,var(--panel));color:var(--ink)}
+@media (max-width:640px){.per-row-control{display:none}}
+[data-per-row-n="2"]{--per-row:2}[data-per-row-n="3"]{--per-row:3}[data-per-row-n="4"]{--per-row:4}[data-per-row-n="5"]{--per-row:5}[data-per-row-n="6"]{--per-row:6}

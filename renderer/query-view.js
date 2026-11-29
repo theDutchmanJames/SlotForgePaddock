@@ -310,6 +310,7 @@ async function queryAction(action, id) {
     'catalogue-manager-clear',
     'library-tab',
     'custom-library',
+    'per-row',
     'custom-up',
     'custom-down',
     'nav',

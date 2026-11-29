@@ -85,7 +85,7 @@ function renderShowroomBroadcast(c, state, photos, list) {
     seconds = broadcastSeconds(state),
     key = c.id + '|' + state.photo;
   const image = photo
-    ? `<img class="tvb-photo" src="${esc(photo.data)}" data-focus-car="${esc(c.id)}" data-focus-photo="${esc(photoKey(c, photo))}" alt="${esc(c.name + ' · ' + photo.name)}" style="animation-delay:${broadcastDriftDelay(key)}s">`
+    ? `<img class="tvb-photo" src="${esc(photo.data)}" data-focus-car="${esc(c.id)}" data-focus-photo="${esc(photoKey(c, photo))}" alt="${esc(c.name + ' · ' + photo.name)}" data-style-delay="${broadcastDriftDelay(key)}">`
     : `<div class="showroom-placeholder tvb-placeholder">${icon('car')}<span>No photograph yet</span><p>Add photographs from this car’s Photos & documents section.</p></div>`;
   // The caption and tower slide in only when a new car arrives, not on every redraw.
   const entering = showroomBroadcast.shownId !== c.id;
@@ -109,7 +109,7 @@ ${story ? `<p class="tvb-line">${esc(story)}</p>${btn('Read full history →', '
 </div>
 <div class="tvb-controls">${btn('← Previous car', 'showroom-prev', 'tvb-ctl')}${btn('Next car →', 'showroom-next', 'tvb-ctl')}${photos.length > 1 ? btn('‹ Photo', 'showroom-photo-prev', 'tvb-ctl') + `<span class="tvb-photo-count">Photo ${state.photo + 1} / ${photos.length}</span>` + btn('Photo ›', 'showroom-photo-next', 'tvb-ctl') : ''}<span class="tvb-grow"></span>${local() ? btn('Frame photo', 'viewer-photo-focus', 'tvb-ctl', c.id) : ''}${btn(state.playing ? 'Pause' : 'Play', 'showroom-toggle-play', 'tvb-ctl')}${btn(document.fullscreenElement ? 'Exit full screen' : 'Full screen', 'showroom-fullscreen', 'tvb-ctl')}${btn('View car →', 'showroom-car', 'tvb-ctl primary', c.id)}<button class="btn tvb-ctl" data-action="showroom-close" aria-label="Close the presentation">✕ Close</button></div>
 <p class="tvb-hint">Move the mouse for controls · Arrow keys: previous / next car · P: ${state.playing ? 'pause' : 'play'} · Escape: close${state.playing ? ` · Next car in ${seconds} seconds` : ''}</p>
-<div class="tvb-progress" aria-hidden="true"><i style="animation-duration:${seconds}s"></i></div>
+<div class="tvb-progress" aria-hidden="true"><i data-style-duration="${seconds}"></i></div>
 <div class="tvb-wipe" aria-hidden="true"><div class="tvb-wipe-black"></div><div class="tvb-wipe-next"><span>Up next</span><strong></strong></div></div>
 </div>`;
 }

@@ -374,7 +374,7 @@ function renderCarResults() {
   if (mode === 'table') return bar + renderCollectionTable(list, check);
   return (
     bar +
-    `<div class="car-grid">${list
+    `<div class="car-grid per-row" data-per-row="cars" ${CardColumns.style('cars')}>${list
       .map(
         c =>
           `<article class="car-card"><label class="car-check">${check(c)}</label><button class="card-photo" data-action="open-car" data-id="${c.id}" aria-label="Open ${esc(c.name)}">${photo(c, true)}</button><div class="card-body"><button class="car-title" data-action="open-car" data-id="${c.id}">${esc(c.name)}</button>${carCardRows(c)}</div><div class="card-foot">${btn('Open', 'open-car', 'small', c.id)}<span class="spacer"></span>${c.availability && c.availability !== 'Available' ? badge(c.availability) : ''}${carCardActions(c)}</div></article>`
@@ -1178,6 +1178,11 @@ document.addEventListener('click', async event => {
       case 'preview-bulk':
         await previewBulk();
         return;
+      case 'per-row': {
+        const [kind, n] = String(id).split(':');
+        if (CardColumns.set(kind, Number(n))) CardColumns.apply(kind);
+        return;
+      }
       case 'configure-columns':
         configureColumns();
         return;
