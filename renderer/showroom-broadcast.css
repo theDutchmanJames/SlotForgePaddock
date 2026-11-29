@@ -37,15 +37,17 @@ dialog.showroom-viewer.presentation.broadcast[open]{display:block;padding:0;over
 @keyframes tvb-rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
 .tvb-plate{display:flex;align-items:stretch;margin-bottom:14px;max-width:100%}
 /* The white number box leans at the same angle as the red stripe; the number itself stays upright italic. */
-.tvb-num{display:grid;place-items:center;min-width:92px;margin-left:8px;padding:0 16px;background:#fff;color:#111;font:700 italic 60px/1.05 var(--tvb-cond);transform:skewX(-12deg)}
+.tvb-num{display:grid;place-items:center;min-width:92px;margin-left:8px;padding:0 16px;background:#000c;color:#fff;backdrop-filter:blur(6px);font:700 italic 60px/1.05 var(--tvb-cond);transform:skewX(-12deg)}
 .tvb-num>span{display:block;transform:skewX(12deg)}
 .tvb-stripe{flex:none;width:10px;background:var(--accent);transform:skewX(-12deg);margin-left:3px}
 .tvb-num+.tvb-stripe{margin-right:4px}
 .tvb-plate>.tvb-stripe:first-child{margin-left:0}
 /* The dark box leans like the stripe and the number box, so all three edges run parallel; its text stays upright. */
-.tvb-who{display:flex;flex-direction:column;justify-content:center;min-width:0;margin-left:3px;padding:6px 24px 6px 20px;background:#000b;backdrop-filter:blur(6px);transform:skewX(-12deg)}
+.tvb-who{display:flex;flex-direction:column;justify-content:center;min-width:0;margin-left:3px;padding:6px 24px 6px 20px;background:#fff;color:#111;transform:skewX(-12deg)}
 .tvb-who>*{transform:skewX(12deg)}
-.tvb-when{font:700 11px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:.75}
+.tvb-when{font:700 11px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#555}
+/* Dark number box, light driver box: no text shadow on the light part. */
+.tvb-plate .tvb-who,.tvb-plate .tvb-who *{text-shadow:none}
 .tvb-who strong{font:600 18px "Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere}
 .tvb-name{margin:0;font:700 italic clamp(48px,7.2vw,118px)/.9 var(--tvb-cond);text-transform:uppercase;letter-spacing:.01em;text-shadow:0 4px 30px #0008;overflow-wrap:anywhere}
 .tvb-sub{margin:14px 0 0;display:flex;flex-wrap:wrap;gap:6px 0;font-size:16px;opacity:.88}
