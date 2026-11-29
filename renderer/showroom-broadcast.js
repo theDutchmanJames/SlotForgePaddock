@@ -71,7 +71,7 @@ ${
     : ''
 }
 <div class="tvb-lower">
-${when || who || number ? `<div class="tvb-plate">${number ? `<span class="tvb-num">${esc(number)}</span>` : ''}<span class="tvb-stripe"></span>${when || who ? `<span class="tvb-who">${when ? `<span class="tvb-when">${esc(when)}</span>` : ''}${who ? `<strong>${esc(who)}</strong>` : ''}</span>` : ''}</div>` : ''}
+${when || who || number ? `<div class="tvb-plate">${number ? `<span class="tvb-num"><span>${esc(number)}</span></span>` : ''}<span class="tvb-stripe"></span>${when || who ? `<span class="tvb-who">${when ? `<span class="tvb-when">${esc(when)}</span>` : ''}${who ? `<strong>${esc(who)}</strong>` : ''}</span>` : ''}</div>` : ''}
 <h2 id="showroom-viewer-title" class="tvb-name">${esc(c.name)}</h2>
 <p class="tvb-sub">${[c.maker, c.scale, history.finish]
     .filter(Boolean)

@@ -41,8 +41,11 @@ dialog.showroom-viewer.presentation.broadcast[open]{display:block;padding:0;over
 .tvb-enter .tvb-lower{animation:tvb-rise .7s .2s both}
 @keyframes tvb-rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
 .tvb-plate{display:flex;align-items:stretch;margin-bottom:14px;max-width:100%}
-.tvb-num{display:grid;place-items:center;min-width:92px;padding:0 14px;background:#fff;color:#111;font:700 italic 60px/1.05 var(--tvb-cond)}
-.tvb-stripe{flex:none;width:10px;background:var(--accent);transform:skewX(-12deg);margin-left:-4px}
+/* The white number box leans at the same angle as the red stripe; the number itself stays upright italic. */
+.tvb-num{display:grid;place-items:center;min-width:92px;margin-left:8px;padding:0 16px;background:#fff;color:#111;font:700 italic 60px/1.05 var(--tvb-cond);transform:skewX(-12deg)}
+.tvb-num>span{display:block;transform:skewX(12deg)}
+.tvb-stripe{flex:none;width:10px;background:var(--accent);transform:skewX(-12deg);margin-left:3px}
+.tvb-num+.tvb-stripe{margin-right:4px}
 .tvb-plate>.tvb-stripe:first-child{margin-left:0}
 .tvb-who{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:6px 18px;background:#000b;backdrop-filter:blur(6px)}
 [data-theme=light] .tvb-who{background:#fffd}
