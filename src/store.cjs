@@ -5,17 +5,19 @@ const { randomUUID } = require('node:crypto');
 const { isDeepStrictEqual } = require('node:util');
 const membership = /** @type {import('./car-membership.cjs').CarMembership} */ (require('./car-membership.cjs'));
 const workshop = require('./workshop.cjs');
-const jobs = require('./jobs.cjs');
-const planning = require('./planning.cjs');
+const jobs = /** @type {import('./jobs.cjs').JobsApi} */ (require('./jobs.cjs'));
+const planning = /** @type {import('./planning.cjs').PlanningApi} */ (require('./planning.cjs'));
 const { readJSON } = /** @type {import('./files.cjs').FilesApi} */ (require('./files.cjs'));
 const collection = require('./collection.cjs');
 const catalogue = require('../renderer/catalogue.js');
 const toolbox = /** @type {import('./toolbox.cjs').ToolboxApi} */ (require('./toolbox.cjs'));
 const preferences = /** @type {import('./preferences.cjs').Preferences} */ (require('./preferences.cjs'));
 const inventory = /** @type {import('./inventory.cjs').InventoryApi} */ (require('./inventory.cjs'));
-const build = require('./build.cjs');
+const build = /** @type {import('./build.cjs').BuildApi} */ (require('./build.cjs'));
 const timing = require('./timing-integration.cjs');
-const catalogueImport = require('./catalogue-import.cjs');
+const catalogueImport = /** @type {import('./catalogue-import.cjs').CatalogueImportApi} */ (
+  require('./catalogue-import.cjs')
+);
 const iconAppearance = require('../renderer/icon-catalogue.js');
 const { validateDocument } = /** @type {import('./documents.cjs').DocumentsApi} */ (require('./documents.cjs'));
 const encoding = require('./json-encoding.cjs');
@@ -414,7 +416,13 @@ function makePackage(db, ids, options = {}) {
           technical: clone(s.technical),
           notes: s.notes,
           track: s.track,
-          ...(s.plan ? { plan: require('./setup-suggestions.cjs').planInfo(s.plan) } : {})
+          ...(s.plan
+            ? {
+                plan: /** @type {import('./setup-suggestions.cjs').SetupSuggestionsApi} */ (
+                  require('./setup-suggestions.cjs')
+                ).planInfo(s.plan)
+              }
+            : {})
         }));
     return result;
   });
@@ -468,7 +476,13 @@ function validatePackage(input) {
           technical: cleanMap(s.technical, TECH_FIELDS),
           notes: text(s.notes || ''),
           track: text(s.track || '', 200),
-          ...(s.plan !== undefined ? { plan: require('./setup-suggestions.cjs').planInfo(s.plan) } : {})
+          ...(s.plan !== undefined
+            ? {
+                plan: /** @type {import('./setup-suggestions.cjs').SetupSuggestionsApi} */ (
+                  require('./setup-suggestions.cjs')
+                ).planInfo(s.plan)
+              }
+            : {})
         };
       });
       unique(data.sharedSetups, 'shared setup');
@@ -566,7 +580,7 @@ function validateDatabase(db, previous = null) {
     if (unchangedCars.has(c)) continue;
     carData(c);
     if (c.rebuild) membership.physical(c);
-    require('./rebuild.cjs').validateCar(c);
+    /** @type {import('./rebuild.cjs').RebuildApi} */ (require('./rebuild.cjs')).validateCar(c);
     assert(c.name?.trim(), 'Missing car name.');
     assert(Number.isSafeInteger(c.revision) && c.revision >= 1, 'Invalid car revision.');
     object(c.technical);
@@ -929,7 +943,7 @@ class Store {
   }
   pendingClubReviews() {
     if (!this.deferredState) return this.data.club?.proposals.filter(p => p.status === 'pending').length || 0;
-    return require('./sqlite-query.cjs').read(
+    return /** @type {import('./sqlite-query.cjs').SqliteQueryApi} */ (require('./sqlite-query.cjs')).read(
       this,
       this.deferredState.token,
       r =>
@@ -950,9 +964,19 @@ class Store {
     );
   }
   plan(action, p = {}) {
-    if (action === 'setup.suggest') return require('./setup-suggestions.cjs').plan(this, p);
-    if (this.deferredState && require('./review-query.cjs').supportsPlan(action))
-      return require('./review-query.cjs').plan(this, action, p);
+    if (action === 'setup.suggest')
+      return /** @type {import('./setup-suggestions.cjs').SetupSuggestionsApi} */ (
+        require('./setup-suggestions.cjs')
+      ).plan(this, p);
+    if (
+      this.deferredState &&
+      /** @type {import('./review-query.cjs').ReviewQueryApi} */ (require('./review-query.cjs')).supportsPlan(action)
+    )
+      return /** @type {import('./review-query.cjs').ReviewQueryApi} */ (require('./review-query.cjs')).plan(
+        this,
+        action,
+        p
+      );
     if (action === 'assembly.photo')
       return /** @type {import('./assembly-photo.cjs').AssemblyPhotoApi} */ (require('./assembly-photo.cjs')).plan(
         this,
@@ -966,7 +990,8 @@ class Store {
       );
       return d ? { id: d.id } : null;
     }
-    if (action === 'rebuild.context') return require('./rebuild.cjs').context(this.data, p.carId);
+    if (action === 'rebuild.context')
+      return /** @type {import('./rebuild.cjs').RebuildApi} */ (require('./rebuild.cjs')).context(this.data, p.carId);
     if (action === 'build.draft') return clone(this.data.buildDrafts.find(d => d.id === p.id) || null);
     if (action === 'database.reset')
       return {
@@ -1203,7 +1228,7 @@ class Store {
     return transactions.run(
       this,
       () => {
-        const scoped = require('./scoped-write.cjs'),
+        const scoped = /** @type {import('./scoped-write.cjs').ScopedWriteApi} */ (require('./scoped-write.cjs')),
           s = scoped.context(this, action),
           before = s.data,
           result = s.transact(fn);
@@ -1227,7 +1252,13 @@ class Store {
     return { ...prepared, scope: { kind: 'records.edit', before } };
   }
   prepareClubChange(before, proposalId, fn, base = before, carScope = null, full = false) {
-    if (this.deferredState) return require('./scoped-write.cjs').clubChange(this, proposalId, fn, carScope);
+    if (this.deferredState)
+      return /** @type {import('./scoped-write.cjs').ScopedWriteApi} */ (require('./scoped-write.cjs')).clubChange(
+        this,
+        proposalId,
+        fn,
+        carScope
+      );
     if (!validatedSizes.has(base)) {
       const draft = clone(base);
       fn(draft.club);
@@ -1351,7 +1382,12 @@ class Store {
         () => {
           // A preceding queued caller may explicitly request a full snapshot.
           // Select the path when the lock is acquired, not when it was requested.
-          if (this.deferredState) return require('./scoped-write.cjs').command(this, action, p);
+          if (this.deferredState)
+            return /** @type {import('./scoped-write.cjs').ScopedWriteApi} */ (require('./scoped-write.cjs')).command(
+              this,
+              action,
+              p
+            );
           const simulation = new Store(),
             before = this.data;
           simulation.data = before;
@@ -1512,7 +1548,9 @@ class Store {
         'Stock overrides require an existing car and a field selection.'
       );
     if (this.deferredState) {
-      const prepared = require('./scoped-write.cjs').command(this, action, p),
+      const prepared = /** @type {import('./scoped-write.cjs').ScopedWriteApi} */ (
+          require('./scoped-write.cjs')
+        ).command(this, action, p),
         result = transactions.run(this, () => prepared, { scoped: true });
       this.lastCommand = { kind: 'scoped', scope: prepared.scope };
       return { result, data: options.snapshot === false ? this.data : this.snapshot(), collection: this.metadata() };
@@ -1597,7 +1635,7 @@ class Store {
           result = catalogueImport.apply(db, p);
           break;
         case 'rebuild.start':
-          result = require('./rebuild.cjs').start(db, p);
+          result = /** @type {import('./rebuild.cjs').RebuildApi} */ (require('./rebuild.cjs')).start(db, p);
           break;
         case 'build.draft.save':
         case 'build.draft.delete':
@@ -1996,7 +2034,9 @@ class Store {
           assert(p.name?.trim(), 'Enter a setup name.');
           const content =
             p.suggestion !== undefined
-              ? require('./setup-suggestions.cjs').save(db, c, p)
+              ? /** @type {import('./setup-suggestions.cjs').SetupSuggestionsApi} */ (
+                  require('./setup-suggestions.cjs')
+                ).save(db, c, p)
               : {
                   technical: clone(c.technical),
                   installations: db.installations
@@ -2266,8 +2306,15 @@ class Store {
         default:
           throw new Error('Unknown operation.');
       }
-      if (require('./shopping-requirements.cjs').affects(action) || (action === 'car.save' && p.stockOverrides?.length))
-        require('./shopping-requirements.cjs').refresh(db, now());
+      if (
+        /** @type {import('./shopping-requirements.cjs').ShoppingRequirementsApi} */ (
+          require('./shopping-requirements.cjs')
+        ).affects(action) ||
+        (action === 'car.save' && p.stockOverrides?.length)
+      )
+        /** @type {import('./shopping-requirements.cjs').ShoppingRequirementsApi} */ (
+          require('./shopping-requirements.cjs')
+        ).refresh(db, now());
       const prior = new Map(this.data.cars.map(c => [c.id, c.revision]));
       for (const c of db.cars) if (prior.get(c.id) !== c.revision) remember(c);
     });
