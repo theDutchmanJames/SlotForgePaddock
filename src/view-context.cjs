@@ -3,7 +3,7 @@
 // UI projections only. Mutations still run the authoritative domain checks.
 const { cloneJSON } = /** @type {import('./json-data.cjs').JsonData} */ (require('./json-data.cjs'));
 const { fault } = require('./sqlite-query.cjs');
-const pageQuery = require('./page-query.cjs');
+const pageQuery = /** @type {import('./page-query.cjs').PageQueryApi} */ (require('./page-query.cjs'));
 const pick = (value, keys) =>
   Object.fromEntries(keys.filter(k => Object.hasOwn(value, k)).map(k => [k, cloneJSON(value[k])]));
 const carChoice = c =>
@@ -306,7 +306,12 @@ function extraView(db, data, r, request) {
     };
     info.maintenance = reminders
       .slice(offset, offset + 24)
-      .map(e => require('./lap-reminders.cjs').decorate(r.record(e.key), e));
+      .map(e =>
+        /** @type {import('./lap-reminders.cjs').LapRemindersApi} */ (require('./lap-reminders.cjs')).decorate(
+          r.record(e.key),
+          e
+        )
+      );
     info.maintenance.forEach(e => h.add('cars', e.carId));
     return true;
   }
@@ -377,7 +382,9 @@ function extraView(db, data, r, request) {
       (f.source && !['general', 'build', 'job'].includes(f.source))
     )
       throw fault('INVALID_QUERY', 'Unknown shopping filter.');
-    const result = require('./shopping-query.cjs').project(db, f, r);
+    const result = /** @type {import('./shopping-query.cjs').ShoppingQueryApi} */ (
+      require('./shopping-query.cjs')
+    ).project(db, f, r);
     data.planning.shoppingLists = result.lists;
     data.planning.purchasingVersion = 1;
     info.shopping = {
@@ -385,9 +392,13 @@ function extraView(db, data, r, request) {
       suppliers: result.suppliers,
       counts: result.counts,
       listCounts: result.listCounts,
-      sources: require('./shopping-demand-query.cjs').sources(r),
+      sources: /** @type {import('./shopping-demand-query.cjs').ShoppingDemandQueryApi} */ (
+        require('./shopping-demand-query.cjs')
+      ).sources(r),
       totals: result.totals,
-      conflicts: require('./shopping-demand-query.cjs').conflicts(r)
+      conflicts: /** @type {import('./shopping-demand-query.cjs').ShoppingDemandQueryApi} */ (
+        require('./shopping-demand-query.cjs')
+      ).conflicts(r)
     };
     h.shopping(h.slice(result.lines, 30));
     return true;
@@ -419,11 +430,15 @@ function editor(db, data, r, request) {
   }
   if (a === 'job-shopping' || a === 'shop-reconcile') return;
   if (['shop-new-list', 'shop-rename-list'].includes(a)) {
-    data.planning.shoppingLists = require('./shopping-query.cjs').project(db, {}, r).lists;
+    data.planning.shoppingLists = /** @type {import('./shopping-query.cjs').ShoppingQueryApi} */ (
+      require('./shopping-query.cjs')
+    ).project(db, {}, r).lists;
     return;
   }
   if (a.startsWith('shop-')) {
-    const projected = require('./shopping-query.cjs').project(db, {}, r);
+    const projected = /** @type {import('./shopping-query.cjs').ShoppingQueryApi} */ (
+      require('./shopping-query.cjs')
+    ).project(db, {}, r);
     data.planning.shoppingLists = projected.lists;
     if (['shop-add', 'shop-link', 'shop-receive'].includes(a)) {
       h.chooseCars();
@@ -469,7 +484,7 @@ function editor(db, data, r, request) {
   let carId = request.carId;
   if (a === 'reports' && !id && e.selected?.length === 1) carId = e.selected[0];
   // Resolve stable identities, never names or the currently displayed page.
-  const typed = require('./editor-query.cjs').bucket(a),
+  const typed = /** @type {import('./editor-query.cjs').EditorQueryApi} */ (require('./editor-query.cjs')).bucket(a),
     targetId = id || (typed === 'jobs' ? request.jobId : null);
   if (targetId)
     for (const bucket of typed
@@ -548,11 +563,17 @@ function editor(db, data, r, request) {
     data._view.list = { total: ids.length, limit: 1000, offset: 0, nextOffset: null };
   }
   if (['add-part', 'edit-part'].includes(a))
-    data._view.partSuggestions = require('./editor-query.cjs').suggestions(r, 'parts');
+    data._view.partSuggestions = /** @type {import('./editor-query.cjs').EditorQueryApi} */ (
+      require('./editor-query.cjs')
+    ).suggestions(r, 'parts');
   if (['add-supply', 'edit-supply'].includes(a))
-    data._view.supplySuggestions = require('./editor-query.cjs').suggestions(r, 'supplies');
+    data._view.supplySuggestions = /** @type {import('./editor-query.cjs').EditorQueryApi} */ (
+      require('./editor-query.cjs')
+    ).suggestions(r, 'supplies');
   if (['add-car', 'edit-car'].includes(a))
-    data._view.carCustomChoices = require('./editor-query.cjs').customChoices(r, data.customFields);
+    data._view.carCustomChoices = /** @type {import('./editor-query.cjs').EditorQueryApi} */ (
+      require('./editor-query.cjs')
+    ).customChoices(r, data.customFields);
   if (['new-job', 'maintenance-job'].includes(a))
     data.setups = db.setups.map(s => pick(s, ['id', 'carId', 'name', 'date']));
   if (a === 'compare-setup' && carId) h.related('setups', carId);

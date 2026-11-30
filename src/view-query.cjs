@@ -121,11 +121,15 @@ function view(store, request = {}) {
       r,
       request.page === 'Review' && request.reviewTab === 'Historical imports' ? request.offset || 0 : null
     );
-    info.timingCollection = require('./timing-collection-review.cjs').inbox(
-      r,
-      request.page === 'Review' && request.reviewTab === 'Timing collection'
-    );
-    if (require('./car-merge-storage.cjs').enabled() && !db.club?.replica) {
+    info.timingCollection = /** @type {import('./timing-collection-review.cjs').TimingCollectionReviewApi} */ (
+      require('./timing-collection-review.cjs')
+    ).inbox(r, request.page === 'Review' && request.reviewTab === 'Timing collection');
+    if (
+      /** @type {import('./car-merge-storage.cjs').CarMergeStorageApi} */ (
+        require('./car-merge-storage.cjs')
+      ).enabled() &&
+      !db.club?.replica
+    ) {
       const pending = bucket =>
         r.db
           .prepare(
@@ -142,7 +146,12 @@ function view(store, request = {}) {
         if (c) data.cars.push(c);
       }
     };
-    if (request.editor && require('./editor-query.cjs').focused(request.editor.action)) {
+    if (
+      request.editor &&
+      /** @type {import('./editor-query.cjs').EditorQueryApi} */ (require('./editor-query.cjs')).focused(
+        request.editor.action
+      )
+    ) {
       // The modal replaces the page until it closes; fetch its own context only.
     } else if (require('./view-context.cjs').extraView(db, data, r, request)) {
       // Page-specific context supplied above.
@@ -315,7 +324,12 @@ function view(store, request = {}) {
         total = reminders.length;
         data.events = reminders
           .slice(offset, offset + limit)
-          .map(x => require('./lap-reminders.cjs').decorate(r.record(x.key), x));
+          .map(x =>
+            /** @type {import('./lap-reminders.cjs').LapRemindersApi} */ (require('./lap-reminders.cjs')).decorate(
+              r.record(x.key),
+              x
+            )
+          );
         data.events.forEach(e => addCar(e.carId));
         data.jobs = db.jobs.filter(j => j.status === 'active' && data.cars.some(c => c.id === j.carId)).map(cloneJSON);
       } else throw queries.fault('INVALID_QUERY', 'Unknown review section.');
@@ -375,10 +389,16 @@ function view(store, request = {}) {
         info.maintenance = r.list('events', { carId: request.carId, types: ['maintenance'], limit: 2 }).rows;
       }
       if (section === 'Performance') {
-        info.originalHistoryCount = require('./shared-library-originals.cjs').count(r, request.carId);
+        info.originalHistoryCount = /** @type {import('./shared-library-originals.cjs').SharedLibraryOriginalsApi} */ (
+          require('./shared-library-originals.cjs')
+        ).count(r, request.carId);
         const timing = request.historyView
           ? { records: [], lanes: [], background: true }
-          : require('./query-timing.cjs').page(r, request.carId, request.sessionOffset || 0);
+          : /** @type {import('./query-timing.cjs').QueryTimingApi} */ (require('./query-timing.cjs')).page(
+              r,
+              request.carId,
+              request.sessionOffset || 0
+            );
         info.timing = timing;
         data.timing.sessions = timing.records;
         const tests = r.list('tests', { carId: request.carId, offset: request.offset || 0, limit: 20 });
@@ -391,7 +411,7 @@ function view(store, request = {}) {
           {
             ...data,
             timing: { sessions: [] },
-            tests: require('./page-query.cjs')
+            tests: /** @type {import('./page-query.cjs').PageQueryApi} */ (require('./page-query.cjs'))
               .relatedIds(r, 'tests', request.carId)
               .map(id => r.one('tests', id))
           },
@@ -435,7 +455,12 @@ function view(store, request = {}) {
       }
     }
     if (
-      !(request.editor && require('./editor-query.cjs').focused(request.editor.action)) &&
+      !(
+        request.editor &&
+        /** @type {import('./editor-query.cjs').EditorQueryApi} */ (require('./editor-query.cjs')).focused(
+          request.editor.action
+        )
+      ) &&
       request.page === 'Parts' &&
       request.partsTab === 'Stock' &&
       request.stockScope !== 'shopping' &&
@@ -463,7 +488,7 @@ function view(store, request = {}) {
       data.planning.shopping = cloneJSON(db.planning.shopping.filter(s => s.partId === request.partId));
     }
     require('./view-context.cjs').editor(db, data, r, request);
-    const eq = require('./editor-query.cjs');
+    const eq = /** @type {import('./editor-query.cjs').EditorQueryApi} */ (require('./editor-query.cjs'));
     data.planning.jobs = eq.relatedPlanning(
       r,
       'jobs',

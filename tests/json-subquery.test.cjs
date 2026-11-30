@@ -14,7 +14,8 @@ function sources(folder) {
   return fs.readdirSync(folder, { withFileTypes: true }).flatMap(entry => {
     const file = path.join(folder, entry.name);
     if (entry.isDirectory()) return ['vendor', 'timing-legacy'].includes(entry.name) ? [] : sources(file);
-    return /\.cjs$/.test(entry.name) ? [file] : [];
+    // Source files converted to TypeScript (.cts) hold the same queries.
+    return /\.c[jt]s$/.test(entry.name) ? [file] : [];
   });
 }
 const NESTED = /\(\s*SELECT\s+json_group_(?:array|object)\s*\(/gi;

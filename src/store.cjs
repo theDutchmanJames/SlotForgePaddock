@@ -10,14 +10,14 @@ const planning = require('./planning.cjs');
 const { readJSON } = /** @type {import('./files.cjs').FilesApi} */ (require('./files.cjs'));
 const collection = require('./collection.cjs');
 const catalogue = require('../renderer/catalogue.js');
-const toolbox = require('./toolbox.cjs');
+const toolbox = /** @type {import('./toolbox.cjs').ToolboxApi} */ (require('./toolbox.cjs'));
 const preferences = /** @type {import('./preferences.cjs').Preferences} */ (require('./preferences.cjs'));
-const inventory = require('./inventory.cjs');
+const inventory = /** @type {import('./inventory.cjs').InventoryApi} */ (require('./inventory.cjs'));
 const build = require('./build.cjs');
 const timing = require('./timing-integration.cjs');
 const catalogueImport = require('./catalogue-import.cjs');
 const iconAppearance = require('../renderer/icon-catalogue.js');
-const { validateDocument } = require('./documents.cjs');
+const { validateDocument } = /** @type {import('./documents.cjs').DocumentsApi} */ (require('./documents.cjs'));
 const encoding = require('./json-encoding.cjs');
 const realHistory = /** @type {import('./real-history.cjs').RealHistoryApi} */ (require('./real-history.cjs'));
 const reviewModel = require('../renderer/review-model.js');
@@ -500,7 +500,7 @@ function validatePart(p) {
 }
 function validateStock(db) {
   for (const p of db.parts) validatePart(p);
-  require('./toolbox.cjs').validate(db, photo);
+  /** @type {import('./toolbox.cjs').ToolboxApi} */ (require('./toolbox.cjs')).validate(db, photo);
 }
 function validateDatabase(db, previous = null) {
   if (!validatedSizes.has(previous)) previous = null;
@@ -640,7 +640,12 @@ function validateDatabase(db, previous = null) {
     text(e.notes || '');
     for (const k of ['performedDate', 'nextDue']) if (e[k] !== undefined) calendarDate(e[k]);
     if (e.nextDueLaps !== undefined)
-      assert(require('./lap-reminders.cjs').interval(e.nextDueLaps) === e.nextDueLaps, 'Invalid lap reminder.');
+      assert(
+        /** @type {import('./lap-reminders.cjs').LapRemindersApi} */ (require('./lap-reminders.cjs')).interval(
+          e.nextDueLaps
+        ) === e.nextDueLaps,
+        'Invalid lap reminder.'
+      );
     if (e.task !== undefined) text(e.task, 200);
   }
   for (const t of db.tests) {
@@ -948,7 +953,11 @@ class Store {
     if (action === 'setup.suggest') return require('./setup-suggestions.cjs').plan(this, p);
     if (this.deferredState && require('./review-query.cjs').supportsPlan(action))
       return require('./review-query.cjs').plan(this, action, p);
-    if (action === 'assembly.photo') return require('./assembly-photo.cjs').plan(this, p.id);
+    if (action === 'assembly.photo')
+      return /** @type {import('./assembly-photo.cjs').AssemblyPhotoApi} */ (require('./assembly-photo.cjs')).plan(
+        this,
+        p.id
+      );
     if (action === 'rebuild.draft') {
       const d = this.data.buildDrafts.find(
         d =>
@@ -1274,8 +1283,13 @@ class Store {
       await transactions.runAsync(
         this,
         () => {
-          if (this.deferredState) return require('./assembly-photo.cjs').prepare(this, p);
-          const { before, after } = require('./assembly-photo.cjs').updated(this, p);
+          if (this.deferredState)
+            return /** @type {import('./assembly-photo.cjs').AssemblyPhotoApi} */ (
+              require('./assembly-photo.cjs')
+            ).prepare(this, p);
+          const { before, after } = /** @type {import('./assembly-photo.cjs').AssemblyPhotoApi} */ (
+            require('./assembly-photo.cjs')
+          ).updated(this, p);
           return before === after
             ? { noop: true }
             : this.prepareDraft(this.data, db => {
@@ -1504,7 +1518,9 @@ class Store {
       return { result, data: options.snapshot === false ? this.data : this.snapshot(), collection: this.metadata() };
     }
     if (action === 'assembly.photo') {
-      const { before, after } = require('./assembly-photo.cjs').updated(this, p);
+      const { before, after } = /** @type {import('./assembly-photo.cjs').AssemblyPhotoApi} */ (
+        require('./assembly-photo.cjs')
+      ).updated(this, p);
       if (before !== after)
         this.transact(db => {
           db.assemblies[db.assemblies.findIndex(a => a.id === p.id)] = after;
@@ -2025,7 +2041,9 @@ class Store {
               require('../renderer/job-types.js').valid(p.category) && p.category !== 'rebuild',
               'Choose a valid completed work category; start rebuilds in Workshop.'
             );
-          const nextDueLaps = require('./lap-reminders.cjs').interval(p.nextDueLaps);
+          const nextDueLaps = /** @type {import('./lap-reminders.cjs').LapRemindersApi} */ (
+            require('./lap-reminders.cjs')
+          ).interval(p.nextDueLaps);
           const type =
             p.category === undefined
               ? nextDueLaps
