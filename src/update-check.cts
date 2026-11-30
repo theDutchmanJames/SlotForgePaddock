@@ -23,7 +23,7 @@ const TIMEOUT_MS = 15 * 1000;
 const MAX_BYTES = 1024 * 1024;
 const SEMVER = /^v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})$/;
 
-function fault(message, code) {
+function fault(message: string, code?: string) {
   return Object.assign(Error(message), code ? { code } : {});
 }
 
@@ -69,6 +69,18 @@ function release(json) {
 }
 
 class UpdateCheck {
+  declare file: any;
+  declare current: any;
+  declare repo: any;
+  declare unavailable: any;
+  declare fetch: any;
+  declare automatic: any;
+  declare onChange: any;
+  declare now: any;
+  declare checking: any;
+  declare controller: any;
+  declare stopped: any;
+  declare state: any;
   /**
    * @param {object} o
    * @param {string} o.profile          Profile folder that holds update-check.json.
@@ -278,4 +290,6 @@ class UpdateCheck {
   }
 }
 
-module.exports = { UpdateCheck, parse, compare, repository, release, pageUrl, CHECK_EVERY, RETRY_AFTER, SETTLE };
+const api = { UpdateCheck, parse, compare, repository, release, pageUrl, CHECK_EVERY, RETRY_AFTER, SETTLE };
+module.exports = api;
+export type UpdateCheckApi = typeof api;

@@ -6,6 +6,7 @@ const { Parser, DomHandler } = require('htmlparser2');
 const research = require('../renderer/history-research-model.js');
 const MAX_BYTES = 2 * 1024 * 1024;
 class BoundedDocument extends DomHandler {
+  declare nodeCount: any;
   constructor() {
     super();
     this.nodeCount = 1;
@@ -56,7 +57,10 @@ function pageURL(value) {
   u.hash = '';
   return u;
 }
-async function download(value, { lookup = dns.lookup, request, timeoutMs = 15000 } = {}) {
+async function download(
+  value: string,
+  { lookup = dns.lookup, request, timeoutMs = 15000 }: { lookup?: any; request?: any; timeoutMs?: number } = {}
+) {
   const deadline = Date.now() + Math.min(15000, Math.max(1, timeoutMs));
   let url = pageURL(value);
   for (let redirects = 0; redirects <= 3; redirects++) {
@@ -75,10 +79,10 @@ async function download(value, { lookup = dns.lookup, request, timeoutMs = 15000
       throw Error('Only public websites can be read. Local and private network addresses are not supported.');
     if (Date.now() >= deadline) throw Error('Webpage request timed out.');
     const address = addresses[0];
-    const response = await new Promise((resolve, reject) => {
+    const response = await new Promise<any>((resolve, reject) => {
       let req,
         settled = false;
-      const finish = (error, value) => {
+      const finish = (error: any, value?: any) => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
@@ -290,4 +294,6 @@ async function read(url) {
   const page = await download(url);
   return parse(page.html, page.url);
 }
-module.exports = { read, parse, download, publicAddress, pageURL, MAX_BYTES };
+const api = { read, parse, download, publicAddress, pageURL, MAX_BYTES };
+module.exports = api;
+export type HistoryWeb = typeof api;

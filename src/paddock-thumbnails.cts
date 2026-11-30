@@ -2,7 +2,19 @@
 // Main-photo requests keep opaque media URLs. Only host-issued car/file/hash
 // bindings can reach the shared cache; other images retain their private cache.
 class PaddockThumbnails {
-  constructor({ open, getStore, available, encoder }) {
+  declare handle: any;
+  declare identity: any;
+  declare opening: any;
+  declare closed: any;
+  declare epoch: any;
+  declare foreground: any;
+  declare warming: any;
+  declare queue: any;
+  declare open: (...args: any[]) => any;
+  declare getStore: () => any;
+  declare available: () => boolean;
+  declare encoder: any;
+  constructor({ open, getStore, available, encoder }: Record<string, any>) {
     Object.assign(this, { open, getStore, available, encoder });
     this.handle = null;
     this.identity = null;
@@ -148,4 +160,6 @@ function photoWrites(packed) {
   }
   return ids;
 }
-module.exports = { PaddockThumbnails, photoWrites };
+const api = { PaddockThumbnails, photoWrites };
+module.exports = api;
+export type PaddockThumbnailsApi = typeof api;

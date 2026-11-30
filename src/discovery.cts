@@ -5,8 +5,7 @@ const GROUP = '239.255.47.77',
   PORT = 47778;
 const interfaces = () => [
   ...new Set(
-    Object.values(os.networkInterfaces())
-      .flat()
+    (Object.values(os.networkInterfaces()).flat() as import('node:os').NetworkInterfaceInfo[])
       .filter(i => i.family === 'IPv4')
       .map(i => i.address)
   )
@@ -107,7 +106,7 @@ async function advertise(info) {
     throw e;
   }
 }
-async function scan({ duration = 1800, signal } = {}) {
+async function scan({ duration = 1800, signal }: { duration?: number; signal?: AbortSignal } = {}) {
   const socket = dgram.createSocket('udp4'),
     nonce = crypto.randomBytes(16).toString('hex'),
     found = new Map();
@@ -131,7 +130,7 @@ async function scan({ duration = 1800, signal } = {}) {
             if (signal?.aborted) break;
             try {
               socket.setMulticastInterface(ip);
-              await new Promise(resolve => socket.send(bytes, PORT, GROUP, () => resolve()));
+              await new Promise<void>(resolve => socket.send(bytes, PORT, GROUP, () => resolve()));
             } catch {}
           }
           timer = setTimeout(finish, duration);
@@ -148,4 +147,6 @@ async function scan({ duration = 1800, signal } = {}) {
     } catch {}
   }
 }
-module.exports = { advertise, scan, advertisement, privateIP };
+const api = { advertise, scan, advertisement, privateIP };
+module.exports = api;
+export type Discovery = typeof api;

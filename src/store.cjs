@@ -1118,7 +1118,12 @@ class Store {
     this.persistedReferences = currentRefs;
     this.lastWrite = { ...counts, submittedRecords: packed.records.length };
     try {
-      this.photoPreviewWrites = { revision: db.revision, ids: require('./paddock-thumbnails.cjs').photoWrites(packed) };
+      this.photoPreviewWrites = {
+        revision: db.revision,
+        ids: /** @type {import('./paddock-thumbnails.cjs').PaddockThumbnailsApi} */ (
+          require('./paddock-thumbnails.cjs')
+        ).photoWrites(packed)
+      };
     } catch {
       this.photoPreviewWrites = null;
     }
@@ -1135,7 +1140,12 @@ class Store {
     const { assetMetadata, ...counts } = stats;
     this.lastWrite = { ...counts, submittedRecords: packed.records.length };
     try {
-      this.photoPreviewWrites = { revision: db.revision, ids: require('./paddock-thumbnails.cjs').photoWrites(packed) };
+      this.photoPreviewWrites = {
+        revision: db.revision,
+        ids: /** @type {import('./paddock-thumbnails.cjs').PaddockThumbnailsApi} */ (
+          require('./paddock-thumbnails.cjs')
+        ).photoWrites(packed)
+      };
     } catch {
       this.photoPreviewWrites = null;
     }

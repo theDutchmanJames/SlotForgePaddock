@@ -4,7 +4,21 @@ const fs = require('node:fs'),
   crypto = require('node:crypto');
 // Desktop preference, not collection data: never replicated or exported.
 class BackgroundMode {
-  constructor({ profile, app, Tray, Menu, icon, getWindow, getLibrary, onChange = () => {} }) {
+  declare file: any;
+  declare enabled: any;
+  declare error: any;
+  declare quitting: any;
+  declare hidden: any;
+  declare tray: any;
+  declare sessionOnly: any;
+  declare app: any;
+  declare Tray: any;
+  declare Menu: any;
+  declare icon: any;
+  declare getWindow: () => any;
+  declare getLibrary: () => any;
+  declare onChange: (...args: any[]) => void;
+  constructor({ profile, app, Tray, Menu, icon, getWindow, getLibrary, onChange = () => {} }: Record<string, any>) {
     Object.assign(this, { app, Tray, Menu, icon, getWindow, getLibrary, onChange });
     this.file = path.join(profile, 'desktop-settings.json');
     this.enabled = false;
@@ -161,4 +175,6 @@ class BackgroundMode {
     this.destroyTray();
   }
 }
-module.exports = { BackgroundMode };
+const api = { BackgroundMode };
+module.exports = api;
+export type BackgroundModeApi = typeof api;

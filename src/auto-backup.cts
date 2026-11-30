@@ -37,7 +37,7 @@ const FOLDER_TIMEOUT_MS = 15 * 1000;
 const GIB = 1024 * 1024 * 1024;
 const TEMP = /^\.slotforge-backup-[0-9a-f-]{36}\.tmp(-journal)?$/;
 
-function fault(message, code) {
+function fault(message: string, code?: string) {
   return Object.assign(Error(message), code ? { code } : {});
 }
 
@@ -73,7 +73,7 @@ function reserve(totalBytes) {
   return Math.min(20 * GIB, Math.max(GIB, Math.round(totalBytes * 0.05)));
 }
 
-function cleanSettings(input = {}, current = DEFAULTS) {
+function cleanSettings(input: Record<string, any> = {}, current = DEFAULTS) {
   const next = { ...current };
   if (input.enabled !== undefined) {
     if (typeof input.enabled !== 'boolean') throw fault('Choose whether automatic backups are on.');
@@ -118,6 +118,24 @@ function limited(promise, folder, ms) {
 }
 
 class AutoBackup {
+  declare file: any;
+  declare defaultFolder: any;
+  declare getStore: any;
+  declare jobs: any;
+  declare busy: any;
+  declare idleFor: any;
+  declare protectedFiles: any;
+  declare onChange: any;
+  declare now: any;
+  declare folderTimeout: any;
+  declare disk: any;
+  declare running: any;
+  declare manual: any;
+  declare jobId: any;
+  declare cancelled: any;
+  declare stopped: any;
+  declare swept: any;
+  declare state: any;
   /**
    * @param {object} o
    * @param {string} o.profile        Profile folder that holds auto-backup.json.
@@ -451,4 +469,6 @@ class AutoBackup {
   }
 }
 
-module.exports = { AutoBackup, fileName, pattern, reserve, cleanSettings, INTERVALS, DEFAULTS, IDLE_MS, RETRY_AFTER };
+const api = { AutoBackup, fileName, pattern, reserve, cleanSettings, INTERVALS, DEFAULTS, IDLE_MS, RETRY_AFTER };
+module.exports = api;
+export type AutoBackupApi = typeof api;

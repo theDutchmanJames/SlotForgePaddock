@@ -95,7 +95,7 @@ function zipBudget(bytes) {
     offset += 46 + bytes.readUInt16LE(offset + 28) + bytes.readUInt16LE(offset + 30) + bytes.readUInt16LE(offset + 32);
   }
 }
-function parse(bytes, extension, options = {}) {
+function parse(bytes: Buffer, extension: string, options: Record<string, any> = {}) {
   bytes = Buffer.from(bytes);
   if (bytes.length > MAX_FILE) throw Error('Choose a file of at most 16 MiB');
   if (extension === '.csv') {
@@ -161,7 +161,7 @@ function parse(bytes, extension, options = {}) {
         for (let c = 0; c <= range.e.c; c++) {
           if (++cells > MAX_CELLS) throw Error('Workbook contains more than 500,000 cells');
           const cell = sheet[X.utils.encode_cell({ r, c })];
-          let result = { text: '' };
+          let result: Record<string, any> = { text: '' };
           if (cell) {
             result = { text: String(cell.w ?? cell.v ?? '') };
             if (cell.t === 'e') result.issue = 'Excel error: ' + result.text;
@@ -189,4 +189,6 @@ function parse(bytes, extension, options = {}) {
   }
   return { sheets };
 }
-module.exports = { parse, MAX_FILE };
+const api = { parse, MAX_FILE };
+module.exports = api;
+export type SpreadsheetParser = typeof api;
