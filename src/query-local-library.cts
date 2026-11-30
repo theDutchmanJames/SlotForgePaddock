@@ -1,16 +1,21 @@
 'use strict';
+/** A collection reader (src/sqlite-query.cjs): its database and record lookup. */
+interface Reader {
+  db: import('node:sqlite').DatabaseSync;
+  record(key: string, options?: { assetHandle?: boolean }): any;
+}
 // Use existing indexed scalar fields. Receipt polling must not hydrate every
 // submitted package or car, especially when those packages contain photos.
-function find(reader, packageId) {
+function find(reader: Reader, packageId: string) {
   const row = reader.db
     .prepare(
       `SELECT f.record FROM record_fields f JOIN records r ON r.key=f.record
  WHERE f.path='["package","packageId"]' AND f.json=? AND length(f.json)<=512 AND r.bucket='["submissions"]' LIMIT 1`
     )
     .get(JSON.stringify(packageId));
-  return row ? reader.record(row.record, { assetHandle: true }) : null;
+  return row ? reader.record(row.record as string, { assetHandle: true }) : null;
 }
-function origin(reader, sourceId, timingCarId) {
+function origin(reader: Reader, sourceId: string, timingCarId: string) {
   const row = reader.db
     .prepare(
       `SELECT src.record FROM record_fields src JOIN records r ON r.key=src.record
@@ -22,7 +27,9 @@ function origin(reader, sourceId, timingCarId) {
     )
     .get(JSON.stringify(sourceId), timingCarId);
   if (!row) return null;
-  const sub = reader.record(row.record, { assetHandle: true });
+  const sub = reader.record(row.record as string, { assetHandle: true });
   return { sub, item: sub.localTransfer.items.find(i => i.timingCarId === timingCarId) };
 }
-module.exports = { find, origin };
+const api = { find, origin };
+module.exports = api;
+export type QueryLocalLibrary = typeof api;

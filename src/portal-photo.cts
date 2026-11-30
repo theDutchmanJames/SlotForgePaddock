@@ -1,7 +1,8 @@
 'use strict';
 // Read dimensions before the desktop decoder allocates a full image buffer.
 const MAX_PIXELS = 60000000;
-function dimensions(b) {
+/** Width and height read from a PNG, JPEG or WebP header. */
+function dimensions(b: Buffer) {
   if (
     b.length >= 24 &&
     b.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) &&
@@ -38,7 +39,7 @@ function dimensions(b) {
     httpStatus: 400
   });
 }
-function check(bytes) {
+function check(bytes: Buffer) {
   const [width, height] = dimensions(bytes);
   if (!width || !height || width > 20000 || height > 20000 || width * height > MAX_PIXELS)
     throw Object.assign(Error('This photograph is too large to open safely. Choose a smaller copy.'), {
@@ -47,4 +48,6 @@ function check(bytes) {
     });
   return { width, height };
 }
-module.exports = { check, dimensions, MAX_PIXELS };
+const api = { check, dimensions, MAX_PIXELS };
+module.exports = api;
+export type PortalPhoto = typeof api;

@@ -1,4 +1,5 @@
 'use strict';
+import type { DatabaseSync } from 'node:sqlite';
 // Lookup structures can be recreated without touching their source rows.
 const definitions = {
   records_bucket: 'ON records(bucket,identity)',
@@ -16,7 +17,7 @@ const definitions = {
   query_lap_order: 'ON query_laps(key,participant,ended,position)',
   query_car_results_session: 'ON query_car_results(key,car_id)'
 };
-function ready(db) {
+function ready(db: DatabaseSync): boolean {
   const names = new Set(
     db
       .prepare("SELECT name FROM sqlite_master WHERE type='index'")
@@ -25,7 +26,7 @@ function ready(db) {
   );
   return Object.keys(definitions).every(name => names.has(name));
 }
-function ensure(db) {
+function ensure(db: DatabaseSync) {
   const names = new Set(
     db
       .prepare("SELECT name FROM sqlite_master WHERE type='index'")
@@ -43,4 +44,6 @@ function ensure(db) {
           definition
       );
 }
-module.exports = { ready, ensure };
+const api = { ready, ensure };
+module.exports = api;
+export type QueryIndexes = typeof api;

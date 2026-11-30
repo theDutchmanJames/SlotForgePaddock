@@ -6,7 +6,11 @@ const path = require('node:path'),
 // derived from those durable results, so a crash between delivery and notice
 // cannot lose a notice. No lap arrays or complete collection are loaded here.
 class ResultInbox {
-  constructor(profile) {
+  declare file: string;
+  declare db: import('node:sqlite').DatabaseSync;
+  declare generation: number;
+  declare cache: { key: string; total: number } | null;
+  constructor(profile: string) {
     this.file = path.join(profile, 'result-review.sqlite');
     this.db = new DatabaseSync(this.file, { timeout: 5000 });
     try {
@@ -19,13 +23,13 @@ class ResultInbox {
     }
     this.generation = 0;
   }
-  attach(reader) {
+  attach(reader: any) {
     if (!reader.resultInboxAttached) {
       reader.db.prepare('ATTACH DATABASE ? AS result_review').run(this.file);
       reader.resultInboxAttached = true;
     }
   }
-  read(reader, offset = null) {
+  read(reader: any, offset: unknown = null) {
     try {
       return this.readPage(reader, offset);
     } catch {
@@ -36,7 +40,7 @@ class ResultInbox {
       };
     }
   }
-  readPage(reader, offset = null) {
+  readPage(reader: any, offset: unknown = null) {
     const cacheKey = JSON.stringify([reader.token, this.generation]);
     if (offset === null && this.cache?.key === cacheKey) return { total: this.cache.total };
     this.attach(reader);
@@ -54,7 +58,7 @@ class ResultInbox {
       .all(reader.id, offset);
     return { total, rows: rows.map(row => ({ ...row, cars: JSON.parse(row.cars || '[]') })) };
   }
-  seen(databaseId, p) {
+  seen(databaseId: string, p: any) {
     for (const key of ['source', 'session', 'hash'])
       if (typeof p?.[key] !== 'string' || !p[key] || p[key].length > 256)
         throw Error('Invalid result acknowledgement.');
@@ -73,4 +77,6 @@ class ResultInbox {
     this.db.close();
   }
 }
-module.exports = { ResultInbox };
+const api = { ResultInbox };
+module.exports = api;
+export type ResultInboxApi = typeof api;

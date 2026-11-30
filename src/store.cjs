@@ -722,7 +722,9 @@ function validateDatabase(db, previous = null) {
   }
   const size = encoding.byteLength(db, false, valueSizes, !!previous),
     metadataSize = encoding.byteLength(db, true, metadataValueSizes, !!previous);
-  require('./storage-resources.cjs').checkCollectionSize(metadataSize);
+  /** @type {import('./storage-resources.cjs').StorageResources} */ (
+    require('./storage-resources.cjs')
+  ).checkCollectionSize(metadataSize);
   validatedSizes.set(db, size);
   validatedMetadataSizes.set(db, metadataSize);
   return db;
@@ -933,7 +935,7 @@ class Store {
   }
   storageUsage(connection) {
     const size = this.deferredState?.measure(connection);
-    return require('./storage-resources.cjs').usage(
+    return /** @type {import('./storage-resources.cjs').StorageResources} */ (require('./storage-resources.cjs')).usage(
       this.file,
       connection,
       size?.logicalBytes ?? validatedSizes.get(this.data),
@@ -1222,7 +1224,9 @@ class Store {
       encoding.metadataByteLength(base.club) +
       String(draft.revision).length -
       String(base.revision).length;
-    require('./storage-resources.cjs').checkCollectionSize(metadataSize);
+    /** @type {import('./storage-resources.cjs').StorageResources} */ (
+      require('./storage-resources.cjs')
+    ).checkCollectionSize(metadataSize);
     validatedMetadataSizes.set(draft, metadataSize);
     validatedSizes.set(draft, size);
     return {
@@ -1450,7 +1454,9 @@ class Store {
       (draft.planning === before.planning
         ? 0
         : encoding.metadataByteLength(draft.planning.focus) - encoding.metadataByteLength(before.planning.focus));
-    require('./storage-resources.cjs').checkCollectionSize(metadataSize);
+    /** @type {import('./storage-resources.cjs').StorageResources} */ (
+      require('./storage-resources.cjs')
+    ).checkCollectionSize(metadataSize);
     validatedMetadataSizes.set(draft, metadataSize);
     validatedSizes.set(draft, size);
     return {

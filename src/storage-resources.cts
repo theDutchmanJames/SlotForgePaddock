@@ -1,4 +1,5 @@
 'use strict';
+import type { DatabaseSync } from 'node:sqlite';
 const fs = require('node:fs'),
   path = require('node:path');
 // (Timing 2.4.0) 1 GiB, was 200 MiB: the race history copied from Timing is metadata, about 500 bytes a lap, so 200 MiB was reached
@@ -6,11 +7,11 @@ const fs = require('node:fs'),
 // record too, so nothing here holds the whole collection as one string (Electron's limit for one string is 512 MiB).
 const METADATA_LIMIT = 1024 * 1024 * 1024,
   RESERVE = 16 * 1024 * 1024;
-function freeBytes(folder) {
+function freeBytes(folder: string): number {
   const s = fs.statfsSync(folder);
   return s.bavail * s.bsize;
 }
-function requireSpace(folder, bytes) {
+function requireSpace(folder: string, bytes: number): void {
   if (!Number.isFinite(bytes) || bytes < 0 || freeBytes(folder) < bytes + RESERVE)
     throw Error(
       'Not enough free disk space to save safely. Free space on the database drive and retry; this change has not been saved.'
@@ -20,7 +21,7 @@ function requireSpace(folder, bytes) {
 // consume space afterwards. SQLite's transaction still handles write failures.
 // Budget submitted metadata (including broad compatibility drafts) and only
 // assets that actually need writing. Existing originals are not charged again.
-function prepareWrite(file, db, packed) {
+function prepareWrite(file: string, db: DatabaseSync, packed: any) {
   let bytes =
     Buffer.byteLength(packed.manifest) * 4 + packed.records.reduce((n, r) => n + Buffer.byteLength(r.json) * 8, 0);
   const exists = db.prepare('SELECT 1 FROM assets WHERE hash=?');
@@ -45,7 +46,7 @@ function prepareWrite(file, db, packed) {
   }
   requireSpace(path.dirname(file), bytes);
 }
-function usage(file, db, logicalBytes, metadataBytes) {
+function usage(file: string, db: DatabaseSync, logicalBytes?: number, metadataBytes?: number) {
   const fileBytes = fs.statSync(file).size;
   const media = db
     .prepare(
@@ -73,7 +74,7 @@ function usage(file, db, logicalBytes, metadataBytes) {
     metadataLimit: METADATA_LIMIT
   };
 }
-function checkCollectionSize(size) {
+function checkCollectionSize(size: number): void {
   if (!Number.isSafeInteger(size) || size < 0 || size > METADATA_LIMIT)
     throw Object.assign(
       Error(
@@ -82,4 +83,6 @@ function checkCollectionSize(size) {
       { code: 'COLLECTION_LIMIT' }
     );
 }
-module.exports = { checkCollectionSize, METADATA_LIMIT, RESERVE, requireSpace, prepareWrite, usage };
+const api = { checkCollectionSize, METADATA_LIMIT, RESERVE, requireSpace, prepareWrite, usage };
+module.exports = api;
+export type StorageResources = typeof api;
