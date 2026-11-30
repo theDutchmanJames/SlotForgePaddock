@@ -34,7 +34,7 @@ These launchers follow SlotForge Timing's normal/quick builder approach. Run the
 
 Download the [current source ZIP](https://github.com/theDutchmanJames/SlotForgePaddock/archive/refs/heads/main.zip), or clone the repository. Release v0.17.0 and newer include these builders; the original v0.16.3 tag predates them.
 
-Run as your normal user, without `sudo`. A full build runs `npm ci`, syntax checks, type checks and automated tests before creating installers. Localhost networking must be allowed for the sharing tests.
+Run as your normal user, without `sudo`. A full build runs `npm ci`, syntax and type checks (`npm run check`) and automated tests before creating installers. Localhost networking must be allowed for the sharing tests.
 
 ## Linux
 

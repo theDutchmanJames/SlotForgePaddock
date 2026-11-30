@@ -1,5 +1,7 @@
+// @ts-check
 const { contextBridge, ipcRenderer, webFrame } = require('electron');
-contextBridge.exposeInMainWorld('slotforge', {
+/** @satisfies {import('../types/ipc.js').SlotforgeBridge} */
+const bridge = {
   startupReady: () => ipcRenderer.send('sf:startup-ready'),
   setZoom: factor => {
     if (![0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2].includes(factor)) throw Error('Invalid interface size.');
@@ -59,4 +61,5 @@ contextBridge.exposeInMainWorld('slotforge', {
     ipcRenderer.on('sf:changed', handler);
     return () => ipcRenderer.removeListener('sf:changed', handler);
   }
-});
+};
+contextBridge.exposeInMainWorld('slotforge', bridge);

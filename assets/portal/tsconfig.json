@@ -1,0 +1,11 @@
+{
+  // The Paddock Portal page served to phones (plain browser scripts).
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "preserve",
+    "moduleDetection": "legacy",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": []
+  },
+  "include": ["*.js", "*.ts"]
+}

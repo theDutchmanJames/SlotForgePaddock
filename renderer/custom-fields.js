@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 // Custom car fields: which car section shows them, and their type names.
 // A field's `group` names its section. An empty or unknown group (for example one

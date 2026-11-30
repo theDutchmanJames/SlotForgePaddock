@@ -20,6 +20,13 @@ function cloneJSON(value) {
   }
   return out;
 }
+/**
+ * A shallow copy of `value` with `changes` applied; property order and getters are kept.
+ * @template T
+ * @param {T} value
+ * @param {Record<string, any>} [changes]
+ * @returns {T & Record<string, any>}
+ */
 function shallowJSON(value, changes = {}) {
   const out = Object.defineProperties({}, Object.getOwnPropertyDescriptors(value));
   for (const key of Object.keys(changes))

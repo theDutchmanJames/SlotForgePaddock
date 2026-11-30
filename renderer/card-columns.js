@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 // How many car cards a row holds on the Cars page and in the Showroom (2–6), chosen by the
 // viewer and remembered on this computer. A narrow window still uses fewer, so cards never
@@ -30,8 +31,11 @@ const CardColumns = (() => {
   // Applies a new choice to the grid on screen without redrawing the page.
   function apply(kind) {
     const n = get(kind);
-    for (const grid of document.querySelectorAll(`[data-per-row="${kind}"]`)) grid.dataset.perRowN = String(n);
-    for (const b of document.querySelectorAll(`[data-action="per-row"][data-id^="${kind}:"]`))
+    /** @type {NodeListOf<HTMLElement>} */
+    const grids = document.querySelectorAll(`[data-per-row="${kind}"]`),
+      buttons = document.querySelectorAll(`[data-action="per-row"][data-id^="${kind}:"]`);
+    for (const grid of grids) grid.dataset.perRowN = String(n);
+    for (const b of /** @type {NodeListOf<HTMLElement>} */ (buttons))
       b.setAttribute('aria-pressed', String(b.dataset.id === kind + ':' + n));
   }
   return { OPTIONS, DEFAULTS, get, set, style, control, apply };

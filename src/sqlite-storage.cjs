@@ -56,6 +56,23 @@ function open(file, existingOnly = false) {
 }
 // A typed tree descriptor preserves object property order exactly (replication
 // digests depend on it), including future fields not known to this storage layer.
+/**
+ * A collection prepared for writing: its records and photos, plus options the save adds.
+ * @typedef {object} Packed
+ * @property {string} manifest
+ * @property {any[]} records
+ * @property {[string, string][]} assets
+ * @property {[string, string][]} externalAssets
+ * @property {string} identity
+ * @property {boolean} [partial] Only the records that changed; `removed` lists the ones that went.
+ * @property {string[]} [removed]
+ * @property {unknown} [replicaState] Saved with a shared-library sync.
+ * @property {boolean} [resetEpoch] Starts a new save generation (a restore).
+ * @property {boolean} [refreshAssets] Rewrites photos even if already stored.
+ * @property {string[]} [pinnedAssets] Photos kept although no record uses them.
+ * @property {{ epoch: unknown; [key: string]: unknown }} [commandReceipt] Proof of this save for retries.
+ */
+/** @returns {Packed} */
 function pack(data, cache = new StringCache(), prune = true, baseline = null, reused = null) {
   const used = new Set();
   const records = [],
@@ -191,6 +208,7 @@ function recordValues(before) {
   tree(before, []);
   return baseline;
 }
+/** @returns {Packed} */
 function packChanges(before, after, cache, manifest = null) {
   if (!manifest) return pack(after, cache, false, recordValues(before));
   // The committed descriptor already names every unchanged record. Reuse whole

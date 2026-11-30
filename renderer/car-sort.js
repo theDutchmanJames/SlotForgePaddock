@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 const CarSort = (() => {
   const fields = {
@@ -70,7 +71,7 @@ const CarSort = (() => {
     const x = sortValue(valueOf(a, key), k),
       y = sortValue(valueOf(b, key), k);
     return (
-      (x === null) - (y === null) ||
+      Number(x === null) - Number(y === null) ||
       (x === null ? 0 : (x < y ? -1 : x > y ? 1 : 0) * (direction(key, order) === 'desc' ? -1 : 1)) ||
       (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0)
     );

@@ -1,0 +1,7 @@
+{
+  // Shared types for the data, the save actions, the bridge and the page views.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": { "module": "nodenext", "moduleResolution": "nodenext", "types": ["node"] },
+  "include": ["*.d.ts", "contract-checks.ts"],
+  "exclude": ["renderer-globals.d.ts"]
+}

@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 const queries = require('./sqlite-query.cjs'),
   { cloneJSON } = require('./json-data.cjs');
@@ -26,8 +27,12 @@ function carSort(db, request) {
     return { sort: 'name' };
   return { sort, direction: request.sortDirection, sortKind: CarSort.kind(sort, db.customFields) };
 }
+/**
+ * The collection's settings with every record list empty; each page fills in what it shows.
+ * @returns {import('../types/domain.js').Collection & { _view?: import('../types/view.js').View }}
+ */
 function shell(db) {
-  return {
+  return /** @type {any} */ ({
     schema: db.schema,
     id: db.id,
     revision: db.revision,
@@ -43,10 +48,14 @@ function shell(db) {
     planning: { shopping: [], jobs: [], shelves: [], focus: [] },
     timing: { key: null, sessions: [] },
     club: db.club ? { id: db.club.id, replica: db.club.replica, proposals: [] } : null
-  };
+  });
 }
 // Pages and editor contexts are projected independently. A visible page is
 // never treated as the complete collection for selectors or stock checks.
+/**
+ * @param {any} store
+ * @param {Partial<import('../types/view.js').ViewRequest>} [request]
+ */
 function view(store, request = {}) {
   if (!request || typeof request !== 'object' || typeof request.page !== 'string')
     throw queries.fault('INVALID_QUERY', 'Choose a page.');

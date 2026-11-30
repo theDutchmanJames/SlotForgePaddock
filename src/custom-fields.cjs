@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 // Custom car field definitions: add, rename or move to another car section,
 // reorder, and delete (which also removes the field's values from every car).
@@ -101,6 +102,11 @@ function remove(db, p) {
   }
   return { id: field.id, cleared };
 }
+/**
+ * @param {import('../types/domain.js').Collection} db
+ * @param {'custom.add' | 'custom.edit' | 'custom.move' | 'custom.delete'} action
+ * @param {Record<string, any>} p The payload, checked here (types/mutate.d.ts MutatePayloads).
+ */
 function mutate(db, action, p) {
   if (action === 'custom.add') return add(db, p);
   if (action === 'custom.edit') return edit(db, p);

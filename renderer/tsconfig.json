@@ -7,6 +7,6 @@
     "lib": ["es2024", "dom", "dom.iterable"],
     "types": []
   },
-  "include": ["**/*"],
+  "include": ["**/*", "../types/renderer-globals.d.ts"],
   "exclude": ["*-worker.js", "*-worker.ts"]
 }

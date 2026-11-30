@@ -1,3 +1,4 @@
+// @ts-check
 const fs = require('node:fs');
 const clubModel = require('./club-model.cjs');
 const { randomUUID } = require('node:crypto');
@@ -221,11 +222,18 @@ function strings(value) {
   assert(Array.isArray(value) && value.length <= 100, 'Too many labels.');
   return [...new Set(value.map(v => text(v, 160).trim()).filter(Boolean))];
 }
+/**
+ * @template T
+ * @param {T} value
+ * @returns {T & Record<string, any>}
+ */
 function object(value) {
   assert(value && typeof value === 'object' && !Array.isArray(value), 'Invalid record.');
   return value;
 }
+/** @returns {Record<string, any>} */
 function cleanMap(value, fields) {
+  /** @type {Record<string, any>} */
   const result = {};
   object(value);
   for (const k of fields) if (Object.hasOwn(value, k)) result[k] = text(value[k]);
@@ -350,6 +358,7 @@ function migrate(input, { owned = false, previous = null } = {}) {
     });
   return validateDatabase(db, reuse);
 }
+/** @returns {Record<string, any>} */
 function publicCar(car) {
   const result = {
     id: car.id,
@@ -434,6 +443,7 @@ function validatePackage(input) {
       c.collectionStatus === undefined || c.collectionStatus === 'collection',
       'Wishlist cars cannot be imported as owned car packages.'
     );
+    /** @type {Record<string, any>} */
     const data = { id, ...cleanMap(c, PUBLIC_FIELDS) };
     assert(data.name?.trim(), 'A submitted car needs a name.');
     text(data.name, 200);
@@ -1045,7 +1055,7 @@ class Store {
         this.deferredState && this.persistedData === this.data && this.file === this.persistedFile,
         'The scoped write no longer matches this collection.'
       );
-      scope.packed.pinnedAssets = [...lazyAssets.pins(this.file), ...(this.additionalPins || [])];
+      scope.packed.pinnedAssets = [...lazyAssets.pins(this.file), ...(/** @type {any} */ (this).additionalPins || [])];
       if (scope.receipt) scope.packed.commandReceipt = scope.receipt;
       return { packed: scope.packed, currentAssets: new Set(), currentRefs: new Map() };
     }
@@ -1079,7 +1089,7 @@ class Store {
     for (const key of packed.removed || []) currentRefs.delete(key);
     const currentAssets = new Set([...currentRefs.values()].flat());
     if (!packed.refreshAssets) packed.assets = packed.assets.filter(([hash]) => !this.persistedAssets.has(hash));
-    packed.pinnedAssets = [...lazyAssets.pins(this.file), ...(this.additionalPins || [])];
+    packed.pinnedAssets = [...lazyAssets.pins(this.file), ...(/** @type {any} */ (this).additionalPins || [])];
     return { packed, currentAssets, currentRefs };
   }
   trimAssetCache() {
@@ -1436,7 +1446,15 @@ class Store {
       scope: { kind: 'car.edit', carId: old.id, eventId: event.id, focus: draft.planning !== before.planning }
     };
   }
-  mutate(action, p = {}, options = {}) {
+  /**
+   * Applies one save action to the collection and saves it.
+   * @template {import('../types/mutate.js').MutateAction} A
+   * @param {A} action
+   * @param {import('../types/mutate.js').MutatePayload<A> & Record<string, any>} [p]
+   * @param {{ snapshot?: boolean; [key: string]: any }} [options]
+   * @returns {import('../types/mutate.js').MutateResponse<any>}
+   */
+  mutate(action, p = /** @type {any} */ ({}), options = {}) {
     this.assertIdle();
     if (action === 'car.save' && p.stockOverrides !== undefined)
       assert(

@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 // The figures on a car's page (Race weekend layout): Timing results, counts for the side menu
 // and the next service reminder. Read for one car; nothing here loads the whole collection.
@@ -44,6 +45,7 @@ function service(r, carId) {
     return null;
   }
 }
+/** @returns {import('../types/view.js').CarFigures} */
 function figures(r, carId) {
   return {
     timing: timing(r, carId),

@@ -47,7 +47,7 @@ function fixture(t) {
 test('normal native build checks before packaging and writes usable checksums', t => {
   const {root, execute} = fixture(t), result = execute();
   assert.equal(result.code, 0);
-  assert.deepEqual(result.calls, ['ci', 'run check', 'run typecheck', 'test', 'run dist:linux -- --x64 --publish never']);
+  assert.deepEqual(result.calls, ['ci', 'run check', 'test', 'run dist:linux -- --x64 --publish never']);
   const sums = fs.readFileSync(path.join(root, 'dist/v1.2.3/SHA256SUMS-linux-x64.txt'), 'utf8');
   assert.match(sums, /^[a-f0-9]{64}  SlotForgePaddock-1.2.3-linux-x86_64.AppImage\n/);
   assert.match(sums, /linux-amd64\.deb\n$/);

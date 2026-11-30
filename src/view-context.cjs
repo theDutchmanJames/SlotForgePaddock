@@ -1,3 +1,4 @@
+// @ts-check
 'use strict';
 // UI projections only. Mutations still run the authoritative domain checks.
 const { cloneJSON } = require('./json-data.cjs');
