@@ -19,3 +19,10 @@ registerHooks({
     }
   }
 });
+
+// Child processes started with spawn/exec do not inherit --require (fork and worker threads do),
+// so pass it on through NODE_OPTIONS. Forward slashes: inside NODE_OPTIONS quotes a backslash is
+// an escape, which would mangle a Windows path.
+const self = __filename.replace(/\\/g, '/');
+if (!(process.env.NODE_OPTIONS || '').includes(self))
+  process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS || ''} --require "${self}"`.trim();

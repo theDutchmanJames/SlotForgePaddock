@@ -117,6 +117,52 @@ test('the sources can require a .cts file by its .cjs name', t => {
   assert.deepEqual(run.stdout.trim().split(/\r?\n/), ['42', 'MODULE_NOT_FOUND']);
 });
 
+test('a process started by a test keeps the .cts lookup (spawn does not pass on --require)', t => {
+  const { root, write } = tree(t);
+  write('src/use.cjs', "console.log(require('./typed.cjs').twice(21));\n");
+  const child = `const r=require('node:child_process').spawnSync(process.execPath,[${JSON.stringify(
+    path.join(root, 'src/use.cjs')
+  )}],{encoding:'utf8'});process.stdout.write(r.stdout+r.stderr)`;
+  const env = { ...process.env, NODE_OPTIONS: '' };
+  const run = spawnSync(
+    process.execPath,
+    ['--require', path.join(ROOT, 'scripts/typescript-require.cjs'), '-e', child],
+    {
+      encoding: 'utf8',
+      env
+    }
+  );
+  assert.equal(run.stdout.trim(), '42', run.stdout + run.stderr);
+});
+
+test('a rename that only changes letter case replaces the file in app/', t => {
+  const { root, write, out, opts } = tree(t);
+  write('renderer/race.js', 'race\n');
+  build(opts);
+  fs.renameSync(path.join(root, 'renderer/race.js'), path.join(root, 'renderer/Race.js'));
+  build(opts);
+  assert.ok(fs.readdirSync(path.join(out, 'renderer')).includes('Race.js'));
+  assert.ok(!fs.readdirSync(path.join(out, 'renderer')).includes('race.js'));
+  assert.equal(fs.readFileSync(path.join(out, 'renderer/Race.js'), 'utf8'), 'race\n');
+});
+
+test('a link inside app/ is removed as a link; the files it points to are never touched', t => {
+  const { root, out, opts } = tree(t);
+  build(opts);
+  const outside = path.join(root, 'outside');
+  fs.mkdirSync(outside);
+  fs.writeFileSync(path.join(outside, 'precious.txt'), 'keep');
+  fs.symlinkSync(outside, path.join(out, 'src', 'linked'), 'junction'); // a directory link elsewhere
+  build(opts);
+  assert.equal(fs.existsSync(path.join(out, 'src', 'linked')), false);
+  assert.equal(fs.readFileSync(path.join(outside, 'precious.txt'), 'utf8'), 'keep');
+  // app/ itself being a link is refused before anything is written or removed.
+  fs.rmSync(out, { recursive: true });
+  fs.symlinkSync(outside, out, 'junction');
+  assert.throws(() => build(opts), /is a link/);
+  assert.deepEqual(fs.readdirSync(outside), ['precious.txt']);
+});
+
 test('the installers are packaged from app/, holding exactly the folders the build copies', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const set = pkg.build.files.find(f => typeof f === 'object');

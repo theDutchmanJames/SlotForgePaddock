@@ -51,6 +51,36 @@ function build({ root = ROOT, out = path.join(root, 'app'), folders = FOLDERS, q
     if (targets.has(key)) throw Error(`Both ${targets.get(key)} and ${source} would become ${target}.`);
     targets.set(key, source);
   }
+  // app/ itself must be a real folder: writing through a link would change the files it points to.
+  try {
+    if (fs.lstatSync(out).isSymbolicLink()) throw Error(`${out} is a link; app/ must be a real folder.`);
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  // First remove what has no source, with names compared exactly. Doing this before writing means a
+  // rename that changes only letter case (race.js to Race.js) on Windows or macOS replaces the file
+  // instead of the old name passing for the new one and then being removed.
+  const wanted = new Set(files.map(([, target]) => path.join(out, target)));
+  const base = fs.existsSync(out) ? fs.realpathSync(out) + path.sep : null;
+  let removed = 0;
+  const prune = dir => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isSymbolicLink()) {
+        // A link (or Windows junction) is removed as itself, never entered and never followed.
+        fs.unlinkSync(full);
+        removed++;
+      } else if (entry.isDirectory()) {
+        prune(full);
+        if (!fs.readdirSync(full).length) fs.rmdirSync(full);
+      } else if (!wanted.has(full)) {
+        if (!fs.realpathSync(full).startsWith(base)) throw Error(`Refusing to remove ${full}: it is outside app/.`);
+        fs.rmSync(full);
+        removed++;
+      }
+    }
+  };
+  if (base) prune(out);
   let written = 0;
   for (const [source, target] of files) {
     const from = path.join(root, source),
@@ -70,22 +100,6 @@ function build({ root = ROOT, out = path.join(root, 'app'), folders = FOLDERS, q
     fs.utimesSync(to, stat.atime, stat.mtime);
     written++;
   }
-  // Remove what no longer has a source, then empty folders.
-  const wanted = new Set(files.map(([, target]) => path.join(out, target)));
-  let removed = 0;
-  const prune = dir => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        prune(full);
-        if (!fs.readdirSync(full).length) fs.rmdirSync(full);
-      } else if (!wanted.has(full)) {
-        fs.rmSync(full);
-        removed++;
-      }
-    }
-  };
-  if (fs.existsSync(out)) prune(out);
   const typescript = files.filter(([source]) => TYPESCRIPT[path.extname(source)]).length;
   if (!quiet)
     console.log(
