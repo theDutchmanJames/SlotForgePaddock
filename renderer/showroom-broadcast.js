@@ -3,7 +3,7 @@
 // option A): the photo fills the screen and slowly zooms, a name caption sits bottom left, a
 // timing tower top right shows the car's Timing figures (or its spec sheet), and the controls
 // only appear while the mouse moves. Moving to another car runs a short red wipe.
-const showroomBroadcast = { drift: new Map(), awakeTimer: null, wiping: false, shownId: '' };
+const showroomBroadcast = { drift: new Map(), awakeTimer: null, wiping: false, shownId: '', quietFocus: false };
 const broadcastTwo = n => String(n).padStart(2, '0');
 function broadcastSeconds(state) {
   return state.seconds || showroom.preferences.presentation.seconds;
@@ -155,7 +155,19 @@ async function broadcastWipe(nextCar, change) {
   }
 }
 document.getElementById('showroom-viewer').addEventListener('mousemove', broadcastWake);
-// Keyboard focus (Tab) wakes the controls; the automatic focus when the presentation opens does not.
+// Focus the app moves itself: opening the viewer (showModal focuses its first button), focusing Close,
+// keeping focus across a redraw. The browser shows such focus as keyboard focus when the last input
+// was a key press, so it runs as quiet focus, which does not wake the controls.
+function showroomQuietly(change) {
+  showroomBroadcast.quietFocus = true;
+  try {
+    change();
+  } finally {
+    showroomBroadcast.quietFocus = false;
+  }
+}
+const showroomQuietFocus = (element, options) => showroomQuietly(() => element?.focus(options));
+// Keyboard focus (Tab) wakes the controls; focus the app moves itself does not.
 document.getElementById('showroom-viewer').addEventListener('focusin', e => {
-  if (e.target.matches?.(':focus-visible')) broadcastWake();
+  if (!showroomBroadcast.quietFocus && e.target.matches?.(':focus-visible')) broadcastWake();
 });

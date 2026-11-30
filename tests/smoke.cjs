@@ -5,6 +5,9 @@ const {initial,Store,makePackage}=require('../src/store.cjs');
 const {dialog}=require('electron');
 module.exports=async(win,store,network,media,services={})=>{
   win.webContents.setBackgroundThrottling(false);
+  // The developer's real mouse never reaches the test window: once a step shows it (full screen, or
+  // support/window-focus.cjs), a pointer resting over it would otherwise send real mouse moves.
+  win.setIgnoreMouseEvents(true);
   // Random-click run on the collection already in the smoke profile (a library copy); it must not be reset.
   if(process.argv.includes('--monkey-only'))return require('./monkey-smoke.cjs')(win,store,network);
   // Electron can reject a capture while the compositor replaces an SVG frame.

@@ -153,7 +153,9 @@ function renderShowroomViewer() {
   state.photo = Math.min(state.photo, Math.max(0, photos.length - 1));
   const photo = photos[state.photo],
     dialog = $('#showroom-viewer'),
-    focus = document.activeElement?.closest('#showroom-viewer [data-action]')?.dataset.action;
+    focus = document.activeElement?.closest('#showroom-viewer [data-action]')?.dataset.action,
+    // A focus ring the viewer had (Tab) is kept across the redraw; none is added.
+    focusVisible = !!document.activeElement?.matches?.(':focus-visible');
   if (state.presentation) dialog.innerHTML = renderShowroomBroadcast(c, state, photos, list);
   else
     dialog.innerHTML = `<div class="showroom-viewer-head"><div><h2 id="showroom-viewer-title">${esc(c.name)}</h2><p class="muted">${esc([c.maker, c.scale].filter(Boolean).join(' · '))} · Car ${list.findIndex(x => x.id === c.id) + 1} of ${list.length}</p></div><button class="btn" data-action="showroom-close" aria-label="Close photo viewer">✕ Close</button></div><div class="showroom-viewer-stage ${state.layout === 'history' ? 'with-story' : ''}">${state.layout === 'history' ? showroomStory(c) : ''}<div class="showroom-viewer-image">${photo ? `<img src="${esc(photo.data)}" data-focus-car="${esc(c.id)}" data-focus-photo="${esc(photoKey(c, photo))}" alt="${esc(c.name + ' · ' + photo.name)}">` : `<div class="showroom-placeholder">${icon('car')}<span>No photograph yet</span><p>Add photographs from this car’s Photos & documents section.</p></div>`}</div></div><div class="showroom-viewer-footer"><div class="actions">${btn('← Previous car', 'showroom-prev')}${btn('Next car →', 'showroom-next')}</div><div class="actions">${photos.length > 1 ? btn('‹ Photo', 'showroom-photo-prev') + `<span class="tiny muted">Photo ${state.photo + 1} / ${photos.length}</span>` + btn('Photo ›', 'showroom-photo-next') : ''}</div><div class="actions">${local() ? btn('Frame photo', 'viewer-photo-focus', '', c.id) : ''}${btn(state.playing ? 'Pause' : 'Play', 'showroom-toggle-play')}${btn(document.fullscreenElement ? 'Exit full screen' : 'Full screen', 'showroom-fullscreen')}${btn('View car →', 'showroom-car', 'primary', c.id)}</div></div><p class="showroom-viewer-hint muted">Arrow keys: previous / next car · P: pause / play · Escape: close${state.playing ? ' · Advances every ' + (state.seconds || showroom.preferences.presentation.seconds) + ' seconds' : ''}</p>`;
@@ -163,7 +165,8 @@ function renderShowroomViewer() {
   applyPhotoFocus();
   for (const action of ['showroom-prev', 'showroom-next'])
     dialog.querySelector(`[data-action="${action}"]`).disabled = list.length < 2;
-  if (focus) dialog.querySelector(`[data-action="${focus}"]`)?.focus({ preventScroll: true });
+  if (focus)
+    showroomQuietFocus(dialog.querySelector(`[data-action="${focus}"]`), { preventScroll: true, focusVisible });
 }
 function scheduleShowroom() {
   clearTimeout(showroom.timer);
@@ -233,8 +236,9 @@ async function openShowroom(id, playing = false, options = {}) {
   else renderShowroomViewer();
   if (showroom.viewer !== opened || page !== 'Showroom') return;
   const dialog = $('#showroom-viewer');
-  if (!dialog.open) dialog.showModal();
-  dialog.querySelector('[data-action="showroom-close"]').focus();
+  if (!dialog.open) showroomQuietly(() => dialog.showModal());
+  // Close takes focus for the keys (Escape, arrows) without a focus ring, which would show the controls.
+  showroomQuietFocus(dialog.querySelector('[data-action="showroom-close"]'), { focusVisible: false });
   scheduleShowroom();
   return opened;
 }

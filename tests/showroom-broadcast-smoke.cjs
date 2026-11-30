@@ -1,7 +1,8 @@
 'use strict';
 const fs = require('node:fs'),
   path = require('node:path'),
-  assert = require('node:assert/strict');
+  assert = require('node:assert/strict'),
+  { focusWindow } = require('./support/window-focus.cjs');
 // Showroom presentation, TV broadcast look: caption, timing tower or spec sheet, controls that
 // appear on mouse movement, the progress line, the red wipe to the next car, and a correct hint.
 // Uses the preview photos in .qa/showroom-preview when present (git-ignored); otherwise a plain picture.
@@ -114,13 +115,23 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }) => {
   await capture('cover-light.png');
   await js(`db.settings.theme='dark';document.documentElement.dataset.theme='dark';render()`);
   checks.push('the Showroom cover fills the banner with the photo and shows the broadcast caption');
+  // Full screen and keyboard focus need a focused window (see support/window-focus.cjs).
+  await focusWindow(win);
+  const key = keyCode => {
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode });
+    if (keyCode === 'Enter') win.webContents.sendInputEvent({ type: 'char', keyCode: String.fromCharCode(13) });
+    win.webContents.sendInputEvent({ type: 'keyUp', keyCode });
+  };
   await click('[data-action="showroom-presentation"]');
   await fill({ source: 'usage', layout: 'history', seconds: '8' });
   await js(`document.querySelector('[name="source"]').dispatchEvent(new Event('change',{bubbles:true}))`);
   await js(
     `[...document.querySelectorAll('#dialog [name^="usage-"]')].forEach(el=>{el.checked=el.closest('label').textContent.includes('Broadcast QA')})`
   );
-  await submit();
+  // Start it from the keyboard, as a keyboard user would: the browser then shows the automatic focus on
+  // Close as keyboard focus, which must still not wake the controls.
+  await js(`document.querySelector('#modal-form button[type=submit]').focus()`);
+  key('Enter');
   await wait('!!showroom.viewer&&document.querySelector("#showroom-viewer.broadcast")');
   // The presentation lists cars by name: the BMW first, then the Viper.
   assert.deepEqual(await js('showroomSequence().map(c=>c.id)'), [ids[1], ids[0]]);
@@ -134,6 +145,13 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }) => {
   assert.equal((await text('.tvb-hint')).includes('$' + '{'), false);
   assert.equal(await js('document.querySelector("#showroom-viewer").classList.contains("tvb-awake")'), false);
   assert.equal(await js('!!document.querySelector("#showroom-viewer .tvb-controls :focus-visible")'), false);
+  assert.equal(await js('document.activeElement.dataset.action'), 'showroom-close');
+  // Moving with Tab does wake them.
+  key('Tab');
+  await new Promise(r => setTimeout(r, 150));
+  assert.equal(await js('document.querySelector("#showroom-viewer").classList.contains("tvb-awake")'), true);
+  await js('document.activeElement.blur()');
+  await wait('!document.querySelector("#showroom-viewer").classList.contains("tvb-awake")');
   // A hidden test window only runs the slide-in while it paints: paint once, then take the picture.
   await capture('broadcast-showing.png');
   await new Promise(r => setTimeout(r, 1200));

@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {Store,initial,makePackage}=require('../src/store.cjs');
+const {Store,initial,makePackage}=require('../src/store.cjs'),{focusWindow}=require('./support/window-focus.cjs');
 module.exports=async({win,store,network,js,wait,click,fill,submit,qa})=>{
   const checks=[];store.data=initial();store.persist(store.data);
   const act=(a,p={})=>store.mutate(a,{revision:store.data.revision,...p}).result;
@@ -20,6 +20,8 @@ module.exports=async({win,store,network,js,wait,click,fill,submit,qa})=>{
   act('work.add',{carId:second,type:'maintenance',title:'Braids serviced',task:'Braids',performedDate:today,nextDue:''});await js(`(async()=>{acceptSnapshot((await api('read')).data);openReview('Maintenance')})()`);assert.equal(await js(`!!document.querySelector('.review-alert-dot')`),false);
   checks.push('Review distinguishes due and upcoming maintenance, prefills jobs and clears resolved reminders');
   const sender=new Store();sender.mutate('car.save',{data:{name:'Club member Porsche',technical:{motor:'21.5k'}}});act('submission.add',{package:makePackage(sender.data,[sender.data.cars[0].id])});network.onChange();await wait(`db.revision===${store.data.revision}`);await click('[data-action="review-tab"][data-id="Incoming cars"]');
+  // The note must keep keyboard focus across the redraw, which needs a focused window.
+  await focusWindow(win);
   await js(`document.querySelector('#review-note').value='Keep this note';document.querySelector('[data-review-field="technical.motor"]').checked=false;document.querySelector('#review-note').focus()`);
   const secondIncoming=sender.mutate('car.save',{data:{name:'Second member car'}}).result;act('submission.add',{package:makePackage(sender.data,[secondIncoming])});network.onChange();await wait(`db.revision===${store.data.revision}`);
   assert.equal(await js(`document.querySelector('#review-note').value`),'Keep this note');assert.equal(await js(`document.querySelector('[data-review-field="technical.motor"]').checked`),false);assert.equal(await js(`document.activeElement.id`),'review-note');assert.match(await js(`document.querySelector('#review-button').getAttribute('aria-label')`),/2 incoming cars/);

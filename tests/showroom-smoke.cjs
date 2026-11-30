@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict'),
   fs = require('node:fs'),
-  path = require('node:path');
+  path = require('node:path'),
+  { focusWindow } = require('./support/window-focus.cjs');
 module.exports = async ({ win, store, js, wait, click, fill, submit, qa }) => {
   const checks = [],
     visual = path.join(qa, 'showroom-preview-car.jpg'),
@@ -147,6 +148,8 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }) => {
   await wait('!modalSaving&&!document.querySelector("#form-error").hidden');
   await click('[data-action="close-modal"]');
   checks.push('Timed covers advance and pause; empty usage selections cannot be saved');
+  // Full screen needs a focused window (see support/window-focus.cjs).
+  await focusWindow(win);
   await present({ source: 'group', groupId: group, seconds: 5, layout: 'history' });
   assert.deepEqual(await js('showroomSequence().map(c=>c.id)'), [b, a]);
   assert.equal(await js('showroom.viewer.id'), b);
