@@ -1,7 +1,21 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
 class ThumbnailCache {
-  constructor(send, load, { limit = 16 * 1024 * 1024, timeout = 15000 } = {}) {
+  declare send: (job: any) => unknown;
+  declare load: (url: string) => Promise<any>;
+  declare limit: number;
+  declare timeout: number;
+  declare cache: Map<string, any>;
+  declare pending: Map<string, any>;
+  declare active: Map<string, any>;
+  declare queue: any[];
+  declare bytes: number;
+  declare generation: number;
+  constructor(
+    send: (job: any) => unknown,
+    load: (url: string) => Promise<any>,
+    { limit = 16 * 1024 * 1024, timeout = 15000 } = {}
+  ) {
     this.send = send;
     this.load = load;
     this.limit = limit;
@@ -13,7 +27,7 @@ class ThumbnailCache {
     this.bytes = 0;
     this.generation = 0;
   }
-  get(key, url) {
+  get(key: string, url: string) {
     if (this.cache.has(key)) {
       const v = this.cache.get(key);
       this.cache.delete(key);
@@ -44,7 +58,7 @@ class ThumbnailCache {
         .catch(() => this.finish(job, null));
     }
   }
-  receive(id, result) {
+  receive(id: string, result: any) {
     const job = this.active.get(id);
     if (!job) return;
     const valid =
@@ -55,7 +69,7 @@ class ThumbnailCache {
       result.bytes.length <= 4 * 1024 * 1024;
     this.finish(job, valid ? { mime: result.mime, bytes: Buffer.from(result.bytes) } : null);
   }
-  finish(job, value) {
+  finish(job: any, value: any) {
     if (!this.active.delete(job.id)) return;
     clearTimeout(job.timer);
     this.pending.delete(job.key);
@@ -84,4 +98,6 @@ class ThumbnailCache {
     this.bytes = 0;
   }
 }
-module.exports = { ThumbnailCache };
+const api = { ThumbnailCache };
+module.exports = api;
+export type ThumbnailCacheApi = typeof api;

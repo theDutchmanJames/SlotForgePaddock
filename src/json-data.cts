@@ -1,4 +1,3 @@
-'use strict';
 // Database values are plain JSON data. Copy containers while sharing immutable
 // primitive strings, rather than copying every base64 photo on each transaction.
 // Object.fromEntries also preserves an own '__proto__' key without invoking the

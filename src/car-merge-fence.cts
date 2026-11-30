@@ -19,7 +19,7 @@ const tables = [
   'change_assets',
   'command_receipts'
 ];
-function begin(db, { install = false } = {}) {
+function begin(db: import('node:sqlite').DatabaseSync, { install = false } = {}) {
   if (!db.isTransaction) throw Error('A merge write permit requires an active transaction.');
   const exists = !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(TABLE);
   if (!exists && !install) return () => {};
@@ -38,4 +38,6 @@ function begin(db, { install = false } = {}) {
   db.exec(`INSERT INTO ${TABLE}(version) VALUES(1)`);
   return () => db.exec(`DELETE FROM ${TABLE}`);
 }
-module.exports = { begin };
+const api = { begin };
+module.exports = api;
+export type CarMergeFence = typeof api;

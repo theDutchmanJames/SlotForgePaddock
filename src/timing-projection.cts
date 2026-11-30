@@ -2,15 +2,15 @@
 // Optional, versioned calculation hints within a disposable session projection.
 // Hashes cover calculation inputs, not public identities or accepted revisions.
 const crypto = require('node:crypto'),
-  results = require('../renderer/timing-results-model.js'),
-  pace = require('../renderer/pace-model.js');
-const hash = value => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
+  results: typeof import('../renderer/timing-results-model.js') = require('../renderer/timing-results-model.js'),
+  pace: typeof import('../renderer/pace-model.js') = require('../renderer/pace-model.js');
+const hash = (value: unknown): string => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const lapInputs = {
   overlap: ['durationMs', 'endedAtMs'],
   statistics: ['durationMs', 'valid', 'pit', 'recordEligible', 'countsForDistance', 'distanceM'],
   pace: ['id', 'number', 'durationMs', 'endedAtMs', 'valid', 'pit', 'recordEligible', 'stintId']
 };
-function prepareLaps(laps) {
+function prepareLaps(laps: any[]) {
   const entries = Object.entries(lapInputs),
     digests = Object.fromEntries(entries.map(([k]) => [k, crypto.createHash('sha256')])),
     digest = crypto.createHash('sha256');
@@ -30,13 +30,13 @@ function prepareLaps(laps) {
   };
 }
 const metrics = ['best', 'bestLap', 'median', 'sustained5', 'sustained10', 'validLaps', 'totalLaps', 'eligibleLaps'];
-function build(record, prior) {
+function build(record: any, prior?: any) {
   const s = record.payload,
     participants = s.state === 'active' ? s.participants : [],
     rows = new Map(),
     inputs = new Map();
   const previous = prior?._query?.calculations,
-    old = new Map(previous?.version === 2 ? previous.participants.map(p => [p.id, p]) : []);
+    old = new Map<string, any>(previous?.version === 2 ? previous.participants.map(p => [p.id, p]) : []);
   const summariesById = new Map((prior?._query?.summaries || []).map(p => [p.participantId, p])),
     measurements = new Map();
   for (const p of participants) {
@@ -103,7 +103,7 @@ function build(record, prior) {
     }
   };
 }
-function writeLaps(db, key, record, prepared) {
+function writeLaps(db: import('node:sqlite').DatabaseSync, key: string, record: any, prepared?: any) {
   const participants = record.payload.state === 'active' ? record.payload.participants : [],
     ids = new Set(participants.map(p => p.id));
   for (const { participant } of db.prepare('SELECT DISTINCT participant FROM query_laps WHERE key=?').all(key))
@@ -121,4 +121,6 @@ function writeLaps(db, key, record, prepared) {
     db.prepare('DELETE FROM query_laps WHERE key=? AND participant=? AND position>=?').run(key, p.id, strings.length);
   }
 }
-module.exports = { build, writeLaps };
+const api = { build, writeLaps };
+module.exports = api;
+export type TimingProjection = typeof api;

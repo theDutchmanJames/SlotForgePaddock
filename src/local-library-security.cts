@@ -2,7 +2,7 @@
 const fs = require('node:fs'),
   path = require('node:path'),
   { execFile } = require('node:child_process');
-async function secureDirectory(folder) {
+async function secureDirectory(folder: string): Promise<void> {
   if (!path.isAbsolute(folder)) throw Error('Local discovery needs an absolute user directory.');
   for (let ancestor = folder; ; ancestor = path.dirname(ancestor)) {
     if (fs.existsSync(ancestor) && fs.lstatSync(ancestor).isSymbolicLink())
@@ -35,7 +35,7 @@ $actual=[IO.Directory]::GetAccessControl($directory)
 if (!$actual.AreAccessRulesProtected -or $actual.GetOwner([Security.Principal.SecurityIdentifier]).Value -ne $sid.Value) { throw 'Discovery permissions were not applied' }
 foreach ($r in $actual.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])) { if ($r.IdentityReference.Value -ne $sid.Value) { throw 'Discovery directory permits another user' } }
 `;
-  await new Promise((resolve, reject) =>
+  await new Promise<void>((resolve, reject) =>
     execFile(
       'powershell.exe',
       ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')],
@@ -56,4 +56,6 @@ foreach ($r in $actual.GetAccessRules($true,$true,[Security.Principal.SecurityId
     )
   );
 }
-module.exports = { secureDirectory };
+const api = { secureDirectory };
+module.exports = api;
+export type LocalLibrarySecurity = typeof api;

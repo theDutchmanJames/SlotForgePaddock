@@ -1,9 +1,10 @@
-const Theme = require('../renderer/theme.js');
-const OverviewLayout = require('../renderer/overview-layout.js');
-const check = (ok, message) => {
+import type { Settings } from '../types/domain.js';
+const Theme: typeof import('../renderer/theme.js') = require('../renderer/theme.js');
+const OverviewLayout: typeof import('../renderer/overview-layout.js') = require('../renderer/overview-layout.js');
+const check = (ok: unknown, message: string): void => {
   if (!ok) throw Error(message);
 };
-function validate(settings, columns = []) {
+function validate(settings: Settings, columns: string[] = []) {
   if (settings.overviewLayout !== undefined) OverviewLayout.validate(settings.overviewLayout, columns);
   if (settings.showroomFeaturedId !== undefined)
     check(
@@ -28,7 +29,7 @@ function validate(settings, columns = []) {
       ['line1', 120],
       ['line2', 200],
       ['line3', 500]
-    ])
+    ] as [string, number][])
       check(
         typeof banner[key] === 'string' &&
           banner[key].trim() &&
@@ -38,7 +39,7 @@ function validate(settings, columns = []) {
       );
   }
 }
-function save(settings, p, columns = []) {
+function save(settings: Settings, p: Record<string, any>, columns: string[] = []) {
   if (p.overviewLayout !== undefined) {
     OverviewLayout.validate(p.overviewLayout, columns);
     settings.overviewLayout = structuredClone(p.overviewLayout);
@@ -56,4 +57,6 @@ function save(settings, p, columns = []) {
   }
   validate(settings, columns);
 }
-module.exports = { validate, save };
+const api = { validate, save };
+module.exports = api;
+export type Preferences = typeof api;

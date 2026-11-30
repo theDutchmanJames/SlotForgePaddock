@@ -2,7 +2,7 @@
 const path = require('node:path');
 // Desktop-only metadata for the already opened, identity-checked main Store.
 // Do not resolve/bootstrap another library, inspect peers, or hydrate records.
-function libraryStatus(store, root) {
+function libraryStatus(store: any, root: string) {
   return {
     shared: !!root,
     databaseId: store.data.id,
@@ -12,4 +12,6 @@ function libraryStatus(store, root) {
     registrationFolder: root || ''
   };
 }
-module.exports = { libraryStatus };
+const api = { libraryStatus };
+module.exports = api;
+export type LibraryStatus = typeof api;

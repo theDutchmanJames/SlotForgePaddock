@@ -41,7 +41,7 @@ const DEFAULTS = [
   ['professor-motor', 'Professor Motor', 'https://www.professormotor.com/Product-Categories-s/1808.htm', 'shops']
 ].map(([id, name, url, group]) => Object.freeze({ id: 'default-' + id, name, url, group, hidden: false }));
 Object.freeze(DEFAULTS);
-function webURL(value) {
+function webURL(value: unknown): string {
   if (
     typeof value !== 'string' ||
     value.length > 2048 ||
@@ -59,7 +59,7 @@ function webURL(value) {
     throw Error('Use a website address without a username or password.');
   return url.href;
 }
-function validateLinks(links) {
+function validateLinks(links: unknown) {
   if (!Array.isArray(links) || links.length > 225) throw Error('Quick Links supports up to 200 personal links.');
   const ids = new Set(),
     defaults = new Set(DEFAULTS.map(x => x.id));
@@ -90,7 +90,9 @@ function validateLinks(links) {
   return [...result, ...DEFAULTS.filter(x => !ids.has(x.id)).map(x => ({ ...x }))];
 }
 class QuickLinks {
-  constructor(folder, { openExternal } = {}) {
+  declare file: string;
+  declare openExternal: ((url: string) => unknown) | undefined;
+  constructor(folder: string, { openExternal }: { openExternal?: (url: string) => unknown } = {}) {
     this.file = path.join(folder, 'quick-links.json');
     this.openExternal = openExternal;
   }
@@ -107,7 +109,7 @@ class QuickLinks {
       throw Error('Unsupported Quick Links preferences; the saved file has been kept.');
     return { revision: raw.revision, links: validateLinks(raw.links), defaults: DEFAULTS };
   }
-  save(payload) {
+  save(payload: any) {
     const current = this.read();
     if (payload?.revision !== current.revision)
       throw Error('Quick Links changed in another window. Reopen Manage links before saving.');
@@ -133,11 +135,13 @@ class QuickLinks {
     }
     return this.read();
   }
-  async open(id) {
+  async open(id: string) {
     const link = this.read().links.find(x => x.id === id && !x.hidden);
     if (!link) throw Error('This Quick Link is no longer available. Reopen the menu.');
     await this.openExternal(webURL(link.url));
     return { opened: true };
   }
 }
-module.exports = { QuickLinks, DEFAULTS, webURL, validateLinks };
+const api = { QuickLinks, DEFAULTS, webURL, validateLinks };
+module.exports = api;
+export type QuickLinksApi = typeof api;
