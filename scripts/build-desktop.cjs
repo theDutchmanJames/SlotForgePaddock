@@ -60,9 +60,10 @@ Files are written to dist/v<version>/. Nothing is installed automatically.`);
     if (!fs.existsSync(binary)) throw Error('Electron was not installed for this operating system.');
     fs.writeFileSync(stampPath, fingerprint);
   } else console.log('Reusing dependencies from the previous matching build.');
-  if (quick) console.log('Quick build: syntax checks and automated tests are skipped.');
+  if (quick) console.log('Quick build: syntax checks, type checks and automated tests are skipped.');
   else {
     run('npm', ['run', 'check']);
+    run('npm', ['run', 'typecheck']);
     run('npm', ['test']);
   }
   const output = path.join(root, 'dist', `v${pkg.version}`);

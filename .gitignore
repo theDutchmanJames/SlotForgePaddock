@@ -31,3 +31,6 @@ Thumbs.db
 /scripts/package-shared-source.cjs
 /scripts/qualify-installed-*.cjs
 /scripts/qualify-merge-installed.cjs
+
+# Built by scripts/build-app.cjs for packaging (npm run build).
+/app/

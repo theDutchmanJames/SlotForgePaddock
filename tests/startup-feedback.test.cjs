@@ -41,7 +41,7 @@ test('portable splash is a valid 24-bit bitmap and packaged with the startup pag
  const fs=require('node:fs'),path=require('node:path'),root=path.resolve(__dirname,'..');
  const config=require('../package.json'),bmp=fs.readFileSync(path.join(root,config.build.portable.splashImage));
  assert.equal(bmp.toString('ascii',0,2),'BM');assert.equal(bmp.readUInt32LE(2),bmp.length);assert.equal(bmp.readUInt16LE(28),24);assert.equal(bmp.readInt32LE(18),500);assert.equal(bmp.readInt32LE(22),340);
- assert.ok(config.build.files.includes('assets/**/*'));assert.ok(config.build.files.includes('renderer/**/*'));
+ const packaged=config.build.files.find(f=>f.from==='app').filter;assert.ok(packaged.includes('assets/**/*'));assert.ok(packaged.includes('renderer/**/*'));
  const html=fs.readFileSync(path.join(root,'renderer/opening.html'),'utf8');for(const [,src]of html.matchAll(/(?:src|href)="([^"]+)"/g))assert.ok(fs.existsSync(path.resolve(root,'renderer',src)),src);
 });
 test('portable build hook keeps the established background command and suppresses only its splash',async()=>{

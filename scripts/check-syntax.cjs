@@ -244,6 +244,7 @@ const files=[
   "src/shared-car-library.cjs",
   "src/local-library-launcher.cjs",
   "scripts/qualify-shared-launch.cjs",
+  "scripts/build-app.cjs", "scripts/typescript-require.cjs", "scripts/typecheck.cjs", "tests/typescript-pipeline.test.cjs",
   "src/rebuild.cjs",
   "renderer/rebuild.js",
   "src/shared-history.cjs",

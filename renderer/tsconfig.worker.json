@@ -1,0 +1,6 @@
+{
+  // The interface's background workers.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": { "module": "preserve", "moduleDetection": "legacy", "lib": ["es2024", "webworker"], "types": [] },
+  "include": ["*-worker.js", "*-worker.ts"]
+}

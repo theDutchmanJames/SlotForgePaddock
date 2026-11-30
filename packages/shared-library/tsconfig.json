@@ -1,0 +1,6 @@
+{
+  // Shared car library engine, used by Paddock and Timing (see CONTRACT.md).
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "module": "nodenext", "moduleResolution": "nodenext", "types": ["node"] },
+  "include": ["**/*"]
+}

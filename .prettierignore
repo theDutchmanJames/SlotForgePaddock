@@ -8,3 +8,5 @@ src/vendor/
 # Generated drawing data, not meant to be read.
 renderer/icon-art.js
 renderer/build-art.js
+# Built copy of the sources.
+app/

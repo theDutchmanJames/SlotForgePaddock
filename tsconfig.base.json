@@ -1,0 +1,16 @@
+{
+  // Shared settings. Each folder has its own tsconfig.json; `npm run typecheck` checks them all.
+  // Types are removed by stripping (scripts/build-app.cjs), so only erasable TypeScript is allowed.
+  "compilerOptions": {
+    "target": "es2024",
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "strict": false,
+    "skipLibCheck": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "resolveJsonModule": true,
+    "forceConsistentCasingInFileNames": true
+  }
+}

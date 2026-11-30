@@ -1,0 +1,6 @@
+{
+  // Main process and its workers (Node and Electron).
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": { "module": "nodenext", "moduleResolution": "nodenext", "types": ["node"] },
+  "include": ["**/*"]
+}

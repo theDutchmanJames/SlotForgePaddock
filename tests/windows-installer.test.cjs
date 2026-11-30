@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const config=require('../package.json'),script=fs.readFileSync(path.resolve(__dirname,'..',config.build.nsis.include),'utf8');
 test('Windows builds publish distinct installer/portable artifacts with stable data identity',()=>{
- assert.deepEqual(config.build.win.target,['nsis','portable']);assert.equal(config.scripts.dist,'electron-builder --win');
+ assert.deepEqual(config.build.win.target,['nsis','portable']);assert.equal(config.scripts.dist,'node scripts/build-app.cjs && electron-builder --win');
  assert.equal(config.build.appId,'nl.slotforge.database');assert.equal(config.name,'slotforge-database');assert.equal(config.build.productName,'SlotForge Paddock');
  assert.match(config.build.nsis.artifactName,/-Setup\./);assert.match(config.build.portable.artifactName,/-Portable\./);
  assert.equal(config.build.nsis.oneClick,false);assert.equal(config.build.nsis.allowToChangeInstallationDirectory,true);assert.equal(config.build.nsis.deleteAppDataOnUninstall,false);assert.equal(config.build.nsis.perMachine,false);

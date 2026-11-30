@@ -34,7 +34,7 @@ These launchers follow SlotForge Timing's normal/quick builder approach. Run the
 
 Download the [current source ZIP](https://github.com/theDutchmanJames/SlotForgePaddock/archive/refs/heads/main.zip), or clone the repository. Release v0.17.0 and newer include these builders; the original v0.16.3 tag predates them.
 
-Run as your normal user, without `sudo`. A full build runs `npm ci`, syntax checks and automated tests before creating installers. Localhost networking must be allowed for the sharing tests.
+Run as your normal user, without `sudo`. A full build runs `npm ci`, syntax checks, type checks and automated tests before creating installers. Localhost networking must be allowed for the sharing tests.
 
 ## Linux
 
@@ -92,7 +92,7 @@ Files are written to `dist/v<version>/`:
 | Linux ARM64 | `SlotForgePaddock-<version>-linux-arm64.AppImage` and `.deb` |
 | macOS | `SlotForgePaddock-<version>-mac-<arch>.dmg` and `.zip` |
 
-Each builder also writes a platform/architecture-specific SHA-256 checksum file. Local builds do not upload anything; only the separate GitHub workflow publishes downloads. The existing Windows builder remains `npm run dist`.
+Each builder also writes a platform/architecture-specific SHA-256 checksum file. Local builds do not upload anything; only the separate GitHub workflow publishes downloads. The existing Windows builder remains `npm run dist`. Every packaging script first builds `app/` from the sources (`npm run build`) and packages from there.
 
 For direct packaging after dependencies are installed, use `npm run dist:linux -- --x64 --publish never` or `npm run dist:mac -- --universal --publish never`. Direct npm packaging skips the launchers' checks and checksum generation.
 

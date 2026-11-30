@@ -1,0 +1,12 @@
+{
+  // The interface: classic scripts that share one global scope (index.html loads them in order).
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "preserve",
+    "moduleDetection": "legacy",
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "types": []
+  },
+  "include": ["**/*"],
+  "exclude": ["*-worker.js", "*-worker.ts"]
+}

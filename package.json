@@ -7,15 +7,17 @@
   "main": "src/main.cjs",
   "scripts": {
     "start": "electron .",
-    "test": "node --require ./tests/support/real-tmpdir.cjs --test tests/*.test.cjs",
+    "build": "node scripts/build-app.cjs",
+    "typecheck": "node scripts/typecheck.cjs",
+    "test": "node --require ./tests/support/real-tmpdir.cjs --require ./scripts/typescript-require.cjs --test tests/*.test.cjs",
     "check": "node scripts/check-syntax.cjs",
     "stress:crash": "node tests/stress/save-crash.cjs",
     "stress:crash-backups": "node tests/stress/save-crash.cjs --backups",
     "stress:dealership": "node tests/stress/dealership-crash.cjs",
-    "dist": "electron-builder --win",
-    "pack": "electron-builder --dir",
-    "dist:mac": "electron-builder --mac",
-    "dist:linux": "electron-builder --linux",
+    "dist": "node scripts/build-app.cjs && electron-builder --win",
+    "pack": "node scripts/build-app.cjs && electron-builder --dir",
+    "dist:mac": "node scripts/build-app.cjs && electron-builder --mac",
+    "dist:linux": "node scripts/build-app.cjs && electron-builder --linux",
     "build:splash": "electron scripts/build-startup-splash.cjs",
     "build:icons": "node scripts/build-icons.cjs",
     "build:diagram": "node scripts/build-diagram.cjs",
@@ -28,13 +30,15 @@
     "qualify:local-library:large": "node scripts/qualify-local-library.cjs --large",
     "qualify:shared-launch": "node scripts/qualify-shared-launch.cjs",
     "test:history:activation": "node scripts/qualify-history-gates.cjs",
-    "dist:portable": "electron-builder --win portable",
-    "dist:installer": "electron-builder --win nsis"
+    "dist:portable": "node scripts/build-app.cjs && electron-builder --win portable",
+    "dist:installer": "node scripts/build-app.cjs && electron-builder --win nsis"
   },
   "devDependencies": {
+    "@types/node": "24.19.4",
     "electron": "45.3.3",
     "electron-builder": "26.18.0",
-    "prettier": "3.3.3"
+    "prettier": "3.3.3",
+    "typescript": "7.0.2"
   },
   "build": {
     "afterPack": "scripts/portable-splash.cjs",
@@ -44,10 +48,16 @@
       "output": "dist/v${version}"
     },
     "files": [
-      "src/**/*",
-      "packages/shared-library/**/*",
-      "renderer/**/*",
-      "assets/**/*",
+      {
+        "from": "app",
+        "to": ".",
+        "filter": [
+          "src/**/*",
+          "packages/shared-library/**/*",
+          "renderer/**/*",
+          "assets/**/*"
+        ]
+      },
       "package.json"
     ],
     "win": {
