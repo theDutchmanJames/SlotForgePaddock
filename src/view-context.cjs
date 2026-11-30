@@ -1,7 +1,7 @@
 // @ts-check
 'use strict';
 // UI projections only. Mutations still run the authoritative domain checks.
-const { cloneJSON } = require('./json-data.cjs');
+const { cloneJSON } = /** @type {import('./json-data.cjs').JsonData} */ (require('./json-data.cjs'));
 const { fault } = require('./sqlite-query.cjs');
 const pageQuery = require('./page-query.cjs');
 const pick = (value, keys) =>
@@ -77,7 +77,11 @@ function helpers(db, data, r) {
     const full = new Map(data.cars.map(c => [c.id, c]));
     data.cars = pageQuery
       .cars(r)
-      .filter(c => includeWishlist || !/** @type {import('./car-membership.cjs').CarMembership} */ (require('./car-membership.cjs')).isWishlist(c))
+      .filter(
+        c =>
+          includeWishlist ||
+          !(/** @type {import('./car-membership.cjs').CarMembership} */ (require('./car-membership.cjs')).isWishlist(c))
+      )
       .map(c => full.get(c.id) || carChoice(c));
   };
   const stock = () => {
@@ -191,8 +195,16 @@ function extraView(db, data, r, request) {
     const byId = new Map(choices.map(c => [c.id, c])),
       list = shelf ? shelf.carIds.map(id => byId.get(id)).filter(Boolean) : choices;
     info.showroomChoices = list.map(c => ({ id: c.id, name: c.name }));
-    info.usage = [...new Set(all.filter(/** @type {import('./car-membership.cjs').CarMembership} */ (require('./car-membership.cjs')).active).flatMap(c => c.usage || []))].sort();
-    info.activeCars = all.filter(/** @type {import('./car-membership.cjs').CarMembership} */ (require('./car-membership.cjs')).active).length;
+    info.usage = [
+      ...new Set(
+        all
+          .filter(/** @type {import('./car-membership.cjs').CarMembership} */ (require('./car-membership.cjs')).active)
+          .flatMap(c => c.usage || [])
+      )
+    ].sort();
+    info.activeCars = all.filter(
+      /** @type {import('./car-membership.cjs').CarMembership} */ (require('./car-membership.cjs')).active
+    ).length;
     info.galleryIds = h.slice(list, 48).map(c => c.id);
     info.galleryIds.forEach(id => h.add('cars', id));
     info.allShowroomChoices = model.cars({ cars: all });
@@ -203,7 +215,13 @@ function extraView(db, data, r, request) {
     });
     info.featuredId = featured?.id;
     h.add('cars', featured?.id);
-    if (all.some(c => /** @type {import('./car-membership.cjs').CarMembership} */ (require('./car-membership.cjs')).active(c) && c.id === filters.viewerId)) {
+    if (
+      all.some(
+        c =>
+          /** @type {import('./car-membership.cjs').CarMembership} */ (require('./car-membership.cjs')).active(c) &&
+          c.id === filters.viewerId
+      )
+    ) {
       h.add('cars', filters.viewerId);
       info.viewerTiming = viewerTiming(r, filters.viewerId);
     }

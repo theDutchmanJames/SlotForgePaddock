@@ -1,10 +1,16 @@
 'use strict';
 // Transaction-local copy-on-write drafts. Untouched records retain identity;
 // changed containers are detached before mutation. Lazy media accessors survive.
-const states = new WeakMap();
-function draft(base, originals) {
+interface DraftState {
+  base: any;
+  copy: any;
+  children: Map<PropertyKey, DraftState>;
+  proxy: any;
+}
+const states = new WeakMap<object, DraftState>();
+function draft(base: any, originals: WeakSet<object>): DraftState {
   originals.add(base);
-  const state = { base, copy: null, children: new Map(), proxy: null };
+  const state: DraftState = { base, copy: null, children: new Map(), proxy: null };
   const current = () => state.copy || base;
   const copy = () => {
     if (state.copy) return state.copy;
@@ -26,7 +32,7 @@ function draft(base, originals) {
       // These two methods only return a length, so move untouched references on
       // the detached array directly, retaining any already-accessed child drafts.
       if (Array.isArray(base) && (key === 'push' || key === 'unshift') && value === Array.prototype[key])
-        return function (...items) {
+        return function (this: unknown, ...items: unknown[]) {
           if (this !== state.proxy) return Reflect.apply(value, this, items);
           const target = copy();
           for (const [index, child] of state.children)
@@ -83,13 +89,14 @@ function draft(base, originals) {
   states.set(state.proxy, state);
   return state;
 }
-function finish(value, seen = new WeakMap(), originals = new WeakSet()) {
+/** Resolves drafts in `value` to plain records: changed ones are copies, untouched ones keep their identity. */
+function finish<T>(value: T, seen = new WeakMap<object, any>(), originals = new WeakSet<object>()): T {
   if (!value || typeof value !== 'object') return value;
   if (seen.has(value)) return seen.get(value);
   const state = states.get(value);
   if (!state && originals.has(value)) return value;
   if (state) {
-    let result = state.copy || state.base;
+    let result: any = state.copy || state.base;
     seen.set(value, result);
     const assign = (key, next) => {
       if (result === state.base)
@@ -116,7 +123,7 @@ function finish(value, seen = new WeakMap(), originals = new WeakSet()) {
   }
   // Newly assigned arrays/objects may contain draft references (filter, spread).
   // Resolve those without writing into a caller-owned payload.
-  let result = value;
+  let result: any = value;
   seen.set(value, result);
   for (const key of Object.keys(value)) {
     const d = Object.getOwnPropertyDescriptor(value, key);
@@ -134,7 +141,8 @@ function finish(value, seen = new WeakMap(), originals = new WeakSet()) {
   }
   return result;
 }
-function produce(base, fn) {
+/** Runs `fn` on a copy-on-write draft of `base`; returns the new data and fn's result. */
+function produce<T extends object, R>(base: T, fn: (draft: T) => R): { data: T; result: R } {
   const originals = new WeakSet(),
     state = draft(base, originals),
     result = fn(state.proxy),
@@ -142,4 +150,6 @@ function produce(base, fn) {
     data = finish(state.proxy, seen, originals);
   return { data, result: finish(result, seen, originals) };
 }
-module.exports = { produce, finish };
+const api = { produce, finish };
+module.exports = api;
+export type RecordDraft = typeof api;

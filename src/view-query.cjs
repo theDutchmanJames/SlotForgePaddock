@@ -1,7 +1,7 @@
 // @ts-check
 'use strict';
 const queries = require('./sqlite-query.cjs'),
-  { cloneJSON } = require('./json-data.cjs');
+  { cloneJSON } = /** @type {import('./json-data.cjs').JsonData} */ (require('./json-data.cjs'));
 const arrays = [
   'buildDrafts',
   'supplies',

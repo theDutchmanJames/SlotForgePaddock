@@ -1,4 +1,5 @@
 'use strict';
+require('./typescript-dev.cjs'); // Development: load converted .cts files (see that file).
 // Private export workflow. No collection writes, network access or photo bodies.
 const fs = require('node:fs'),
   path = require('node:path'),

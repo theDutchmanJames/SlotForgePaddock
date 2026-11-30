@@ -175,7 +175,9 @@ const COMPONENT_FIELDS = [
 ];
 const TECH = new Set(COMPONENT_FIELDS);
 const collectionContext = { textFields: TEXT_FIELDS, techFields: TECH_FIELDS };
-const { cloneJSON: clone, shallowJSON } = require('./json-data.cjs');
+const { cloneJSON: clone, shallowJSON } = /** @type {import('./json-data.cjs').JsonData} */ (
+  require('./json-data.cjs')
+);
 const now = () => new Date().toISOString();
 function assert(condition, message) {
   if (!condition) throw new Error(message);
@@ -738,7 +740,9 @@ class Store {
     this.listeners = new Set();
     this.file = sqlite.sqlitePath(file);
     this.data = initial();
-    this.assetHashes = new (require('./string-cache.cjs').StringCache)();
+    this.assetHashes = new /** @type {import('./string-cache.cjs').StringCacheApi} */ (
+      require('./string-cache.cjs')
+    ).StringCache();
     this.expectedIdentity = null;
     if (deferred && this.file && fs.existsSync(this.file)) {
       const state = require('./deferred-store.cjs').open(this.file, !prepared?.ready);
@@ -1057,7 +1061,7 @@ class Store {
       );
       scope.packed.pinnedAssets = [
         ...lazyAssets.pins(this.file),
-        .../** @type {string[]} */ ((Reflect.get(this, 'additionalPins')) || [])
+        .../** @type {string[]} */ (Reflect.get(this, 'additionalPins') || [])
       ];
       if (scope.receipt) scope.packed.commandReceipt = scope.receipt;
       return { packed: scope.packed, currentAssets: new Set(), currentRefs: new Map() };
@@ -1094,7 +1098,7 @@ class Store {
     if (!packed.refreshAssets) packed.assets = packed.assets.filter(([hash]) => !this.persistedAssets.has(hash));
     packed.pinnedAssets = [
       ...lazyAssets.pins(this.file),
-      .../** @type {string[]} */ ((Reflect.get(this, 'additionalPins')) || [])
+      .../** @type {string[]} */ (Reflect.get(this, 'additionalPins') || [])
     ];
     return { packed, currentAssets, currentRefs };
   }
@@ -1181,12 +1185,15 @@ class Store {
     );
   }
   prepareDraft(before, fn) {
-    const prepared = require('./record-draft.cjs').produce(before, draft => {
-      const result = fn(draft);
-      planning.pruneFocus(draft, before);
-      draft.revision++;
-      return result;
-    });
+    const prepared = /** @type {import('./record-draft.cjs').RecordDraft} */ (require('./record-draft.cjs')).produce(
+      before,
+      draft => {
+        const result = fn(draft);
+        planning.pruneFocus(draft, before);
+        draft.revision++;
+        return result;
+      }
+    );
     advanceCatalogue(before, prepared.data);
     validateDatabase(prepared.data, before);
     return { ...prepared, scope: { kind: 'records.edit', before } };
@@ -1490,7 +1497,7 @@ class Store {
     this.lastCommand = null;
     let result;
     const response = () => ({
-      result: require('./record-draft.cjs').finish(result),
+      result: /** @type {import('./record-draft.cjs').RecordDraft} */ (require('./record-draft.cjs')).finish(result),
       data: options.snapshot === false ? this.data : this.snapshot(),
       collection: this.metadata()
     });

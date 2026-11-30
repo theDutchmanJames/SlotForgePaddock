@@ -180,13 +180,18 @@ test('the main process and every worker load the TypeScript hook before anything
   const src = path.join(ROOT, 'src');
   const sources = fs.readdirSync(src).filter(f => /\.c[jt]s$/.test(f));
   const entries = new Set(['main.cjs']);
+  // Every worker start: a named file ('x.cjs') or the file starting itself (__filename).
   for (const file of sources)
-    for (const m of fs.readFileSync(path.join(src, file), 'utf8').matchAll(/new Worker\([^;\n]*?'([a-z-]+\.cjs)'/g))
-      entries.add(m[1]);
+    for (const m of fs
+      .readFileSync(path.join(src, file), 'utf8')
+      .matchAll(/new \(?(?:require\('node:worker_threads'\)\.)?Worker\)?\(([^;\n]*)/g)) {
+      const named = m[1].match(/'([a-z-]+\.cjs)'/);
+      if (named) entries.add(named[1]);
+      else if (/^__filename/.test(m[1])) entries.add(file);
+      else assert.fail('Unrecognised worker start in ' + file + ': ' + m[0]);
+    }
   entries.add('shared-library-worker.cjs'); // started by packages/shared-library/index.cjs
-  if (/new Worker\(__filename/.test(fs.readFileSync(path.join(src, 'spreadsheet-worker.cjs'), 'utf8')))
-    entries.add('spreadsheet-worker.cjs');
-  assert.ok(entries.size >= 9, [...entries].join(', '));
+  assert.ok(entries.size >= 11, [...entries].join(', '));
   for (const entry of entries) {
     const head = fs.readFileSync(path.join(src, entry), 'utf8').split(/\r?\n/).slice(0, 2).join('\n');
     assert.match(head, /^(?:'use strict';\n)?require\('\.\/typescript-dev\.cjs'\);/, entry);

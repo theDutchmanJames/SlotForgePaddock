@@ -1,15 +1,32 @@
 'use strict';
-const currencies = ['EUR', 'USD', 'GBP'];
-function currency(value) {
-  if (!currencies.includes(value)) throw Error('Choose EUR, USD or GBP for catalogue prices.');
-  return value;
+type Currency = 'EUR' | 'USD' | 'GBP';
+/** An indicative catalogue price, as research results supply it (see `instructions`). */
+export interface CataloguePrice {
+  amount: number;
+  currency: Currency;
+  status: 'published' | 'estimate';
+  basis: 'pack' | 'piece' | 'item';
+  explanation: string;
+  sourceUrl: string;
+  checkedDate: string;
 }
-function validate(input, errors) {
+const currencies: Currency[] = ['EUR', 'USD', 'GBP'];
+function currency(value: unknown): Currency {
+  if (!currencies.includes(value as Currency)) throw Error('Choose EUR, USD or GBP for catalogue prices.');
+  return value as Currency;
+}
+/** Checks a research result's price; problems are added to `errors`. Null when it is not an object. */
+function validate(input: any, errors: string[]): CataloguePrice | null {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     errors.push('Price must be an object.');
     return null;
   }
-  const p = { amount: input.amount, currency: input.currency, status: input.status, basis: input.basis };
+  const p: Record<string, any> = {
+    amount: input.amount,
+    currency: input.currency,
+    status: input.status,
+    basis: input.basis
+  };
   if (typeof p.amount !== 'number' || !Number.isFinite(p.amount) || p.amount < 0 || p.amount > 1000000)
     errors.push('Price amount must be a number between 0 and 1,000,000.');
   if (!currencies.includes(p.currency)) errors.push('Price currency must be EUR, USD or GBP.');
@@ -19,7 +36,7 @@ function validate(input, errors) {
     ['explanation', 2000],
     ['sourceUrl', 2048],
     ['checkedDate', 10]
-  ]) {
+  ] as [string, number][]) {
     const v = input[key] ?? '';
     if (typeof v !== 'string' || v.length > max) {
       errors.push('Price ' + key + ' must be text of at most ' + max + ' characters.');
@@ -45,8 +62,10 @@ function validate(input, errors) {
   )
     errors.push('Price checked date must be a valid YYYY-MM-DD date.');
   if (Object.keys(input).some(k => !Object.hasOwn(p, k))) errors.push('Price contains unsupported fields.');
-  return p;
+  return p as CataloguePrice;
 }
 const instructions = `INDICATIVE PRICES: Use the currency in reference.pricing.currency. If it is null or no template is supplied, ask the user to choose EUR, USD or GBP before researching. Include a price object for every researched product: {amount,currency,status,basis,explanation,sourceUrl,checkedDate}. amount is a JSON number, never formatted text; currency is EUR, USD or GBP; status is published or estimate; basis is pack, piece or item. A pack price is for the entire sold pack, not each piece. Record the actual price basis and explain pack contents, tax and shipping treatment where known. These are indicative catalogue prices, not purchase costs or stock valuations.
 Prefer a published price in the chosen currency, with its sourceUrl and actual checkedDate (YYYY-MM-DD). When unavailable, provide a reasonable, clearly labelled estimate, explaining the comparable product or other basis. Currency conversions are estimates too: retain the original price/currency, conversion rate and its provenance in explanation; never present a conversion as a published price in the chosen currency. Estimates may leave sourceUrl and checkedDate empty when no source was actually checked. Never fabricate a URL, date or precise-looking evidence. Do not use zero as a placeholder for an unknown price. Estimation is allowed ONLY for price: never guess specifications, references, variants or compatibility. Keep all descriptive price text in English.`;
-module.exports = { currency, validate, instructions, currencies };
+const api = { currency, validate, instructions, currencies };
+module.exports = api;
+export type CataloguePricing = typeof api;

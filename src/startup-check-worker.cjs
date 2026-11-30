@@ -1,4 +1,5 @@
 'use strict';
+require('./typescript-dev.cjs'); // Development: load converted .cts files (see that file).
 const { parentPort } = require('node:worker_threads'),
   { Reader } = require('./sqlite-query.cjs');
 parentPort.on('message', job => {

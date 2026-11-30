@@ -3,7 +3,13 @@
 // a common prefix then make a plain Map perform repeated full-string comparisons.
 // Partition by length and distributed samples; always compare the complete key
 // inside the bucket. Samples are an index, never an integrity/validation check.
-class StringCache {
+interface Entry<V> {
+  key: string;
+  value: V;
+}
+class StringCache<V = any> {
+  declare buckets: Map<string, Map<string, Entry<V>>>;
+  declare order: Set<Entry<V>>;
   constructor() {
     this.clear();
   }
@@ -11,21 +17,21 @@ class StringCache {
     this.buckets = new Map();
     this.order = new Set();
   }
-  key(value) {
+  key(value: string): string {
     if (typeof value !== 'string' || value.length < 4096) return value;
     const middle = Math.floor(value.length / 2);
     return value.length + ':' + value.slice(0, 64) + value.slice(middle, middle + 64) + value.slice(-128);
   }
-  entry(value) {
+  entry(value: string): Entry<V> | undefined {
     return this.buckets.get(this.key(value))?.get(value);
   }
-  get(value) {
+  get(value: string): V | undefined {
     return this.entry(value)?.value;
   }
-  has(value) {
+  has(value: string): boolean {
     return !!this.entry(value);
   }
-  set(key, value) {
+  set(key: string, value: V): this {
     const index = this.key(key);
     let bucket = this.buckets.get(index);
     if (!bucket) this.buckets.set(index, (bucket = new Map()));
@@ -38,7 +44,7 @@ class StringCache {
     }
     return this;
   }
-  delete(key) {
+  delete(key: string): boolean {
     const index = this.key(key),
       bucket = this.buckets.get(index),
       entry = bucket?.get(key);
@@ -48,17 +54,19 @@ class StringCache {
     this.order.delete(entry);
     return true;
   }
-  get size() {
+  get size(): number {
     return this.order.size;
   }
-  *keys() {
+  *keys(): Generator<string> {
     for (const entry of this.order) yield entry.key;
   }
-  *entries() {
+  *entries(): Generator<[string, V]> {
     for (const entry of this.order) yield [entry.key, entry.value];
   }
-  [Symbol.iterator]() {
+  [Symbol.iterator](): Generator<[string, V]> {
     return this.entries();
   }
 }
-module.exports = { StringCache };
+const api = { StringCache };
+module.exports = api;
+export type StringCacheApi = typeof api;

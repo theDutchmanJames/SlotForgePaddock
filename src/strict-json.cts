@@ -1,14 +1,15 @@
 'use strict';
 // Reject ambiguous commands before canonical hashing. Used only by the opted-in
 // shared-history contract; legacy JSON routes retain their existing behavior.
-function parse(bytes) {
+/** Parses UTF-8 JSON, refusing duplicate keys, unpaired surrogates, deep nesting and nonfinite numbers. */
+function parse(bytes: Uint8Array): unknown {
   const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes),
     value = JSON.parse(text);
   let i = 0;
   const ws = () => {
     while (/[\x20\t\n\r]/.test(text[i] || 'x')) i++;
   };
-  function string() {
+  function string(): string {
     const start = i++;
     while (i < text.length) {
       const c = text[i++];
@@ -28,7 +29,7 @@ function parse(bytes) {
     }
     return s;
   }
-  function walk(depth) {
+  function walk(depth: number): void {
     if (depth > 64) throw Error('JSON nesting exceeds 64 levels.');
     ws();
     const c = text[i];
@@ -68,4 +69,6 @@ function parse(bytes) {
   walk(0);
   return value;
 }
-module.exports = { parse };
+const api = { parse };
+module.exports = api;
+export type StrictJson = typeof api;
