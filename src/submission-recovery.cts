@@ -70,4 +70,6 @@ function restore(network, input) {
   network.notify();
   return network.status();
 }
-module.exports = { MAX, FILE_MAX, validate, encode, fingerprint, saved, assertPreserved, restore };
+const api = { MAX, FILE_MAX, validate, encode, fingerprint, saved, assertPreserved, restore };
+module.exports = api;
+export type SubmissionRecoveryApi = typeof api;

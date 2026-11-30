@@ -28,7 +28,7 @@ function clean(input, photo, ident) {
   check(input && typeof input === 'object' && !Array.isArray(input), 'Invalid real-car history.');
   const classification = input.classification ?? 'Unverified';
   check(classifications.includes(classification), 'Choose a supported livery classification.');
-  const out = { classification };
+  const out: Record<string, any> = { classification };
   for (const field of fields) out[field] = text(input[field] ?? '', field === 'history' ? 20000 : 500);
   out.evidence = require('../renderer/history-research-model.js').evidence(input.evidence ?? []);
   const sources = input.sources ?? [],
@@ -74,4 +74,6 @@ function patch(current = {}, changes) {
     next.evidence = require('../renderer/history-research-model.js').editedEvidence(current, next, next.sources || []);
   return next;
 }
-module.exports = { classifications, fields, url, clean, patch };
+const api = { classifications, fields, url, clean, patch };
+module.exports = api;
+export type RealHistoryApi = typeof api;

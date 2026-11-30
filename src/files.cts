@@ -71,4 +71,6 @@ function exportJSON(destination, content, protectedFiles = []) {
   );
   return exportBytes(destination, text, protectedFiles);
 }
-module.exports = { readJSON, exportJSON, exportBytes, sameFile };
+const api = { readJSON, exportJSON, exportBytes, sameFile };
+module.exports = api;
+export type FilesApi = typeof api;

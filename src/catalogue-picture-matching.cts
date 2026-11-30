@@ -39,7 +39,7 @@ async function resolve(previews, source, pending) {
     notices = result.notices;
   }
   if (!descriptor) return { response: null, descriptor: null, notices };
-  const byId = new Map(source.items.map(row => [row.itemId, row]));
+  const byId = new Map<string, any>(source.items.map(row => [row.itemId, row]));
   const response = {
     ...descriptor.request,
     items: descriptor.request.items.map(row => {
@@ -60,4 +60,6 @@ async function resolve(previews, source, pending) {
   C.validateResponse(response, descriptor, { databaseId: active.databaseId, recoveryId: active.recoveryId });
   return { response, descriptor, notices };
 }
-module.exports = { resolve };
+const api = { resolve };
+module.exports = api;
+export type CataloguePictureMatchingApi = typeof api;

@@ -24,7 +24,7 @@ function wishlistIds(sub) {
 function status(sub, id) {
   return wishlistIds(sub).includes(id) ? 'wishlist' : 'collection';
 }
-function write(db, ids, options = {}) {
+function write(db: any, ids: string[], options: { photos?: boolean; setups?: boolean } = {}) {
   const { makePackage } = require('./store.cjs');
   const pack = makePackage(db, ids, {
     photos: options.photos === true,
@@ -58,4 +58,6 @@ function read(input) {
   wishlistIds(result);
   return result;
 }
-module.exports = { read, write, wishlistIds, status };
+const api = { read, write, wishlistIds, status };
+module.exports = api;
+export type CarFileApi = typeof api;

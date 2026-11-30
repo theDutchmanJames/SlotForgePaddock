@@ -66,4 +66,6 @@ function accept(db, sub, incoming) {
     );
   return true;
 }
-module.exports = { digest, identity, id, validate, origin, accept };
+const api = { digest, identity, id, validate, origin, accept };
+module.exports = api;
+export type LocalLibraryModelApi = typeof api;

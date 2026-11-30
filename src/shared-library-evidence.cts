@@ -61,4 +61,6 @@ function summary(row) {
   }
   return structuredClone(value);
 }
-module.exports = { encode, decode, summary };
+const api = { encode, decode, summary };
+module.exports = api;
+export type SharedLibraryEvidenceApi = typeof api;

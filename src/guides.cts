@@ -71,4 +71,6 @@ function mutate(db, action, p, { photo, event, touch }) {
   }
   return doc.id;
 }
-module.exports = { allowed, validate, mutate };
+const api = { allowed, validate, mutate };
+module.exports = api;
+export type GuidesApi = typeof api;

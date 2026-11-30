@@ -16,7 +16,7 @@ async function handle(network, req, url, guard) {
   else if (child === 'commit' && req.method === 'POST') action = 'commit';
   else if (index !== undefined && req.method === 'PUT') action = 'chunk';
   else fail('METHOD_NOT_ALLOWED', 'Unsupported upload method.', 405);
-  const task = {
+  const task: Record<string, any> = {
     kind: 'history-upload',
     action,
     ...(uploadId ? { uploadId } : {}),
@@ -65,4 +65,6 @@ async function handle(network, req, url, guard) {
     } catch {}
   return value;
 }
-module.exports = { handle };
+const api = { handle };
+module.exports = api;
+export type HistoryUploadHttpApi = typeof api;

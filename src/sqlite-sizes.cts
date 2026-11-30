@@ -75,4 +75,6 @@ function save(db, identity, manifest, tracking) {
   );
   return size;
 }
-module.exports = { cached, tracker, save };
+const api = { cached, tracker, save };
+module.exports = api;
+export type SqliteSizesApi = typeof api;

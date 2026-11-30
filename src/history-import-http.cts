@@ -18,7 +18,7 @@ async function handle(network, req, url, guard) {
           ? 'cancel'
           : null;
   if (!action) fail('METHOD_NOT_ALLOWED', 'Unsupported historical import method.', 405);
-  const task = { kind: 'history-import', action, installationId, operationId };
+  const task: Record<string, any> = { kind: 'history-import', action, installationId, operationId };
   if (action === 'lookup') {
     if (
       [...url.searchParams.keys()].join() !== 'recoveryId' ||
@@ -53,4 +53,6 @@ async function handle(network, req, url, guard) {
     } catch {}
   return value;
 }
-module.exports = { handle };
+const api = { handle };
+module.exports = api;
+export type HistoryImportHttpApi = typeof api;

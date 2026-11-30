@@ -7,7 +7,7 @@ const membership = /** @type {import('./car-membership.cjs').CarMembership} */ (
 const workshop = require('./workshop.cjs');
 const jobs = require('./jobs.cjs');
 const planning = require('./planning.cjs');
-const { readJSON } = require('./files.cjs');
+const { readJSON } = /** @type {import('./files.cjs').FilesApi} */ (require('./files.cjs'));
 const collection = require('./collection.cjs');
 const catalogue = require('../renderer/catalogue.js');
 const toolbox = require('./toolbox.cjs');
@@ -19,7 +19,7 @@ const catalogueImport = require('./catalogue-import.cjs');
 const iconAppearance = require('../renderer/icon-catalogue.js');
 const { validateDocument } = require('./documents.cjs');
 const encoding = require('./json-encoding.cjs');
-const realHistory = require('./real-history.cjs');
+const realHistory = /** @type {import('./real-history.cjs').RealHistoryApi} */ (require('./real-history.cjs'));
 const reviewModel = require('../renderer/review-model.js');
 const sqlite = require('./sqlite-storage.cjs');
 const transactions = /** @type {import('./transaction.cjs').Transaction} */ (require('./transaction.cjs'));
@@ -683,7 +683,7 @@ function validateDatabase(db, previous = null) {
   const docCounts = new Map();
   for (const d of db.documents) {
     assert(ids.has(d.carId) || (d.guide === true && d.carId === null), 'Orphan document.');
-    require('./guides.cjs').validate(d, photo);
+    /** @type {import('./guides.cjs').GuidesApi} */ (require('./guides.cjs')).validate(d, photo);
     validateDocument(d, true);
     text(d.title, 200);
     assert(d.title.trim(), 'Missing document title.');
@@ -698,8 +698,10 @@ function validateDatabase(db, previous = null) {
   const packages = new Set();
   for (const s of db.submissions) {
     const pack = validatePackage(s.package);
-    require('./local-library-model.cjs').validate(s);
-    require('./car-file.cjs').wishlistIds(s);
+    /** @type {import('./local-library-model.cjs').LocalLibraryModelApi} */ (
+      require('./local-library-model.cjs')
+    ).validate(s);
+    /** @type {import('./car-file.cjs').CarFileApi} */ (require('./car-file.cjs')).wishlistIds(s);
     assert(!packages.has(pack.packageId), 'Duplicate submission package.');
     packages.add(pack.packageId);
     assert(['pending', 'reviewed'].includes(s.status), 'Invalid submission status.');
@@ -970,7 +972,11 @@ class Store {
         ),
         sessions: this.data.timing.sessions.length
       };
-    if (action === 'car.compare') return require('./car-comparison.cjs').compare(this, p.ids);
+    if (action === 'car.compare')
+      return /** @type {import('./car-comparison.cjs').CarComparisonApi} */ (require('./car-comparison.cjs')).compare(
+        this,
+        p.ids
+      );
     if (action === 'car.delete')
       return /** @type {import('./car-removal.cjs').CarRemoval} */ (require('./car-removal.cjs')).plan(this.data, p.id);
     if (action === 'catalogue.preview') return catalogueImport.preview(this.data, p.input);
@@ -1539,7 +1545,10 @@ class Store {
     }
     if (action === 'submission.add') {
       const pack = validatePackage(p.package);
-      require('./car-file.cjs').wishlistIds({ ...p, package: pack });
+      /** @type {import('./car-file.cjs').CarFileApi} */ (require('./car-file.cjs')).wishlistIds({
+        ...p,
+        package: pack
+      });
       const existing = this.data.submissions.find(s => s.package.packageId === pack.packageId);
       if (existing) {
         assert(
@@ -1591,7 +1600,11 @@ class Store {
         case 'guide.add':
         case 'guide.edit':
         case 'guide.remove':
-          result = require('./guides.cjs').mutate(db, action, p, { photo, event, touch });
+          result = /** @type {import('./guides.cjs').GuidesApi} */ (require('./guides.cjs')).mutate(db, action, p, {
+            photo,
+            event,
+            touch
+          });
           break;
         case 'part.appearance': {
           assert(p.revision === db.revision, 'The database changed. Reopen the icon picker.');
@@ -2125,7 +2138,9 @@ class Store {
             ...(p.wishlistImport ? { wishlistImport: clone(p.wishlistImport) } : {}),
             ...(p.localTransfer ? { localTransfer: clone(p.localTransfer) } : {})
           };
-          require('./local-library-model.cjs').validate(sub);
+          /** @type {import('./local-library-model.cjs').LocalLibraryModelApi} */ (
+            require('./local-library-model.cjs')
+          ).validate(sub);
           db.submissions.unshift(sub);
           result = sub.id;
           break;
@@ -2149,9 +2164,18 @@ class Store {
           const incoming = sub.package.cars.find(c => c.id === p.carId);
           assert(incoming && !sub.outcomes[incoming.id], 'Car already reviewed.');
           assert(['accept', 'reject'].includes(p.decision), 'Invalid decision.');
-          if (p.decision === 'accept' && !require('./local-library-model.cjs').accept(db, sub, incoming)) {
+          if (
+            p.decision === 'accept' &&
+            !(
+              /** @type {import('./local-library-model.cjs').LocalLibraryModelApi} */ (
+                require('./local-library-model.cjs')
+              ).accept(db, sub, incoming)
+            )
+          ) {
             let c = db.cars.find(c => c.id === incoming.id);
-            const incomingStatus = require('./car-file.cjs').status(sub, incoming.id);
+            const incomingStatus = /** @type {import('./car-file.cjs').CarFileApi} */ (
+              require('./car-file.cjs')
+            ).status(sub, incoming.id);
             if (c)
               assert(
                 (c.collectionStatus || 'collection') === incomingStatus,

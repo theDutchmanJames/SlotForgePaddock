@@ -5,7 +5,7 @@ function compare(store, ids) {
   if (!Array.isArray(ids) || ids.length !== 2 || ids.some(id => typeof id !== 'string') || ids[0] === ids[1])
     throw Error('Choose two different cars.');
   const db = store.data,
-    choose = read => {
+    choose = (read?: any) => {
       const cars = ids.map(id => {
         const c = read ? read.one('cars', id) : db.cars.find(c => c.id === id);
         if (!c) throw Error('A selected car no longer exists. Choose again.');
@@ -59,4 +59,6 @@ function compare(store, ids) {
     ? require('./sqlite-query.cjs').read(store, null, choose).value
     : choose();
 }
-module.exports = { compare };
+const api = { compare };
+module.exports = api;
+export type CarComparisonApi = typeof api;

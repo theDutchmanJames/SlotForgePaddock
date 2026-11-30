@@ -27,7 +27,7 @@ function rawMeta(store, sourceId, raw, carIds) {
   }).value;
 }
 // options.dated: skip sessions without a known date (Paddock lap reminders).
-function originals(r, carId, from, options = {}) {
+function originals(r: any, carId: string, from: string, options: { dated?: boolean } = {}) {
   let total = 0;
   const originalIds = r.merges.originalIds(carId);
   if (!originalIds.length) return 0;
@@ -79,4 +79,6 @@ function originals(r, carId, from, options = {}) {
   }
   return total;
 }
-module.exports = { rawMeta, originals, startedAt };
+const api = { rawMeta, originals, startedAt };
+module.exports = api;
+export type SharedLibraryLapCountsApi = typeof api;

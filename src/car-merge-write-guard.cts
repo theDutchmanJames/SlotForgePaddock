@@ -61,4 +61,6 @@ function protectedCar(carId, sourceId, db) {
     )
     .get(JSON.stringify(carId), JSON.stringify(carId), JSON.stringify(sourceId));
 }
-module.exports = { check };
+const api = { check };
+module.exports = api;
+export type CarMergeWriteGuardApi = typeof api;
