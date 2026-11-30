@@ -3,7 +3,7 @@
 const Q = require('./sqlite-query.cjs'),
   C = require('./shared-car-library.cjs'),
   T = require('./timing-integration.cjs');
-function read(store, options, input = {}) {
+function read(store: any, options: any, input: Record<string, any> = {}) {
   if (
     Object.keys(input).some(k => !['search', 'limit', 'offset', 'token'].includes(k)) ||
     !Number.isSafeInteger(input.limit) ||
@@ -48,4 +48,6 @@ function read(store, options, input = {}) {
     return { cars, definitions, total: page.total, nextOffset: page.nextOffset, token: r.token };
   }).value;
 }
-module.exports = { read };
+const api = { read };
+module.exports = api;
+export type SharedCatalogue = typeof api;

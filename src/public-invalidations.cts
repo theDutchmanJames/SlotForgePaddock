@@ -56,4 +56,6 @@ function begin(db, packed) {
     return cars.size > 512 ? null : [...cars].sort();
   };
 }
-module.exports = { begin };
+const api = { begin };
+module.exports = api;
+export type PublicInvalidations = typeof api;

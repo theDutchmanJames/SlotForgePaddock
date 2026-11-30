@@ -30,4 +30,6 @@ async function reset({ store, club, network, backupJobs, protectedFiles = [] }, 
   network.discardSubmission();
   return { data, recovery };
 }
-module.exports = { reset };
+const api = { reset };
+module.exports = api;
+export type CollectionReset = typeof api;

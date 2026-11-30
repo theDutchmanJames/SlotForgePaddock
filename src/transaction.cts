@@ -36,4 +36,6 @@ async function runAsync(store, prepare, { scoped = false } = {}) {
     release();
   }
 }
-module.exports = { run, runAsync };
+const api = { run, runAsync };
+module.exports = api;
+export type Transaction = typeof api;

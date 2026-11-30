@@ -5,7 +5,7 @@ const identity = (...parts) => 'paddock-' + createHash('sha256').update(JSON.str
 
 // Timing's version-1 file importer creates new copies and remaps class IDs.
 // Only explicitly supported public fields cross this boundary; no live-link data.
-function timingExport(db, ids, options = {}) {
+function timingExport(db: import('../types/domain.js').Collection, ids: string[], options: { photos?: boolean } = {}) {
   const pack = makePackage(db, ids, { photos: options.photos === true }),
     classes = new Map();
   const slotcars = pack.cars.map(car => {
@@ -41,4 +41,6 @@ function timingExport(db, ids, options = {}) {
     customFields: {}
   };
 }
-module.exports = { timingExport };
+const api = { timingExport };
+module.exports = api;
+export type TimingExport = typeof api;

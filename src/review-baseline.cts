@@ -47,4 +47,6 @@ function digest(store) {
   cache.set(store.data, result);
   return result;
 }
-module.exports = { digest };
+const api = { digest };
+module.exports = api;
+export type ReviewBaseline = typeof api;

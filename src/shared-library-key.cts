@@ -39,4 +39,6 @@ function ensure(file) {
   });
   return true;
 }
-module.exports = { ensure };
+const api = { ensure };
+module.exports = api;
+export type SharedLibraryKey = typeof api;

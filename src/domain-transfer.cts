@@ -25,4 +25,6 @@ function unpack(envelope) {
   }
   return envelope.value;
 }
-module.exports = { pack, unpack };
+const api = { pack, unpack };
+module.exports = api;
+export type DomainTransfer = typeof api;

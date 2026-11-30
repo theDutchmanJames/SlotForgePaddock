@@ -40,4 +40,6 @@ function delta(before, after, path = [], out = []) {
   out.push({ path, value: cloneJSON(after) });
   return out;
 }
-module.exports = { delta };
+const api = { delta };
+module.exports = api;
+export type SqliteDelta = typeof api;

@@ -22,7 +22,7 @@ const encoding = require('./json-encoding.cjs');
 const realHistory = require('./real-history.cjs');
 const reviewModel = require('../renderer/review-model.js');
 const sqlite = require('./sqlite-storage.cjs');
-const transactions = require('./transaction.cjs');
+const transactions = /** @type {import('./transaction.cjs').Transaction} */ (require('./transaction.cjs'));
 const lazyAssets = require('./lazy-assets.cjs');
 const validatedSizes = new WeakMap(),
   validatedMetadataSizes = new WeakMap(),
@@ -971,7 +971,8 @@ class Store {
         sessions: this.data.timing.sessions.length
       };
     if (action === 'car.compare') return require('./car-comparison.cjs').compare(this, p.ids);
-    if (action === 'car.delete') return require('./car-removal.cjs').plan(this.data, p.id);
+    if (action === 'car.delete')
+      return /** @type {import('./car-removal.cjs').CarRemoval} */ (require('./car-removal.cjs')).plan(this.data, p.id);
     if (action === 'catalogue.preview') return catalogueImport.preview(this.data, p.input);
     if (action === 'catalogue.selection') return catalogueImport.selected(this.data, p);
     if (action === 'build.preview') return build.plan(this.data, p);
@@ -1579,7 +1580,7 @@ class Store {
           result = build.mutate(db, action, p, remember);
           break;
         case 'car.delete':
-          result = require('./car-removal.cjs').remove(db, p);
+          result = /** @type {import('./car-removal.cjs').CarRemoval} */ (require('./car-removal.cjs')).remove(db, p);
           break;
         case 'part.delete':
           result = inventory.remove(db, p);

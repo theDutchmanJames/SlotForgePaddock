@@ -56,4 +56,6 @@ function remove(db, p) {
   if (db.settings.showroomFeaturedId === p.id) db.settings.showroomFeaturedId = '';
   return p.id;
 }
-module.exports = { plan, remove };
+const api = { plan, remove };
+module.exports = api;
+export type CarRemoval = typeof api;

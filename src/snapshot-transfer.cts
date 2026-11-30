@@ -3,6 +3,7 @@
 // snapshot. This is an IPC optimisation only, not a network protocol change.
 const { delta } = require('./club-model.cjs');
 class SnapshotTransfer {
+  declare history: any;
   constructor() {
     this.clear();
   }
@@ -40,4 +41,6 @@ class SnapshotTransfer {
     return output;
   }
 }
-module.exports = { SnapshotTransfer };
+const api = { SnapshotTransfer };
+module.exports = api;
+export type SnapshotTransferApi = typeof api;
