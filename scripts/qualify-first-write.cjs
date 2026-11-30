@@ -1,4 +1,5 @@
 'use strict';
+require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Compare the former full-load write boundary with scoped writes, using copies
 // of a synthetic qualification collection. Never modifies the supplied file.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{spawnSync}=require('node:child_process');

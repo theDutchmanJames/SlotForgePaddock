@@ -1,3 +1,4 @@
+require('./typescript-dev.cjs'); // Development: load converted .cts files (see that file).
 const { parentPort, workerData } = require('node:worker_threads');
 const api = require('./portable-backup.cjs'),
   cancel = new Int32Array(workerData.cancel);

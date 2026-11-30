@@ -1,3 +1,4 @@
+require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Keep the standalone AI template identical to Import & Export's download.
 const fs=require('node:fs'),path=require('node:path');
 const {kit}=require('../src/catalogue-import.cjs');

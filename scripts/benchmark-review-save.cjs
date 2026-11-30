@@ -1,3 +1,4 @@
+require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 const fs=require('fs'),path=require('path'),{performance}=require('perf_hooks');
 const {Store}=require('../src/store.cjs'),{Club}=require('../src/club.cjs'),{Network}=require('../src/network.cjs'),M=require('../src/club-model.cjs');
 async function main(){

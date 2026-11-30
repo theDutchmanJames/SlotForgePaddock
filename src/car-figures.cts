@@ -1,8 +1,16 @@
-// @ts-check
 'use strict';
 // The figures on a car's page (Race weekend layout): Timing results, counts for the side menu
 // and the next service reminder. Read for one car; nothing here loads the whole collection.
-function timing(r, carId) {
+import type { CarFigures } from '../types/view.js';
+
+/** The parts of a collection reader (src/sqlite-query.cjs) these figures use. */
+interface Reader {
+  count(bucket: string, options?: Record<string, unknown>): number;
+  reminders(): { carId: string; key: string; due?: string; laps?: number | null }[];
+  record(key: string, options?: { assetHandle?: boolean }): Record<string, any> | null;
+}
+
+function timing(r: Reader, carId: string): CarFigures['timing'] {
   try {
     const s = require('./shared-history-read.cjs').statistics(
       r,
@@ -22,7 +30,7 @@ function timing(r, carId) {
     return null;
   }
 }
-function count(r, bucket, options) {
+function count(r: Reader, bucket: string, options: Record<string, unknown>): number {
   try {
     return r.count(bucket, options);
   } catch {
@@ -30,7 +38,7 @@ function count(r, bucket, options) {
   }
 }
 // The car's most pressing service reminder (due ones first), with laps driven since the work.
-function service(r, carId) {
+function service(r: Reader, carId: string): CarFigures['service'] {
   try {
     const row = r.reminders().find(x => x.carId === carId);
     if (!row) return null;
@@ -45,8 +53,7 @@ function service(r, carId) {
     return null;
   }
 }
-/** @returns {import('../types/view.js').CarFigures} */
-function figures(r, carId) {
+function figures(r: Reader, carId: string): CarFigures {
   return {
     timing: timing(r, carId),
     setups: count(r, 'setups', { carId }),
@@ -56,4 +63,6 @@ function figures(r, carId) {
     service: service(r, carId)
   };
 }
-module.exports = { figures };
+const api = { figures };
+module.exports = api;
+export type CarFiguresApi = typeof api;

@@ -1,4 +1,5 @@
 'use strict';
+require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Synthetic collections only. Reports backend timings, not desktop startup time.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{performance}=require('node:perf_hooks');
 const {Store,migrate}=require('../src/store.cjs'),{RendererMedia}=require('../src/renderer-media.cjs');

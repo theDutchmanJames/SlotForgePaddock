@@ -9,12 +9,21 @@
 // is dropped as soon as the token differs.
 //
 // Remembered values are shared between requests: treat them as read-only, or copy them.
-const files = new Map(); // file → { token, values }
+interface Slot {
+  token: string;
+  values: Map<string, unknown>;
+}
+/** A reader bound to one revision of one collection file (src/sqlite-query.cjs). */
+interface Reader {
+  file?: string;
+  token?: unknown;
+}
+const files = new Map<string, Slot>(); // file → { token, values }
 const MAX_FILES = 4,
   MAX_VALUES = 200;
 
 /** The remembered answer to `name` for this reader's revision, worked out with `compute` if new. */
-function remember(reader, name, compute) {
+function remember<T>(reader: Reader | null | undefined, name: string, compute: () => T): T {
   if (!reader?.file || !reader.token) return compute();
   const token = JSON.stringify(reader.token);
   let slot = files.get(reader.file);
@@ -25,7 +34,7 @@ function remember(reader, name, compute) {
     files.set(reader.file, slot);
   }
   if (slot.values.has(name)) {
-    const value = slot.values.get(name);
+    const value = slot.values.get(name) as T;
     slot.values.delete(name); // Most recently used last.
     slot.values.set(name, value);
     return value;
@@ -36,8 +45,10 @@ function remember(reader, name, compute) {
   return value;
 }
 
-function clear() {
+function clear(): void {
   files.clear();
 }
 
-module.exports = { remember, clear };
+const api = { remember, clear };
+module.exports = api;
+export type RevisionMemory = typeof api;

@@ -1,4 +1,5 @@
 'use strict';
+require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Synthetic, isolated collection. Counts full record decoding separately from
 // lightweight SQL descriptors; no personal profiles or installed apps are used.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');

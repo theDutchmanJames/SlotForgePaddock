@@ -1,4 +1,5 @@
 'use strict';
+require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Synthetic local benchmark: never opens a user collection or a network port.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{performance}=require('node:perf_hooks');
 const {Store}=require('../src/store.cjs'),T=require('../src/timing-integration.cjs'),{fixtures}=require('../tests/support/timing-fixtures.cjs');

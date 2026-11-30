@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const clubModel = require('./club-model.cjs');
 const { randomUUID } = require('node:crypto');
 const { isDeepStrictEqual } = require('node:util');
-const membership = require('./car-membership.cjs');
+const membership = /** @type {import('./car-membership.cjs').CarMembership} */ (require('./car-membership.cjs'));
 const workshop = require('./workshop.cjs');
 const jobs = require('./jobs.cjs');
 const planning = require('./planning.cjs');
@@ -974,7 +974,7 @@ class Store {
     if (action === 'job.view') return jobs.model(this.data, p.id, TECH_FIELDS);
     if (action === 'choices.catalogue') return collection.catalogue(this.data, collectionContext);
     if (action === 'custom.usage') {
-      const { usage } = require('./custom-fields.cjs');
+      const { usage } = /** @type {import('./custom-fields.cjs').CustomFieldsApi} */ (require('./custom-fields.cjs'));
       return {
         revision: this.data.revision,
         counts: Object.fromEntries(this.data.customFields.map(f => [f.id, usage(this.data.cars, f.id)]))
@@ -1055,7 +1055,10 @@ class Store {
         this.deferredState && this.persistedData === this.data && this.file === this.persistedFile,
         'The scoped write no longer matches this collection.'
       );
-      scope.packed.pinnedAssets = [...lazyAssets.pins(this.file), ...(/** @type {any} */ (this).additionalPins || [])];
+      scope.packed.pinnedAssets = [
+        ...lazyAssets.pins(this.file),
+        .../** @type {string[]} */ ((Reflect.get(this, 'additionalPins')) || [])
+      ];
       if (scope.receipt) scope.packed.commandReceipt = scope.receipt;
       return { packed: scope.packed, currentAssets: new Set(), currentRefs: new Map() };
     }
@@ -1089,7 +1092,10 @@ class Store {
     for (const key of packed.removed || []) currentRefs.delete(key);
     const currentAssets = new Set([...currentRefs.values()].flat());
     if (!packed.refreshAssets) packed.assets = packed.assets.filter(([hash]) => !this.persistedAssets.has(hash));
-    packed.pinnedAssets = [...lazyAssets.pins(this.file), ...(/** @type {any} */ (this).additionalPins || [])];
+    packed.pinnedAssets = [
+      ...lazyAssets.pins(this.file),
+      .../** @type {string[]} */ ((Reflect.get(this, 'additionalPins')) || [])
+    ];
     return { packed, currentAssets, currentRefs };
   }
   trimAssetCache() {
@@ -2077,7 +2083,11 @@ class Store {
         case 'custom.edit':
         case 'custom.move':
         case 'custom.delete':
-          result = require('./custom-fields.cjs').mutate(db, action, p);
+          result = /** @type {import('./custom-fields.cjs').CustomFieldsApi} */ (require('./custom-fields.cjs')).mutate(
+            db,
+            action,
+            p
+          );
           break;
         case 'submission.add': {
           const bundle = validatePackage(p.package);

@@ -1,4 +1,5 @@
 'use strict';
+require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Synthetic fixtures only. Separate measurement processes avoid counting the
 // fixture generator's allocations as application startup memory. OS cache is warm.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{spawnSync}=require('node:child_process'),assert=require('node:assert/strict');

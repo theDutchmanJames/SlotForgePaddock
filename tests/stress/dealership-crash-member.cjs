@@ -1,4 +1,5 @@
 'use strict';
+require('../../src/typescript-dev.cjs'); // Development: load converted .cts files.
 const fs = require('node:fs'),
   path = require('node:path');
 const SRC = path.join(__dirname, '../../src');

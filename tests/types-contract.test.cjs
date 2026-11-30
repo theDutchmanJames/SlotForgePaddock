@@ -8,7 +8,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
-const read = file => fs.readFileSync(path.join(ROOT, file), 'utf8');
+// A source file converted to TypeScript is read from its .cts (or .ts) twin.
+const read = file => {
+  const full = path.join(ROOT, file),
+    typed = full.replace(/\.cjs$/, '.cts').replace(/\.js$/, '.ts');
+  return fs.readFileSync(fs.existsSync(full) ? full : typed, 'utf8');
+};
 const NAME = /'([a-z][A-Za-z0-9-]*(?:\.[A-Za-z0-9-]+)+)'/g;
 const names = text => [...text.matchAll(NAME)].map(m => m[1]);
 const listed = type => {
@@ -82,7 +87,7 @@ test('every action the interface sends is a listed save action', () => {
 test('every listed action still exists in the code', () => {
   const source = fs
     .readdirSync(path.join(ROOT, 'src'))
-    .filter(f => f.endsWith('.cjs'))
+    .filter(f => /\.c[jt]s$/.test(f))
     .map(f => read('src/' + f))
     .join('\n');
   const gone = [...MUTATE, ...PLAN].filter(n => !source.includes(`'${n}'`));

@@ -175,3 +175,20 @@ test('the installers are packaged from app/, holding exactly the folders the bui
   for (const script of ['dist', 'pack', 'dist:mac', 'dist:linux', 'dist:portable', 'dist:installer'])
     assert.match(pkg.scripts[script], /^node scripts\/build-app\.cjs && electron-builder /, script);
 });
+
+test('the main process and every worker load the TypeScript hook before anything else', () => {
+  const src = path.join(ROOT, 'src');
+  const sources = fs.readdirSync(src).filter(f => /\.c[jt]s$/.test(f));
+  const entries = new Set(['main.cjs']);
+  for (const file of sources)
+    for (const m of fs.readFileSync(path.join(src, file), 'utf8').matchAll(/new Worker\([^;\n]*?'([a-z-]+\.cjs)'/g))
+      entries.add(m[1]);
+  entries.add('shared-library-worker.cjs'); // started by packages/shared-library/index.cjs
+  if (/new Worker\(__filename/.test(fs.readFileSync(path.join(src, 'spreadsheet-worker.cjs'), 'utf8')))
+    entries.add('spreadsheet-worker.cjs');
+  assert.ok(entries.size >= 9, [...entries].join(', '));
+  for (const entry of entries) {
+    const head = fs.readFileSync(path.join(src, entry), 'utf8').split(/\r?\n/).slice(0, 2).join('\n');
+    assert.match(head, /^(?:'use strict';\n)?require\('\.\/typescript-dev\.cjs'\);/, entry);
+  }
+});

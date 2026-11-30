@@ -1,4 +1,5 @@
 'use strict';
+require('./typescript-dev.cjs'); // Development: load converted .cts files (see that file).
 const { parentPort } = require('node:worker_threads'),
   fs = require('node:fs'),
   crypto = require('node:crypto');

@@ -1,4 +1,5 @@
 'use strict';
+require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Synthetic temporary collection only. Measures preparation separately from
 // SQLite commit; these are not renderer-to-screen latency measurements.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');

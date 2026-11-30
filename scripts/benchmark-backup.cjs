@@ -1,3 +1,4 @@
+require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Explicit opt-in disposable transport benchmark. validate:false tests only
 // the archive/storage layer. Use qualify-large-active.cjs for domain acceptance.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{spawnSync}=require('node:child_process'),{DatabaseSync}=require('node:sqlite');

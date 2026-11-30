@@ -1,3 +1,4 @@
+require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Standalone local test host; never opens or writes a user's Paddock collection.
 const {Network}=require('../src/network.cjs');
 const {fixtures}=require('../tests/support/timing-fixtures.cjs');

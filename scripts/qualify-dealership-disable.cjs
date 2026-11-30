@@ -1,4 +1,5 @@
 'use strict';
+require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process');
 const base=path.resolve(__dirname,'..'),root=fs.mkdtempSync(path.join(base,'.qa/dealership-off-native-')),profile=path.join(root,'paddock-profile');
 fs.mkdirSync(profile);fs.mkdirSync(path.join(root,'profiles'));

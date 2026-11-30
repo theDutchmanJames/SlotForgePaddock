@@ -1,4 +1,5 @@
 'use strict';
+require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Synthetic temporary data only; preparation and commit are measured separately.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {Store}=require('../src/store.cjs'),scoped=require('../src/scoped-write.cjs');

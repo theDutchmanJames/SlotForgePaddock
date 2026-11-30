@@ -1,4 +1,5 @@
 'use strict';
+require('../../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Pulls the plug on a saving Paddock process at random moments, then checks the collection:
 // it opens with its integrity checks, every confirmed save is still there, and backups that
 // finished can be restored. Run: npm run stress:crash (or stress:crash-backups). ROUNDS and SEED adjust it.

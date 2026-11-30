@@ -1,4 +1,5 @@
 'use strict';
+require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Run with Electron, passing a disposable synthetic .sqlite fixture. Copies it
 // into a new QA profile; never points the app at a user's installed collection.
 const started=performance.now(),fs=require('node:fs'),path=require('node:path'),{app,BrowserWindow}=require('electron');

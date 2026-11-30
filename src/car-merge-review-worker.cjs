@@ -1,4 +1,5 @@
 'use strict';
+require('./typescript-dev.cjs'); // Development: load converted .cts files (see that file).
 // Qualification only. No normal database path is accepted by this worker.
 const { parentPort } = require('node:worker_threads');
 parentPort.on('message', job => {

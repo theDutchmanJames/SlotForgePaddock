@@ -1,4 +1,5 @@
 'use strict';
+require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Opt-in active collection qualification. Synthetic QA files only.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict'),{spawnSync}=require('node:child_process'),{DatabaseSync}=require('node:sqlite');
 const B=require('../src/portable-backup.cjs'),{Store}=require('../src/store.cjs'),hash=x=>crypto.createHash('sha256').update(x).digest('hex');

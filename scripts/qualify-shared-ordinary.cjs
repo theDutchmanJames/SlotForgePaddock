@@ -1,4 +1,5 @@
 'use strict';
+require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Exercise the ordinary compiled activation gate, not a smoke flag or gate override.
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{spawnSync}=require('node:child_process');
 const base=path.resolve(__dirname,'..');assert.equal(require('../src/shared-library-activation.json').enabled,true,'Qualify only an enabled candidate');

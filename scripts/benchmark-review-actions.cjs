@@ -1,4 +1,5 @@
 'use strict';
+require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Disposable synthetic database; never opens an installed profile.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {Store}=require('../src/store.cjs'),catalogue=require('../src/catalogue-import.cjs'),collection=require('../src/collection.cjs'),inventory=require('../src/inventory.cjs'),workshop=require('../src/workshop.cjs');

@@ -1,4 +1,5 @@
 'use strict';
+require('./typescript-dev.cjs'); // Development: load converted .cts files (see that file).
 const { parentPort, workerData } = require('node:worker_threads');
 function execute(job) {
   try {

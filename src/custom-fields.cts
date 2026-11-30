@@ -1,16 +1,23 @@
-// @ts-check
 'use strict';
 // Custom car field definitions: add, rename or move to another car section,
 // reorder, and delete (which also removes the field's values from every car).
+import type { Car, CarSection, Collection, CustomField, CustomFieldType } from '../types/domain.js';
+import type { MutatePayloads } from '../types/mutate.js';
 const { randomUUID } = require('node:crypto');
-const CustomFields = require('../renderer/custom-fields.js');
+const CustomFields: typeof import('../renderer/custom-fields.js') = require('../renderer/custom-fields.js');
 const TYPES = Object.keys(CustomFields.TYPES);
-const check = (ok, message) => {
+
+// Payloads come from the interface over IPC: their types say what is expected, and every field is
+// still checked here before it is used.
+type Payload<A extends keyof MutatePayloads> = Partial<Record<keyof MutatePayloads[A], unknown>>;
+type CustomAction = 'custom.add' | 'custom.edit' | 'custom.move' | 'custom.delete';
+
+const check = (ok: unknown, message: string): void => {
   if (!ok) throw Error(message);
 };
-function label(db, value, except) {
+function label(db: Collection, value: unknown, except?: string): string {
   check(typeof value === 'string' && value.trim(), 'Enter a field name.');
-  const name = value.trim();
+  const name = (value as string).trim();
   check(name.length <= 160, 'A field name is at most 160 characters.');
   check(
     !db.customFields.some(f => f.id !== except && f.label.toLowerCase() === name.toLowerCase()),
@@ -18,26 +25,26 @@ function label(db, value, except) {
   );
   return name;
 }
-function group(value) {
+function group(value: unknown): CarSection | '' {
   if (value === undefined || value === '' || value === CustomFields.DEFAULT) return '';
-  check(CustomFields.SECTIONS.includes(value), 'Choose a car section for this field.');
-  return value;
+  check(CustomFields.SECTIONS.includes(value as string), 'Choose a car section for this field.');
+  return value as CarSection;
 }
-function find(db, id) {
+function find(db: Collection, id: unknown): CustomField {
   const field = db.customFields.find(f => f.id === id);
   check(field, 'That custom field no longer exists.');
   return field;
 }
-function add(db, p) {
-  check(TYPES.includes(p.type), 'Invalid field type.');
+function add(db: Collection, p: Payload<'custom.add'>) {
+  check(TYPES.includes(p.type as string), 'Invalid field type.');
   check(db.customFields.length < 100, 'A collection can have up to 100 custom fields.');
-  const field = { id: randomUUID(), label: label(db, p.label), type: p.type },
+  const field: CustomField = { id: randomUUID(), label: label(db, p.label), type: p.type as CustomFieldType },
     section = group(p.group);
   if (section) field.group = section;
   db.customFields.push(field);
   return { id: field.id };
 }
-function edit(db, p) {
+function edit(db: Collection, p: Payload<'custom.edit'>) {
   const field = find(db, p.id);
   check(p.type === undefined || p.type === field.type, 'A field type cannot change once cars may have values.');
   field.label = label(db, p.label, field.id);
@@ -51,9 +58,9 @@ function edit(db, p) {
   return { id: field.id };
 }
 // Up and down move a field past the next field shown in the same car section.
-function move(db, p) {
+function move(db: Collection, p: Payload<'custom.move'>) {
   const field = find(db, p.id);
-  check(['up', 'down'].includes(p.direction), 'Choose up or down.');
+  check(['up', 'down'].includes(p.direction as string), 'Choose up or down.');
   const list = db.customFields,
     from = list.indexOf(field),
     section = CustomFields.section(field),
@@ -65,10 +72,10 @@ function move(db, p) {
   return { id: field.id, moved: true };
 }
 // How many cars hold a value for each field (shown before deleting).
-function usage(cars, id) {
+function usage(cars: Pick<Car, 'custom'>[], id: string): number {
   return cars.filter(c => String(c.custom?.[id] ?? '').trim()).length;
 }
-function remove(db, p) {
+function remove(db: Collection, p: Payload<'custom.delete'>) {
   check(db.revision === p.revision, 'The collection changed. Reopen this action and review the field again.');
   check(p.confirmed === true, 'Confirm deleting the field.');
   const field = find(db, p.id),
@@ -89,7 +96,7 @@ function remove(db, p) {
     }
   }
   db.customFields = db.customFields.filter(f => f !== field);
-  const keep = columns => columns.filter(c => c !== key);
+  const keep = (columns: string[]) => columns.filter(c => c !== key);
   db.settings.columns = keep(db.settings.columns);
   if (db.settings.overviewLayout?.details)
     db.settings.overviewLayout = { ...db.settings.overviewLayout, details: keep(db.settings.overviewLayout.details) };
@@ -102,16 +109,13 @@ function remove(db, p) {
   }
   return { id: field.id, cleared };
 }
-/**
- * @param {import('../types/domain.js').Collection} db
- * @param {'custom.add' | 'custom.edit' | 'custom.move' | 'custom.delete'} action
- * @param {Record<string, any>} p The payload, checked here (types/mutate.d.ts MutatePayloads).
- */
-function mutate(db, action, p) {
+function mutate(db: Collection, action: CustomAction, p: Record<string, unknown>) {
   if (action === 'custom.add') return add(db, p);
   if (action === 'custom.edit') return edit(db, p);
   if (action === 'custom.move') return move(db, p);
   if (action === 'custom.delete') return remove(db, p);
   throw Error('Unknown custom field operation.');
 }
-module.exports = { mutate, usage };
+const api = { mutate, usage };
+module.exports = api;
+export type CustomFieldsApi = typeof api;

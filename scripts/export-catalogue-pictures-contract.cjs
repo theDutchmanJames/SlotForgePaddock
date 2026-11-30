@@ -1,4 +1,5 @@
 'use strict';
+require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Deterministic documentation/fixture export. Never opens a user library.
 const fs = require('node:fs'), path = require('node:path');
 const C = require('../src/catalogue-pictures-contract.cjs');

@@ -1,4 +1,5 @@
 'use strict';
+require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Read the retained synthetic Timing app fixture into an isolated copy. Never
 // open a user's profile or mutate the peer's retained evidence.
 const fs=require('node:fs'),path=require('node:path'),{spawnSync,spawn}=require('node:child_process');

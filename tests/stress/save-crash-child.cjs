@@ -1,4 +1,5 @@
 'use strict';
+require('../../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Keeps saving into a collection until it is killed. After each save is confirmed it appends the
 // revision to an acknowledgement file (synced to disk), so the parent knows what must survive.
 const fs = require('node:fs'),

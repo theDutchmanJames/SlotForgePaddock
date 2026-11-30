@@ -5,7 +5,10 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const root=path.resolve(__dirname,'..'),destination=path.resolve(process.argv[2]||path.join(root,'dist','shared-library-engine'));
 if(fs.existsSync(destination)&&fs.readdirSync(destination).length)throw Error('Choose an empty package destination. Existing content will not be deleted.');
 fs.mkdirSync(destination,{recursive:true});
-for(const folder of ['src','renderer'])fs.cpSync(path.join(root,folder),path.join(destination,'engine',folder),{recursive:true,filter:file=>fs.statSync(file).isDirectory()||/\.(?:cjs|js|json)$/.test(file)});
+// The engine is copied from app/, where files converted to TypeScript are plain JavaScript again
+// (types removed, lines unchanged). Timing runs it as JavaScript.
+require('./build-app.cjs').build();
+for(const folder of ['src','renderer'])fs.cpSync(path.join(root,'app',folder),path.join(destination,'engine',folder),{recursive:true,filter:file=>fs.statSync(file).isDirectory()||/\.(?:cjs|js|json)$/.test(file)});
 for(const file of ['index.cjs','thumbnail-client.cjs','CONTRACT.md'])fs.copyFileSync(path.join(root,'packages','shared-library',file),path.join(destination,file));
 fs.cpSync(path.join(root,'tests','fixtures','contracts','car-merges-v1'),path.join(destination,'merge-contract'),{recursive:true,filter:file=>fs.statSync(file).isDirectory()||/\.(?:md|json)$/.test(file)});
 fs.copyFileSync(path.join(root,'LICENSE'),path.join(destination,'LICENSE'));

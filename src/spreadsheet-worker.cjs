@@ -1,4 +1,5 @@
 'use strict';
+require('./typescript-dev.cjs'); // Development: load converted .cts files (see that file).
 const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
 const fields = require('./spreadsheet-fields.cjs'),
   P = require('./catalogue-picture-requests.cjs');

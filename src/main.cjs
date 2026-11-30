@@ -1,3 +1,4 @@
+require('./typescript-dev.cjs'); // Development: load converted .cts files (see that file).
 let assemblyPhotoDecoder, picturePreviews, picturePreviewError, spreadsheetImports;
 const {
   app,

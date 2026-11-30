@@ -1,4 +1,5 @@
 'use strict';
+require('./typescript-dev.cjs'); // Development: load converted .cts files (see that file).
 // Domain validation, derived statistics and SQLite commits all run off the UI
 // thread. The caller owns the collection write lock until publication.
 const { parentPort } = require('node:worker_threads');

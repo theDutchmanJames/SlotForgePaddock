@@ -152,11 +152,15 @@ function view(store, request = {}) {
       data.jobs = r.list('jobs', { status: 'active', limit: 3 }).rows;
       data.jobs.forEach(j => addCar(j.carId));
       info.stats = summary;
-      info.value = require('./collection-value.cjs').summary(r);
+      info.value = /** @type {import('./collection-value.cjs').CollectionValue} */ (
+        require('./collection-value.cjs')
+      ).summary(r);
     } else if (request.page === 'Parts') {
       // These describe the whole catalogue and scan every part. They are the same on every
       // visit until something is saved, so each is remembered for the revision.
-      const { remember } = require('./revision-memory.cjs');
+      const { remember } = /** @type {import('./revision-memory.cjs').RevisionMemory} */ (
+        require('./revision-memory.cjs')
+      );
       const owned = request.stockScope === 'owned';
       const used = remember(r, 'parts:used', () => {
         const used = new Map();
@@ -348,7 +352,10 @@ function view(store, request = {}) {
       );
       const section = request.section || 'Overview';
       // Counts for the side menu on every section; Timing and service figures for the overview cards.
-      info.carFigures = require('./car-figures.cjs').figures(r, request.carId);
+      info.carFigures = /** @type {import('./car-figures.cjs').CarFiguresApi} */ (require('./car-figures.cjs')).figures(
+        r,
+        request.carId
+      );
       if (section === 'Overview') {
         const c = data.cars.find(c => c.id === request.carId);
         info.rebuildLinks = {};

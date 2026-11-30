@@ -1,4 +1,5 @@
 'use strict';
+require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Synthetic, disposable collection. Does not access an installed app profile.
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {Store}=require('../src/store.cjs'),scoped=require('../src/scoped-write.cjs'),M=require('../renderer/build-model.js');
