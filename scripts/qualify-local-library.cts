@@ -37,7 +37,7 @@ async function child(args) {
   if (process.argv.includes('--large')) {
     const profile = fs.mkdtempSync(path.join(qa, 'sf-local-qualify-'));
     report.fixture = profile;
-    const helper = path.join(__dirname, '..', 'tests', 'support', 'local-large-qualification.cjs');
+    const helper = path.join(__dirname, '..', 'tests', 'support', 'local-large-qualification.cts');
     report.seed = await child(['--max-old-space-size=3072', helper, '--seed', profile]);
     report.large = await child([helper, '--measure', profile]);
   }
