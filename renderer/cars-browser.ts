@@ -32,7 +32,7 @@ function carCollectionTabs() {
   ]
     .map(
       ([s, i, label]) =>
-        `<button type="button" class="btn ${carListStatus() === s ? 'active' : ''}" data-action="cars-tab" data-id="${s}" aria-pressed="${carListStatus() === s}">${icon(i)}${label}<span class="cars-tab-count">${counts[s] ?? 0}</span></button>`
+        `<button type="button" class="btn ${carListStatus() === s ? 'active' : ''}" data-action="cars-tab" data-id="${s}" aria-pressed="${carListStatus() === s}">${icon(i)}${label}<span class="cars-tab-count">${counts[s as 'collection' | 'wishlist'] ?? 0}</span></button>`
     )
     .join('')}</div>`;
 }

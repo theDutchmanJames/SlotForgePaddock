@@ -592,7 +592,7 @@ function renderStock() {
       ...new Map<string, string>(
         stockItems()
           .filter(p => p.maker)
-          .map(p => [p.maker.toLowerCase(), p.maker])
+          .map((p): [string, string] => [p.maker!.toLowerCase(), p.maker!])
       ).values()
     ].sort((a, b) => a.localeCompare(b));
   const makerFilter =

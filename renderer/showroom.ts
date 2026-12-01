@@ -58,11 +58,11 @@ const showroomSequence = (): ShowroomChoice[] => {
 };
 const showroomCar = (id: string | undefined) => current().cars.find(c => c.id === id);
 const showroomCars = (): import('../types/domain.js').Car[] => {
-  if (local() && current()._view?.galleryIds) return current()._view!.galleryIds.map(showroomCar).filter(Boolean);
+  if (local() && current()._view?.galleryIds) return current()._view!.galleryIds!.map(showroomCar).filter(Boolean) as import('../types/domain.js').Car[];
   const list = ShowroomModel.cars(current(), { ...showroom, favourites: local() && showroom.favourites }),
     shelf = local() && db.planning.shelves.find((s: CarPickShelf) => s.id === showroom.shelf);
   return shelf
-    ? shelf.carIds.map((id: string) => list.find((c: import('../types/domain.js').Car) => c.id === id)).filter(Boolean)
+    ? shelf.carIds.map((id: string) => list.find((c: import('../types/domain.js').Car) => c.id === id)).filter(Boolean) as import('../types/domain.js').Car[]
     : list;
 };
 function showroomPhoto(c: import('../types/domain.js').Car, large = false) {

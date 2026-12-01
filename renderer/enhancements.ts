@@ -265,8 +265,8 @@ function renderSetupComparison() {
           `<tr class="${r.changed ? 'comparison-change' : ''}"><td>${esc(part ? r.name + ' · ' + r.position : techLabels[r.key] || r.key)}</td><td>${part && r.beforeName ? esc(r.beforeName) + ' × ' : ''}${esc(r.before || (part ? '0' : '—'))}</td><td>${part && r.afterName ? esc(r.afterName) + ' × ' : ''}${esc(r.after || (part ? '0' : '—'))}</td><td>${r.changed ? 'Changed' : 'Unchanged'}</td></tr>`
       )
       .join('')}</tbody></table></div>`;
-  const jobs = local() ? db.jobs.filter(j => j.carId === c.id && ids.includes(j.setupId)) : [],
-    tests = local() ? db.tests.filter(t => t.carId === c.id && ids.includes(t.setupId)) : [];
+  const jobs = local() ? db.jobs.filter(j => j.carId === c.id && (ids as (string | undefined)[]).includes(j.setupId)) : [],
+    tests = local() ? db.tests.filter(t => t.carId === c.id && (ids as (string | undefined)[]).includes(t.setupId)) : [];
   $('#comparison-result').innerHTML =
     `<p>${result.changes} differences. Comparison does not change the car.</p>${table(result.technical)}<h3 class="mt">Tracked inventory · quantities</h3>${!result.inventoryKnown ? '<p class="note info">This historical or imported snapshot has no tracked-inventory record. Missing quantities mean unknown, not proof that nothing was fitted.</p>' : ''}${table(result.parts, true)}<h3 class="mt">Related workshop jobs and tests</h3><div class="actions">${jobs.map(j => btn(esc(j.name), 'compare-job', '', j.id)).join('')}${tests.map(t => btn(esc((t.track || 'Manual test') + ' · ' + date(t.date)), 'compare-test', '', t.id)).join('')}</div>${!jobs.length && !tests.length ? '<p class="muted">No records directly linked to the selected saved setups.</p>' : ''}`;
 }
@@ -377,8 +377,8 @@ function focusPreview(reset = false) {
     key = photoKey(c, p),
     f = db.planning.focus.find((f: PlanPhotoFocus) => f.carId === c.id && f.photoKey === key);
   if (reset) {
-    $<HTMLInputElement>('#focus-x').value = f?.x ?? 50;
-    $<HTMLInputElement>('#focus-y').value = f?.y ?? 50;
+    $<PlanNumberInput>('#focus-x').value = f?.x ?? 50;
+    $<PlanNumberInput>('#focus-y').value = f?.y ?? 50;
   }
   $<HTMLImageElement>('#focus-image').src = p.data;
   $('#focus-image').style.objectPosition = $<HTMLInputElement>('#focus-x').value + '% ' + $<HTMLInputElement>('#focus-y').value + '%';
@@ -438,7 +438,7 @@ async function enhancementAction(action: string, id: string | undefined, target:
       return true;
     case 'shop-receive': {
       const s = db.planning.shopping.find((s: PlanShoppingLine) => s.id === id);
-      receiveStock(s.partId, id);
+      receiveStock(s!.partId, id);
       return true;
     }
     case 'shop-remove': {
