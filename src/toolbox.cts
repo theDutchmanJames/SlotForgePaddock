@@ -20,7 +20,7 @@ function amount(value: unknown): number | null {
   check(Number.isFinite(n) && n >= 0 && n <= 1e9, 'Amounts must be between 0 and 1,000,000,000.');
   return n;
 }
-function validate(db: Collection, photo: PhotoCheck) {
+function validate(db: Pick<Collection, 'supplies'>, photo: PhotoCheck) {
   check(Array.isArray(db.supplies) && db.supplies.length <= 10000, 'Invalid workshop supplies.');
   const ids = new Set<string>();
   for (const s of db.supplies) {

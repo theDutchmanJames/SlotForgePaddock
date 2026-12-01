@@ -87,7 +87,7 @@ function context(store: Store, action: string, p: any) { // any: untrusted IPC p
       if (receiptItem.kind === 'supply') fullSupplies.add(receiptItem.id);
     }
     const fullJobs = new Set<string>(
-      before.planning.shopping.filter((l: ShoppingLine) => !Object.hasOwn(l, 'purchase') && l.jobId).map((l: ShoppingLine) => l.jobId)
+      before.planning.shopping.filter((l: ShoppingLine) => !Object.hasOwn(l, 'purchase') && l.jobId).map((l: ShoppingLine) => l.jobId!)
     );
     if (action === 'planning.shopping.add' && p.jobId) fullJobs.add(p.jobId);
     const jobs = records('jobs', jobIds, fullJobs);

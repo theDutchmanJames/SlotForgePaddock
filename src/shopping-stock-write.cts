@@ -1,5 +1,5 @@
 'use strict';
-import type { Job, Part, Supply } from '../types/domain.js';
+import type { Collection, Job, Part, Supply } from '../types/domain.js';
 import type { Store } from '../types/any-src-core.js';
 import type { PlanningDb, PurchaseItem, ShoppingLine } from './planning.cjs';
 import type { BuildDraft } from './shopping-requirements.cjs';
@@ -105,7 +105,7 @@ function prepare(store: Store, action: string, p: any) { // any: untrusted IPC p
     supplies: merge(deps.supplies, draft.supplies!)
   }) as PlanningDb;
   const validate = (data: ShoppingScope) => {
-    (require('./store.cjs') as import('./store.cjs').StoreApi).validateStock(data);
+    (require('./store.cjs') as import('./store.cjs').StoreApi).validateStock(data as Pick<Collection, 'parts' | 'supplies'>); // parts and supplies are always copied in
     const db = workspace(data);
     planning.validate({ ...db, planning: { ...data.planning, jobs: [], shelves: [], focus: [] } });
     for (const part of data.parts!)

@@ -516,7 +516,7 @@ function validatePart(p: any) { // any: parsed JSON, checked below
     (require('./catalogue-pictures-contract.cjs') as CataloguePicturesContract).validateProvenance(p.pictureProvenance);
   iconAppearance.validate(p);
 }
-function validateStock(db: Collection) {
+function validateStock(db: Pick<Collection, 'parts' | 'supplies'>) {
   for (const p of db.parts) validatePart(p);
   (require('./toolbox.cjs') as Toolbox).validate(db, photo);
 }
