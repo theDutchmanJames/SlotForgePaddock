@@ -1,9 +1,11 @@
 'use strict';
-import type { TestContext, TempDir, CodedError } from '../types/any-tests-b.js';
+import type { TestContext, TempDir, FileStore, CodedError } from '../types/any-tests-b.js';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 const {open}: import('../packages/shared-library/index.cjs').SharedLibraryApi=require('../packages/shared-library/index.cjs'),L: import('../src/shared-library-location.cjs').SharedLibraryLocationApi=require('../src/shared-library-location.cjs'),B: import('../src/portable-backup.cjs').PortableBackupApi=require('../src/portable-backup.cjs');
 type Handle=Awaited<ReturnType<typeof open>>;
 // portable-backup's verify() result also carries the backup's digest, which its inferred type leaves out
+// restore() is called without an application name, which its LibraryOptions type requires
+type RestoreOptions=Parameters<import('../src/shared-library-restore.cjs').SharedLibraryRestoreApi['restore']>[1];
 type Verified=ReturnType<typeof B.verify>&{digest: string};
 async function fixture(t: TestContext){const root=(require('./support/temp-dir.cjs') as TempDir)('common-restore-'),handles: Handle[]=[];t.after(async()=>{await Promise.all(handles.map(h=>h.close()));fs.rmSync(root,{recursive:true,force:true});});const start=async(name='Timing')=>{const h=await open({application:name,installationId:name,sharedRoot:root});handles.push(h);return h;};return {root,start};}
 const identity=(s: {databaseId: string; recoveryId: string})=>({databaseId:s.databaseId,recoveryId:s.recoveryId});
@@ -19,9 +21,9 @@ test('shared restore rotates recovery identity, retains a recovery backup and re
 });
 
 test('restoring another collection rebinds the registration and rejects old peer handles',async (t)=>{
- const {root,start}=await fixture(t),a=await start(),s=await a.status(),peer=await start('Paddock'),{Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),other=new Store(path.join(root,'other.sqlite'));other.mutate('car.save',{data:{name:'Restored foreign collection'}});const source=path.join(root,'other.sfpbackup');B.exportBackup(other.file,source);
+ const {root,start}=await fixture(t),a=await start(),s=await a.status(),peer=await start('Paddock'),{Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),other=new Store(path.join(root,'other.sqlite')) as FileStore;other.mutate('car.save',{data:{name:'Restored foreign collection'}});const source=path.join(root,'other.sfpbackup');B.exportBackup(other.file,source);
  const input={...identity(s),revision:s.revision,operationId:'restore-other',source},result=await a.restore(input);assert.equal(result.databaseId,other.data.id);await assert.rejects(peer.catalogue(),(e: CodedError)=>e.code==='DATABASE_MISMATCH');await a.close();
- const fresh=await start();assert.equal((await fresh.status()).databaseId,other.data.id);assert.equal((await fresh.catalogue()).cars[0].fields.name,'Restored foreign collection');assert.equal((await fresh.restore(input)).duplicate,true);assert.equal(L.read(root).databaseId,other.data.id);
+ const fresh=await start();assert.equal((await fresh.status()).databaseId,other.data.id);assert.equal((await fresh.catalogue()).cars[0].fields.name,'Restored foreign collection');assert.equal((await fresh.restore(input)).duplicate,true);assert.equal(L.read(root)!.databaseId,other.data.id);
 });
 
 test('invalid or stale restores preserve the current collection and concurrent restore ownership',async (t)=>{
@@ -40,10 +42,10 @@ test('worker death after commit recovers registration while its parent process r
 });
 
 test('lost acknowledgement after registration publication retries without restoring again',async (t)=>{
- const {root,start}=await fixture(t),a=await start(),s=await a.status(),{Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),other=new Store(path.join(root,'another.sqlite'));other.mutate('car.save',{data:{name:'Other collection'}});const source=path.join(root,'another.sfpbackup');B.exportBackup(other.file,source);
+ const {root,start}=await fixture(t),a=await start(),s=await a.status(),{Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),other=new Store(path.join(root,'another.sqlite')) as FileStore;other.mutate('car.save',{data:{name:'Other collection'}});const source=path.join(root,'another.sfpbackup');B.exportBackup(other.file,source);
  const input={...identity(s),revision:s.revision,operationId:'ack-lost',source},unlink=fs.unlinkSync;let injected=false;
  fs.unlinkSync=function(this: unknown,file: import('node:fs').PathLike){if(!injected&&file===path.join(root,'replacement.json')){injected=true;throw Object.assign(Error('Simulated acknowledgement interruption'),{code:'EIO'});}return unlink.apply(this,arguments as unknown as [import('node:fs').PathLike]);};
- try{await assert.rejects((require('../src/shared-library-restore.cjs') as import('../src/shared-library-restore.cjs').SharedLibraryRestoreApi).restore(s.file,{sharedRoot:root,openedDatabaseId:s.databaseId,installationId:'Timing'},input),(e: CodedError)=>e.code==='RESTORE_UNCERTAIN');}finally{fs.unlinkSync=unlink;}
- assert.equal(L.read(root).databaseId,other.data.id);assert.equal(fs.existsSync(path.join(root,'replacement.json')),true);
+ try{await assert.rejects((require('../src/shared-library-restore.cjs') as import('../src/shared-library-restore.cjs').SharedLibraryRestoreApi).restore(s.file,{sharedRoot:root,openedDatabaseId:s.databaseId,installationId:'Timing'} as RestoreOptions,input),(e: CodedError)=>e.code==='RESTORE_UNCERTAIN');}finally{fs.unlinkSync=unlink;}
+ assert.equal(L.read(root)!.databaseId,other.data.id);assert.equal(fs.existsSync(path.join(root,'replacement.json')),true);
  const retried=await a.restore(input);assert.equal(retried.duplicate,true);assert.equal(retried.databaseId,other.data.id);assert.equal(fs.existsSync(path.join(root,'replacement.json')),false);
 });

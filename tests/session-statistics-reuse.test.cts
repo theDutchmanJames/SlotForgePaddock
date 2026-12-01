@@ -1,11 +1,15 @@
 'use strict';
-import type { Loose, TestContext } from '../types/any-tests-b.js';
+import type { Store as OpenStore, TestContext } from '../types/any-tests-b.js';
+/** tests/support/timing-fixtures.cjs, with its payloads typed as the Timing payloads they are */
+type TimingFixtures={fixtures(store?: OpenStore): {store: OpenStore; profiles: ReturnType<import('../src/timing-integration.cjs').TimingIntegrationApi['profile']>[]; normal: TimingActive; multi: TimingActive; endurance: TimingActive; correction: TimingActive; withdrawal: TimingWithdrawal}};
+type TimingActive=import('../types/any-src-services.js').TimingActive;
+type TimingWithdrawal=import('../types/any-src-services.js').TimingWithdrawal;
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),{DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite');
-const Q: import('../src/query-timing.cjs').QueryTimingApi=require('../src/query-timing.cjs'),R=require('../renderer/timing-results-model.js'),P=require('../renderer/pace-model.js'),{fixtures}: typeof import('./support/timing-fixtures.cjs')=require('./support/timing-fixtures.cjs');
-type SessionPayload={participants?: {carId?: string|null}[]; [key: string]: unknown};
+const Q: import('../src/query-timing.cjs').QueryTimingApi=require('../src/query-timing.cjs'),R=require('../renderer/timing-results-model.js'),P=require('../renderer/pace-model.js'),{fixtures}: TimingFixtures=require('./support/timing-fixtures.cjs');
+type TimingSessionRecord=import('../src/query-timing.cjs').TimingSessionRecord;
 type CarResultRow={json: string; lanes: string};
 function database(t: TestContext){const db=new DatabaseSync(':memory:');t.after(()=>db.close());db.exec("CREATE TABLE records(key TEXT PRIMARY KEY); INSERT INTO records VALUES('session')");Q.schema(db);return db;}
-function record(payload: SessionPayload,carIds?: string[]){return {payload,carIds:carIds||(payload.participants?.map((p)=>p.carId).filter(Boolean) as string[]|undefined)||['car-a'],contentHash:'test',receivedAt:'2026-11-03T10:00:00Z',warnings:[],history:[]};}
+function record(payload: TimingActive|TimingWithdrawal,carIds?: string[]): TimingSessionRecord{return {payload,carIds:carIds||((payload as Partial<TimingActive>).participants?.map((p)=>p.carId).filter(Boolean) as string[]|undefined)||['car-a'],contentHash:'test',receivedAt:'2026-11-03T10:00:00Z',warnings:[],history:[]} as unknown as TimingSessionRecord;}
 function compare(db: import('node:sqlite').DatabaseSync,r: ReturnType<typeof record>){
  Q.update(db,'session','["timing","sessions"]',r);
  const saved=JSON.parse((db.prepare('SELECT json FROM query_sessions').get() as {json: string}).json);
@@ -37,8 +41,8 @@ test('one projection analysis and one pace pass serve every car, with linear lap
 });
 test('reused summaries preserve normal, endurance, multi-heat, corrections and withdrawals',(t)=>{
  const db=database(t),f=fixtures();for(const p of [f.normal,f.multi,f.endurance,f.correction,f.withdrawal])compare(db,record(p,['car-a','car-b','previous-car']));
- const p=structuredClone(f.multi);p.participants[0].laps.reverse();(p.participants[0].laps[0] as Loose).distanceM=null;
- const v=structuredClone(p.participants[0]);v.kind='virtual';(v as Loose).carId=null;(v as Loose).configuration=null;v.id='rival';p.participants.push(v);compare(db,record(p));
+ const p=structuredClone(f.multi);p.participants[0].laps.reverse();p.participants[0].laps[0].distanceM=null;
+ const v=structuredClone(p.participants[0]);v.kind='virtual';v.carId=null;v.configuration=null;v.id='rival';p.participants.push(v);compare(db,record(p));
  p.heats[1].startedAtMs=0;p.participants[1].laps.at(-1)!.durationMs=50000;
  const quarantined=compare(db,record(p));assert.equal(quarantined._query.requiresCorrection,true);assert.deepEqual(quarantined._query.runs,[]);
  for(const row of db.prepare('SELECT json,lanes FROM query_car_results').all() as CarResultRow[]){assert.equal(JSON.parse(row.json).sessions,0);assert.deepEqual(JSON.parse(row.lanes),[]);}

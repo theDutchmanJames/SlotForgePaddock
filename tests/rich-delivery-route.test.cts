@@ -65,7 +65,7 @@ test('rich HTTP upload survives interruption and lost commit acknowledgement wit
  p.laps=Array.from({length:n},(_,i)=>({...p.laps[0],id:'bulk-'+i,originLapId:'saved-'+i,number:i+1,durationMs:10000,endedAtMs:(i+1)*10000}));
  const upload=await stage(f,f.op,'rich-upload',true);await f.restart();assert.equal(ok(await upload.lookup()).state,'staging');
  await f.crash('after-commit',upload.commit);const status=ok(await upload.lookup());assert.equal(status.state,'committed');assert.equal(status.receipt.accepted.contentHash,T.digest(f.op.bundle));
- assert.equal(ok(await upload.commit()).receipt.accepted.revision,1);assert.equal((await f.stats()).distanceM,n*20);assert.equal(new Store(f.file).data.timing.audit.length,1);
+ assert.equal(ok(await upload.commit()).receipt.accepted.revision,1);assert.equal((await f.stats()).distanceM,n*20);assert.equal((new Store(f.file).data.timing as import('../types/domain.js').Collection['timing']&{audit: unknown[]}).audit.length,1);
 });
 test('rich worker death rolls back before commit and recovers durable receipts after commit',{timeout:60000},async (t)=>{
  const f=await fixture(t);await f.crash('before-commit',()=>f.post(f.op));assert.equal((await f.lookup(f.op)).status,404);assert.equal((await f.stats()).acceptedSessions,0);
@@ -87,7 +87,7 @@ if(process.env.SLOTFORGE_TIMING_SOURCE)for(const backend of ['json','sqlite'])fo
  const initial=await find();assert.equal(initial.payload.format,'history-v1');
  // Service entry point and acknowledgement semantics are the actual Timing code.
  const row=(await client.outbox(f.op.databaseId,{limit:200}))[0];await assert.rejects(service.flush(f.op.databaseId),/Synthetic lost/);await f.restart();if(working){working.close();working=new(require(path.join(source,'sqlite-working')).WorkingStore)(path.join(f.root,'work'));}else{await db.writesIdle();db=new Database(db.file);}client=makeClient();service.client=client;await service.retry(f.op.databaseId);await service.flush(f.op.databaseId);
- assert.equal((await f.stats()).distanceM,lapCount*20);assert.equal(new Store(f.file).data.timing.audit.length,1);if(lapCount>2)assert(routes.some(r=>r.endsWith('/commit')),'Actual Timing resumable upload used');
+ assert.equal((await f.stats()).distanceM,lapCount*20);assert.equal((new Store(f.file).data.timing as import('../types/domain.js').Collection['timing']&{audit: unknown[]}).audit.length,1);if(lapCount>2)assert(routes.some(r=>r.endsWith('/commit')),'Actual Timing resumable upload used');
  const saved=await client.deliverySnapshot(row.key);assert.equal(saved.status,'sent');
  if(working){const lap=working.lapsFor(id)[0];working.command({id:'eligibility',type:'setRecordEligibility',sessionId:id,expectedRevision:working.revision('sessions',id),edits:[{lapId:lap.id,flags:{noTrackRecord:true}}]});}else{db.update('laps',db.data.laps.find((l: {sessionId: unknown})=>l.sessionId===id).id,{noTrackRecord:true});await db.saved();}
  await service.flush(f.op.databaseId);assert.equal((await f.stats()).trackRecordLaps,lapCount-1);assert.equal((await f.stats()).bestTrackLapMs,lapCount===2?11000:10000);assert.equal((await f.stats()).bestPersonalLapMs,10000);

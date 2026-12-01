@@ -1,5 +1,9 @@
 'use strict';
-import type { TestContext, CodedError, Loose, TempDir } from '../types/any-tests-b.js';
+import type { TestContext, CodedError, Loose, TempDir, FileStore } from '../types/any-tests-b.js';
+import type { MutatePayload } from '../types/mutate.js';
+/** a save with its revision guard (MutatePayloads does not list `revision` for this action yet) */
+type CarSave = MutatePayload<'car.save'>;
+type CarArchive = MutatePayload<'car.archive'>;
 import type { Car, Photo } from '../types/domain.js';
 const test: typeof import('node:test') = require('node:test'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict'),
@@ -16,8 +20,8 @@ type Fixture = Awaited<ReturnType<typeof fixture>>;
 type Reply = { status: number; value: any }; // any: wire data
 async function fixture(t: TestContext) {
   const root = (require('./support/temp-dir.cjs') as TempDir)('portal-'),
-    store = new Store(path.join(root, 'collection.sqlite'));
-  (store.persist as (db: unknown) => void)(store.data);
+    store = new Store(path.join(root, 'collection.sqlite')) as FileStore;
+  (store.persist)(store.data);
   let available = true,
     changes = 0;
   const portal = new PaddockPortal({
@@ -36,7 +40,7 @@ async function fixture(t: TestContext) {
     fs.rmSync(root, { recursive: true, force: true });
   });
   await portal.start();
-  let base = `http://127.0.0.1:${portal.active.port}`,
+  let base = `http://127.0.0.1:${portal.active!.port}`,
     token = '';
   // Fixtures deliberately stop/restart servers and may immediately reuse a port.
   // Do not let Node's process-wide fetch pool reuse a socket from a stopped server.
@@ -84,7 +88,7 @@ async function fixture(t: TestContext) {
     restart: async () => {
       await portal.stop();
       await portal.start();
-      base = `http://127.0.0.1:${portal.active.port}`;
+      base = `http://127.0.0.1:${portal.active!.port}`;
       token = '';
     }
   };
@@ -92,10 +96,10 @@ async function fixture(t: TestContext) {
 test('Portal authenticates QR and short-code access independently; exposes no general database API', async (t) => {
   const f = await fixture(t);
   assert.equal(f.portal.status().enabled, true);
-  assert.match(f.portal.status().addresses[0].qr, /<svg/);
+  assert.match(f.portal.status().addresses![0].qr, /<svg/);
   assert.equal((await f.call('/api/info')).status, 401);
   assert.equal((await f.call('/api/session', { code: '000000' })).status, 401);
-  const info = await f.auth({ token: f.portal.active.join });
+  const info = await f.auth({ token: f.portal.active!.join });
   assert.equal(info.status, 200);
   assert.equal(info.value.databaseId, f.store.data.id);
   assert.equal((await f.call('/api/info')).value.collectionName, 'My collection');
@@ -114,7 +118,7 @@ test('Portal authenticates QR and short-code access independently; exposes no ge
   assert.equal(html.status, 200);
   assert.match(html.headers.get('content-security-policy')!, /frame-ancestors 'none'/);
   assert.equal(html.headers.get('cache-control'), 'no-store');
-  assert.doesNotMatch(await html.text(), new RegExp(f.portal.status().code));
+  assert.doesNotMatch(await html.text(), new RegExp(f.portal.status().code!));
 });
 test('Portal saves one complete car, preserves original bytes and choices, with durable retry receipts after restart', async (t) => {
   const f = await fixture(t);
@@ -136,9 +140,9 @@ test('Portal saves one complete car, preserves original bytes and choices, with 
   assert.equal(reader.data.cars[0].id, c.id);
   assert.equal(reader.data.cars[0].picture, picture);
   const oldCode = f.portal.status().code,
-    oldJoin = f.portal.active.join;
+    oldJoin = f.portal.active!.join;
   await f.restart();
-  assert.notEqual(f.portal.active.join, oldJoin);
+  assert.notEqual(f.portal.active!.join, oldJoin);
   await f.auth();
   assert.equal((await f.call('/api/receipts/' + input.operationId)).value.carId, c.id);
   assert.equal((await f.call('/api/cars', input)).value.duplicate, true);
@@ -259,7 +263,7 @@ test('Portal writes coexist with another shared-file writer and remain direct on
   });
   await f.auth();
   const other = await Store.open(f.store.file),
-    epoch = other.deferredState.token.epoch;
+    epoch = other.deferredState!.token.epoch;
   const [upload] = await Promise.all([
     f.call('/api/cars', f.car()),
     other.mutateAsync(
@@ -271,7 +275,7 @@ test('Portal writes coexist with another shared-file writer and remain direct on
   assert.equal(upload.status, 200, JSON.stringify(upload.value));
   const read = await Store.open(f.store.file);
   assert.deepEqual(read.data.cars.map((c: Car) => c.name).sort(), ['Another app car', 'Mosler MT900R']);
-  assert.equal(read.data.club.proposals.length, 0);
+  assert.equal(read.data.club!.proposals.length, 0);
   assert.equal(read.data.submissions.length, 0);
 });
 test('Portal rejects an over-limit HTTP body and unsupported request types before saving', async (t) => {
@@ -342,7 +346,7 @@ test('a lost response is recovered through its receipt without duplicating the c
   await ready;
   req.destroy();
   release!();
-  await f.portal.active.work.idle();
+  await f.portal.active!.work.idle();
   assert.equal(f.store.data.cars.length, 1);
   assert.equal((await f.call('/api/receipts/' + input.operationId)).value.carId, f.store.data.cars[0].id);
   f.portal.validatePhoto = () => {};
@@ -365,8 +369,8 @@ const appendInput = (c: Car, extra: Loose = {}) => ({
 async function existing(f: Fixture, data: Loose = {}): Promise<Car> {
   const r = await f.call('/api/cars', f.car());
   assert.equal(r.status, 200, JSON.stringify(r.value));
-  if (Object.keys(data).length) f.store.mutate('car.save', { id: r.value.carId, revision: 1, data });
-  return f.store.data.cars.find((c: Car) => c.id === r.value.carId);
+  if (Object.keys(data).length) f.store.mutate('car.save', { id: r.value.carId, revision: 1, data } as CarSave);
+  return f.store.data.cars.find((c: Car) => c.id === r.value.carId)!;
 }
 test('existing-car list is paged, searchable only by public identification, and omits private fields and full photos', async (t) => {
   const f = await fixture(t);
@@ -419,7 +423,7 @@ test('gallery batch is atomic, preserves main and existing photos, and receipts 
   assert.equal(new Set<string>(saved.photos.map((p: Photo) => p.id)).size, 3);
   assert.equal(saved.revision, c.revision + 1);
   assert.equal(f.store.data.submissions.length, 0);
-  f.store.mutate('car.save', { id: saved.id, revision: saved.revision, data: { name: 'Renamed afterwards' } });
+  f.store.mutate('car.save', { id: saved.id, revision: saved.revision, data: { name: 'Renamed afterwards' } } as CarSave);
   await f.restart();
   await f.auth();
   const retry = await f.call('/api/photos', input);
@@ -451,13 +455,13 @@ test('gallery validation, capacity and stale car rejection never partially save'
     id: c.id,
     revision: c.revision,
     data: { photos: Array.from({ length: 39 }, (_, i) => ({ id: 'existing-' + i, name: 'Photo', data: picture })) }
-  });
+  } as CarSave);
   const full = f.store.data.cars[0];
   assert.equal((await f.call('/api/photos', appendInput(full))).value.code, 'PHOTO_CAPACITY');
   assert.equal(f.store.data.cars[0].photos.length, 39);
   assert.equal((await f.call('/api/photos', appendInput(c))).value.code, 'CAR_CHANGED');
   assert.equal((await f.call('/api/photos', appendInput(full, { carId: 'missing-car' }))).value.code, 'CAR_NOT_FOUND');
-  f.store.mutate('car.archive', { id: full.id, revision: full.revision });
+  f.store.mutate('car.archive', { id: full.id, revision: full.revision } as CarArchive);
   assert.equal((await f.call('/api/photos', appendInput(full))).value.code, 'CAR_ARCHIVED');
   assert.equal((await f.call('/api/car-list', {})).value.total, 0);
 });
@@ -490,7 +494,7 @@ test('competing desktop edits are retained and stop a stale pending gallery uplo
     upload = f.call('/api/photos', input);
   await ready;
   const other = await Store.open(f.store.file);
-  other.mutate('car.save', { id: c.id, revision: c.revision, data: { reference: 'Changed on desktop' } });
+  other.mutate('car.save', { id: c.id, revision: c.revision, data: { reference: 'Changed on desktop' } } as CarSave);
   release!();
   const result = await upload;
   assert.equal(result.value.code, 'CAR_CHANGED');
@@ -517,10 +521,10 @@ test('merged cars reject gallery uploads instead of redirecting to the main car'
     }).result;
   const proposal = send('create', { mainCarId: main.id, retiredCarId: old.id });
   send('approve', { id: proposal.id, expectedRevision: proposal.revision });
-  const priorPhotos = repo.read().cars.find((c: Car) => c.id === main.id).photos.length;
+  const priorPhotos = repo.read().cars.find((c: Car) => c.id === main.id)!.photos.length;
   const result = await f.call('/api/photos', appendInput(old));
   assert.equal(result.value.code, 'CAR_MERGED');
-  assert.equal(f.store.data.cars.find((c: Car) => c.id === main.id).photos.length, priorPhotos);
+  assert.equal(f.store.data.cars.find((c: Car) => c.id === main.id)!.photos.length, priorPhotos);
   const list = (await f.call('/api/car-list', {})).value;
   assert.deepEqual(
     list.cars.map((c: Car) => c.id),

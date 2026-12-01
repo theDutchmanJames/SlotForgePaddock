@@ -1,3 +1,4 @@
+import type { Car } from '../types/domain.js';
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 const fs: typeof import('fs') = require('fs'),
   path: typeof import('path') = require('path'),
@@ -38,11 +39,11 @@ async function main() {
         photos: [],
         custom: {},
         picture: 'data:image/jpeg;base64,' + Buffer.alloc(size * 1024, 65 + (i % 26)).toString('base64')
-      });
+      } as Partial<Car> as Car); // a minimal synthetic car (no created/updated)
     net = new Network(s);
     club = new Club(s, net, dir);
     club.enable('Benchmark', 'test-password');
-    report.databaseMiB = Math.round(fs.statSync(s.file).size / 1024 / 1024);
+    report.databaseMiB = Math.round(fs.statSync(s.file!).size / 1024 / 1024);
     function wrap<K extends string>(object: Record<K, (...args: never[]) => unknown>, key: K) {
       const fn = object[key];
       object[key] = function (this: unknown, ...args: never[]) {
@@ -78,7 +79,7 @@ async function main() {
     clearInterval(heartbeat);
     report.eventLoopMaxDelayMs = Math.round(lag);
     report.heartbeatTicks = ticks;
-    report.proposalBytes = Buffer.byteLength(JSON.stringify(s.data.club.proposals[0]));
+    report.proposalBytes = Buffer.byteLength(JSON.stringify(s.data.club!.proposals[0]));
     for (const value of Object.values(report)) if (value && typeof value === 'object') value.ms = Math.round(value.ms);
     console.log(JSON.stringify(report, null, 2));
   } finally {

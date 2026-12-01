@@ -12,7 +12,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-car-detail-bench-'));
 try {
   const file = path.join(dir, 'db.sqlite'),
     s = new Store(file),
-    act = (a: MutateAction, p: Record<string, unknown> = {}) => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result;
+    act = (a: MutateAction, p: Record<string, unknown> = {}) => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result as string; // the new record's id
   const car = act('car.save', {
     data: { name: 'Benchmark car', picture: 'data:image/png;base64,AAAA', technical: { weight: '80' } }
   });
@@ -53,7 +53,7 @@ try {
             result = work.mutate(action, payload, { snapshot: false }).result;
           scoped.prepare(store, before, work.data, result);
         } else scoped.command(store, action, payload);
-        samples.push({ ms: +(performance.now() - start).toFixed(1), ...state.stats });
+        samples.push({ ms: +(performance.now() - start).toFixed(1), ...state!.stats });
       }
       reports.push({ name, mode: broad ? 'previous broad preparation' : 'targeted preparation', samples });
     }

@@ -1,7 +1,7 @@
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 type Media = InstanceType<import('../src/renderer-media.cjs').RendererMediaApi['RendererMedia']>;
-/** the media registry with project/expand's key optional, as the renderer calls them (src declares it required) */
-type Projector = Omit<Media, 'project' | 'expand'> & { project(value: unknown, key?: unknown, literal?: boolean): ReturnType<Media['project']>; expand(value: unknown, key?: unknown, literal?: boolean): ReturnType<Media['expand']> };
+/** the media registry: project/expand give back the same shape (photos swapped for media URLs and back) */
+type Projector = Omit<Media, 'project' | 'expand'> & { project<T>(value: T): T; expand<T>(value: T): T };
 const {RendererMedia}: { RendererMedia: new () => Projector }=require('../src/renderer-media.cjs');
 const photo='data:image/png;base64,AAAA';
 test('renderer receives stable lightweight references while edits expand to exact original photos',()=>{
@@ -35,6 +35,6 @@ test('sparse image patches retain lightweight URLs while custom values and choic
   {path:['picture'],value:photo},{path:['privateNotes'],value:photo},{path:['custom','picture'],value:photo},{path:['custom'],value:{data:photo}}
  ]}]}]}};
  const result=media.project(input),changes=result.dataPatch.changes[0].records[0].changes;
- assert.match(changes[0].value,/^paddock-media:/);assert.equal(changes[1].value,photo);assert.equal(changes[2].value,photo);assert.deepEqual(changes[3].value,{data:photo});assert.deepEqual(media.expand(result),input);
+ assert.match(changes[0].value as string,/^paddock-media:/);assert.equal(changes[1].value,photo);assert.equal(changes[2].value,photo);assert.deepEqual(changes[3].value,{data:photo});assert.deepEqual(media.expand(result),input);
  assert.deepEqual(media.project({choices:{picture:[photo]},custom:{picture:photo}}),{choices:{picture:[photo]},custom:{picture:photo}});
 });

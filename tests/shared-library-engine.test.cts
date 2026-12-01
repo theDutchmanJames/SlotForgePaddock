@@ -1,5 +1,9 @@
 'use strict';
-import type { CodedError, Loose, TestContext } from '../types/any-tests-b.js';
+import type { CodedError, Loose, Store as OpenStore, TestContext } from '../types/any-tests-b.js';
+/** tests/support/timing-fixtures.cjs, with its payloads typed as the Timing payloads they are */
+type TimingFixtures={fixtures(store?: OpenStore): {store: OpenStore; profiles: ReturnType<import('../src/timing-integration.cjs').TimingIntegrationApi['profile']>[]; normal: TimingActive; multi: TimingActive; endurance: TimingActive; correction: TimingActive; withdrawal: TimingWithdrawal}};
+type TimingActive=import('../types/any-src-services.js').TimingActive;
+type TimingWithdrawal=import('../types/any-src-services.js').TimingWithdrawal;
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');const crypto: typeof import('node:crypto')=require('node:crypto');
 const {open}: import('../packages/shared-library/index.cjs').SharedLibraryApi=require('../packages/shared-library/index.cjs');
 type StoreApi=import('../src/store.cjs').StoreApi;
@@ -70,7 +74,7 @@ test('small companion patches preserve media chunks and portable backups retain 
  const hashes=(): string[]=>{const db=new((require('node:sqlite') as typeof import('node:sqlite')).DatabaseSync)(s.file,{readOnly:true});try{return (db.prepare('SELECT hash FROM assets ORDER BY hash').all() as {hash: string}[]).map((r)=>r.hash);}finally{db.close();}};
  const before=hashes();assert.ok(before.length>=2);const result=await a.carWrite({...identity(s),operationId:'small-patch',action:'patch',carId:adopted.carId,expectedRevision:1,set:{name:'Large original'},timingExtras:{sourceId:'Timing',originalId:raw.id,expectedRevision:1,patch:{damageFactor:1.2}}});assert.equal(result.timingExtras.revision,2);assert.deepEqual(hashes(),before);
  const key={namespace:'timing.carExtras',sourceId:'Timing',originalId:raw.id};assert.deepEqual((await a.extensionRead(key)).value,{...raw,damageFactor:1.2});const small=await a.extensionRead({...key,selectedFields:['damageFactor','unknown']});assert.equal(small.complete,false);assert.deepEqual(small.value,{damageFactor:1.2,unknown:'keep'});
- const backup: import('../src/portable-backup.cjs').PortableBackupApi=require('../src/portable-backup.cjs'),archive=path.join(root,'backup.sfpbackup'),stage=path.join(root,'restored.sqlite');backup.exportBackup(s.file,archive);backup.stageBackup(archive,stage);const restored=new((require('../src/store.cjs') as StoreApi).Store)(stage,{deferred:true});const evidence=await (require('../src/shared-library-engine.cjs') as SharedLibraryEngineApi).call(restored,{installationId:'Timing'},'extensionRead',key);assert.deepEqual(evidence.value,{...raw,damageFactor:1.2});
+ const backup: import('../src/portable-backup.cjs').PortableBackupApi=require('../src/portable-backup.cjs'),archive=path.join(root,'backup.sfpbackup'),stage=path.join(root,'restored.sqlite');backup.exportBackup(s.file,archive);backup.stageBackup(archive,stage);const restored=new((require('../src/store.cjs') as StoreApi).Store)(stage,{deferred:true});const evidence=await (require('../src/shared-library-engine.cjs') as SharedLibraryEngineApi).call(restored,{installationId:'Timing'} as import('../types/any-src-services.js').LibraryOptions,'extensionRead',key);assert.deepEqual(evidence.value,{...raw,damageFactor:1.2});
 });
 test('catalogue and original alias continuation rejects a changed snapshot',async (t)=>{
  const {start}=await setup(t),a=await start('Timing'),s=await a.status();for(let i=0;i<3;i++)await a.adoptCar({...identity(s),sourceId:'Timing',originalId:'source-'+i,operationId:'adopt-'+i,data:{name:'Car '+i},rawOriginal:{id:'source-'+i}});
@@ -96,7 +100,7 @@ test('worker backup captures the whole shared library, identity and originals wi
  const bytes=fs.readFileSync(destination);await assert.rejects(a.backup(input),(e: CodedError)=>e.code==='DESTINATION_EXISTS');assert.deepEqual(fs.readFileSync(destination),bytes);
  const portable: import('../src/portable-backup.cjs').PortableBackupApi=require('../src/portable-backup.cjs'),stage=path.join(root,'backup-stage.sqlite');assert.deepEqual(portable.verify(destination).identity,[s.databaseId,s.revision]);portable.stageBackup(destination,stage);
  const restored=new((require('../src/store.cjs') as StoreApi).Store)(stage);assert.equal(restored.data.cars[0].owner,'Private owner');assert.equal(restored.data.parts[0].quantity,3);
- assert.equal((await (require('../src/shared-library-engine.cjs') as SharedLibraryEngineApi).call(restored,{installationId:'Timing'},'extensionRead',{namespace:'timing.carExtras',sourceId:'Timing',originalId:'backup-car'})).value.unknown,'Preserved original');
+ assert.equal((await (require('../src/shared-library-engine.cjs') as SharedLibraryEngineApi).call(restored,{installationId:'Timing'} as import('../types/any-src-services.js').LibraryOptions,'extensionRead',{namespace:'timing.carExtras',sourceId:'Timing',originalId:'backup-car'})).value.unknown,'Preserved original');
  assert.equal(fs.readdirSync(root).some((name)=>name.startsWith('.slotforge-backup-')),false);
 });
 
@@ -122,7 +126,7 @@ test('an earlier keyless historical-only adoption can capture future races and s
 });
 
 test('missing keys in signed measured history are never replaced during automatic shared startup',async (t)=>{
- const {start}=await setup(t),a=await start('Timing'),s=await a.status();await a.close();const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),store=new Store(s.file),fixtures=(require('./support/timing-fixtures.cjs') as typeof import('./support/timing-fixtures.cjs')).fixtures(),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs');store.replace(fixtures.store.snapshot());T.receive(store,fixtures.normal);
+ const {start}=await setup(t),a=await start('Timing'),s=await a.status();await a.close();const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),store=new Store(s.file),fixtures=(require('./support/timing-fixtures.cjs') as TimingFixtures).fixtures(),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs');store.replace(fixtures.store.snapshot());T.receive(store,fixtures.normal);
  // Deliberately corrupt only this disposable database, bypassing normal validation.
  const data=store.snapshot();data.timing.key=null;(require('../src/sqlite-storage.cjs') as import('../src/sqlite-storage.cjs').SqliteStorageApi).write(s.file,(require('../src/sqlite-storage.cjs') as import('../src/sqlite-storage.cjs').SqliteStorageApi).pack(data),store.expectedIdentity);
  assert.throws(()=>(require('../src/shared-library-key.cjs') as import('../src/shared-library-key.cjs').SharedLibraryKey).ensure(s.file),(e: CodedError)=>['CAPTURE_KEY_MISSING','CONFIGURATION_INVALID'].includes((e.code||e.apiCode)!));

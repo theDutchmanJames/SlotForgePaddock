@@ -21,7 +21,7 @@ test('scoped work writes persist categories without loading history and remain a
  const s=new Store(path.join(dir,'db.sqlite')),carId=s.mutate('car.save',{data:{name:'Workshop car'}}).result;
  const d=new Store(s.file,{deferred:true}),revision=d.data.revision;
  await d.mutateAsync('work.add',{revision,carId,type:'modification',category:'motor',title:'Motor serviced'},{snapshot:false});
- assert.ok(!d.deferredState.stats.loadedSections.includes('events'));assert.ok(!d.deferredState.stats.loadedSections.includes('parts'));
+ assert.ok(!d.deferredState!.stats.loadedSections.includes('events'));assert.ok(!d.deferredState!.stats.loadedSections.includes('parts'));
  await d.mutateAsync('work.add',{carId,type:'modification',category:'braids',title:'Cleaned braids'},{snapshot:false});
  const saved=new Store(s.file);assert.equal(saved.data.events.filter((e: import('../types/domain.js').CarEvent)=>e.workCategory==='motor').length,1);assert.equal(saved.data.events.filter((e: import('../types/domain.js').CarEvent)=>e.workCategory==='braids').length,1);
  const before=saved.snapshot();saved.persist=()=>{throw Error('Disk full');};assert.throws(()=>saved.mutate('work.add',{carId,type:'maintenance',category:'maintenance',title:'Failed write'}),/Disk full/);assert.deepEqual(saved.snapshot(),before);

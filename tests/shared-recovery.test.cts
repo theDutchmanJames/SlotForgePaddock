@@ -4,7 +4,7 @@ const {host,request,until}: typeof import('./support/local-recovery-qualificatio
 /** a running qualification host process */
 type Host = Awaited<ReturnType<typeof host>>;
 test('shared creates, patches and archive receipts recover from real process death around commit',{timeout:120000},async()=>{
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'sf-local-qualify-shared-'));const store=new Store(path.join(root,'database.sqlite'));(store.persist as (db: unknown) => void)(store.data);let h: Host | null | undefined;
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'sf-local-qualify-shared-'));const store=new Store(path.join(root,'database.sqlite'));(store.persist)(store.data);let h: Host | null | undefined;
  try{
   h=await host(root);const schema=await request(h,'/v1/local-library/car-schema');assert.equal(schema.status,200);const create={version:1,databaseId:store.data.id,recoveryId:schema.value.recoveryId,sourceId:'timing-crash',operationId:'create-1',action:'create',set:{name:'Recover this car',weight:81}};
   const post=(input: unknown)=>request(h,'/v1/local-library/car-operations',input),receipt=(operationId: string)=>request(h,'/v1/local-library/car-operations/timing-crash/'+operationId,undefined,{'X-SlotForge-Recovery':create.recoveryId});

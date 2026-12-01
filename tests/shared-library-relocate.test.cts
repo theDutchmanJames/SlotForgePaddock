@@ -37,7 +37,7 @@ require(loc).relocate(root,input).then(()=>process.exit(0),e=>{console.error(e);
 
 test('moving copies the library, repoints library.json and locks the old file where it is',async (t)=>{
  const f=await fixture(t),result=await L.relocate(f.root,{file:f.file,databaseId:f.databaseId,folder:f.dest});
- assert.equal(result.file,fs.realpathSync(f.target));assert.equal(result.from,f.file);assert.equal(L.read(f.root).file,fs.realpathSync(f.target));assert.equal(L.read(f.root).databaseId,f.databaseId);
+ assert.equal(result.file,fs.realpathSync(f.target));assert.equal(result.from,f.file);assert.equal(L.read(f.root)!.file,fs.realpathSync(f.target));assert.equal(L.read(f.root)!.databaseId,f.databaseId);
  assert.equal(receipt(f),false);assert.deepEqual(files(f.dest),['library.sqlite']);
  assert.match(fs.readFileSync(path.join(path.dirname(f.file),'MOVED-TO.txt'),'utf8'),new RegExp(f.target.replace(/[\\^$.*+?()[\]{}|]/g,'\\$&')));
  // New copy: same identity, no marker, no triggers, writable through a fresh handle.
@@ -70,13 +70,13 @@ test('a handle opened before the move gets LIBRARY_MOVED and a reopened handle c
 test('an idle connection to the old file does not block the move, and cannot write afterwards',async (t)=>{
  const f=await fixture(t),idle=new DatabaseSync(f.file,{timeout:2000});idle.prepare('SELECT count(*) FROM state').get();
  try{await L.relocate(f.root,{file:f.file,databaseId:f.databaseId,folder:f.dest});assert.throws(()=>idle.exec("UPDATE state SET value=value WHERE key='identity'"),/LIBRARY_MOVED/);}finally{idle.close();}
- assert.equal(L.read(f.root).file,fs.realpathSync(f.target));
+ assert.equal(L.read(f.root)!.file,fs.realpathSync(f.target));
 });
 
 test('while another app is in the middle of saving, the move waits and then gives up without changing anything',async (t)=>{
  const f=await fixture(t),writer=new DatabaseSync(f.file,{timeout:2000});writer.exec('BEGIN IMMEDIATE');
  try{await assert.rejects(L.relocate(f.root,{file:f.file,databaseId:f.databaseId,folder:f.dest,lockWaitMs:300}),(e: CodedError)=>e.code==='LIBRARY_IN_USE');}finally{writer.exec('ROLLBACK');writer.close();}
- assert.equal(L.read(f.root).file,fs.realpathSync(f.file));assert.equal(receipt(f),false);assert.deepEqual(files(f.dest),[]);unlocked(f.file,f.databaseId);
+ assert.equal(L.read(f.root)!.file,fs.realpathSync(f.file));assert.equal(receipt(f),false);assert.deepEqual(files(f.dest),[]);unlocked(f.file,f.databaseId);
 });
 
 test('invalid destinations are rejected before anything is touched',async (t)=>{
@@ -86,14 +86,14 @@ test('invalid destinations are rejected before anything is touched',async (t)=>{
  fs.mkdirSync(f.dest,{recursive:true});fs.writeFileSync(f.target,'someone else');
  await assert.rejects(go(f.dest),(e: CodedError)=>e.code==='TARGET_EXISTS');assert.equal(fs.readFileSync(f.target,'utf8'),'someone else');
  await assert.rejects(L.relocate(f.root,{file:f.file,databaseId:'another-library',folder:path.join(f.base,'x')}),(e: CodedError)=>e.code==='DATABASE_MISMATCH');
- assert.deepEqual(files(path.dirname(f.file)),before);assert.equal(L.read(f.root).file,fs.realpathSync(f.file));unlocked(f.file,f.databaseId);
+ assert.deepEqual(files(path.dirname(f.file)),before);assert.equal(L.read(f.root)!.file,fs.realpathSync(f.file));unlocked(f.file,f.databaseId);
 });
 
 test('a failure while placing the copy unlocks the original and removes the copy',async (t)=>{
  const f=await fixture(t),real=fs.linkSync;
  fs.linkSync=function(){throw Object.assign(Error('Simulated disk failure'),{code:'EIO'});};
  try{await assert.rejects(L.relocate(f.root,{file:f.file,databaseId:f.databaseId,folder:f.dest}),/Simulated disk failure/);}finally{fs.linkSync=real;}
- unlocked(f.file,f.databaseId);assert.deepEqual(files(f.dest),[]);assert.equal(receipt(f),false);assert.equal(L.read(f.root).file,fs.realpathSync(f.file));
+ unlocked(f.file,f.databaseId);assert.deepEqual(files(f.dest),[]);assert.equal(receipt(f),false);assert.equal(L.read(f.root)!.file,fs.realpathSync(f.file));
  const h=await f.start();assert.deepEqual(await names(h),['Before the move']);
 });
 
@@ -101,7 +101,7 @@ test('a cleanup failure after publishing never undoes the move',async (t)=>{
  const f=await fixture(t),real=fs.unlinkSync;let failed=false;
  fs.unlinkSync=function(file: import('node:fs').PathLike){if(!failed&&path.basename(String(file))==='relocation.json'){failed=true;throw Object.assign(Error('Simulated virus scanner lock'),{code:'EPERM'});}return real.apply(this,arguments as unknown as Parameters<typeof real>);};
  let result;try{result=await L.relocate(f.root,{file:f.file,databaseId:f.databaseId,folder:f.dest});}finally{fs.unlinkSync=real;}
- assert.equal(failed,true);assert.equal(result.file,fs.realpathSync(f.target));assert.equal(L.read(f.root).file,fs.realpathSync(f.target));assert.equal(fs.existsSync(f.target),true);
+ assert.equal(failed,true);assert.equal(result.file,fs.realpathSync(f.target));assert.equal(L.read(f.root)!.file,fs.realpathSync(f.target));assert.equal(fs.existsSync(f.target),true);
  assert.equal(receipt(f),true,'the leftover receipt is finished later');
  assert.throws(()=>L.checkOpen(f.root,f.file,f.databaseId),(e: CodedError)=>e.code==='LIBRARY_MOVED','published, so stale handles reopen instead of waiting');
  const h=await f.start();assert.deepEqual(await names(h),['Before the move']);assert.equal((await h.status()).file,fs.realpathSync(f.target));assert.equal(receipt(f),false);
@@ -112,7 +112,7 @@ test('a crash after locking but before the copy is placed is undone on next open
  const f=await fixture(t),run=crashDuring(f.root,{file:f.file,databaseId:f.databaseId,folder:f.dest},'before-link');
  assert.equal(run.status,9,run.stderr);assert.equal(receipt(f),true);assert.ok(triggers(f.file)>0,'old file was locked before the crash');
  const h=await f.start();assert.deepEqual(await names(h),['Before the move']);
- assert.equal(L.read(f.root).file,fs.realpathSync(f.file));unlocked(f.file,f.databaseId);assert.equal(receipt(f),false);assert.deepEqual(files(f.dest),[]);
+ assert.equal(L.read(f.root)!.file,fs.realpathSync(f.file));unlocked(f.file,f.databaseId);assert.equal(receipt(f),false);assert.deepEqual(files(f.dest),[]);
 });
 
 test('a crash after the verified copy is in place but before publishing finishes the move on next open',async (t)=>{
@@ -121,7 +121,7 @@ test('a crash after the verified copy is in place but before publishing finishes
  // Meanwhile an already-open handle is told to wait, not that the library is gone.
  assert.throws(()=>L.checkOpen(f.root,f.file,f.databaseId),(e: CodedError)=>e.code==='LIBRARY_BUSY');
  const h=await f.start();assert.deepEqual(await names(h),['Before the move']);
- assert.equal(L.read(f.root).file,fs.realpathSync(f.target));assert.equal(receipt(f),false);
+ assert.equal(L.read(f.root)!.file,fs.realpathSync(f.target));assert.equal(receipt(f),false);
  assert.throws(()=>L.checkOpen(f.root,f.file,f.databaseId),(e: CodedError)=>e.code==='LIBRARY_MOVED');assert.ok(files(path.dirname(f.file)).includes('MOVED-TO.txt'));
 });
 
@@ -158,7 +158,7 @@ test('if library.json is lost after a move, the old file leads to the new locati
  const f=await fixture(t);await L.relocate(f.root,{file:f.file,databaseId:f.databaseId,folder:f.dest});
  fs.rmSync(path.join(f.root,'library.json'));
  const found=await L.resolve({sharedRoot:f.root,legacyPaddockPath:f.file});
- assert.equal(found.file,fs.realpathSync(f.target));assert.equal(found.databaseId,f.databaseId);assert.equal(L.read(f.root).file,fs.realpathSync(f.target));
+ assert.equal(found.file,fs.realpathSync(f.target));assert.equal(found.databaseId,f.databaseId);assert.equal(L.read(f.root)!.file,fs.realpathSync(f.target));
 });
 
 test('a missing library file is reported as missing, never recreated',async (t)=>{

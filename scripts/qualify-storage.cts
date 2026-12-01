@@ -20,7 +20,7 @@ async function measure(file: string) {
     overview = view(store, { page: 'Overview' }),
     firstViewMs = ms(first),
     originalReadsOnOpen = lazy.stats().reads,
-    projected = (new ((require('../src/renderer-media.cjs') as import('../src/media-registry.cjs').MediaRegistryApi).RendererMedia)().project as (value: unknown, key?: unknown, literal?: boolean) => unknown)(overview),
+    projected = new ((require('../src/renderer-media.cjs') as import('../src/media-registry.cjs').MediaRegistryApi).RendererMedia)().project(overview),
     samples = [],
     sync = [];
   lazy.clearCache();
@@ -79,10 +79,10 @@ async function measure(file: string) {
       );
       proposals.push(ms(start));
     }
-    const p = store.data.club.proposals[0],
+    const p = store.data.club!.proposals[0],
       preview = club.preview(p.id),
       start = performance.now();
-    await club.reviewAsync({ id: p.id, token: preview.token, decision: 'accept' });
+    await club.reviewAsync({ id: p.id, token: preview.token as string, decision: 'accept' });
     const approvalMs = ms(start),
       settings = view(store, { page: 'Settings' })._view.storage;
     console.log(
@@ -90,7 +90,7 @@ async function measure(file: string) {
         cars: store.data.cars.length,
         parts: store.data.parts.length,
         laps: store.data.timing.sessions.reduce(
-          (n: number, s: { payload: { participants: { laps: unknown[] }[] } }) => n + s.payload.participants.reduce((n, p) => n + p.laps.length, 0),
+          (n: number, s: Record<string, unknown>) => n + (s as { payload: { participants: { laps: unknown[] }[] } }).payload.participants.reduce((n, p) => n + p.laps.length, 0),
           0
         ),
         openMs,
@@ -132,7 +132,7 @@ function generate(file: string, count: number) {
   }));
   payload.standings[0].classifiedLaps = 205;
   payload.standings[0].classifiedElapsedMs = 2050000;
-  for (let i = 0; i < 50; i++) timing.receive(seed, { ...payload, sessionId: 'bench-session-' + i });
+  for (let i = 0; i < 50; i++) timing.receive(seed, { ...payload, sessionId: 'bench-session-' + i } as Parameters<typeof timing.receive>[1]);
   seed.mutate('part.save', {
     data: {
       name: 'Inventory motor',

@@ -1,12 +1,12 @@
 import type { Store, Loose } from '../types/any-tests-b.js';
-import type { Car, CarEvent } from '../types/domain.js';
+import type { Car, CarEvent, Specifications } from '../types/domain.js';
 import type { MutateAction } from '../types/mutate.js';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 const P=require('../renderer/performance-model.js'),B=require('../renderer/build-model.js');
 const {Store,makePackage,migrate}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 const example=()=>({...P.blank(),pinion:'9',gear:'27',ratedRpm:'21500',ratedVoltage:'12',motorTorque:'285',torqueVoltage:'12',torqueType:'Stall',motorType:'Brushed DC',rearDiameter:'20'});
 const close=(actual: number,expected: number)=>assert.ok(Math.abs(actual-expected)<1e-9,`${actual} != ${expected}`);
-const act=(s: Store,a: MutateAction,p: Loose)=>s.mutate(a,{revision:s.data.revision,...p}).result;
+const act=<R = string,>(s: Store,a: MutateAction,p: Loose)=>s.mutate(a,{revision:s.data.revision,...p}).result as R;
 function buildFixture(){const s=new Store(),part=act(s,'part.save',{data:{name:'Motor',tracking:'quantity',quantity:2}});return {s,data:{...B.blank(),name:'Performance build',parts:[{key:'motor',partId:part,name:'Motor',quantity:1,slot:'motor',position:'Motor'}],gearing:{pinion:'9',gear:'27'},performance:P.clean(example()),performanceBaseline:P.baseline(example())}};}
 
 test('285 gf·cm example uses correct torque, force, rollout, speed and mechanical power units',()=>{
@@ -45,9 +45,9 @@ test('performance and comparison survive drafts/backups; car, setup, history and
   assert.deepEqual(restored.data.buildDrafts[0].data.performanceBaseline,data.performanceBaseline);
   const id=act(s,'build.create',{data:s.data.buildDrafts[0].data,draftId:draft,confirmed:true});
   const c=s.data.cars.find((c: Car)=>c.id===id),pack=makePackage(s.data,[id],{setups:true});
-  for(const tech of [c.technical,s.data.setups[0].technical,pack.cars[0].technical,pack.cars[0].sharedSetups[0].technical,...s.data.events.filter((e: CarEvent)=>e.carId===id).map((e: CarEvent)=>e.technical)])for(const key of P.keys)assert.equal(tech[key],data.performance[key]);
+  for(const tech of [c!.technical,s.data.setups[0].technical,pack.cars[0].technical,pack.cars[0].sharedSetups![0].technical,...s.data.events.filter((e: CarEvent)=>e.carId===id).map((e: CarEvent)=>e.technical as Specifications)])for(const key of P.keys)assert.equal(tech![key],data.performance[key]);
   assert.equal(JSON.stringify(pack).includes('performanceBaseline'),false);
-  act(s,'car.save',{id,revision:c.revision,data:{technical:{motorTorque:'430'}}});assert.equal(s.data.setups[0].technical.motorTorque,'285');
+  act(s,'car.save',{id,revision:c!.revision,data:{technical:{motorTorque:'430'}}});assert.equal(s.data.setups[0].technical.motorTorque,'285');
   const setup=s.data.setups[0];assert.equal(P.calculate({...setup.technical}).peakPowerW,P.calculate(example()).peakPowerW);
 });
 test('invalid performance or comparison data is rejected atomically; legacy drafts remain usable',()=>{
@@ -55,6 +55,6 @@ test('invalid performance or comparison data is rejected atomically; legacy draf
   for(const change of [{performance:[]},{performance:{ratedRpm:'-1'}},{performance:{motorTorque:null}},{performance:{motorTorque:'Infinity'}},{performance:{motorType:'Turbo'}},{performanceBaseline:{...example(),pinion:'0'}},{performanceBaseline:[]}]){
     const before=s.snapshot();assert.throws(()=>act(s,'build.create',{data:{...data,...change},confirmed:true}));assert.deepEqual(s.snapshot(),before);
   }
-  act(s,'build.draft.save',{data});const backup=s.snapshot();backup.buildDrafts[0].data.performance.torqueType='anything';assert.throws(()=>migrate(backup));
+  act(s,'build.draft.save',{data});const backup=s.snapshot();backup.buildDrafts[0].data.performance!.torqueType='anything';assert.throws(()=>migrate(backup));
   delete data.performance;delete data.performanceBaseline;act(s,'build.create',{data,confirmed:true});assert.equal(s.data.cars[0].technical.motorTorque,undefined);
 });

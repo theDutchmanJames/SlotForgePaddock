@@ -1,11 +1,16 @@
 'use strict';
 import type { CodedError, Store as OpenStore, TestContext } from '../types/any-tests-b.js';
+/** tests/support/timing-fixtures.cjs, with its payloads typed as the Timing payloads they are */
+type TimingFixtures={fixtures(store?: OpenStore): {store: OpenStore; profiles: ReturnType<import('../src/timing-integration.cjs').TimingIntegrationApi['profile']>[]; normal: TimingActive; multi: TimingActive; endurance: TimingActive; correction: TimingActive; withdrawal: TimingWithdrawal}};
+/** the collection's timing, with the history parts that src/domain types do not list yet */
+type HistoryTiming=import('../types/domain.js').Collection['timing']&{audit?: import('../types/any-src-services.js').HistoryAuditRow[]; imports?: import('../types/any-src-services.js').HistoryImportRow[]};
+type TimingActive=import('../types/any-src-services.js').TimingActive;
+type TimingWithdrawal=import('../types/any-src-services.js').TimingWithdrawal;
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
 const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),Q: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs');
 const engine=require(process.env.SLOTFORGE_WISHLIST_ENGINE||'../packages/shared-library/index.cjs') as import('../packages/shared-library/index.cjs').SharedLibraryApi;
-type TimingFixtures=typeof import('./support/timing-fixtures.cjs');
 function temp(t: TestContext): string{const root=fs.mkdtempSync(path.join(os.tmpdir(),'sf-wishlist-qualification-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));return root;}
-const identity=(s: {databaseId: string; recoveryId: string})=>({databaseId:s.databaseId,recoveryId:s.recoveryId});
+const identity=(s: {databaseId: string; recoveryId?: string})=>({databaseId:s.databaseId,recoveryId:s.recoveryId});
 const fixture=(name: string)=>JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/contracts/shared-racing-history-v1/fixtures',name+'.json')));
 const car=(s: OpenStore,id: string)=>Q.read(s,null,(r: InstanceType<import('../src/sqlite-query.cjs').SqliteQueryApi['Reader']>)=>r.one('cars',id)).value;
 
@@ -32,16 +37,16 @@ test('shared worker pages exclude wishes; purchase invalidates snapshots and res
 });
 
 test('historical intake remains pending; approval and direct adoption reject Wishlist until purchased',async (t)=>{
- const root=temp(t);let s=new Store(path.join(root,'db.sqlite'));(s.persist as (db: unknown,scope?: unknown)=>ReturnType<typeof s.persist>)(s.data);s=await Store.open(s.file);
+ const root=temp(t);let s=new Store(path.join(root,'db.sqlite'));s.persist(s.data);s=await Store.open(s.file!);
  const wish=s.mutate('car.save',{data:{name:'Wish',collectionStatus:'wishlist'}},{snapshot:false}).result;
  const H: import('../src/shared-history.cjs').SharedHistoryApi=require('../src/shared-history.cjs'),I: import('../src/history-imports.cjs').HistoryImportsApi=require('../src/history-imports.cjs'),R: import('../src/rich-history.cjs').RichHistoryApi=require('../src/rich-history.cjs');
  const state=H.status(s),batch=fixture('historical-import');batch.databaseId=s.data.id;batch.recoveryId=state.recoveryId;
  for(const item of batch.items)for(const p of item.bundle.race.participants){p.carId=wish;p.configuration=null;}
- I.receive(s,batch);const row=s.data.timing.imports[0],approval={databaseId:s.data.id,recoveryId:state.recoveryId,id:row.id,requestHash:row.requestHash,action:'approve',note:'Checked'};
+ I.receive(s,batch);const row=(s.data.timing as HistoryTiming).imports![0],approval={databaseId:s.data.id,recoveryId:state.recoveryId!,id:row.id,requestHash:row.requestHash,action:'approve',note:'Checked'};
  const before=JSON.parse(JSON.stringify(s.data));assert.throws(()=>R.approveQualified(s,approval),(e: CodedError)=>e.code==='CAR_WISHLIST');assert.deepEqual(JSON.parse(JSON.stringify(s.data)),before);
  const input={...identity(state),operationId:'history-adopt',sourceId:'test-source',originalId:'old-session',sessionId:'old-session',bundle:batch.items[0].bundle,rawOriginal:{id:'old-session'}};
  await assert.rejects((require('../src/shared-library-engine.cjs') as import('../src/shared-library-engine.cjs').SharedLibraryEngineApi).call(s,{installationId:'Timing',application:'SlotForge Timing'},'adoptSession',input),(e: CodedError)=>e.code==='CAR_WISHLIST');assert.deepEqual(JSON.parse(JSON.stringify(s.data)),before);
- s.mutate('car.purchase',{id:wish,revision:1,confirmed:true},{snapshot:false});R.approveQualified(s,approval);assert.equal(s.data.timing.imports[0].status,'approved');assert.equal(s.data.timing.sessions.length,1);
+ s.mutate('car.purchase',{id:wish,revision:1,confirmed:true},{snapshot:false});R.approveQualified(s,approval);assert.equal((s.data.timing as HistoryTiming).imports![0].status,'approved');assert.equal(s.data.timing.sessions.length,1);
 });
 
 test('Wishlist edits and purchases preserve existing Telemetry payloads and snapshot tokens',async (_t)=>{

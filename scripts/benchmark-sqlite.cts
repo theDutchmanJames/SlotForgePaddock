@@ -54,7 +54,7 @@ async function run(count: number) {
   reopen.value = null;
   const originalsReadOnOpen = lazy.stats().reads;
   const media = new RendererMedia(),
-    projection = measure(() => (media.project as (value: unknown, key?: unknown, literal?: boolean) => ReturnType<typeof media.project>)(store.snapshot())),
+    projection = measure(() => media.project(store.snapshot())),
     payloadBytes = Buffer.byteLength(JSON.stringify(projection.value));
   projection.value = null;
   const start = performance.now();
@@ -62,7 +62,7 @@ async function run(count: number) {
     db.cars[0].livery = 'Benchmark edit';
     db.cars[0].revision++;
   });
-  const report = {
+  const report: Record<string, unknown> = {
     cars: count,
     logicalMiB: +(Buffer.byteLength(json) / 1048576).toFixed(1),
     legacyReadAndValidateMs: legacy.ms,
@@ -102,11 +102,11 @@ async function run(count: number) {
         data: { livery: 'Reviewed change' }
       });
       report.localProposalMs = Math.round(performance.now() - started);
-      const proposal = store.data.club.proposals[0];
+      const proposal = store.data.club!.proposals[0];
       report.proposalBytes = Buffer.byteLength(JSON.stringify(proposal));
       const view = club.preview(proposal.id);
       started = performance.now();
-      await club.reviewAsync({ id: proposal.id, token: view.token, decision: 'accept' });
+      await club.reviewAsync({ id: proposal.id, token: view.token as string, decision: 'accept' });
       report.approvalMs = Math.round(performance.now() - started);
     } finally {
       club.close();

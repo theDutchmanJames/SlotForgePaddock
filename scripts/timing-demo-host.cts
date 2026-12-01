@@ -4,8 +4,8 @@ const { Network }: import('../src/network.cjs').NetworkApi = require('../src/net
 const { fixtures }: typeof import('../tests/support/timing-fixtures.cjs') = require('../tests/support/timing-fixtures.cjs');
 const { store } = fixtures();
 const network = new Network(store);
-(network
-  .start as (token?: unknown) => ReturnType<typeof network.start>)()
+network
+  .start()
   .then(() => {
     console.log(
       JSON.stringify(
