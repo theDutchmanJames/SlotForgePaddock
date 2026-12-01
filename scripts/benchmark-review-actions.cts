@@ -16,7 +16,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-review-bench-'));
 try {
   const file = path.join(dir, 'db.sqlite'),
     s = new Store(file),
-    act = (a: MutateAction, p: Record<string, unknown> = {}) => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result;
+    act = (a: MutateAction, p: Record<string, unknown> = {}) => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result as string; // the new record's id
   const car = act('car.save', { data: { name: 'Benchmark car', maker: 'Old maker' } }),
     part = act('part.save', {
       data: { name: 'Motor', maker: 'Example', reference: 'M1', quantity: 5, tracking: 'quantity' }
@@ -60,21 +60,21 @@ try {
       'Bulk preview',
       'bulk.preview',
       { ids: [car], updates: { location: 'Shelf' } },
-      (store, p) => collection.applyBulk(store.snapshot(), p, true)
+      (store, p) => collection.applyBulk(store.snapshot(), p as Parameters<typeof collection.applyBulk>[1], true)
     ],
     [
       'Choice preview',
       'choice.preview',
       { field: 'maker', from: 'Old maker', to: 'Correct maker', updateCars: true },
-      (store, p) => collection.renameChoice(store.snapshot(), p, context, true)
+      (store, p) => collection.renameChoice(store.snapshot(), p as Parameters<typeof collection.renameChoice>[1], context, true)
     ],
     [
       'Setup preview',
       'setup.preview',
       { id: setup, selections: { 0: 'p:' + part } },
-      (store, p) => workshop.applySetup(store.snapshot(), p, true)
+      (store, p) => workshop.applySetup(store.snapshot(), p as Parameters<typeof workshop.applySetup>[1], true)
     ],
-    ['Part deletion preview', 'part.delete', { id: part }, (store, p) => inventory.deletion(store.data, p.id)],
+    ['Part deletion preview', 'part.delete', { id: part }, (store, p) => inventory.deletion(store.data, p.id as string)],
     ['Catalogue preview', 'catalogue.preview', { input }, (store, p) => catalogue.preview(store.data, p.input)]
   ];
   const reports = [];
@@ -88,7 +88,7 @@ try {
           start = performance.now();
         if (broad) old(store, p);
         else store.plan(action, p);
-        samples.push({ ms: +(performance.now() - start).toFixed(1), ...state.stats });
+        samples.push({ ms: +(performance.now() - start).toFixed(1), ...state!.stats });
       }
       reports.push({ name, mode: broad ? 'previous broad preview' : 'targeted preview', samples });
     }

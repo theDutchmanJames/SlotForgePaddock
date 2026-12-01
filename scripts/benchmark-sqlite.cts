@@ -62,7 +62,7 @@ async function run(count: number) {
     db.cars[0].livery = 'Benchmark edit';
     db.cars[0].revision++;
   });
-  const report = {
+  const report: Record<string, unknown> = {
     cars: count,
     logicalMiB: +(Buffer.byteLength(json) / 1048576).toFixed(1),
     legacyReadAndValidateMs: legacy.ms,
@@ -102,11 +102,11 @@ async function run(count: number) {
         data: { livery: 'Reviewed change' }
       });
       report.localProposalMs = Math.round(performance.now() - started);
-      const proposal = store.data.club.proposals[0];
+      const proposal = store.data.club!.proposals[0];
       report.proposalBytes = Buffer.byteLength(JSON.stringify(proposal));
       const view = club.preview(proposal.id);
       started = performance.now();
-      await club.reviewAsync({ id: proposal.id, token: view.token, decision: 'accept' });
+      await club.reviewAsync({ id: proposal.id, token: view.token as string, decision: 'accept' });
       report.approvalMs = Math.round(performance.now() - started);
     } finally {
       club.close();

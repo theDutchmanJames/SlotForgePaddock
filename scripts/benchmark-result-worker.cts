@@ -47,7 +47,7 @@ const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs
           ticks++;
         }, 5);
         try {
-          const result = mode === 'background' ? await T.receiveAsync(s, input) : T.receive(s, p),
+          const result = mode === 'background' ? await T.receiveAsync(s, input) : T.receive(s, p as Parameters<typeof T.receive>[1]),
             elapsed = performance.now() - started;
           await new Promise<void>(r => setTimeout(r, 10));
           results.push({

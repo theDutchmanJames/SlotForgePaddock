@@ -14,6 +14,8 @@ export type TestTotals = (output: string) => Record<string, number>;
 export type TestContext = import('node:test').TestContext;
 /** an open Paddock store (src/store.cts) */
 export type Store = InstanceType<import('../src/store.cjs').StoreApi['Store']>;
+/** a store opened on a file (new Store(file) or Store.open(file)): its file is known to be set */
+export type FileStore = Store & { file: string };
 /** what the tests' assert.throws/rejects predicates look at: an Error with Paddock's codes */
 export type CodedError = Error & { code?: string; apiCode?: string; status?: number; statusCode?: number; details?: unknown };
 /** a loose record a test builds or reads back (fixtures, deliberately invalid input) */

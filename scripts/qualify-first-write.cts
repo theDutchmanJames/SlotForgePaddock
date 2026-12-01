@@ -20,8 +20,8 @@ async function measure(file: string, mode: string) {
     { snapshot: false }
   );
   const editMs = performance.now() - start,
-    readCount = state.stats.recordReads,
-    sections = [...state.stats.loadedSections];
+    readCount = state!.stats.recordReads,
+    sections = [...state!.stats.loadedSections];
   const work = performance.now();
   await s.mutateAsync(
     'work.add',

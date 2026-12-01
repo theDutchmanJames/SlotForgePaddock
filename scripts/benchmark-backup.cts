@@ -34,7 +34,7 @@ if (process.argv[2] === '--child') {
     output = path.join(dir, 'roundtrip.sfpbackup');
   const seed = new Store(path.join(dir, 'seed.sqlite'));
   seed.mutate('car.save', { data: { name: 'Transport fixture' } });
-  B.exportBackup(seed.file, archive);
+  B.exportBackup(seed.file!, archive);
   const db = new DatabaseSync(archive);
   db.exec('BEGIN');
   const meta: Record<string, string> = Object.fromEntries(
