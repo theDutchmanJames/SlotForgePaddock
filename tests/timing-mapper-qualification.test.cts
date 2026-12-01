@@ -1,5 +1,5 @@
 'use strict';
-require('./support/history-closed-preload.cjs');
+require('./support/history-closed-preload.cts');
 // Frozen production evidence runs in every Paddock suite. Set SLOTFORGE_TIMING_SOURCE
 // to additionally execute the current Timing mapper, without writing its checkout.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');

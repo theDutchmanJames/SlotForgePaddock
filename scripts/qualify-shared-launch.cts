@@ -4,7 +4,7 @@ const fs = require('node:fs'),
   { spawn } = require('node:child_process');
 const root = fs.mkdtempSync(path.join(__dirname, '..', '.qa', 'shared-launch-')),
   electron = require('electron'),
-  entry = path.resolve(__dirname, '..', 'tests', 'support', 'shared-launch-desktop.cjs');
+  entry = path.resolve(__dirname, '..', 'tests', 'support', 'shared-launch-desktop.cts');
 function run(executable: any, args: any) {
   return new Promise<void>((resolve, reject) => {
     let output = '';

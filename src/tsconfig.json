@@ -2,5 +2,8 @@
   // Main process and its workers (Node and Electron).
   "extends": "../tsconfig.base.json",
   "compilerOptions": { "module": "nodenext", "moduleResolution": "nodenext", "types": ["node"] },
-  "include": ["**/*"]
+  "include": ["**/*", "../types/node-json.d.ts"],
+  // Not ours to change, so not checked: vendor/ is third-party code kept exactly as published, and
+  // timing-legacy/ is Timing's read-only adapter, pinned by SHA-256 in its manifest.json.
+  "exclude": ["vendor/**", "timing-legacy/**"]
 }

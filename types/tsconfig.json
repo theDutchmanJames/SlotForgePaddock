@@ -3,5 +3,5 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": { "module": "nodenext", "moduleResolution": "nodenext", "types": ["node"] },
   "include": ["*.d.ts", "contract-checks.ts"],
-  "exclude": ["renderer-globals.d.ts", "renderer-module.d.ts", "renderer-require.d.ts"]
+  "exclude": ["renderer-globals.d.ts", "renderer-module.d.ts", "renderer-require.d.ts", "node-json.d.ts"]
 }

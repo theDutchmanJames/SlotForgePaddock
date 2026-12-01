@@ -1,5 +1,5 @@
 'use strict';
-require('./support/history-closed-preload.cjs');
+require('./support/history-closed-preload.cts');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {Store}=require('../src/store.cjs'),T=require('../src/timing-integration.cjs'),H=require('../src/shared-history.cjs'),R=require('../src/rich-history.cjs'),I=require('../src/history-imports.cjs'),Q=require('../src/sqlite-query.cjs');
 const fixture=(name: any)=>JSON.parse(fs.readFileSync(path.join(__dirname,'./fixtures/contracts/shared-racing-history-v1/fixtures/'+name+'.json')));

@@ -742,6 +742,8 @@ class Store {
   declare lastWrite: any;
   declare photoPreviewWrites: any;
   declare lastCommand: any;
+  declare domainPending: number | undefined;
+  declare domainPendingBytes: number | undefined;
   static async open(file: any) {
     const target = sqlite.sqlitePath(file);
     if (!target) return new Store(file, { deferred: true });
@@ -2245,7 +2247,7 @@ class Store {
     });
     return this.snapshot();
   }
-  async restoreAsync(input: any, revision: any, guard: any) {
+  async restoreAsync(input: any, revision: number, guard?: () => void) {
     await transactions.runAsync(this, (before: any) => {
       guard?.();
       const data = migrate(input);

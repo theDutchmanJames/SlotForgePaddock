@@ -1,10 +1,10 @@
 'use strict';
 // Documentation/fixture definitions only. Never imported by the host runtime.
-const {schema:timing}=require('../../../../src/timing-schema.cjs');
-const clone=structuredClone,ref=name=>({$ref:'#/$defs/'+name});
+const {schema:timing}=/** @type {import('../../../../src/timing-schema.cjs').TimingSchemaApi} */ (require('../../../../src/timing-schema.cjs'));
+const clone=structuredClone,ref=(/** @type {string} */ name)=>({$ref:'#/$defs/'+name});
 const text=(maxLength=2000)=>({type:'string',maxLength}),id={type:'string',minLength:1,maxLength:100,pattern:'^[a-zA-Z0-9_-]+$'},hash={type:'string',pattern:'^[a-f0-9]{64}$'},bool={type:'boolean'};
 const integer=(maximum=Number.MAX_SAFE_INTEGER,minimum=0)=>({type:'integer',minimum,maximum}),num=(minimum=0,maximum=1e15)=>({type:'number',minimum,maximum});
-const nullable=s=>({anyOf:[s,{type:'null'}]}),array=(items,maxItems=1000)=>({type:'array',items,maxItems}),object=properties=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
+const nullable=(/** @type {object} */ s)=>({anyOf:[s,{type:'null'}]}),array=(/** @type {object} */ items,maxItems=1000)=>({type:'array',items,maxItems}),object=(/** @type {Record<string, object>} */ properties)=>({type:'object',properties,required:Object.keys(properties),additionalProperties:false});
 const date={type:'string',format:'date-time',pattern:'^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$'},token={type:'string',minLength:1,maxLength:4096};
 const defs=clone(timing.$defs);
 const base={version:{const:1},databaseId:id,recoveryId:id},sessionKey={sourceId:id,sessionId:id};
@@ -41,8 +41,8 @@ defs.status=object({...base,capability:ref('capability'),cursor:token});
 const entry=object({...sessionKey,accepted,name:text(200),startedAt:nullable(date),trackId:nullable(id),trackName:text(200),carIds:array(id,10000),resultToken:token,format:{enum:['timing-v1','history-v1']},provenance:{enum:['measured','historical']}});
 defs.list=object({...base,snapshot:token,cursor:token,entries:array(entry,50),nextPage:nullable(token)});
 // Session heads exclude all lap arrays. Format-specific body retains the rest.
-const v1head=clone(timing.$defs.active);delete v1head.properties.participants.items.properties.laps;v1head.properties.participants.items.required=v1head.properties.participants.items.required.filter(k=>k!=='laps');
-const historyHead=clone(defs.historyRace);delete historyHead.properties.participants.items.properties.laps;historyHead.properties.participants.items.required=historyHead.properties.participants.items.required.filter(k=>k!=='laps');
+const v1head=clone(timing.$defs.active);delete v1head.properties.participants.items.properties.laps;v1head.properties.participants.items.required=v1head.properties.participants.items.required.filter((/** @type {string} */ k)=>k!=='laps');
+const historyHead=clone(defs.historyRace);delete historyHead.properties.participants.items.properties.laps;historyHead.properties.participants.items.required=historyHead.properties.participants.items.required.filter((/** @type {string} */ k)=>k!=='laps');
 defs.head=object({...base,...sessionKey,accepted,resultToken:token,body:{anyOf:[object({format:{const:'timing-v1'},payload:v1head}),object({format:{const:'history-v1'},provenance:clone(defs.bundle.anyOf[1].properties.provenance),race:historyHead,context:ref('context')}),{type:'null'}]},lapCounts:array(object({participantId:id,count:integer(1000000)}),256)});
 const lapPage={...base,...sessionKey,participantId:id,resultToken:token,offset:integer(1000000),total:integer(1000000),nextOffset:nullable(integer(1000000))};
 defs.laps={anyOf:[object({...lapPage,format:{const:'timing-v1'},laps:array(clone(timing.$defs.active.properties.participants.items.properties.laps.items),250)}),object({...lapPage,format:{const:'history-v1'},laps:array(lap,250)})]};

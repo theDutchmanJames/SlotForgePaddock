@@ -1,6 +1,7 @@
 'use strict';
 // Inserted only into disposable QA packages, never into the shipping allowlist.
 const fs=require('node:fs'),path=require('node:path'),{app,BrowserWindow,dialog}=require('electron');
+// @ts-expect-error -- resolved inside the packaged QA app, where this bootstrap sits at the app root
 const root=path.resolve(process.env.SLOTFORGE_INSTALLED_QA||''),role=require('./package.json').installedQaRole;
 if(!['paddock','timing'].includes(role)||!root.includes(path.join('.qa','installed-history'))||!path.resolve(process.execPath).startsWith(root+path.sep)||!app.isPackaged)throw Error('Disposable packaged QA installation required.');
 const config=JSON.parse(fs.readFileSync(path.join(root,'run.json'))),profile=path.join(root,'profiles',role),control=path.join(root,'control',role);
@@ -10,12 +11,23 @@ app.setPath('appData',config.appData);app.setPath('userData',profile);process.en
 // A disposable packaged app must not replace the user's OS URL association.
 // Production main still runs normally; only this QA bootstrap suppresses it.
 app.setAsDefaultProtocolClient=()=>false;app.removeAsDefaultProtocolClient=()=>false;
-app.disableHardwareAcceleration();let mainWindow,seen='',busy=false,openFile,saveFile,confirmRestore=false;const errors=[];
+app.disableHardwareAcceleration();
+/** @type {Electron.BrowserWindow|undefined} */
+let mainWindow;let seen='',busy=false;
+/** @type {string|null|undefined} */
+let openFile;
+/** @type {string|null|undefined} */
+let saveFile;let confirmRestore=false;
+/** @type {Electron.RenderProcessGoneDetails[]} */
+const errors=[];
 dialog.showErrorBox=(title,message)=>{fs.appendFileSync(path.join(control,'errors.log'),title+': '+message+'\n');};
 const originalOpen=dialog.showOpenDialog,originalSave=dialog.showSaveDialog,originalMessage=dialog.showMessageBox;
-dialog.showMessageBox=async(...args)=>{if(confirmRestore&&args.at(-1)?.title==='Replace this database?'){confirmRestore=false;return {response:1,checkboxChecked:false};}return originalMessage(...args);};
-dialog.showOpenDialog=async(...args)=>{if(openFile){const file=openFile;openFile=null;return {canceled:false,filePaths:[file]};}return originalOpen(...args);};
-dialog.showSaveDialog=async(...args)=>{if(saveFile){const file=saveFile;saveFile=null;return {canceled:false,filePath:file};}return originalSave(...args);};
+// any: the arguments go unchanged to the original (overloaded) Electron dialog function.
+dialog.showMessageBox=async(/** @type {any[]} */ ...args)=>{if(confirmRestore&&args.at(-1)?.title==='Replace this database?'){confirmRestore=false;return {response:1,checkboxChecked:false};}return originalMessage(.../** @type {[any]} */ (args));};
+// any: the arguments go unchanged to the original (overloaded) Electron dialog function.
+dialog.showOpenDialog=async(/** @type {any[]} */ ...args)=>{if(openFile){const file=openFile;openFile=null;return {canceled:false,filePaths:[file]};}return originalOpen(.../** @type {[any]} */ (args));};
+// any: the arguments go unchanged to the original (overloaded) Electron dialog function.
+dialog.showSaveDialog=async(/** @type {any[]} */ ...args)=>{if(saveFile){const file=saveFile;saveFile=null;return {canceled:false,filePath:file};}return originalSave(.../** @type {[any]} */ (args));};
 app.relaunch=()=>{throw Error('Unexpected relaunch during packaged qualification');};
 process.on('uncaughtException',e=>{fs.appendFileSync(path.join(control,'errors.log'),e.stack+'\n');app.exit(1);});
 app.on('browser-window-created',(_,win)=>{win.show=()=>{};win.showInactive=()=>{};win.webContents.setBackgroundThrottling(false);win.webContents.on('render-process-gone',(_,details)=>errors.push(details));win.webContents.on('did-finish-load',()=>{if(!win.webContents.getURL().endsWith('/renderer/index.html'))return;mainWindow=win;win.setSize(1280,1000);win.setOpacity(0);BrowserWindow.prototype.showInactive.call(win);fs.writeFileSync(path.join(control,'ready.json'),JSON.stringify({pid:process.pid,packaged:app.isPackaged,profile:app.getPath('userData'),exe:process.execPath,role,appPath:app.getAppPath()}));});});
@@ -29,8 +41,12 @@ const timer=setInterval(async()=>{if(busy||!mainWindow||mainWindow.isDestroyed()
  else if(cmd.action==='quit'){value=true;setTimeout(()=>app.quit(),200);}
  else throw Error('Unknown test command');
  fs.writeFileSync(path.join(control,cmd.id+'.json'),JSON.stringify({ok:true,value:value??null}));
- }catch(e){fs.writeFileSync(path.join(control,cmd.id+'.json'),JSON.stringify({ok:false,error:e.stack}));}finally{busy=false;}},40);timer.unref();
+ }catch(e){fs.writeFileSync(path.join(control,cmd.id+'.json'),JSON.stringify({ok:false,error:/** @type {Error} */ (e).stack}));}finally{busy=false;}},40);timer.unref();
 if(role==='paddock'){
- const file=path.join(profile,'database.sqlite');if(!fs.existsSync(file)){const {Store}=require('./src/store.cjs');new Store(file).replace(JSON.parse(fs.readFileSync(path.join(root,'seed.json'))));}
+ const file=path.join(profile,'database.sqlite');if(!fs.existsSync(file)){
+ // @ts-expect-error -- resolved inside the packaged QA app, where this bootstrap sits at the app root
+ const {Store}=require('./src/store.cjs');new Store(file).replace(JSON.parse(fs.readFileSync(path.join(root,'seed.json'))));}
+ // @ts-expect-error -- resolved inside the packaged QA app, where this bootstrap sits at the app root
  require('./src/main.cjs');
+// @ts-expect-error -- resolved inside the packaged QA app, where this bootstrap sits at the app root
 }else require('./main.js');

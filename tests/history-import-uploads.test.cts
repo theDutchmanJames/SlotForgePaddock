@@ -1,5 +1,5 @@
 'use strict';
-require('./support/history-closed-preload.cjs');
+require('./support/history-closed-preload.cts');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {Store}=require('../src/store.cjs'),{LocalLibrary}=require('../src/local-library.cjs');const H=require('../src/shared-history.cjs');
 async function fixture(t: any): Promise<any>{

@@ -1,5 +1,5 @@
 'use strict';
-require('./support/history-closed-preload.cjs');
+require('./support/history-closed-preload.cts');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {Store}=require('../src/store.cjs'),H=require('../src/shared-history.cjs'),R=require('../src/rich-history.cjs'),V=require('../src/history-view.cjs');
 function setup(t: any): any{const root=fs.mkdtempSync(path.join(os.tmpdir(),'sf-history-view-')),file=path.join(root,'db.sqlite'),f=require('./support/timing-fixtures.cjs').fixtures(),seed=new Store(file,{deferred:true});seed.replace(f.store.snapshot());const store=new Store(file,{deferred:true});t.after(()=>fs.rmSync(root,{recursive:true,force:true}));const op=JSON.parse(fs.readFileSync(path.join(__dirname,'./fixtures/contracts/shared-racing-history-v1/qualified/create.json')));op.recoveryId=H.status(store).recoveryId;const call=(input: any)=>V.read(store,{databaseId:store.data.id,recoveryId:H.status(store).recoveryId,...input});return {store,file,f,op,call};}

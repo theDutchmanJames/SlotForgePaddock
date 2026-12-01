@@ -37,7 +37,7 @@ for (const first of ['timing', 'paddock']) {
   fs.writeFileSync(path.join(root, 'permission.json'), JSON.stringify({ disposable: true, first }));
   const env: Record<string, any> = { ...process.env, SF_PADDOCK_ORDINARY_QA: root };
   delete env.ELECTRON_RUN_AS_NODE;
-  const run = spawnSync(require('electron'), [path.join(base, 'tests/support/shared-ordinary-electron.cjs')], {
+  const run = spawnSync(require('electron'), [path.join(base, 'tests/support/shared-ordinary-electron.cts')], {
     cwd: base,
     env,
     windowsHide: true,

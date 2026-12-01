@@ -1,5 +1,5 @@
 'use strict';
-require('./support/history-closed-preload.cjs');
+require('./support/history-closed-preload.cts');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {Store}=require('../src/store.cjs'),T=require('../src/timing-integration.cjs');
 const {host,request,until}=require('./support/local-recovery-qualification.cjs'),BASE='/v1/shared-history';

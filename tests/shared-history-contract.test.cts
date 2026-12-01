@@ -2,7 +2,7 @@
 // Published implemented fixtures describe the closed rollout. The activation
 // matrix separately verifies enabled capabilities; do not rewrite fixtures
 // merely because this test process simulates a future enabled release.
-require('./support/history-closed-preload.cjs');
+require('./support/history-closed-preload.cts');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
 const Ajv=require('ajv/dist/2020'),{schema}=require('./fixtures/contracts/shared-racing-history-v1/contract.cjs');
 const root=path.join(__dirname,'./fixtures/contracts/shared-racing-history-v1'),read=(name: any)=>JSON.parse(fs.readFileSync(path.join(root,name),'utf8'));

@@ -6,16 +6,18 @@
 const { registerHooks } = require('node:module');
 const { isAbsolute } = require('node:path');
 const LOADED = Symbol.for('slotforge.typescript-require');
+/** @type {Record<string, string>} */
 const TYPESCRIPT = { '.js': '.ts', '.cjs': '.cts', '.mjs': '.mts' };
-if (!globalThis[LOADED]) {
-  globalThis[LOADED] = true;
+// The once-per-thread marker lives on globalThis under a registry symbol.
+if (!(/** @type {Record<symbol, boolean>} */ (globalThis))[LOADED]) {
+  (/** @type {Record<symbol, boolean>} */ (globalThis))[LOADED] = true;
   registerHooks({
     resolve(specifier, context, next) {
       try {
         return next(specifier, context);
       } catch (error) {
         const ext = (/^\.\.?[\\/]/.test(specifier) || isAbsolute(specifier)) && specifier.match(/\.[cm]?js$/)?.[0];
-        if (!ext || !/MODULE_NOT_FOUND/.test(error.code || '')) throw error;
+        if (!ext || !/MODULE_NOT_FOUND/.test(/** @type {NodeJS.ErrnoException} */ (error).code || '')) throw error;
         try {
           return next(specifier.slice(0, -ext.length) + TYPESCRIPT[ext], context);
         } catch {

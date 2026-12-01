@@ -13,5 +13,9 @@
     // types (yargs). Library files are therefore not checked here; every other project checks them.
     "skipLibCheck": true
   },
-  "include": ["tests/**/*", "scripts/**/*", "types/renderer-globals.d.ts", "types/renderer-in-node.d.ts"]
+  "include": ["tests/**/*", "scripts/**/*", "types/renderer-globals.d.ts", "types/renderer-in-node.d.ts", "types/node-json.d.ts"],
+  // scripts/*.cjs on disk are local, git-ignored QA helpers (only typescript-require.cjs is part of the
+  // repository, listed under "files"), so they are left out.
+  "exclude": ["scripts/*.cjs"],
+  "files": ["scripts/typescript-require.cjs"]
 }

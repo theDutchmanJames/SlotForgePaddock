@@ -4,7 +4,7 @@ const {Store,migrate}=require('../src/store.cjs');
 const act=(s: any,action: any,p: any): any=>s.mutate(action,{revision:s.data.revision,...p}).result;
 const part=(s: any)=>act(s,'part.save',{data:{name:'Motor',category:'Motors & motor parts',partType:'Motor',tracking:'quantity',quantity:4,iconId:'long-can-motor',iconColour:'blue'}});
 test('Every part and supply type has an automatic icon with bundled vector artwork',()=>{
- const art=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../renderer/icon-art.js'),'utf8')+';slotforgeIconArt');
+ const art=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../renderer/icon-art.ts'),'utf8')+';slotforgeIconArt');
  assert.equal(icons.icons.length,113);assert.equal(new Set<any>(icons.icons.map((i: any)=>i.id)).size,113);assert.deepEqual(Object.keys(art).sort(),icons.icons.map((i: any)=>i.id).sort());
  for(const [category,types]of Object.entries({...catalogue.parts,...catalogue.supplies}))for(const partType of (types as any)){assert.ok(Object.hasOwn(icons.types,partType),partType);const id=icons.automatic({category,partType});assert.equal(id,icons.types[partType]);assert.ok(art[id],id);assert.ok(fs.existsSync(path.join(__dirname,'../renderer/icons',id+'.svg')));}
  for(const [id,svg]of Object.entries(art))assert.doesNotMatch(svg,/<script|<foreignObject|\bhref\s*=|\bon\w+\s*=|url\(|#[0-9a-f]{6}/i,id);

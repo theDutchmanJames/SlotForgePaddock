@@ -21,7 +21,7 @@ async function run(state: any) {
   const preload = path.join(
       project,
       'tests/support',
-      state === 'closed' ? 'history-closed-preload.cjs' : 'history-enabled-preload.cjs'
+      state === 'closed' ? 'history-closed-preload.cts' : 'history-enabled-preload.cts'
     ),
     env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;

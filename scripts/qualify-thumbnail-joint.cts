@@ -57,11 +57,11 @@ const fs = require('node:fs'),
     return record;
   };
   const timingElectron = require(path.join(source, 'node_modules/electron')),
-    cold = run('timing-cold', timingElectron, [path.join(base, 'tests/support/timing-thumbnail-joint.cjs')], {
+    cold = run('timing-cold', timingElectron, [path.join(base, 'tests/support/timing-thumbnail-joint.cts')], {
       SF_THUMBNAIL_STAGE: 'cold'
     }),
     paddock = run('paddock-joint', require('electron'), ['.', `--shared-folder-smoke=${root}`]),
-    reopen = run('timing-reopen', timingElectron, [path.join(base, 'tests/support/timing-thumbnail-joint.cjs')], {
+    reopen = run('timing-reopen', timingElectron, [path.join(base, 'tests/support/timing-thumbnail-joint.cts')], {
       SF_THUMBNAIL_STAGE: 'reopen'
     });
   assert.equal(paddock.thumbnail, reopen.thumbnail);
