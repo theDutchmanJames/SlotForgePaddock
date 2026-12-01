@@ -1,24 +1,63 @@
 'use strict';
-const $ = (id: any) => document.getElementById(id),
+/** What /api/session and /api/info answer. */
+interface PortalSession {
+  token: string;
+  collectionName: string;
+  databaseId: string;
+  recoveryId: string;
+}
+/** A car as /api/car-list lists it (existing.ts). */
+interface PortalCar {
+  id: string;
+  revision: number;
+  name: string;
+  maker?: string;
+  model?: string;
+  reference?: string;
+  hasPicture?: boolean;
+  remaining?: number;
+}
+/** An upload kept in session storage until Paddock confirms it: a new car, or photos for an existing car. */
+interface PortalCarUpload {
+  kind?: undefined;
+  id: string;
+  databaseId: string;
+  recoveryId: string;
+  manufacturer: string;
+  model: string;
+  reference: string;
+}
+interface PortalPhotoUpload {
+  kind: 'photos';
+  id: string;
+  databaseId: string;
+  recoveryId: string;
+  car: PortalCar;
+  names: string[];
+}
+type PortalPending = PortalCarUpload | PortalPhotoUpload;
+/** A failed request: the server's error with its code and HTTP status. */
+type PortalError = Error & { code?: string; status?: number };
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T | null,
   MAX_BYTES = Math.floor(((12 * 1024 * 1024 - 40) * 3) / 4),
   MAX_PIXELS = 60000000;
-let session: any = null,
-  file: any = null,
+let session: PortalSession | null = null,
+  file: File | null = null,
   picture = '',
   previewURL = '',
   busy = false,
-  pending: any = null,
-  successTimer: any = null,
+  pending: PortalPending | null = null,
+  successTimer: ReturnType<typeof setTimeout> | null = null,
   photoSequence = 0;
 const stored = {
-  get(key: any) {
+  get<T>(key: string): T | null {
     try {
       return JSON.parse(sessionStorage.getItem('paddock-portal-' + key)!);
     } catch {
       return null;
     }
   },
-  set(key: any, value: any) {
+  set(key: string, value: unknown) {
     try {
       if (value === null) sessionStorage.removeItem('paddock-portal-' + key);
       else sessionStorage.setItem('paddock-portal-' + key, JSON.stringify(value));
@@ -28,12 +67,12 @@ const stored = {
     }
   }
 };
-function message(text: any, error = false) {
+function message(text: string, error = false) {
   $('message')!.textContent = text;
   $('message')!.className = error ? 'error' : '';
   $('message')!.hidden = !text;
 }
-function showScreen(id: any) {
+function showScreen(id: string) {
   for (const name of ['access', 'welcome', 'editor', 'car-picker', 'photo-editor']) $(name)!.hidden = name !== id;
 }
 function uuid() {
@@ -45,16 +84,16 @@ function uuid() {
 }
 function update() {
   const locked = busy || successTimer !== null;
-  $('send')!.disabled = locked || !picture || !$('car-form')!.checkValidity();
-  $('fields')!.disabled = locked || (!!pending && !!picture);
-  $('check-save')!.disabled = locked;
-  $('new-car')!.disabled = locked;
-  for (const id of ['manufacturer', 'model', 'reference']) $(id)!.readOnly = !!pending;
+  $<HTMLButtonElement>('send')!.disabled = locked || !picture || !$<HTMLFormElement>('car-form')!.checkValidity();
+  $<HTMLFieldSetElement>('fields')!.disabled = locked || (!!pending && !!picture);
+  $<HTMLButtonElement>('check-save')!.disabled = locked;
+  $<HTMLButtonElement>('new-car')!.disabled = locked;
+  for (const id of ['manufacturer', 'model', 'reference']) $<HTMLInputElement>(id)!.readOnly = !!pending;
   $('check-save')!.hidden = !pending;
   $('new-car')!.hidden = !pending;
   $('send')!.textContent = pending ? 'Retry same upload' : 'Send to Paddock';
 }
-async function request(url: any, body?: any) {
+async function request<T>(url: string, body?: object): Promise<T> {
   const controller = new AbortController(),
     timer = setTimeout(() => controller.abort(), 30000);
   try {
@@ -76,7 +115,7 @@ async function request(url: any, body?: any) {
       });
     return result;
   } catch (error) {
-    if ((error as any).name === 'AbortError' || error instanceof TypeError)
+    if ((error as Error).name === 'AbortError' || error instanceof TypeError)
       throw Error(
         'Cannot reach Paddock. Check that the Portal is on and both devices are on the same network, then try again.'
       );
@@ -85,14 +124,14 @@ async function request(url: any, body?: any) {
     clearTimeout(timer);
   }
 }
-function requireAccess(error: any) {
-  if (error?.status === 401) {
+function requireAccess(error: unknown) {
+  if ((error as PortalError | null)?.status === 401) {
     session = null;
     stored.set('session', null);
     showScreen('access');
   }
   message(
-    error.message || 'Cannot reach Paddock. Check that the Portal is on and both devices are on the same network.',
+    (error as PortalError).message || 'Cannot reach Paddock. Check that the Portal is on and both devices are on the same network.',
     true
   );
 }
@@ -104,15 +143,15 @@ function clearPhoto() {
   previewURL = '';
   $('preview')!.hidden = true;
   $('preview')!.removeAttribute('src');
-  $('gallery')!.value = '';
-  $('camera')!.value = '';
+  $<HTMLInputElement>('gallery')!.value = '';
+  $<HTMLInputElement>('camera')!.value = '';
   $('resize-choice')!.hidden = true;
   $('photo-info')!.textContent = 'Your original JPEG, PNG or WebP photograph is preserved.';
 }
 function newForm() {
-  clearTimeout(successTimer);
+  clearTimeout(successTimer as number | undefined); // null clears nothing
   successTimer = null;
-  $('car-form')!.reset();
+  $<HTMLFormElement>('car-form')!.reset();
   pending = null;
   stored.set('pending', null);
   clearPhoto();
@@ -121,17 +160,17 @@ function newForm() {
   showScreen('editor');
   update();
 }
-function success(name: any) {
+function success(name: string) {
   pending = null;
   stored.set('pending', null);
   busy = false;
-  $('send')!.disabled = true;
+  $<HTMLButtonElement>('send')!.disabled = true;
   $('check-save')!.hidden = true;
   $('new-car')!.hidden = true;
-  $('fields')!.disabled = true;
+  $<HTMLFieldSetElement>('fields')!.disabled = true;
   $('progress')!.hidden = true;
   $('progress-text')!.textContent = 'Saved in Paddock';
-  message(`✓ ${name || 'Car'} added to ${session.collectionName}. Ready for the next car…`);
+  message(`✓ ${name || 'Car'} added to ${session!.collectionName}. Ready for the next car…`);
   window.scrollTo({ top: 0, behavior: 'smooth' });
   successTimer = setTimeout(() => {
     newForm();
@@ -140,10 +179,10 @@ function success(name: any) {
   }, 2400);
 }
 async function recover() {
-  const record = stored.get('pending');
+  const record = stored.get<PortalPending>('pending');
   if (!record) return false;
   if (record.kind === 'photos') return recoverPhotos(record);
-  if (record.databaseId !== session.databaseId || record.recoveryId !== session.recoveryId) {
+  if (record.databaseId !== session!.databaseId || record.recoveryId !== session!.recoveryId) {
     pending = record;
     showScreen('editor');
     update();
@@ -153,7 +192,7 @@ async function recover() {
     );
     return true;
   }
-  const receipt = await request('/api/receipts/' + record.id);
+  const receipt = await request<{ found?: boolean }>('/api/receipts/' + record.id);
   if (receipt.found) {
     showScreen('editor');
     success(record.model);
@@ -162,13 +201,13 @@ async function recover() {
   // Nothing has committed yet. Preserve the operation ID so even a delayed
   // first request cannot create a second car after the user reselects a photo.
   pending = record;
-  $('manufacturer')!.value = record.manufacturer;
-  $('model')!.value = record.model;
-  $('reference')!.value = record.reference;
+  $<HTMLInputElement>('manufacturer')!.value = record.manufacturer;
+  $<HTMLInputElement>('model')!.value = record.model;
+  $<HTMLInputElement>('reference')!.value = record.reference;
   showScreen('editor');
   update();
   if (!picture) {
-    $('fields')!.disabled = false;
+    $<HTMLFieldSetElement>('fields')!.disabled = false;
     message(
       'The previous upload has not been confirmed. Select the same photo and retry, or check Paddock before starting another car.',
       true
@@ -176,7 +215,7 @@ async function recover() {
   }
   return true;
 }
-async function connected(value: any) {
+async function connected(value: PortalSession) {
   session = value;
   stored.set('session', session);
   $('collection')!.textContent = session.collectionName;
@@ -185,10 +224,10 @@ async function connected(value: any) {
 }
 $('access-form')!.addEventListener('submit', async e => {
   e.preventDefault();
-  const button = e.submitter || $('access-form')!.querySelector('button[type=submit]');
+  const button = (e.submitter || $('access-form')!.querySelector('button[type=submit]')) as HTMLButtonElement | null;
   button!.disabled = true;
   try {
-    await connected(await request('/api/session', { code: $('code')!.value }));
+    await connected(await request<PortalSession>('/api/session', { code: $<HTMLInputElement>('code')!.value }));
   } catch (error) {
     requireAccess(error);
   } finally {
@@ -201,21 +240,21 @@ $('add-car')!.onclick = () => {
 };
 $('gallery-button')!.onclick = () => $('gallery')!.click();
 $('camera-button')!.onclick = () => $('camera')!.click();
-const dataURL = (blob: any) =>
-  new Promise<any>((resolve, reject) => {
+const dataURL = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
+    reader.onload = () => resolve(reader.result as string);
     reader.onerror = () => reject(Error('This photograph could not be read.'));
     reader.readAsDataURL(blob);
   });
-const openImage = (url: any) =>
-  new Promise<any>((resolve, reject) => {
+const openImage = (url: string) =>
+  new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => reject(Error('This photo cannot be opened here. Try a JPEG, PNG or WebP copy.'));
     img.src = url;
   });
-async function choose(selected: any) {
+async function choose(selected: File | undefined) {
   if (!selected) return;
   clearPhoto();
   const sequence = photoSequence;
@@ -243,7 +282,7 @@ async function choose(selected: any) {
     previewURL = URL.createObjectURL(blob);
     const img = await openImage(previewURL);
     if (sequence !== photoSequence) return;
-    $('preview')!.src = previewURL;
+    $<HTMLImageElement>('preview')!.src = previewURL;
     $('preview')!.hidden = false;
     if (
       selected.size > MAX_BYTES ||
@@ -258,18 +297,18 @@ async function choose(selected: any) {
         `Original photo · ${img.naturalWidth} × ${img.naturalHeight} · ${(selected.size / 1048576).toFixed(1)} MiB`;
     }
   } catch (error) {
-    message((error as any).message, true);
+    message((error as Error).message, true);
   } finally {
     if (sequence === photoSequence) {
       busy = false;
       update();
-      if (pending && !picture) $('fields')!.disabled = false;
+      if (pending && !picture) $<HTMLFieldSetElement>('fields')!.disabled = false;
     }
   }
 }
 for (const id of ['gallery', 'camera'])
   $(id)!.onchange = e => {
-    void choose(e.target!.files[0]);
+    void choose((e.target as HTMLInputElement).files![0]);
   };
 $('resize')!.onclick = async () => {
   if (!file || busy) return;
@@ -286,31 +325,31 @@ $('resize')!.onclick = async () => {
     ctx!.fillRect(0, 0, canvas.width, canvas.height);
     ctx!.drawImage(img, 0, 0, canvas.width, canvas.height);
     picture = canvas.toDataURL('image/jpeg', 0.88);
-    $('preview')!.src = picture;
+    $<HTMLImageElement>('preview')!.src = picture;
     $('resize-choice')!.hidden = true;
     $('photo-info')!.textContent =
       `Smaller JPEG copy · ${canvas.width} × ${canvas.height} · your original stays on your phone`;
     message('');
   } catch (error) {
-    message((error as any).message, true);
+    message((error as Error).message, true);
   } finally {
     busy = false;
     update();
   }
 };
 $('car-form')!.oninput = update;
-function upload(body: any, route = '/api/cars', prefix = '') {
-  return new Promise<any>((resolve, reject) => {
+function upload<T>(body: object, route = '/api/cars', prefix = '') {
+  return new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', route);
     xhr.timeout = 90000;
     xhr.setRequestHeader('Content-Type', 'application/json');
-    xhr.setRequestHeader('Authorization', 'Bearer ' + session.token);
+    xhr.setRequestHeader('Authorization', 'Bearer ' + session!.token);
     xhr.upload.onprogress = e => {
       if (e.lengthComputable) {
-        $(prefix + 'progress')!.value = Math.round((e.loaded / e.total) * 100);
+        $<HTMLProgressElement>(prefix + 'progress')!.value = Math.round((e.loaded / e.total) * 100);
         $(prefix + 'progress-text')!.textContent =
-          e.loaded === e.total ? 'Saving in Paddock…' : `Uploading… ${$(prefix + 'progress')!.value}%`;
+          e.loaded === e.total ? 'Saving in Paddock…' : `Uploading… ${$<HTMLProgressElement>(prefix + 'progress')!.value}%`;
       }
     };
     xhr.onload = () => {
@@ -335,17 +374,17 @@ function upload(body: any, route = '/api/cars', prefix = '') {
 $('car-form')!.onsubmit = async e => {
   e.preventDefault();
   if (busy || !picture) return;
-  if (pending && (pending.databaseId !== session.databaseId || pending.recoveryId !== session.recoveryId)) {
+  if (pending && (pending.databaseId !== session!.databaseId || pending.recoveryId !== session!.recoveryId)) {
     message('Check the original collection before starting another car.', true);
     return;
   }
   pending ??= {
     id: uuid(),
-    databaseId: session.databaseId,
-    recoveryId: session.recoveryId,
-    manufacturer: $('manufacturer')!.value.trim(),
-    model: $('model')!.value.trim(),
-    reference: $('reference')!.value.trim()
+    databaseId: session!.databaseId,
+    recoveryId: session!.recoveryId,
+    manufacturer: $<HTMLInputElement>('manufacturer')!.value.trim(),
+    model: $<HTMLInputElement>('model')!.value.trim(),
+    reference: $<HTMLInputElement>('reference')!.value.trim()
   };
   if (!stored.set('pending', pending)) {
     message('Your browser cannot retain upload recovery details. Enable browser storage before sending.', true);
@@ -356,16 +395,16 @@ $('car-form')!.onsubmit = async e => {
   update();
   message('');
   $('progress')!.hidden = false;
-  $('progress')!.value = 0;
+  $<HTMLProgressElement>('progress')!.value = 0;
   try {
     await upload({
       operationId: pending.id,
-      manufacturer: pending.manufacturer,
-      model: pending.model,
-      reference: pending.reference,
+      manufacturer: (pending as PortalCarUpload).manufacturer,
+      model: (pending as PortalCarUpload).model,
+      reference: (pending as PortalCarUpload).reference,
       picture
     });
-    success(pending.model);
+    success((pending as PortalCarUpload).model);
   } catch (error) {
     busy = false;
     update();
@@ -396,11 +435,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   const token = new URLSearchParams(location.hash.slice(1)).get('join');
   history.replaceState(null, '', location.pathname);
   try {
-    if (token) await connected(await request('/api/session', { token }));
+    if (token) await connected(await request<PortalSession>('/api/session', { token }));
     else {
-      session = stored.get('session');
+      session = stored.get<PortalSession>('session');
       if (session) {
-        session = { ...session, ...(await request('/api/info')) };
+        session = { ...session, ...(await request<Partial<PortalSession>>('/api/info')) };
         $('collection')!.textContent = session.collectionName;
         if (!(await recover())) showScreen('welcome');
       } else showScreen('access');
@@ -409,6 +448,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     session = null;
     stored.set('session', null);
     showScreen('access');
-    message((error as any).message, true);
+    message((error as Error).message, true);
   }
 });

@@ -1,11 +1,11 @@
 (function (root) {
-  function cars(data: any, filters: Record<string, any> = {}) {
+  function cars<T extends ShowroomModelCar>(data: { cars: readonly T[] }, filters: ShowroomModelFilters = {}) {
     const query = String(filters.query || '')
       .trim()
       .toLocaleLowerCase();
     return data.cars
       .filter(
-        (c: any) =>
+        c =>
           !c.archived &&
           c.collectionStatus !== 'wishlist' &&
           (!filters.favourites || c.favourite === true) &&
@@ -16,7 +16,7 @@
               .toLocaleLowerCase()
               .includes(query))
       )
-      .sort((a: any, b: any) => {
+      .sort((a, b) => {
         const value =
           filters.sort === 'maker'
             ? String(a.maker || '').localeCompare(String(b.maker || ''))
@@ -26,9 +26,9 @@
         return value || String(a.name).localeCompare(String(b.name)) || String(a.id).localeCompare(String(b.id));
       });
   }
-  function photos(car: any) {
+  function photos(car: ShowroomModelCar | ShowroomModelPhotoSource) {
     const result = [],
-      seen = new Set<any>();
+      seen = new Set<string>();
     for (const p of [{ data: car.picture, name: 'Main photograph' }, ...(car.photos || [])])
       if (
         typeof p.data === 'string' &&
@@ -41,17 +41,17 @@
       }
     return result;
   }
-  function featured(list: any, id: any) {
-    return list.find((c: any) => c.id === id) || list.find((c: any) => photos(c).length) || list[0] || null;
+  function featured<T extends ShowroomModelCar>(list: readonly T[], id: string) {
+    return list.find(c => c.id === id) || list.find(c => photos(c).length) || list[0] || null;
   }
-  function options(value: Record<string, any> = {}) {
+  function options(value: ShowroomModelOptionsInput | null = {}): ShowroomModelOptions {
     if (!value || typeof value !== 'object') value = {};
     return {
-      mode: ['fixed', 'startup', 'visit', 'rotate'].includes(value.mode) ? value.mode : 'fixed',
+      mode: (['fixed', 'startup', 'visit', 'rotate'] as unknown[]).includes(value.mode) ? value.mode! : 'fixed',
       carId: typeof value.carId === 'string' ? value.carId : '',
-      source: ['all', 'usage', 'group', 'favourites'].includes(value.source) ? value.source : 'all',
+      source: (['all', 'usage', 'group', 'favourites'] as unknown[]).includes(value.source) ? value.source! : 'all',
       groupId: typeof value.groupId === 'string' ? value.groupId : '',
-      labels: Array.isArray(value.labels) ? [...new Set<any>(value.labels.filter(x => typeof x === 'string'))] : [],
+      labels: Array.isArray(value.labels) ? [...new Set<string>(value.labels.filter(x => typeof x === 'string'))] : [],
       photosOnly: value.photosOnly === true,
       shuffle: value.shuffle === true,
       seconds: Number.isFinite(Number(value.seconds))
@@ -60,21 +60,25 @@
       layout: value.layout === 'photo' ? 'photo' : 'history'
     };
   }
-  function candidates(all: any, groups: any, value: any) {
+  function candidates<T extends ShowroomModelCar>(
+    all: readonly T[],
+    groups: readonly ShowroomModelGroup[],
+    value?: ShowroomModelOptionsInput | null
+  ) {
     const o = options(value),
       active = cars({ cars: all }),
-      group = groups.find((g: any) => g.id === o.groupId);
-    const byId = new Map<any, any>(active.map((c: any) => [c.id, c])),
-      list = o.source === 'group' ? (group?.carIds || []).map((id: any) => byId.get(id)).filter(Boolean) : active;
+      group = groups.find(g => g.id === o.groupId);
+    const byId = new Map<string, T>(active.map(c => [c.id, c])),
+      list = o.source === 'group' ? ((group?.carIds || []).map(id => byId.get(id)).filter(Boolean) as T[]) : active;
     return list.filter(
-      (c: any) =>
+      c =>
         (o.source !== 'usage' || o.labels.some(x => (c.usage || []).includes(x))) &&
         (o.source !== 'favourites' || c.favourite === true) &&
         (!o.photosOnly || (typeof c.hasPhoto === 'boolean' ? c.hasPhoto : !!c.picture))
     );
   }
   // Seeded order remains stable across page refreshes and lazy view requests.
-  function ordered(list: any, shuffle: any, seed = 1) {
+  function ordered<T>(list: readonly T[], shuffle: unknown, seed = 1) {
     const out = [...list];
     if (!shuffle) return out;
     let state = Number(seed) >>> 0;
@@ -85,16 +89,21 @@
     }
     return out;
   }
-  function cover(all: any, groups: any, value: any, { id = '', avoid = '', seed = 1 }: Record<string, any> = {}) {
+  function cover<T extends ShowroomModelCar>(
+    all: readonly T[],
+    groups: readonly ShowroomModelGroup[],
+    value?: ShowroomModelOptionsInput | null,
+    { id = '', avoid = '', seed = 1 }: { id?: string; avoid?: string; seed?: number } = {}
+  ) {
     const o = options(value),
       active = cars({ cars: all });
     if (o.mode === 'fixed')
-      return active.find((c: any) => c.id === o.carId) || active.find((c: any) => c.hasPhoto ?? !!c.picture) || active[0] || null;
+      return active.find(c => c.id === o.carId) || active.find(c => c.hasPhoto ?? !!c.picture) || active[0] || null;
     const list = candidates(all, groups, o);
     if (!list.length) return null;
-    const selected = list.find((c: any) => c.id === id);
+    const selected = list.find(c => c.id === id);
     if (selected) return selected;
-    const pool = list.length > 1 ? list.filter((c: any) => c.id !== avoid) : list;
+    const pool = list.length > 1 ? list.filter(c => c.id !== avoid) : list;
     return ordered(pool, o.mode !== 'rotate' || o.shuffle, seed)[0];
   }
   const api = { cars, photos, featured, options, candidates, ordered, cover };

@@ -14,8 +14,10 @@ const CustomFields = (() => {
     yesno: 'Yes / no',
     notes: 'Notes'
   };
-  const section = (field: any) => (SECTIONS.includes(field?.group) ? field.group : DEFAULT);
-  const inSection = (fields: any, name: any) => (fields || []).filter((f: any) => section(f) === name);
+  const section = (field: { group?: string } | null | undefined): string =>
+    SECTIONS.includes(field?.group as string) ? field!.group! : DEFAULT;
+  const inSection = <T extends { group?: string }>(fields: readonly T[] | null | undefined, name: string): T[] =>
+    (fields || []).filter(f => section(f) === name);
   return { SECTIONS, DEFAULT, TYPES, section, inSection };
 })();
 if (typeof module === 'object') module.exports = CustomFields;

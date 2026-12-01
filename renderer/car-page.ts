@@ -2,29 +2,31 @@
 // The car page as "Race weekend" (docs/ui-reference/car-page-2026-11, option D): a pinned side
 // panel with the name, actions and every section, and on the overview a broadcast hero (photo
 // fills the banner, race-number plate, big name) above Timing-style cards.
-function carPageFigures(c: any) {
+/** The text of a car's Real Car History (src/real-history.cts); other keys hold sources and photos. */
+type CarHistoryText = Partial<Record<'classification' | 'team' | 'drivers' | 'event' | 'year' | 'raceNumber' | 'qualifying' | 'finish' | 'history', string>> & Record<string, unknown>;
+function carPageFigures(c: import('../types/domain.js').Car): import('../types/view.js').CarFigures {
   const f = local() && db._view?.carFigures;
   if (f) return f;
   // Remote (Dealership) collections hold their records in memory: count from those.
   const d = current(),
-    mine = (list: any) => (list || []).filter((x: any) => x.carId === c.id);
+    mine = <T extends Record<string, unknown>>(list: T[]) => (list || []).filter(x => x.carId === c.id);
   return {
     timing: null,
     setups: mine(d.setups).length,
     documents: mine(d.documents).length,
     events: mine(d.events).length,
-    services: mine(d.events).filter((e: any) => e.type === 'maintenance').length,
+    services: mine(d.events).filter(e => e.type === 'maintenance').length,
     service: null
   };
 }
-function carSpecs(c: any) {
+function carSpecs(c: import('../types/domain.js').Car) {
   const rows = Object.values(techGroups)
     .flat()
     .filter(([k]) => k !== 'technicalNotes');
   const filled = rows.filter(([k]) => String(c.technical?.[k] ?? '').trim());
   return { filled, total: rows.length };
 }
-function carSideCount(c: any, s: any, f: any) {
+function carSideCount(c: import('../types/domain.js').Car, s: string, f: import('../types/view.js').CarFigures) {
   if (s === 'Technical & parts') return carSpecs(c).filled.length;
   if (s === 'Setups') return f.setups;
   if (s === 'Maintenance') return f.services;
@@ -33,9 +35,9 @@ function carSideCount(c: any, s: any, f: any) {
   if (s === 'History') return f.events;
   return null;
 }
-function renderCarSide(c: any, wish: any) {
+function renderCarSide(c: import('../types/domain.js').Car, wish: boolean) {
   const f = carPageFigures(c),
-    h = c.realHistory || {},
+    h: CarHistoryText = c.realHistory || {},
     chips = [
       c.reference,
       c.raceClass,
@@ -49,42 +51,42 @@ function renderCarSide(c: any, wish: any) {
         : btn('Mark purchased', 'purchase-car', 'primary car-side-main', c.id)
       : '';
   const actions = local()
-    ? `${wish ? purchase : btn(icon('tool') + ' Record work', 'add-work', 'primary car-side-main', c.id)}<div class="car-side-actions">${btn(icon('edit') + ' Edit details', 'edit-car', '', c.id)}${btn(icon('plus') + ' Add setup', 'save-setup', '', c.id)}${!wish && !c.archived && !c.rebuild?.to ? btn(icon('restore') + ' Rebuild', 'rebuild-start', '', c.id) : ''}${btn('Compare', 'car-compare', '', c.id)}${btn(icon('search') + ' Google', 'google-car', '', c.id)}${btn('More', 'car-more', '', c.id)}</div>`
+    ? `${wish ? purchase : btn(icon('tool') + ' Record work', 'add-work', 'primary car-side-main', c.id)}<div class="car-side-actions">${btn(icon('edit') + ' Edit details', 'edit-car', '', c.id)}${btn(icon('plus') + ' Add setup', 'save-setup', '', c.id)}${!wish && !c.archived && !(c.rebuild as RebuildLinks | undefined)?.to ? btn(icon('restore') + ' Rebuild', 'rebuild-start', '', c.id) : ''}${btn('Compare', 'car-compare', '', c.id)}${btn(icon('search') + ' Google', 'google-car', '', c.id)}${btn('More', 'car-more', '', c.id)}</div>`
     : badge('Shared · Read only');
   const list = sections
     .filter(s => !wish || !['Maintenance', 'Performance'].includes(s))
     .map((s, i) => {
       const n = carSideCount(c, s, f);
-      return `<button class="${section === s ? 'active' : ''}" data-action="section" data-id="${s}" aria-current="${section === s ? 'page' : 'false'}"><span class="car-side-no">${String(i).padStart(2, '0')}</span>${icon((uiSectionIcons as any)[s])}<span class="car-side-label">${s}</span>${n === null ? '' : `<em>${n}</em>`}</button>`;
+      return `<button class="${section === s ? 'active' : ''}" data-action="section" data-id="${s}" aria-current="${section === s ? 'page' : 'false'}"><span class="car-side-no">${String(i).padStart(2, '0')}</span>${icon(uiSectionIcons[s as keyof typeof uiSectionIcons])}<span class="car-side-label">${s}</span>${n === null ? '' : `<em>${n}</em>`}</button>`;
     })
     .join('');
   return `<aside class="car-side" aria-label="Car sections">${btn(icon('arrow') + (wish ? ' Wishlist' : ' Cars'), 'back-cars', 'ghost small car-side-back')}<div class="car-side-title"><span class="label">${esc([c.maker, c.scale].filter(Boolean).join(' · '))}</span><h1>${esc(c.name)}</h1>${c.number ? `<span class="tiny muted">${esc(c.number)}</span>` : ''}</div>${chips.length ? `<div class="car-side-chips">${chips.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}${actions}<nav class="car-side-nav"><span class="label">Sections</span>${list}</nav></aside>`;
 }
-function carLap(ms: any) {
+function carLap(ms: number) {
   return Number.isFinite(ms) ? (ms / 1000).toFixed(3) : '';
 }
-function carDigits(n: any) {
+function carDigits(n: number) {
   return `<span class="car-digits" aria-label="${esc(n)}">${String(Math.max(0, n || 0))
     .padStart(4, '0')
     .split('')
     .map(d => `<i aria-hidden="true">${d}</i>`)
     .join('')}</span>`;
 }
-function carCard(title: any, tag: any, body: any, foot = '', cls = '') {
+function carCard(title: string, tag: string, body: string, foot = '', cls = '') {
   return `<section class="cpg-card ${cls}"><div class="cpg-card-head"><h3>${esc(title)}</h3>${tag ? `<span>${esc(tag)}</span>` : ''}</div><div class="cpg-card-body">${body}</div>${foot ? `<div class="cpg-card-foot">${foot}</div>` : ''}</section>`;
 }
-function carGo(label: any, s: any) {
+function carGo(label: string, s: string) {
   return `<button type="button" class="cpg-card-go" data-action="section" data-id="${s}">${esc(label)} ${icon('next')}</button>`;
 }
-function carGauge(driven: any, interval: any) {
+function carGauge(driven: number, interval: number) {
   const pct = interval ? Math.min(1, driven / interval) : 0,
     r = 46,
     len = Math.PI * 1.5 * r,
     reached = interval && driven >= interval;
   return `<svg class="car-gauge" viewBox="0 0 112 112" aria-hidden="true"><circle cx="56" cy="56" r="${r}" fill="none" stroke="color-mix(in srgb,var(--ink) 10%,transparent)" stroke-width="10" stroke-dasharray="${len} 999" transform="rotate(135 56 56)" stroke-linecap="round"/><circle cx="56" cy="56" r="${r}" fill="none" stroke="${reached ? 'var(--accent)' : 'var(--green)'}" stroke-width="10" stroke-dasharray="${Math.max(2, len * pct)} 999" transform="rotate(135 56 56)" stroke-linecap="round"/><text x="56" y="60" text-anchor="middle" class="car-gauge-n">${driven}</text><text x="56" y="80" text-anchor="middle" class="car-gauge-of">of ${interval} laps</text></svg>`;
 }
-function carHero(c: any) {
-  const h = c.realHistory || {},
+function carHero(c: import('../types/domain.js').Car) {
+  const h: CarHistoryText = c.realHistory || {},
     chips = [c.raceClass, ...(c.usage || []).slice(0, 2)].filter(Boolean);
   return `<section class="car-hero">${c.picture ? `<img class="car-hero-backdrop" src="${esc(thumbnailSource(c.picture))}" alt="" aria-hidden="true" decoding="async">` : ''}<div class="hero-photo">${photo(c)}</div><div class="car-hero-shade"></div><div class="car-hero-bug">${slotforgeDomain.isWishlist(c) ? '<span class="tvb-live">Wishlist</span>' : '<span class="tvb-live">In the garage</span>'}${chips.map(x => `<span class="tvb-chip">${esc(x)}</span>`).join('')}</div><div class="car-hero-cap">${broadcastPlate(c)}<h2 class="car-hero-name">${esc(c.name)}</h2><p class="car-hero-sub">${[
     c.maker,
@@ -98,14 +100,14 @@ function carHero(c: any) {
       ''
     )}</p></div><div class="car-hero-tools">${c.picture ? photoFitControls() : ''}${btn(icon('photos') + ' Photos & documents', 'section', 'car-hero-btn', 'Photos & documents')}</div></section>`;
 }
-function renderCarOverviewDesign(c: any) {
+function renderCarOverviewDesign(c: import('../types/domain.js').Car) {
   const d = current(),
     wish = slotforgeDomain.isWishlist(c),
     f = carPageFigures(c),
     t = f.timing,
-    events = d.events.filter((e: any) => e.carId === c.id),
-    job = local() ? d.jobs.find((j: any) => j.carId === c.id && j.status === 'active') : null,
-    h = c.realHistory || {},
+    events = d.events.filter(e => e.carId === c.id),
+    job = local() ? d.jobs.find(j => j.carId === c.id && j.status === 'active') : null,
+    h: CarHistoryText = c.realHistory || {},
     hasHistory = ['team', 'event', 'year', 'drivers', 'raceNumber', 'history'].some(k => String(h[k] ?? '').trim()),
     spec = carSpecs(c);
   const bench = job

@@ -1,10 +1,18 @@
+/** A backup or restore job's progress, as src/backup-jobs.cts reports it (null when it ends). */
+interface FileProgressJob {
+  id: string;
+  phase: string;
+  done?: number;
+  total?: number;
+  cancelable?: boolean;
+}
 (() => {
-  const box = document.querySelector('#file-progress'),
-    label = document.querySelector('#file-progress-label'),
-    bar = document.querySelector('#file-progress-bar'),
-    cancel = document.querySelector('#file-progress-cancel');
-  let job: any;
-  window.slotforge.onFileProgress(value => {
+  const box = document.querySelector<HTMLElement>('#file-progress'),
+    label = document.querySelector<HTMLElement>('#file-progress-label'),
+    bar = document.querySelector<HTMLProgressElement>('#file-progress-bar'),
+    cancel = document.querySelector<HTMLButtonElement>('#file-progress-cancel');
+  let job: FileProgressJob | null | undefined;
+  window.slotforge.onFileProgress((value: FileProgressJob | null) => {
     job = value;
     box!.hidden = !value;
     if (!value) return;

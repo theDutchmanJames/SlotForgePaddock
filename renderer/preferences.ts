@@ -1,22 +1,27 @@
 // Theme palettes and colour helpers follow SlotForge Timing's App Theme settings.
-function bannerText(settings: any) {
+/** The settings the welcome banner reads: its three lines (line1, line2, line3) and the database name. */
+interface BannerSettings {
+  name?: string;
+  banner?: Record<string, string> | null;
+}
+function bannerText(settings: BannerSettings): Record<string, string> {
   return (
     settings.banner || {
       line1: 'Your collection, your workshop',
-      line2: settings.name,
+      line2: settings.name!,
       line3: 'Keep every car organised. Preserve the parts, work and setups that make it yours.'
     }
   );
 }
-function bannerMarkup(settings: any) {
+function bannerMarkup(settings: BannerSettings) {
   const b = bannerText(settings);
   return `<div class="label">${esc(b.line1)}</div><h1>${esc(b.line2)}</h1><p>${esc(b.line3)}</p>`;
 }
-function setCustomColors(element: any, colors: any) {
+function setCustomColors(element: HTMLElement, colors: Record<string, string> | null) {
   for (const [key] of Theme.COLORS) element.style.setProperty('--' + key, colors ? colors[key] : '');
   element.style.setProperty('--on-accent', colors ? Theme.onAccent(colors.accent) : '');
 }
-function applyTheme(settings = db.settings) {
+function applyTheme(settings: { theme: string; customColors?: Record<string, string> } = db.settings) {
   const root = document.documentElement;
   root.dataset.theme = settings.theme;
   const custom = settings.theme === 'custom',
@@ -34,18 +39,18 @@ function applyTheme(settings = db.settings) {
     : 'dark';
 }
 function paintCustomTile() {
-  const tile = document.querySelector('[data-theme-pick="custom"]');
+  const tile = document.querySelector<HTMLElement>('[data-theme-pick="custom"]');
   if (tile) setCustomColors(tile, Theme.customOf(db.settings));
 }
-function themeOptions(selected: any) {
+function themeOptions(selected: string) {
   return Theme.THEMES.map(
-    ([key, name]: any) => `<option value="${key}" ${key === selected ? 'selected' : ''}>${esc(name)}</option>`
+    ([key, name]) => `<option value="${key}" ${key === selected ? 'selected' : ''}>${esc(name)}</option>`
   ).join('');
 }
 function renderAppearance(part = 'all') {
   const theme = panel(
     'App theme',
-    `<p class="muted">The same colour choices as SlotForge Timing. Preferences are saved with this database.</p><div class="theme-grid" role="group" aria-label="App theme">${Theme.THEMES.map(([key, name]: any) => `<button type="button" class="theme-tile" data-theme="${key}" data-theme-pick="${key}" data-action="choose-theme" data-id="${key}" aria-pressed="${db.settings.theme === key}"><span class="theme-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>${db.settings.theme === key ? '✓ ' : ''}${esc(name)}</span></button>`).join('')}</div><div class="actions mt">${btn('Edit custom colours', 'custom-colors')}</div>`
+    `<p class="muted">The same colour choices as SlotForge Timing. Preferences are saved with this database.</p><div class="theme-grid" role="group" aria-label="App theme">${Theme.THEMES.map(([key, name]) => `<button type="button" class="theme-tile" data-theme="${key}" data-theme-pick="${key}" data-action="choose-theme" data-id="${key}" aria-pressed="${db.settings.theme === key}"><span class="theme-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>${db.settings.theme === key ? '✓ ' : ''}${esc(name)}</span></button>`).join('')}</div><div class="actions mt">${btn('Edit custom colours', 'custom-colors')}</div>`
   );
   const banner = panel(
     'Welcome banner',
@@ -61,25 +66,25 @@ function renderAppearance(part = 'all') {
       ? banner
       : theme + zoom + renderBackgroundPreference() + banner;
 }
-function paletteFor(key: any) {
+function paletteFor(key: string) {
   const tile = document.querySelector('[data-theme-pick="' + key + '"]');
   if (!tile) return { ...Theme.DEFAULT };
   const css = getComputedStyle(tile);
   return Object.fromEntries(
-    Theme.COLORS.map(([k]: any) => [k, Theme.hex6(css.getPropertyValue('--' + k)) || Theme.DEFAULT[k]])
+    Theme.COLORS.map(([k]) => [k, Theme.hex6(css.getPropertyValue('--' + k)) || Theme.DEFAULT[k]])
   );
 }
-let colorDraft: any = null;
+let colorDraft: Record<string, string> | null = null;
 function previewColors() {
-  applyTheme({ theme: 'custom', customColors: colorDraft });
-  $('#color-warning').textContent = Theme.problems(colorDraft).join(' ');
+  applyTheme({ theme: 'custom', customColors: colorDraft! });
+  $('#color-warning').textContent = Theme.problems(colorDraft!).join(' ');
 }
 function editColors() {
   const revision = db.revision;
   colorDraft = db.settings.customColors ? Theme.customOf(db.settings) : paletteFor(db.settings.theme);
   modal(
     'Your own colours',
-    `<p class="muted">Preview changes while choosing. Save applies the Custom theme; Cancel restores your saved theme.</p><div class="color-grid">${Theme.COLORS.map(([key, name, where]: any) => `<label class="color-row"><input type="color" name="color-${key}" data-theme-color="${key}" value="${colorDraft[key]}" aria-label="${esc(name)}"><span><strong>${esc(name)}</strong><small>${esc(where)}</small></span></label>`).join('')}</div><p id="color-warning" class="note" role="status" hidden></p><div class="row mt"><label for="theme-copy">Start from</label><select id="theme-copy">${themeOptions(db.settings.theme === 'custom' ? 'dark' : db.settings.theme).replace(/<option value="custom"[^>]*>.*?<\/option>/, '')}</select>${btn('Copy its colours', 'copy-theme')}</div>`,
+    `<p class="muted">Preview changes while choosing. Save applies the Custom theme; Cancel restores your saved theme.</p><div class="color-grid">${Theme.COLORS.map(([key, name, where]) => `<label class="color-row"><input type="color" name="color-${key}" data-theme-color="${key}" value="${colorDraft![key]}" aria-label="${esc(name)}"><span><strong>${esc(name)}</strong><small>${esc(where)}</small></span></label>`).join('')}</div><p id="color-warning" class="note" role="status" hidden></p><div class="row mt"><label for="theme-copy">Start from</label><select id="theme-copy">${themeOptions(db.settings.theme === 'custom' ? 'dark' : db.settings.theme).replace(/<option value="custom"[^>]*>.*?<\/option>/, '')}</select>${btn('Copy its colours', 'copy-theme')}</div>`,
     async () => change('settings.save', { revision, theme: 'custom', customColors: { ...colorDraft } })
   );
   previewColors();
@@ -102,7 +107,7 @@ function editBanner() {
       .join(
         ''
       )}</div><div class="banner-preview mt" id="banner-preview">${bannerMarkup(db.settings)}</div><div class="actions mt">${btn('Restore default text', 'banner-defaults')}</div><p class="tiny muted">Long text wraps to fit the window. These lines stay private to this database.</p>`,
-    async (values: any) =>
+    async (values) =>
       change('settings.save', {
         revision,
         banner: bannerReset ? null : { line1: values.line1, line2: values.line2, line3: values.line3 }
@@ -112,10 +117,10 @@ function editBanner() {
 }
 let bannerReset = false;
 function previewBanner() {
-  const values = Object.fromEntries(['line1', 'line2', 'line3'].map(k => [k, $('#dialog [name="' + k + '"]').value]));
+  const values = Object.fromEntries(['line1', 'line2', 'line3'].map(k => [k, $<HTMLInputElement>('#dialog [name="' + k + '"]').value]));
   $('#banner-preview').innerHTML = bannerMarkup({ banner: values });
 }
-async function appearanceAction(action: any, id: any) {
+async function appearanceAction(action: string, id: string | undefined) {
   switch (action) {
     case 'background-mode':
       net = await api('network', 'background-mode', { enabled: !net.background?.enabled });
@@ -133,8 +138,8 @@ async function appearanceAction(action: any, id: any) {
       editColors();
       return true;
     case 'copy-theme':
-      colorDraft = paletteFor($('#theme-copy').value);
-      for (const [k] of Theme.COLORS) $('#dialog [data-theme-color="' + k + '"]').value = colorDraft[k];
+      colorDraft = paletteFor($<HTMLSelectElement>('#theme-copy').value);
+      for (const [k] of Theme.COLORS) $<HTMLInputElement>('#dialog [data-theme-color="' + k + '"]').value = colorDraft[k];
       previewColors();
       $('#color-warning').hidden = !$('#color-warning').textContent;
       return true;
@@ -143,7 +148,7 @@ async function appearanceAction(action: any, id: any) {
       return true;
     case 'banner-defaults': {
       const defaults = bannerText({ name: db.settings.name });
-      for (const k of ['line1', 'line2', 'line3']) $('#dialog [name="' + k + '"]').value = defaults[k];
+      for (const k of ['line1', 'line2', 'line3']) $<HTMLInputElement>('#dialog [name="' + k + '"]').value = defaults[k];
       bannerReset = true;
       previewBanner();
       return true;
@@ -152,13 +157,13 @@ async function appearanceAction(action: any, id: any) {
   return false;
 }
 document.addEventListener('input', event => {
-  const el = event.target;
-  if (el!.dataset.themeColor && colorDraft) {
-    colorDraft[el!.dataset.themeColor] = Theme.hex6(el!.value) || colorDraft[el!.dataset.themeColor];
+  const el = event.target as HTMLInputElement;
+  if (el.dataset.themeColor && colorDraft) {
+    colorDraft[el.dataset.themeColor] = Theme.hex6(el.value) || colorDraft[el.dataset.themeColor];
     previewColors();
     $('#color-warning').hidden = !$('#color-warning').textContent;
   }
-  if ($('#banner-preview') && ['line1', 'line2', 'line3'].includes(el!.name)) {
+  if ($('#banner-preview') && ['line1', 'line2', 'line3'].includes(el.name)) {
     bannerReset = false;
     previewBanner();
   }

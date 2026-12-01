@@ -1,23 +1,23 @@
 (function (root) {
-  const numbers: Record<string, any> = {
+  const numbers: PerformanceModelApi['numbers'] = {
     ratedRpm: ['No-load motor RPM', 10000000],
     ratedVoltage: ['RPM measured at (V)', 1000],
     motorTorque: ['Motor torque (gf·cm)', 1000000],
     torqueVoltage: ['Torque measured at (V)', 1000],
     rearDiameter: ['Rear tyre diameter (mm)', 1000]
   };
-  const choices = {
+  const choices: Record<string, string[]> = {
     motorType: ['Unknown', 'Brushed DC', 'Brushless'],
     torqueType: ['Unknown', 'Stall', 'Rated running']
   };
   const keys = [...Object.keys(numbers), ...Object.keys(choices)];
-  const blank = () => Object.fromEntries(keys.map(k => [k, (choices as any)[k] ? 'Unknown' : '']));
-  function positive(value: any, max = Number.MAX_VALUE) {
+  const blank = () => Object.fromEntries(keys.map(k => [k, choices[k] ? 'Unknown' : '']));
+  function positive(value: unknown, max = Number.MAX_VALUE) {
     if (typeof value !== 'string' || !/^\d*\.?\d+$/.test(value.trim())) return null;
     const n = Number(value);
     return Number.isFinite(n) && n > 0 && n <= max ? n : null;
   }
-  function clean(input: any) {
+  function clean(input: Record<string, unknown> | null | undefined) {
     if (input === undefined) return blank();
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('Invalid performance inputs.');
     const out = blank();
@@ -27,12 +27,12 @@
       out[key] = value.trim();
       if (numbers[key] && out[key] !== '' && positive(out[key], numbers[key][1]) === null)
         throw Error('Enter a positive number for ' + numbers[key][0] + '.');
-      if ((choices as any)[key] && !(choices as any)[key].includes(out[key]))
+      if (choices[key] && !choices[key].includes(out[key]))
         throw Error('Choose a valid ' + (key === 'motorType' ? 'motor type.' : 'torque type.'));
     }
     return out;
   }
-  function baseline(input: any) {
+  function baseline(input: Record<string, unknown> | null | undefined) {
     if (input == null) return null;
     const out = clean(input);
     for (const key of ['pinion', 'gear']) {
@@ -47,10 +47,13 @@
     }
     return out;
   }
-  const finite = (value: any) => (Number.isFinite(value) ? value : null);
-  function calculate(input: Record<string, any> = {}) {
-    const v = Object.fromEntries(Object.entries(numbers).map(([k, [, max]]) => [k, positive(input[k], max)]));
-    const teeth = (k: any) =>
+  const finite = (value: number) => (Number.isFinite(value) ? value : null);
+  function calculate(input: Record<string, unknown> = {}): PerformanceModelResult {
+    const v = Object.fromEntries(Object.entries(numbers).map(([k, [, max]]) => [k, positive(input[k], max)])) as Record<
+      PerformanceModelNumber,
+      number | null
+    >;
+    const teeth = (k: string) =>
       typeof input[k] === 'string' &&
       /^\d+$/.test(input[k]) &&
       Number.isSafeInteger(Number(input[k])) &&
@@ -63,7 +66,7 @@
     const rpm = v.ratedRpm,
       torqueNm = v.motorTorque === null ? null : v.motorTorque * 0.0000980665,
       radius = v.rearDiameter === null ? null : v.rearDiameter / 2000;
-    const knownTorque = ['Stall', 'Rated running'].includes(input.torqueType),
+    const knownTorque = ['Stall', 'Rated running'].includes(input.torqueType as string),
       axleRpm = rpm && ratio ? finite(rpm / ratio) : null;
     const axleTorque = knownTorque && torqueNm && ratio ? finite(torqueNm * ratio) : null;
     const rollout = radius && ratio ? finite((2 * Math.PI * radius * 1000) / ratio) : null;
@@ -77,7 +80,7 @@
     else if (Math.abs(v.ratedVoltage - v.torqueVoltage) > 1e-9)
       reasons.push('RPM and torque test voltages must match; no voltage scaling is assumed.');
     const potentialPower = torqueNm !== null && rpm !== null ? finite((torqueNm * rpm * 2 * Math.PI) / 60 / 4) : null;
-    if (!reasons.length && !(potentialPower > 0))
+    if (!reasons.length && !(potentialPower! > 0))
       reasons.push('These ratings are too small to calculate a usable power curve.');
     const curveReady = !reasons.length;
     const peakPowerW = curveReady ? potentialPower : null;
@@ -94,14 +97,14 @@
       reasons,
       peakPowerW,
       peakMotorRpm: curveReady ? rpm! / 2 : null,
-      torqueType: input.torqueType || 'Unknown'
+      torqueType: (input.torqueType as string) || 'Unknown'
     };
   }
-  function point(input: any, percent: any) {
-    const m: any = calculate(input);
+  function point(input: Record<string, unknown> | undefined, percent: number) {
+    const m = calculate(input);
     if (!m.curveReady || !Number.isFinite(percent) || percent < 0 || percent > 100) return null;
-    const rpm = (m.ratedRpm * percent) / 100,
-      torqueNm = m.torqueNm * (1 - percent / 100);
+    const rpm = (m.ratedRpm! * percent) / 100,
+      torqueNm = m.torqueNm! * (1 - percent / 100);
     return {
       rpm,
       torqueGfCm: torqueNm / 0.0000980665,

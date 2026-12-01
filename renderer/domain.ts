@@ -33,7 +33,7 @@
       String(date.getDate()).padStart(2, '0')
     );
   }
-  function displayDate(value: any) {
+  function displayDate(value: string | null | undefined) {
     if (!value) return '—';
     const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? value + 'T12:00:00' : value);
     return Number.isFinite(date.getTime())
@@ -43,18 +43,18 @@
   // A reminder is the newest maintenance record per car and task with a next due date
   // and/or a lap interval (nextDueLaps). lapStatus {driven,interval,reached} is added by the
   // main process when laps were counted; without it only the interval is known.
-  function reminderDue(e: any, day = today()) {
+  function reminderDue(e: SlotforgeDomainReminder, day = today()) {
     return !!(e.lapStatus?.reached || (e.nextDue && e.nextDue <= day));
   }
-  function reminders(events: any, day = today()) {
-    const latest = new Map<any, any>();
-    for (const e of events.filter((e: any) => e.type === 'maintenance')) {
+  function reminders(events: readonly SlotforgeDomainReminder[], day = today()) {
+    const latest = new Map<string, SlotforgeDomainReminder>();
+    for (const e of events.filter(e => e.type === 'maintenance')) {
       const key = e.carId + '|' + (e.task || e.title).trim().toLowerCase(),
         prior = latest.get(key);
-      const rank = (x: any) => (x.performedDate || x.date.slice(0, 10)) + '|' + x.date;
+      const rank = (x: SlotforgeDomainReminder) => (x.performedDate || x.date.slice(0, 10)) + '|' + x.date;
       if (!prior || rank(e) > rank(prior)) latest.set(key, e);
     }
-    const left = (e: any) => (e.lapStatus ? e.lapStatus.interval - e.lapStatus.driven : Infinity);
+    const left = (e: SlotforgeDomainReminder) => (e.lapStatus ? e.lapStatus.interval - e.lapStatus.driven : Infinity);
     return [...latest.values()]
       .filter(e => e.nextDue || e.nextDueLaps)
       .sort(
@@ -65,7 +65,7 @@
       );
   }
   /** "12 Dec 2026", "420 of 500 laps", or both joined with "or". */
-  function reminderText(e: any) {
+  function reminderText(e: SlotforgeDomainReminder) {
     const parts = [];
     if (e.nextDue) parts.push(displayDate(e.nextDue));
     if (e.nextDueLaps)
@@ -76,19 +76,19 @@
       );
     return parts.join(' or ');
   }
-  function gearRatio(pinion: any, gear: any) {
-    const teeth = (value: any) =>
+  function gearRatio(pinion: unknown, gear: unknown) {
+    const teeth = (value: unknown) =>
       typeof value === 'number' ? value : typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : NaN;
     const p = teeth(pinion),
       g = teeth(gear);
     return Number.isSafeInteger(p) && Number.isSafeInteger(g) && p > 0 && g > 0 ? g / p : null;
   }
-  function gearRatioText(pinion: any, gear: any) {
+  function gearRatioText(pinion: unknown, gear: unknown) {
     const ratio = gearRatio(pinion, gear);
     return ratio === null ? '' : ratio.toFixed(3).replace(/(\.\d{2})0$/, '$1') + ':1';
   }
-  const isWishlist = (car: any) => car?.collectionStatus === 'wishlist';
-  const activeCar = (car: any) => !!car && !car.archived && !isWishlist(car);
+  const isWishlist = (car: { collectionStatus?: unknown } | null | undefined) => car?.collectionStatus === 'wishlist';
+  const activeCar = (car: { archived?: unknown; collectionStatus?: unknown } | null | undefined) => !!car && !car.archived && !isWishlist(car);
   const api = {
     isWishlist,
     activeCar,

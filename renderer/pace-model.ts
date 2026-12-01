@@ -2,15 +2,15 @@
   const timing =
     typeof module === 'object' && module.exports ? require('./timing-results-model.js') : root.TimingResultsModel;
   const unknown = 'Unknown',
-    key = (value: any) => JSON.stringify(value),
-    positive = (v: any) => (v !== '' && Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : null);
-  function median(values: any) {
+    key = (value: unknown) => JSON.stringify(value),
+    positive = (v: unknown) => (v !== '' && Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : null);
+  function median(values: readonly number[]) {
     if (!values.length) return null;
     const a = [...values].sort((a, b) => a - b),
       i = Math.floor(a.length / 2);
     return a.length % 2 ? a[i] : (a[i - 1] + a[i]) / 2;
   }
-  function measured(laps: any, recordsOnly = false) {
+  function measured(laps: readonly PaceModelLap[], recordsOnly = false): PaceModelMeasurement {
     const ordered = recordsOnly ? laps : [...laps].sort((a, b) => a.endedAtMs - b.endedAtMs);
     let bestLap = null,
       validLaps = 0,
@@ -30,10 +30,10 @@
             bestLap = lap;
         }
       }
-    function sustained(n: any) {
-      let window = [],
-        best = null,
-        previous = null;
+    function sustained(n: number) {
+      let window: number[] = [],
+        best: number | null = null,
+        previous: PaceModelLap | null = null;
       for (const lap of ordered) {
         if (!lap.valid || lap.pit) {
           window = [];
@@ -71,20 +71,26 @@
   }
   // A caller building one session projection can reuse its checked eligibility.
   // This argument is calculated internally, never accepted from an API payload.
-  function sessionRuns(s: any, carId: any, recordsOnly = false, safe?: any, cachedMeasurements?: any) {
-    const out: any[] = [];
-    if (s.state !== 'active' || (carId && !s.participants.some((p: any) => p.kind === 'physical' && p.carId === carId)))
+  function sessionRuns(
+    s: PaceModelSession,
+    carId: string | null | undefined,
+    recordsOnly = false,
+    safe?: boolean,
+    cachedMeasurements?: Map<string, Map<string, PaceModelMeasurement>>
+  ) {
+    const out: PaceModelRun[] = [];
+    if (s.state !== 'active' || (carId && !s.participants.some(p => p.kind === 'physical' && p.carId === carId)))
       return out;
     if (safe === undefined) safe = !timing.requiresCorrection(s);
     if (!safe) return out;
     for (const p of s.participants) {
       if (p.kind !== 'physical' || !p.carId || !p.configuration || (carId && p.carId !== carId)) continue;
       const cached = cachedMeasurements?.get(p.id),
-        lapsByStint = new Map<any, any>();
+        lapsByStint = new Map<string, PaceModelLap[]>();
       if (!cached)
         for (const lap of p.laps) {
           if (!lapsByStint.has(lap.stintId)) lapsByStint.set(lap.stintId, []);
-          lapsByStint.get(lap.stintId).push(lap);
+          lapsByStint.get(lap.stintId)!.push(lap);
         }
       for (const stint of p.stints) {
         const laps = lapsByStint.get(stint.id) || [],
@@ -102,9 +108,9 @@
           sourceId: s.source.id,
           trackId: s.track.id,
           sessionId: s.sessionId,
-          driver: p.drivers.find((d: any) => d.id === stint.driverId)?.name || unknown,
+          driver: p.drivers.find(d => d.id === stint.driverId)?.name || unknown,
           lane: String(stint.lane),
-          heat: s.heats.find((h: any) => h.id === stint.heatId)?.name || '',
+          heat: s.heats.find(h => h.id === stint.heatId)?.name || '',
           direction: unknown,
           voltage: unknown,
           magnetStatus: unknown,
@@ -118,8 +124,8 @@
     }
     return out;
   }
-  function runs(db: any, carId: any, recordsOnly = false) {
-    const out = [];
+  function runs(db: Pick<Snapshot, 'timing' | 'tests'>, carId?: string | null, recordsOnly = false) {
+    const out: PaceModelRun[] = [];
     for (const record of db.timing?.sessions || [])
       if (record.format !== 'history-v1')
         for (const run of sessionRuns(record.payload, carId, recordsOnly)) out.push(run);
@@ -131,7 +137,7 @@
         best = bestSeconds !== null && Number.isFinite(bestSeconds * 1000) ? bestSeconds * 1000 : null;
       out.push({
         id: key(['manual', t.id]),
-        carId: t.carId,
+        carId: t.carId!,
         kind: 'manual',
         session: 'Manual test',
         date: t.date,
@@ -157,19 +163,23 @@
     }
     return out;
   }
-  function compatible(reference: any, candidate: any, { sameLane = true, sameDriver = true }: Record<string, any> = {}) {
+  function compatible(
+    reference: PaceModelRun,
+    candidate: PaceModelRun,
+    { sameLane = true, sameDriver = true }: { sameLane?: boolean; sameDriver?: boolean } = {}
+  ) {
     return (
-      ['trackKey', 'direction', 'voltage', 'magnetStatus'].every(k => reference[k] === candidate[k]) &&
+      (['trackKey', 'direction', 'voltage', 'magnetStatus'] as const).every(k => reference[k] === candidate[k]) &&
       (!sameLane || reference.lane === candidate.lane) &&
       (!sameDriver || reference.driver === candidate.driver)
     );
   }
-  function laneRecords(db: any, carId: any) {
-    if (!db.cars.some((c: any) => c.id === carId)) return [];
+  function laneRecords(db: Pick<Snapshot, 'cars' | 'timing' | 'tests'>, carId: string) {
+    if (!db.cars.some(c => c.id === carId)) return [];
     return laneRecordsFromRuns(runs(db, carId, true));
   }
-  function laneRecordsFromRuns(all: any) {
-    const fastest = new Map<any, any>();
+  function laneRecordsFromRuns(all: Iterable<PaceModelRun>) {
+    const fastest = new Map<string, PaceModelLaneRecord>();
     for (const run of all) {
       if (run.best === null || run.best <= 0 || run.lane === unknown) continue;
       const laneKey = key([run.trackKey, run.lane.toLocaleLowerCase('en-GB')]);
@@ -178,7 +188,7 @@
         old = fastest.get(laneKey);
       if (
         !old ||
-        run.best < old.best ||
+        run.best < old.best! ||
         (run.best === old.best && (recordedAt < old.recordedAt || (recordedAt === old.recordedAt && run.id < old.id)))
       )
         fastest.set(laneKey, candidate);
@@ -192,10 +202,15 @@
     );
   }
   function compare(
-    all: any,
-    cars: any,
-    referenceId: any,
-    { metric = 'best', tolerance = 0.2, sameLane = true, sameDriver = true }: Record<string, any> = {}
+    all: readonly PaceModelRun[],
+    cars: readonly import('../types/domain.js').Car[],
+    referenceId: string,
+    {
+      metric = 'best',
+      tolerance = 0.2,
+      sameLane = true,
+      sameDriver = true
+    }: { metric?: PaceModelMetric; tolerance?: number; sameLane?: boolean; sameDriver?: boolean } = {}
   ) {
     if (
       !['best', 'median', 'sustained5', 'sustained10'].includes(metric) ||
@@ -204,11 +219,11 @@
       tolerance > 60
     )
       throw Error('Choose a valid pace metric and tolerance between 0 and 60 seconds.');
-    const reference = all.find((r: any) => r.id === referenceId),
-      carMap = new Map<any, any>(cars.filter((c: any) => !c.archived).map((c: any) => [c.id, c]));
+    const reference = all.find(r => r.id === referenceId),
+      carMap = new Map<string, import('../types/domain.js').Car>(cars.filter(c => !c.archived).map(c => [c.id, c]));
     if (!reference || !carMap.has(reference.carId) || reference[metric] === null)
       return { reference, rows: [], unavailable: true };
-    const fastest = new Map<any, any>();
+    const fastest = new Map<string, PaceModelRun>();
     for (const run of all) {
       if (
         run.carId === reference.carId ||
@@ -218,12 +233,12 @@
       )
         continue;
       const old = fastest.get(run.carId);
-      if (!old || run[metric] < old[metric] || (run[metric] === old[metric] && run.date > old.date))
+      if (!old || run[metric]! < old[metric]! || (run[metric] === old[metric] && run.date > old.date))
         fastest.set(run.carId, run);
     }
     const rows = [...fastest.values()]
-      .filter(run => Math.abs(run[metric] - reference[metric]) <= tolerance * 1000 + 1e-8)
-      .map(run => ({ run, car: carMap.get(run.carId), deltaMs: run[metric] - reference[metric] }))
+      .filter(run => Math.abs(run[metric]! - reference[metric]!) <= tolerance * 1000 + 1e-8)
+      .map(run => ({ run, car: carMap.get(run.carId)!, deltaMs: run[metric]! - reference[metric]! }))
       .sort((a, b) => Math.abs(a.deltaMs) - Math.abs(b.deltaMs) || a.car.name.localeCompare(b.car.name));
     return { reference, rows, unavailable: false };
   }

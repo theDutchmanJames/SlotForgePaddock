@@ -1,6 +1,53 @@
-let buildState: any = null,
+/** One position on the build diagram (BuildModel.slots). */
+type BuildSlot = { id: string; label: string; field: string; quantity: number; types: string[] };
+/** A part assigned in the builder (src/build.cts cleanData). */
+type BuildRow = { key: string; partId: string; name: string; slot: string; position: string; quantity: number };
+/** A stored assembly chosen for the build. */
+type BuildAssemblyChoice = { id: string; name: string; signature: string };
+/** The rebuild part of a plan (src/rebuild.cts validatePlan). */
+type BuildRebuildPlan = {
+  carId: string;
+  carRevision: number;
+  jobId: string;
+  reuse: string[];
+  assemblies: string[];
+  carrySpecifications: boolean;
+  copyPhoto: boolean;
+};
+/** A build plan: the builder's state and a saved draft's data (src/build.cts cleanData). */
+type BuildPlan = {
+  name: string;
+  maker: string;
+  scale: string;
+  notes: string;
+  usage: string[];
+  saveSetup: boolean;
+  parts: BuildRow[];
+  assemblies: BuildAssemblyChoice[];
+  gearing?: Record<string, string>;
+  performance?: Record<string, string>;
+  performanceBaseline?: Record<string, unknown> | null;
+  rebuild?: BuildRebuildPlan;
+};
+/** What a diagram position holds: a builder row, a reused original part or a chosen assembly. */
+type BuildAssignment = {
+  key?: string;
+  id?: string;
+  partId?: string;
+  name?: string;
+  slot?: string;
+  position?: string;
+  quantity?: number;
+  reuse?: boolean;
+  signature?: string;
+  assemblyName?: string;
+};
+/** A saved build draft (db.buildDrafts). */
+type BuildDraft = { id: string; created: string; updated: string; rebuildJobId?: string; data: BuildPlan };
+// Null until ensureBuild() or a draft fills it; the builder reads it only after that.
+let buildState: BuildPlan = null!,
   buildContext = '',
-  buildDraftId: any = null,
+  buildDraftId: string | null = null,
   buildDirty = false,
   buildSlot = 'motor',
   buildZoom = 1,
@@ -64,23 +111,23 @@ function ensureBuild() {
   }
 }
 function buildSlotInfo() {
-  return BuildModel.slots.find((s: any) => s.id === buildSlot);
+  return BuildModel.slots.find((s: BuildSlot) => s.id === buildSlot);
 }
-function buildAssigned(slot: any) {
-  const meta = BuildModel.slots.find((s: any) => s.id === slot);
+function buildAssigned(slot: string): BuildAssignment | undefined {
+  const meta = BuildModel.slots.find((s: BuildSlot) => s.id === slot);
   return (
-    buildState.parts.find((r: any) => r.slot === slot) ||
+    buildState.parts.find(r => r.slot === slot) ||
     rebuildAssignments().find(r => r.slot === slot) ||
-    buildState.assemblies.find((selected: any) =>
+    buildState.assemblies.find(selected =>
       db.assemblies
-        .find((a: any) => a.id === selected.id && !a.dismantled)
-        ?.components.some((c: any) => meta?.field && c.field === meta.field)
+        .find(a => a.id === selected.id && !a.dismantled)
+        ?.components.some((c: AssemblyComponent) => meta?.field && c.field === meta.field)
     )
   );
 }
 // Reuse every original component and its inherited SVG styles, leaving the source file intact.
 // Child indices split combined axle / motor drawings into their selectable inventory positions.
-const buildShapeSources: any[] = [
+const buildShapeSources: [string, string, number[] | null, number][] = [
   ['chassis', 'chassis', null, 12],
   ['frontTyres', 'front-wheel-assembly', [0, 7, 8, 9], 3],
   ['frontWheels', 'front-wheel-assembly', [1, 6], 4],
@@ -108,37 +155,37 @@ function buildDiagram() {
   const shapes = buildShapeSources
     .map(([slot, sourceId, indices, labelIndex]) => {
       const original = source!.querySelector('#' + sourceId),
-        art = original!.cloneNode(false);
+        art = original!.cloneNode(false) as Element;
       art.removeAttribute('id');
       art.classList.add('build-part-art');
       art.setAttribute('filter', `url(#build-outline-${slot})`);
       for (const index of indices || [...original!.children].map((_, i) => i))
         art.append(original!.children[index].cloneNode(true));
-      const label = labels!.cloneNode(false);
+      const label = labels!.cloneNode(false) as Element;
       label.append(labels!.children[labelIndex].cloneNode(true));
-      const meta = BuildModel.slots.find((s: any) => s.id === slot),
+      const meta = BuildModel.slots.find((s: BuildSlot) => s.id === slot)!,
         assigned = buildAssigned(slot),
-        areas = (buildOutlineBounds as any)[slot];
-      const x = Math.min(...areas.map((a: any) => a[0])) - 24,
-        y = Math.min(...areas.map((a: any) => a[1])) - 24;
-      const width = Math.max(...areas.map((a: any) => a[0] + a[2])) - x + 24,
-        height = Math.max(...areas.map((a: any) => a[1] + a[3])) - y + 24;
+        areas = buildOutlineBounds[slot as keyof typeof buildOutlineBounds];
+      const x = Math.min(...areas.map(a => a[0])) - 24,
+        y = Math.min(...areas.map(a => a[1])) - 24;
+      const width = Math.max(...areas.map(a => a[0] + a[2])) - x + 24,
+        height = Math.max(...areas.map(a => a[1] + a[3])) - y + 24;
       if (assigned) {
         const tick = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
         tick.setAttribute('class', 'build-assigned-tick');
         tick.textContent = ' ✓';
-        label.firstElementChild.append(tick);
+        label.firstElementChild!.append(tick);
       }
       return `<g class="build-hotspot ${assigned ? 'assigned' : ''} ${slot === buildSlot ? 'selected' : ''}" tabindex="0" role="button" data-action="build-slot" data-id="${slot}" aria-label="${meta.label}${assigned ? ', assigned' : ''}" aria-pressed="${slot === buildSlot}"><title>${meta.label}${assigned ? ' · assigned' : ''}</title><defs><filter id="build-outline-${slot}" filterUnits="userSpaceOnUse" x="${x}" y="${y}" width="${width}" height="${height}" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="5" result="expanded"/><feComposite in="expanded" in2="SourceAlpha" operator="out" result="edge"/><feFlood class="build-outline-colour" result="colour"/><feComposite in="colour" in2="edge" operator="in" result="outline"/><feMerge><feMergeNode in="outline"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>${art.outerHTML}${label.outerHTML}</g>`;
     })
     .join('');
   return `<div class="build-diagram-scroll"><svg class="build-diagram zoom-${buildZoom}" viewBox="0 0 1600 1360" role="group" aria-label="Exploded chassis. Choose a part position.">${source!.querySelector('#assembly-guides')!.outerHTML}${shapes}</svg></div>`;
 }
-function buildQuantity(partId: any, exceptKey?: any) {
-  return buildState.parts.filter((r: any) => r.partId === partId && r.key !== exceptKey).reduce((n: any, r: any) => n + r.quantity, 0);
+function buildQuantity(partId: string | undefined, exceptKey?: string) {
+  return buildState.parts.filter(r => r.partId === partId && r.key !== exceptKey).reduce((n, r) => n + r.quantity, 0);
 }
 // The groups of the build sheet: the diagram positions by area, then the parts beyond the drawing.
-const buildSheetGroups: any[] = [
+const buildSheetGroups: [string, string[]][] = [
   ['Chassis & mounting', ['chassis', 'pod', 'fasteners']],
   ['Front end', ['frontTyres', 'frontWheels', 'frontBearings', 'frontAxle']],
   ['Rear end', ['rearTyres', 'rearWheels', 'rearBearings', 'rearAxle']],
@@ -147,23 +194,23 @@ const buildSheetGroups: any[] = [
   ['Beyond the drawing', ['body', 'lights', 'chip', 'magnets', 'ballast', 'suspension']]
 ];
 // Where a part comes from: your stock (enough available), a planned purchase, or the original car.
-function buildSource(assigned: any) {
+function buildSource(assigned: BuildAssignment | undefined) {
   if (!assigned) return '';
   if (assigned.reuse) return 'reuse';
   if (assigned.signature) return 'stock';
-  const p = db.parts.find((p: any) => p.id === assigned.partId);
+  const p = db.parts.find(p => p.id === assigned.partId);
   return !p || available(p) < buildQuantity(assigned.partId) ? 'buy' : 'stock';
 }
-function buildAssignedName(assigned: any) {
+function buildAssignedName(assigned: BuildAssignment | undefined) {
   if (!assigned) return '';
-  if (assigned.signature) return db.assemblies.find((a: any) => a.id === assigned.id)?.name || assigned.name;
-  return db.parts.find((p: any) => p.id === assigned.partId)?.name || assigned.name;
+  if (assigned.signature) return db.assemblies.find(a => a.id === assigned.id)?.name || assigned.name;
+  return db.parts.find(p => p.id === assigned.partId)?.name || assigned.name;
 }
-function buildSheetRow(slot: any) {
-  const meta = BuildModel.slots.find((s: any) => s.id === slot),
+function buildSheetRow(slot: string) {
+  const meta = BuildModel.slots.find((s: BuildSlot) => s.id === slot)!,
     assigned = buildAssigned(slot),
     source = buildSource(assigned),
-    row = buildState.parts.find((r: any) => r.slot === slot),
+    row = buildState.parts.find(r => r.slot === slot),
     on = slot === buildSlot,
     name = buildAssignedName(assigned);
   const detail =
@@ -176,30 +223,30 @@ function buildSheet() {
   const rows = buildState.parts,
     reused = rebuildAssignments(),
     groups = buildState.assemblies,
-    loose = rows.filter((r: any) => !r.slot),
+    loose = rows.filter(r => !r.slot),
     all = [...rows, ...reused],
     stock = all.filter(r => buildSource(r) !== 'buy').length + groups.length,
     buy = all.filter(r => buildSource(r) === 'buy').length,
-    chosen = new Set<any>([...rows.map((r: any) => r.slot), ...reused.map(r => r.slot)].filter(Boolean));
+    chosen = new Set<string>([...rows.map(r => r.slot), ...reused.map(r => r.slot)].filter(Boolean));
   for (const s of BuildModel.slots) if (buildAssigned(s.id)) chosen.add(s.id);
   const pieces =
     reused.reduce((n, r) => n + r.quantity, 0) +
-    rows.reduce((n: any, r: any) => n + r.quantity, 0) +
+    rows.reduce((n, r) => n + r.quantity, 0) +
     groups.reduce(
-      (n: any, g: any) => n + (db.assemblies.find((a: any) => a.id === g.id)?.components.reduce((n: any, c: any) => n + c.quantity, 0) || 0),
+      (n, g) => n + (db.assemblies.find(a => a.id === g.id)?.components.reduce((n: number, c: AssemblyComponent) => n + c.quantity, 0) || 0),
       0
     );
   const other =
     loose.length || groups.length
       ? `<span class="build-sheet-group">Other parts</span>${groups
-          .map((g: any) => {
-            const a = db.assemblies.find((a: any) => a.id === g.id && !a.dismantled);
+          .map(g => {
+            const a = db.assemblies.find(a => a.id === g.id && !a.dismantled);
             return `<div class="build-sheet-item"><div class="build-sheet-row static"><span class="build-sheet-name">${icon('assembly')}Assembly</span><span class="build-sheet-part">${esc(a?.name || g.name)}${a && !a.carId ? '' : ' · unavailable'}</span></div><div class="build-sheet-detail">${btn('Remove', 'build-remove-assembly', 'small ghost', g.id)}</div></div>`;
           })
           .join('')}${loose
           .map(
-            (r: any) =>
-              `<div class="build-sheet-item"><div class="build-sheet-row static"><span class="build-sheet-name">${esc(r.position || 'Additional part')}</span><span class="build-sheet-part">${r.quantity} × ${esc(db.parts.find((p: any) => p.id === r.partId)?.name || r.name)}</span><span class="build-dot ${buildSource(r)}"></span></div><div class="build-sheet-detail">${btn('Edit', 'build-edit-row', 'small ghost', r.key)}${btn('Remove', 'build-remove', 'small ghost', r.key)}</div></div>`
+            r =>
+              `<div class="build-sheet-item"><div class="build-sheet-row static"><span class="build-sheet-name">${esc(r.position || 'Additional part')}</span><span class="build-sheet-part">${r.quantity} × ${esc(db.parts.find(p => p.id === r.partId)?.name || r.name)}</span><span class="build-dot ${buildSource(r)}"></span></div><div class="build-sheet-detail">${btn('Edit', 'build-edit-row', 'small ghost', r.key)}${btn('Remove', 'build-remove', 'small ghost', r.key)}</div></div>`
           )
           .join('')}`
       : '';
@@ -212,18 +259,18 @@ function buildSheet() {
 // The matches in the search box next to a part: your stock first, then the catalogue.
 function buildPickerRows() {
   const slot = buildSlotInfo(),
-    existing = buildState.parts.find((r: any) => r.slot && r.slot === buildSlot);
+    existing = buildState.parts.find(r => r.slot && r.slot === buildSlot);
   const parts = db.parts.filter(
-    (p: any) =>
+    p =>
       (!db._view?.buildIds || db._view.buildIds.includes(p.id)) &&
-      (buildAll || !slot || slot.types.includes(p.partType)) &&
+      (buildAll || !slot || slot.types.includes(p.partType!)) &&
       [p.name, p.reference, p.maker, p.location, p.partType].join(' ').toLowerCase().includes(buildSearch.toLowerCase())
   );
   if (!parts.length)
     return `<p class="build-pop-empty muted">${buildAll ? 'No matching parts. Add or import catalogue entries in Parts, then return to this build.' : 'No suggested parts for this position. Tick All part types to search everything.'}</p>`;
-  const row = (p: any) => {
+  const row = (p: import('../types/domain.js').Part) => {
     const remaining = available(p) - buildQuantity(p.id, existing?.key),
-      reserved = liveAssemblies().some((a: any) => a.components.some((c: any) => c.partId === p.id)),
+      reserved = liveAssemblies().some(a => a.components.some((c: AssemblyComponent) => c.partId === p.id)),
       current = existing?.partId === p.id;
     const tag = reserved
       ? '<span class="build-pop-src">In an assembly</span>'
@@ -234,8 +281,8 @@ function buildPickerRows() {
           : '<span class="build-pop-src buy">Catalogue</span>';
     return `<button type="button" class="build-stock-item" data-action="build-pick" data-id="${p.id}" ${reserved ? 'disabled' : ''}>${itemVisual(p)}<span class="build-pop-copy"><strong>${esc(p.name)}</strong><small>${esc([p.reference, p.maker].filter(Boolean).join(' · '))}</small></span>${tag}</button>`;
   };
-  const owned = parts.filter((p: any) => available(p) > 0 || existing?.partId === p.id),
-    rest = parts.filter((p: any) => !owned.includes(p));
+  const owned = parts.filter(p => available(p) > 0 || existing?.partId === p.id),
+    rest = parts.filter(p => !owned.includes(p));
   return (
     (owned.length ? '<span class="build-pop-group">My stock</span>' + owned.map(row).join('') : '') +
     (rest.length ? '<span class="build-pop-group">Catalogue · plan to buy</span>' + rest.map(row).join('') : '')
@@ -246,8 +293,8 @@ function buildPicker() {
   if (!buildPopOpen) return '';
   const slot = buildSlotInfo(),
     assigned = slot && buildAssigned(slot.id),
-    row = buildState.parts.find((r: any) => r.slot && r.slot === buildSlot),
-    assembly = assigned?.signature && db.assemblies.find((a: any) => a.id === assigned.id),
+    row = buildState.parts.find(r => r.slot && r.slot === buildSlot),
+    assembly = assigned?.signature && db.assemblies.find(a => a.id === assigned.id),
     label = slot?.label || 'Additional part';
   const now = assigned
     ? `Now: <b>${esc(buildAssignedName(assigned))}</b>`
@@ -258,7 +305,7 @@ function buildPicker() {
     ? `<p class="build-pop-note">Reusing <strong>${esc(assigned.name)}</strong> from the original. Deselect it in the rebuild project above before choosing a replacement.</p>`
     : assembly
       ? `<p class="build-pop-note">Provided by <strong>${esc(assembly.name)}</strong>. Remove the complete assembly from this build before changing its positions.</p><div class="build-pop-actions">${btn('Remove assembly from build', 'build-remove-assembly', 'small', assembly.id)}</div>`
-      : `<label class="build-pop-search">${icon('search')}<input id="build-stock-search" type="search" autocomplete="off" aria-label="Search stock and catalogue for ${esc(label)}" placeholder="Type a name or reference…" value="${esc(buildSearch)}"></label><div class="build-pop-list" id="build-stock-list" role="listbox">${buildPickerRows()}${viewPager(db._view?.list)}</div><div class="build-pop-foot"><span>↑ ↓ move · Enter choose · Esc close</span><label class="check-row"><input id="build-all" type="checkbox" ${buildAll || !slot ? 'checked' : ''} ${!slot ? 'disabled' : ''}>All part types</label></div>`;
+      : `<label class="build-pop-search">${icon('search')}<input id="build-stock-search" type="search" autocomplete="off" aria-label="Search stock and catalogue for ${esc(label)}" placeholder="Type a name or reference…" value="${esc(buildSearch)}"></label><div class="build-pop-list" id="build-stock-list" role="listbox">${buildPickerRows()}${viewPager(db._view?.list as unknown as QueryPager | undefined)}</div><div class="build-pop-foot"><span>↑ ↓ move · Enter choose · Esc close</span><label class="check-row"><input id="build-all" type="checkbox" ${buildAll || !slot ? 'checked' : ''} ${!slot ? 'disabled' : ''}>All part types</label></div>`;
   return `<div class="build-picker build-pop" id="build-pop" role="dialog" aria-label="Choose ${esc(label)}"><div class="build-pop-head"><span class="build-pop-label">${esc(label)}</span><span class="build-pop-now">${now}</span>${row ? btn('Clear', 'build-remove', 'small ghost', row.key) : ''}<button type="button" class="btn small icon ghost" data-action="build-pop-close" aria-label="Close" title="Close">✕</button></div>${body}</div>`;
 }
 // Keep the search box next to the part (on the diagram or in the build sheet) it belongs to.
@@ -299,7 +346,7 @@ function closeBuildPop() {
 function buildBoard() {
   const values = BuildModel.gearing(effectiveBuildState(), db),
     m = PerformanceModel.calculate(buildPerformanceInput()),
-    line = (label: any, value: any, unit: any) =>
+    line = (label: string, value: string, unit: string) =>
       `<div class="build-board-line"><span>${label}</span><strong>${value}${unit ? `<small>${unit}</small>` : ''}</strong></div>`;
   return (
     `<div class="build-board-line accent"><span>Gear ratio</span><strong id="build-gear-ratio" aria-live="polite">${slotforgeDomain.gearRatioText(values.pinion.value, values.gear.value) || '—'}</strong></div>` +
@@ -322,7 +369,7 @@ function buildGearingPanel() {
       '<span class="build-gear-x" aria-hidden="true">×</span>'
     )}</div><p class="tiny muted" id="build-teeth-help">${values.pinion.automatic || values.gear.automatic ? 'Empty fields use the tooth counts of the chosen parts.' : 'Tooth counts are optional; part names are not used to guess them.'} ${btn('Use part specifications', 'build-gearing-reset', 'small ghost')}</p><div class="build-board" id="build-board">${buildBoard()}</div></div>`;
 }
-function buildCarDetails(count: any) {
+function buildCarDetails(count: number) {
   return `<div class="build-details">${[
     ['name', 'Car name'],
     ['maker', 'Manufacturer'],
@@ -330,7 +377,7 @@ function buildCarDetails(count: any) {
   ]
     .map(
       ([k, label]) =>
-        `<label class="field ${k === 'name' ? 'wide' : ''}">${label}<input name="build-${k}" data-build-value="${k}" value="${esc(buildState[k])}" maxlength="200" ${k === 'name' ? 'required' : ''}></label>`
+        `<label class="field ${k === 'name' ? 'wide' : ''}">${label}<input name="build-${k}" data-build-value="${k}" value="${esc(buildState[k as 'name' | 'maker' | 'scale'])}" maxlength="200" ${k === 'name' ? 'required' : ''}></label>`
     )
     .join(
       ''
@@ -387,8 +434,8 @@ async function reviewBuild() {
   }
   modal(
     'Review build · ' + preview.data.name,
-    `${preview.rebuild ? `<div class="note info">Rebuild <strong>${esc(preview.rebuild.name)}</strong>. Its original history and a Before rebuild setup are preserved. ${preview.rebuild.returnedPieces} unselected piece(s) return to Used spares. The original is archived and linked to this new car.</div>` : ''}<p>Create <strong>${esc(preview.data.name)}</strong> with ${preview.pieces} piece(s). Empty positions stay empty.</p>${slotforgeDomain.gearRatioText(preview.gearing.pinion, preview.gearing.gear) ? `<p><strong>Gearing:</strong> ${esc(preview.gearing.pinion)} / ${esc(preview.gearing.gear)} · ${slotforgeDomain.gearRatioText(preview.gearing.pinion, preview.gearing.gear)}</p>` : ''}${Object.keys(PerformanceModel.numbers).some(k => preview.data.performance[k]) ? `<details class="mt"><summary>Review motor & tyre specifications</summary>${dl(PerformanceModel.keys.map((k: any) => [PerformanceModel.numbers[k]?.[0] || (k === 'motorType' ? 'Motor type' : 'Torque rating type'), preview.data.performance[k]]))}${performanceStats({ ...preview.data.performance, ...preview.gearing })}</details>` : ''}<div class="table-wrap"><table><thead><tr><th>Part</th><th>Position</th><th>Pieces</th></tr></thead><tbody>${preview.rows.map((r: any) => `<tr><td>${esc(r.name)}${r.reuse ? ' · reused' : ''}${r.assemblyName ? `<small class="muted"> · ${esc(r.assemblyName)}</small>` : ''}</td><td>${esc(r.position)}</td><td>${r.quantity}</td></tr>`).join('')}</tbody></table></div><p class="note info mt">These parts will be recorded as fitted to this car. Owned quantities stay the same; available stock decreases. ${preview.data.saveSetup ? 'An As built setup snapshot will also be saved.' : ''}</p><label class="check-row"><input name="confirmed" type="checkbox" required>I have checked the selected parts and quantities and want to record them on this car.</label>`,
-    async (values: any) => {
+    `${preview.rebuild ? `<div class="note info">Rebuild <strong>${esc(preview.rebuild.name)}</strong>. Its original history and a Before rebuild setup are preserved. ${preview.rebuild.returnedPieces} unselected piece(s) return to Used spares. The original is archived and linked to this new car.</div>` : ''}<p>Create <strong>${esc(preview.data.name)}</strong> with ${preview.pieces} piece(s). Empty positions stay empty.</p>${slotforgeDomain.gearRatioText(preview.gearing.pinion, preview.gearing.gear) ? `<p><strong>Gearing:</strong> ${esc(preview.gearing.pinion)} / ${esc(preview.gearing.gear)} · ${slotforgeDomain.gearRatioText(preview.gearing.pinion, preview.gearing.gear)}</p>` : ''}${Object.keys(PerformanceModel.numbers).some(k => preview.data.performance[k]) ? `<details class="mt"><summary>Review motor & tyre specifications</summary>${dl(PerformanceModel.keys.map((k: string) => [PerformanceModel.numbers[k]?.[0] || (k === 'motorType' ? 'Motor type' : 'Torque rating type'), preview.data.performance[k]]))}${performanceStats({ ...preview.data.performance, ...preview.gearing })}</details>` : ''}<div class="table-wrap"><table><thead><tr><th>Part</th><th>Position</th><th>Pieces</th></tr></thead><tbody>${preview.rows.map((r: BuildAssignment) => `<tr><td>${esc(r.name)}${r.reuse ? ' · reused' : ''}${r.assemblyName ? `<small class="muted"> · ${esc(r.assemblyName)}</small>` : ''}</td><td>${esc(r.position)}</td><td>${r.quantity}</td></tr>`).join('')}</tbody></table></div><p class="note info mt">These parts will be recorded as fitted to this car. Owned quantities stay the same; available stock decreases. ${preview.data.saveSetup ? 'An As built setup snapshot will also be saved.' : ''}</p><label class="check-row"><input name="confirmed" type="checkbox" required>I have checked the selected parts and quantities and want to record them on this car.</label>`,
+    async (values: Record<string, string>) => {
       const id = await change('build.create', {
         ...payload,
         revision: preview.revision,
@@ -410,23 +457,23 @@ function chooseBuildAssembly() {
     'Use a stored assembly',
     `<p class="muted">Its components stay together and populate their saved technical positions. No stock moves until you save the car.</p>${
       liveAssemblies()
-        .filter((a: any) => !a.carId)
+        .filter(a => !a.carId)
         .map(
-          (a: any) =>
-            `<div class="list-row"><div><strong>${esc(a.name)}</strong><p class="tiny muted">${a.components.map((c: any) => esc(db.parts.find((p: any) => p.id === c.partId)?.name) + ' × ' + c.quantity).join(' · ')}</p></div>${btn(buildState.assemblies.some((g: any) => g.id === a.id) ? 'Selected' : 'Use assembly', 'build-use-assembly', 'small', a.id)}</div>`
+          a =>
+            `<div class="list-row"><div><strong>${esc(a.name)}</strong><p class="tiny muted">${a.components.map((c: AssemblyComponent) => esc(db.parts.find(p => p.id === c.partId)?.name) + ' × ' + c.quantity).join(' · ')}</p></div>${btn(buildState.assemblies.some(g => g.id === a.id) ? 'Selected' : 'Use assembly', 'build-use-assembly', 'small', a.id)}</div>`
         )
         .join('') || '<p class="muted">No assemblies in storage. Build one in Assemblies or select loose parts.</p>'
     }`,
     null
   );
 }
-function editBuildRow(key: any) {
-  const r = buildState.parts.find((r: any) => r.key === key);
+function editBuildRow(key: string) {
+  const r = buildState.parts.find(r => r.key === key);
   if (!r) return;
   modal(
     'Edit assigned part',
-    `<p>${esc(db.parts.find((p: any) => p.id === r.partId)?.name || r.name)}</p><label class="field">Quantity<input name="quantity" type="number" min="1" step="1" value="${r.quantity}" required></label>${!r.slot ? `<label class="field mt">Position / description<input name="position" value="${esc(r.position)}" maxlength="160"></label>` : ''}`,
-    async (values: any) => {
+    `<p>${esc(db.parts.find(p => p.id === r.partId)?.name || r.name)}</p><label class="field">Quantity<input name="quantity" type="number" min="1" step="1" value="${r.quantity}" required></label>${!r.slot ? `<label class="field mt">Position / description<input name="position" value="${esc(r.position)}" maxlength="160"></label>` : ''}`,
+    async (values: Record<string, string>) => {
       const n = Number(values.quantity);
       if (!Number.isSafeInteger(n) || n < 1) throw Error('Choose a positive whole quantity.');
       r.quantity = n;
@@ -436,7 +483,7 @@ function editBuildRow(key: any) {
     'Update assignment'
   );
 }
-async function buildAction(action: any, id: any) {
+async function buildAction(action: string, id: string | undefined) {
   if (!action.startsWith('build-')) return false;
   if (!local()) return true;
   ensureBuild();
@@ -446,11 +493,11 @@ async function buildAction(action: any, id: any) {
     buildSearch = '';
     buildPopOpen = true;
     buildRefresh();
-    ($('#build-stock-search') || document.querySelector('.build-hotspot.selected'))?.focus({ preventScroll: true });
+    ($('#build-stock-search') || document.querySelector<SVGGElement>('.build-hotspot.selected'))?.focus({ preventScroll: true });
   }
   if (action === 'build-pop-close') {
     closeBuildPop();
-    document.querySelector('.build-hotspot.selected')?.focus({ preventScroll: true });
+    document.querySelector<SVGGElement>('.build-hotspot.selected')?.focus({ preventScroll: true });
   }
   if (action === 'build-gearing-reset') {
     buildState.gearing = { pinion: '', gear: '' };
@@ -477,16 +524,16 @@ async function buildAction(action: any, id: any) {
     toast('Stock refreshed. Your selections are kept.');
   }
   if (action === 'build-pick') {
-    const p = db.parts.find((p: any) => p.id === id),
+    const p = db.parts.find(p => p.id === id),
       slot = buildSlotInfo(),
-      existing = buildState.parts.find((r: any) => r.slot && r.slot === buildSlot);
+      existing = buildState.parts.find(r => r.slot && r.slot === buildSlot);
     if (!p) return true;
-    if (liveAssemblies().some((a: any) => a.components.some((c: any) => c.partId === p.id)))
+    if (liveAssemblies().some(a => a.components.some((c: AssemblyComponent) => c.partId === p.id)))
       throw Error('Choose the complete assembly.');
     const row = {
       key: existing?.key || crypto.randomUUID(),
-      partId: id,
-      name: p.name,
+      partId: id!,
+      name: p.name!,
       slot: slot?.id || '',
       position: slot?.label || 'Additional part',
       quantity: slot?.quantity || 1
@@ -498,37 +545,37 @@ async function buildAction(action: any, id: any) {
     buildRefresh();
   }
   if (action === 'build-remove') {
-    buildState.parts = buildState.parts.filter((r: any) => r.key !== id);
+    buildState.parts = buildState.parts.filter(r => r.key !== id);
     markBuildDirty();
     buildRefresh();
   }
   if (action === 'build-remove-assembly') {
-    buildState.assemblies = buildState.assemblies.filter((a: any) => a.id !== id);
+    buildState.assemblies = buildState.assemblies.filter(a => a.id !== id);
     markBuildDirty();
     buildRefresh();
   }
-  if (action === 'build-edit-row') editBuildRow(id);
+  if (action === 'build-edit-row') editBuildRow(id!);
   if (action === 'build-assemblies') chooseBuildAssembly();
   if (action === 'build-use-assembly') {
-    const a = liveAssemblies().find((a: any) => a.id === id);
+    const a = liveAssemblies().find(a => a.id === id);
     if (!a || a.carId) throw Error('This assembly is no longer in storage.');
-    if (buildState.assemblies.some((g: any) => g.id === id)) {
+    if (buildState.assemblies.some(g => g.id === id)) {
       toast('This assembly is already selected.');
       return true;
     }
-    const fields = new Set<any>(a.components.map((c: any) => c.field).filter(Boolean));
+    const fields = new Set<string | undefined>(a.components.map((c: AssemblyComponent) => c.field).filter(Boolean));
     if (
-      buildState.parts.some((r: any) => fields.has(BuildModel.slots.find((s: any) => s.id === r.slot)?.field)) ||
-      buildState.assemblies.some((g: any) =>
+      buildState.parts.some(r => fields.has(BuildModel.slots.find((s: BuildSlot) => s.id === r.slot)?.field)) ||
+      buildState.assemblies.some(g =>
         liveAssemblies()
-          .find((a: any) => a.id === g.id)
-          ?.components.some((c: any) => fields.has(c.field))
+          .find(a => a.id === g.id)
+          ?.components.some((c: AssemblyComponent) => fields.has(c.field))
       )
     )
       throw Error('Some positions already have parts assigned. Remove those assignments before adding this assembly.');
     buildState.assemblies.push({ id: a.id, name: a.name, signature: BuildModel.signature(a) });
     markBuildDirty();
-    $('#dialog').close();
+    $<HTMLDialogElement>('#dialog').close();
     buildRefresh();
   }
   if (action === 'build-save-draft') {
@@ -569,11 +616,11 @@ async function buildAction(action: any, id: any) {
   if (action === 'build-drafts')
     modal(
       'Saved builds',
-      `<p class="muted">Drafts are plans with linked shopping items. They do not reserve stock and are included in complete backups.</p>${db.buildDrafts.map((d: any) => `<div class="list-row"><div><strong>${esc(d.data.name || 'Untitled build')}</strong><div class="tiny muted">${date(d.updated)} · ${d.data.parts.length} part assignments · ${d.data.assemblies.length} assemblies</div></div><div class="actions">${btn('Open', 'build-load-draft', 'small', d.id)}${d.rebuildJobId || d.data.rebuild ? '<span class="tiny muted">Cancel in Workshop</span>' : binBtn('Delete draft', 'build-delete-draft', d.id)}</div></div>`).join('') || '<p class="muted">No saved drafts yet.</p>'}`,
+      `<p class="muted">Drafts are plans with linked shopping items. They do not reserve stock and are included in complete backups.</p>${db.buildDrafts.map((d: BuildDraft) => `<div class="list-row"><div><strong>${esc(d.data.name || 'Untitled build')}</strong><div class="tiny muted">${date(d.updated)} · ${d.data.parts.length} part assignments · ${d.data.assemblies.length} assemblies</div></div><div class="actions">${btn('Open', 'build-load-draft', 'small', d.id)}${d.rebuildJobId || d.data.rebuild ? '<span class="tiny muted">Cancel in Workshop</span>' : binBtn('Delete draft', 'build-delete-draft', d.id)}</div></div>`).join('') || '<p class="muted">No saved drafts yet.</p>'}`,
       null
     );
   if (action === 'build-load-draft') {
-    const d = db.buildDrafts.find((d: any) => d.id === id);
+    const d = db.buildDrafts.find((d: BuildDraft) => d.id === id);
     if (!d) throw Error('Draft no longer exists.');
     const load = () => {
       page = 'Build from Scratch';
@@ -596,7 +643,7 @@ async function buildAction(action: any, id: any) {
       );
     else {
       load();
-      $('#dialog').close();
+      $<HTMLDialogElement>('#dialog').close();
       render();
     }
   }
@@ -618,52 +665,52 @@ async function buildAction(action: any, id: any) {
   return true;
 }
 document.addEventListener('input', e => {
-  if (e.target!.dataset.buildTooth) {
-    const key = e.target!.dataset.buildTooth;
+  if ((e.target as HTMLInputElement).dataset.buildTooth) {
+    const key = (e.target as HTMLInputElement).dataset.buildTooth!;
     buildState.gearing ??= { pinion: '', gear: '' };
-    buildState.gearing[key] = e.target!.validity.badInput ? 'invalid' : e.target!.value;
+    buildState.gearing[key] = (e.target as HTMLInputElement).validity.badInput ? 'invalid' : (e.target as HTMLInputElement).value;
     markBuildDirty();
     refreshBuildPerformance();
   }
-  const el = e.target;
-  if (el!.dataset.buildValue) {
-    const k = el!.dataset.buildValue;
-    buildState[k] =
+  const el = e.target as HTMLInputElement | HTMLTextAreaElement;
+  if (el.dataset.buildValue) {
+    const k = el.dataset.buildValue;
+    (buildState as Record<string, unknown>)[k] =
       k === 'usage'
-        ? el!.value
+        ? el.value
             .split(',')
-            .map((s: any) => s.trim())
+            .map(s => s.trim())
             .filter(Boolean)
-        : el!.value;
+        : el.value;
     markBuildDirty();
   }
-  if (el!.id === 'build-stock-search') {
-    buildSearch = el!.value;
+  if (el.id === 'build-stock-search') {
+    buildSearch = el.value;
     if (local() && db._view) scheduleView();
     else $('#build-stock-list').innerHTML = buildPickerRows();
   }
 });
 document.addEventListener('change', e => {
-  const el = e.target;
-  if (el!.id === 'build-all') {
-    buildAll = el!.checked;
+  const el = e.target as HTMLInputElement;
+  if (el.id === 'build-all') {
+    buildAll = el.checked;
     if (local() && db._view) void loadView();
     else $('#build-stock-list').innerHTML = buildPickerRows();
   }
-  if (el!.id === 'build-setup') {
-    buildState.saveSetup = el!.checked;
+  if (el.id === 'build-setup') {
+    buildState.saveSetup = el.checked;
     markBuildDirty();
   }
-  if (el!.id === 'build-zoom') {
-    buildZoom = Number(el!.value);
+  if (el.id === 'build-zoom') {
+    buildZoom = Number(el.value);
     $('.build-diagram').setAttribute('class', 'build-diagram zoom-' + buildZoom);
   }
-  if (el!.id === 'build-quantity') {
-    const r = buildState.parts.find((r: any) => r.slot === buildSlot),
-      quantity = Number(el!.value);
+  if (el.id === 'build-quantity') {
+    const r = buildState.parts.find(r => r.slot === buildSlot),
+      quantity = Number(el.value);
     if (!r) return;
-    if (!el!.value || !Number.isSafeInteger(quantity) || quantity < 1) {
-      el!.value = r.quantity;
+    if (!el.value || !Number.isSafeInteger(quantity) || quantity < 1) {
+      (el as unknown as { value: number }).value = r.quantity;
       toast('Choose a positive whole quantity.', true);
       return;
     }
@@ -673,14 +720,14 @@ document.addEventListener('change', e => {
   }
 });
 document.addEventListener('keydown', e => {
-  if (buildPopOpen && e.key === 'Escape' && !$('#dialog')?.open) {
+  if (buildPopOpen && e.key === 'Escape' && !$<HTMLDialogElement>('#dialog')?.open) {
     e.preventDefault();
     closeBuildPop();
-    document.querySelector('.build-hotspot.selected')?.focus({ preventScroll: true });
+    document.querySelector<SVGGElement>('.build-hotspot.selected')?.focus({ preventScroll: true });
     return;
   }
-  if (e.target!.id === 'build-stock-search' && ['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) {
-    const items = [...document.querySelectorAll('#build-stock-list .build-stock-item:not([disabled])')];
+  if ((e.target as HTMLElement).id === 'build-stock-search' && ['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) {
+    const items = [...document.querySelectorAll<HTMLButtonElement>('#build-stock-list .build-stock-item:not([disabled])')];
     if (!items.length) return;
     e.preventDefault();
     const at = items.findIndex(i => i.classList.contains('hi'));
@@ -690,14 +737,14 @@ document.addEventListener('keydown', e => {
     items[next].scrollIntoView({ block: 'nearest' });
     return;
   }
-  if (e.target!.matches('.build-hotspot') && ['Enter', ' '].includes(e.key)) {
+  if ((e.target as Element).matches('.build-hotspot') && ['Enter', ' '].includes(e.key)) {
     e.preventDefault();
     e.target!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   }
 });
 document.addEventListener('click', e => {
   if (!buildPopOpen || page !== 'Build from Scratch') return;
-  if (e.target!.closest('#build-pop, [data-action="build-slot"], #dialog')) return;
+  if ((e.target as Element).closest('#build-pop, [data-action="build-slot"], #dialog')) return;
   closeBuildPop();
 });
 window.addEventListener('scroll', () => buildPopOpen && placeBuildPop(), true);

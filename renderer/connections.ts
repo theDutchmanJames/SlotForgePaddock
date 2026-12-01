@@ -1,17 +1,21 @@
-let discoveredHosts: any[] = [];
+interface ConnectionHost {
+  name: string;
+  address: string;
+}
+let discoveredHosts: ConnectionHost[] = [];
 let legacyRecoveryEnabled = false,
   connectionPanelOverride = false;
-const connectionPanels: Record<string, any> = { advanced: false, legacy: false, recovery: false };
+const connectionPanels: Record<string, boolean> = { advanced: false, legacy: false, recovery: false };
 function rememberConnectionPanels() {
   if (connectionPanelOverride) {
     connectionPanelOverride = false;
     return;
   }
-  for (const el of document.querySelectorAll('[data-connection-panel]'))
-    connectionPanels[el.dataset.connectionPanel] = el.open;
+  for (const el of document.querySelectorAll<HTMLDetailsElement>('[data-connection-panel]'))
+    connectionPanels[el.dataset.connectionPanel!] = el.open;
 }
 const legacyConnectionActive = () => !!(net.remote || net.pending || (net.sharing && net.hostingMode === 'legacy'));
-function connectionPanel(key: any, title: any, body: any) {
+function connectionPanel(key: string, title: string, body: string) {
   return `<details class="panel integration-details" data-connection-panel="${key}" ${connectionPanels[key] ? 'open' : ''}><summary>${title}</summary><div class="integration-body">${body}</div></details>`;
 }
 function openConnectionSettings() {
@@ -23,7 +27,7 @@ function openConnectionSettings() {
   settingsSection = 'Database';
   carId = null;
 }
-async function connectionSettingsAction(action: any) {
+async function connectionSettingsAction(action: string) {
   if (action === 'recovery-export' || action === 'recovery-import') {
     const r = await api('network', action);
     if (r) {
@@ -52,7 +56,7 @@ async function connectionSettingsAction(action: any) {
     modal(
       'Have all clients reconnected?',
       `<p>Confirm that affected Paddock, Timing and Telemetry clients now use this dealership’s current address and password, and that their pending deliveries have been checked.</p><p>Keep linked database and car identities, cached race configurations and outgoing queues. Do not create fresh deliveries to replace uncertain retries.</p><label class="check"><input name="confirmed" type="checkbox" required> I have checked the affected clients and pending deliveries.</label>`,
-      async (p: any) => {
+      async (p: Record<string, string>) => {
         net = await api('network', 'migration-ack', { ...m, confirmed: p.confirmed === 'on' });
       },
       'Mark reconnections checked'
@@ -94,7 +98,7 @@ async function connectionSettingsAction(action: any) {
     simpleForm(
       'Recover an older connection',
       '<p>These controls are for an existing public sharing connection. For a new connection between computers, use Dealership Mode.</p><p>Opening these controls does not start hosting, change passwords or grant new permissions. Ask the host for its current code. An unsaved retry copy lost when an older app closed cannot be recovered here; use Open recovery file if you saved one.</p><label class="check-row"><input type="checkbox" name="confirmed" value="yes" required> I need to recover an existing older connection.</label>',
-      async (values: any) => {
+      async (values: Record<string, string>) => {
         if (values.confirmed !== 'yes') throw Error('Confirm that you need the older connection controls.');
         legacyRecoveryEnabled = true;
         connectionPanels.advanced = true;
@@ -112,9 +116,9 @@ function hostMigrationDialog() {
   simpleForm(
     'Migrate to Dealership Mode',
     `<p><strong>${esc(db.settings.name)}</strong><br>Database identity: ${esc(databaseId)}</p><p>Dealership access includes the full collection: private ownership, stock, jobs, documents and review history. Connected users can make everyday edits and submit important changes for Review. This is broader access than the old browse-only or Timing password.</p><p>A recovery backup is made first. Existing requests finish before the old listener is replaced. Other apps must reconnect using the newly displayed address and your Dealership password; the port may change. Local shared-file access remains available.</p>${net.pending ? '<p class="note">Save the pending submission recovery file or resolve it before migrating.</p>' : ''}${field('name', 'This computer’s name', clubState?.device || '')}${dealershipPasswordFields()}<label class="check"><input name="confirmed" type="checkbox" required> I approve full Dealership access and will reconnect the affected clients.</label>`,
-    async (p: any) => {
+    async (p: Record<string, string>) => {
       if (p.password !== p.confirm) throw Error('The passwords do not match.');
-      let error: any;
+      let error: Error | undefined;
       try {
         await api('network', 'migrate-host', {
           databaseId,
@@ -123,11 +127,11 @@ function hostMigrationDialog() {
           confirmed: p.confirmed === 'on'
         });
       } catch (e) {
-        error = e;
+        error = e as Error;
       }
       await reloadClub();
       if (error) {
-        if (clubState.role !== 'coordinator') throw error;
+        if (clubState!.role !== 'coordinator') throw error;
         page = 'Connections';
         toast(
           'Dealership settings were saved, but hosting needs attention: ' +
@@ -149,8 +153,8 @@ function browserMigrationDialog() {
   simpleForm(
     'Join the same collection in Dealership Mode',
     `<p>Original host: <strong>${esc(r.name)}</strong><br>Database identity: ${esc(r.id)}</p><p>Ask the host to enable Dealership Mode first. Enter its new address and password. Paddock verifies the same database identity and downloads a separate full Dealership copy, including private records. Your personal library and existing read-only view remain separate.</p>${net.pending ? '<p class="note">Save the pending submission recovery file or resolve it before joining.</p>' : ''}${field('address', 'New Dealership address and port', r.address)}${field('name', 'This computer’s name', clubState?.device || '')}<label class="field">Dealership password<input name="code" type="password" autocomplete="current-password" minlength="4" maxlength="128" required></label><label class="check"><input name="confirmed" type="checkbox" required> I want the full Dealership copy and access provided by this password.</label>`,
-    async (p: any) => {
-      let error: any;
+    async (p: Record<string, string>) => {
+      let error: unknown;
       try {
         await api('network', 'migrate-browser', { ...p, databaseId: r.id, confirmed: p.confirmed === 'on' });
       } catch (e) {
@@ -180,7 +184,7 @@ const canSubmit = () =>
   net.remote.state === 'connected' &&
   net.remote.permissions?.submit &&
   !net.pending;
-const connectionTime = (value: any) => (value ? new Date(value).toLocaleString() : 'Never');
+const connectionTime = (value: string | number | Date | null | undefined) => (value ? new Date(value).toLocaleString() : 'Never');
 function remoteNotice() {
   const r = net.remote;
   if (local() || !r) return '';
@@ -212,7 +216,7 @@ function connectDialog(address = net.remote?.address || '') {
   simpleForm(
     'Connect to a shared database',
     `<p class="muted">Enter the code or password supplied by the host. Pairing checks access before replacing your current connection.</p>${field('address', 'Local address and port', address)}<label class="field">Connection code or password<input name="code" type="password" autocomplete="off" required maxlength="200"></label>`,
-    async (values: any) => {
+    async (values: Record<string, string>) => {
       const result = await api('network', 'connect', { address: values.address.trim(), code: values.code.trim() });
       remote = result.data;
       net = result.status;
@@ -226,17 +230,17 @@ async function findHosts() {
   modal('Finding nearby databases', '<p>Looking for computers currently sharing SlotForge databases…</p>', null);
   try {
     discoveredHosts = await api('network', 'discover');
-    if (!$('#dialog').open) return;
+    if (!$<HTMLDialogElement>('#dialog').open) return;
     modal(
       'Nearby databases',
-      `<p class="muted">Names are supplied by nearby computers. Verify the collection name and code with its host before connecting.</p>${discoveredHosts.length ? discoveredHosts.map((h: any, index: any) => `<div class="list-row"><div><strong>${esc(h.name)}</strong><div class="tiny muted">${esc(h.address)}</div></div>${btn('Connect…', 'connect-discovered', 'small', String(index))}</div>`).join('') : '<p>No sharing databases found. Confirm the host has started sharing. You can still try a manual connection if your network blocks discovery.</p>'}<div class="actions mt">${btn('Enter address manually', 'connect')}</div>`,
+      `<p class="muted">Names are supplied by nearby computers. Verify the collection name and code with its host before connecting.</p>${discoveredHosts.length ? discoveredHosts.map((h, index) => `<div class="list-row"><div><strong>${esc(h.name)}</strong><div class="tiny muted">${esc(h.address)}</div></div>${btn('Connect…', 'connect-discovered', 'small', String(index))}</div>`).join('') : '<p>No sharing databases found. Confirm the host has started sharing. You can still try a manual connection if your network blocks discovery.</p>'}<div class="actions mt">${btn('Enter address manually', 'connect')}</div>`,
       null
     );
   } catch (e) {
-    if ($('#dialog').open)
+    if ($<HTMLDialogElement>('#dialog').open)
       modal(
         'Discovery unavailable',
-        `<p>${esc((e as any).message)}</p><p>Ask the host for the displayed address and try a manual connection.</p>${btn('Enter address manually', 'connect')}`,
+        `<p>${esc((e as Error).message)}</p><p>Ask the host for the displayed address and try a manual connection.</p>${btn('Enter address manually', 'connect')}`,
         null
       );
   }
@@ -244,12 +248,12 @@ async function findHosts() {
 function installNetworkUpdates() {
   let pendingRender = false;
   const busy = () =>
-    $('#dialog').open ||
+    $<HTMLDialogElement>('#dialog').open ||
     actionBusy ||
     modalSaving ||
     ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName as string);
   const visible = () => page !== 'Review' && (source === 'remote' || page === 'Connections' || page === 'Settings');
-  const relevant = (status: any) =>
+  const relevant = (status: any) => // any: wire data
     JSON.stringify({
       migration: status?.migration,
       hosting: [
@@ -303,10 +307,10 @@ function installNetworkUpdates() {
         el.textContent = connectionTime(net.remote.lastSync);
     if (changed && db && source === 'remote') {
       if ($('#remote-notice')) $('#remote-notice').innerHTML = remoteNotice();
-      if (page === 'Cars' && !carId && $('#cars-results') && !$('#dialog').open) {
+      if (page === 'Cars' && !carId && $('#cars-results') && !$<HTMLDialogElement>('#dialog').open) {
         $('#cars-results').innerHTML = renderCarResults();
         const count = $('#main .page-head p');
-        if (count) count.textContent = remote.cars.filter((c: any) => !c.archived).length + ' cars in your collection';
+        if (count) count.textContent = remote!.cars.filter(c => !c.archived).length + ' cars in your collection';
       }
     }
     if (changed && db) {
@@ -318,13 +322,13 @@ function installNetworkUpdates() {
   });
 }
 
-function hostPasswordDialog(access: any) {
+function hostPasswordDialog(access: string | undefined) {
   const labels = { browse: 'Browse only', submit: 'Browse + submit', timing: 'SlotForge Timing' };
-  if (!Object.hasOwn(labels, access)) return;
+  if (!Object.hasOwn(labels, access!)) return;
   simpleForm(
-    'Set password · ' + (labels as any)[access],
+    'Set password · ' + labels[access as keyof typeof labels],
     '<p>Replace the current code or password for this access type. Anyone using the old one will need to reconnect.</p><label class="field">New password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><label class="field">Confirm password<input name="confirm" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><p class="tiny muted">8–128 characters. Use English letters, numbers, spaces or symbols, with no spaces at either end. Passwords are case-sensitive and must differ between access types. This password lasts until sharing stops or you revoke it; it is not saved to disk.</p>',
-    async (values: any) => {
+    async (values: Record<string, string>) => {
       if (values.password !== values.confirm) throw Error('The passwords do not match.');
       net = await api('network', 'controls', { access, password: values.password });
       toast('Connection password updated.');

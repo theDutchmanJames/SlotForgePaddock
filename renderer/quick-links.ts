@@ -1,18 +1,30 @@
 'use strict';
+interface QuickLinkItem {
+  id: string;
+  name: string;
+  url: string;
+  group: string;
+  hidden: boolean;
+}
+interface QuickLinksState {
+  links: QuickLinkItem[];
+  defaults: QuickLinkItem[];
+  revision: number;
+}
 const QuickLinksUI = (() => {
   const groups = [
     ['brands', 'Brands'],
     ['shops', 'Shops & suppliers'],
     ['personal', 'Personal links']
   ];
-  let popover: any = null,
-    anchor: any = null,
+  let popover: HTMLElement | null = null,
+    anchor: HTMLElement | null = null,
     request = 0,
-    manager: any = null;
-  const call = async (action: any, payload?: any) => {
-    const r: any = await window.slotforge.quickLinks(action, payload);
-    if (r?.ok !== true) throw Error((r as any)?.error || 'Quick Links could not be opened.');
-    return r.value;
+    manager: HTMLDialogElement | null = null;
+  const call = async <T = unknown>(action: string, payload?: Record<string, unknown>) => {
+    const r = await window.slotforge.quickLinks(action, payload);
+    if (r?.ok !== true) throw Error(r?.error || 'Quick Links could not be opened.');
+    return r.value as T;
   };
   function button() {
     if (
@@ -48,7 +60,7 @@ const QuickLinksUI = (() => {
     popover.style.top = useBelow ? rect.bottom + gap + 'px' : 'auto';
     popover.style.bottom = useBelow ? 'auto' : innerHeight - rect.top + gap + 'px';
   }
-  async function open(target: any) {
+  async function open(target: HTMLElement) {
     if (anchor === target) {
       close(true);
       return;
@@ -58,7 +70,7 @@ const QuickLinksUI = (() => {
     const token = request;
     target.setAttribute('aria-expanded', 'true');
     try {
-      const state = await call('read');
+      const state = await call<QuickLinksState>('read');
       if (token !== request || !target.isConnected) return;
       popover = document.createElement('section');
       popover.className = 'quick-links-menu';
@@ -71,18 +83,18 @@ const QuickLinksUI = (() => {
       popover.showPopover();
       position();
       const list = popover.querySelector('.quick-links-results'),
-        search = popover.querySelector('[data-quick-search]');
+        search = popover.querySelector<HTMLInputElement>('[data-quick-search]');
       const draw = () => {
         const term = search!.value.trim().toLocaleLowerCase(),
           links = state.links
-            .filter((x: any) => !x.hidden && `${x.name} ${x.url}`.toLocaleLowerCase().includes(term))
-            .sort((a: any, b: any) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+            .filter(x => !x.hidden && `${x.name} ${x.url}`.toLocaleLowerCase().includes(term))
+            .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
         list!.innerHTML = links.length
           ? groups
               .map(([group, title]) => {
-                const items = links.filter((x: any) => x.group === group);
+                const items = links.filter(x => x.group === group);
                 return items.length
-                  ? `<section><h3>${title}</h3>${items.map((x: any) => `<button type="button" class="quick-link" data-quick-open="${esc(x.id)}" title="${esc(x.url)}"><span>${esc(x.name)}<small>${esc(new URL(x.url).hostname)}</small></span><span aria-hidden="true">↗</span></button>`).join('')}</section>`
+                  ? `<section><h3>${title}</h3>${items.map(x => `<button type="button" class="quick-link" data-quick-open="${esc(x.id)}" title="${esc(x.url)}"><span>${esc(x.name)}<small>${esc(new URL(x.url).hostname)}</small></span><span aria-hidden="true">↗</span></button>`).join('')}</section>`
                   : '';
               })
               .join('')
@@ -94,19 +106,19 @@ const QuickLinksUI = (() => {
     } catch (e) {
       if (token === request) {
         close(true);
-        toast((e as any).message, true);
+        toast((e as Error).message, true);
       }
     }
   }
-  const row = (x: any) =>
+  const row = (x: QuickLinkItem) =>
     `<details class="quick-links-row" data-quick-row="${esc(x.id)}"><summary><span data-quick-name>${esc(x.name || 'New link')}</span><small>${x.id.startsWith('default-') ? 'Included' : 'Personal'}${x.hidden ? ' · Hidden' : ''}</small></summary><div class="form-grid"><label class="field">Name<input data-quick-field="name" maxlength="100" value="${esc(x.name)}"></label><label class="field">Group<select data-quick-field="group">${groups.map(([id, label]) => `<option value="${id}" ${x.group === id ? 'selected' : ''}>${label}</option>`).join('')}</select></label><label class="field wide">Website address<input data-quick-field="url" type="url" maxlength="2048" placeholder="https://…" value="${esc(x.url)}"></label><label class="check-row"><input data-quick-field="visible" type="checkbox" ${x.hidden ? '' : 'checked'}>Show in menu</label>${x.id.startsWith('personal-') ? '<button type="button" class="btn small" data-quick-remove>Remove personal link</button>' : ''}</div></details>`;
   function collect() {
-    return [...manager.querySelectorAll('[data-quick-row]')].map(el => ({
-      id: el.dataset.quickRow,
-      name: el.querySelector('[data-quick-field="name"]').value.trim(),
-      url: el.querySelector('[data-quick-field="url"]').value.trim(),
-      group: el.querySelector('[data-quick-field="group"]').value,
-      hidden: !el.querySelector('[data-quick-field="visible"]').checked
+    return [...manager!.querySelectorAll<HTMLElement>('[data-quick-row]')].map(el => ({
+      id: el.dataset.quickRow!,
+      name: el.querySelector<HTMLInputElement>('[data-quick-field="name"]')!.value.trim(),
+      url: el.querySelector<HTMLInputElement>('[data-quick-field="url"]')!.value.trim(),
+      group: el.querySelector<HTMLSelectElement>('[data-quick-field="group"]')!.value,
+      hidden: !el.querySelector<HTMLInputElement>('[data-quick-field="visible"]')!.checked
     }));
   }
   async function manage() {
@@ -118,17 +130,17 @@ const QuickLinksUI = (() => {
     manager = dialog;
     dialog.className = 'quick-links-manager';
     try {
-      const state = await call('read');
+      const state = await call<QuickLinksState>('read');
       if (manager !== dialog) return;
       dialog.innerHTML =
         '<form novalidate><div class="dialog-head"><h2>Manage Quick Links</h2><button type="button" class="btn ghost" data-quick-cancel aria-label="Close">✕</button></div><div class="dialog-body"><p>Personal shortcuts for this computer. Changes do not affect your collection or need Review.</p><div class="quick-links-manager-tools"><label class="field">Find a link<input type="search" data-quick-filter placeholder="Search names or addresses"></label><button type="button" class="btn" data-quick-add>Add personal link</button><button type="button" class="btn" data-quick-reset>Restore bundled defaults</button></div><p class="muted">Expand a link to edit it or hide it. Restoring defaults keeps your personal links.</p><div data-quick-rows></div><p class="form-error" data-quick-error role="alert" hidden></p></div><div class="dialog-footer"><button type="button" class="btn" data-quick-cancel>Cancel</button><button type="submit" class="btn primary">Save links</button></div></form>';
-      const rows = dialog.querySelector('[data-quick-rows]'),
-        filter = dialog.querySelector('[data-quick-filter]'),
-        error = dialog.querySelector('[data-quick-error]');
-      const draw = (links: any) => {
+      const rows = dialog.querySelector<HTMLElement>('[data-quick-rows]'),
+        filter = dialog.querySelector<HTMLInputElement>('[data-quick-filter]'),
+        error = dialog.querySelector<HTMLElement>('[data-quick-error]');
+      const draw = (links: QuickLinkItem[]) => {
         rows!.innerHTML = links
           .slice()
-          .sort((a: any, b: any) => a.name.localeCompare(b.name))
+          .sort((a, b) => a.name.localeCompare(b.name))
           .map(row)
           .join('');
         filter!.value = '';
@@ -151,41 +163,41 @@ const QuickLinksUI = (() => {
       });
       filter!.addEventListener('input', () => {
         const term = filter!.value.trim().toLocaleLowerCase();
-        for (const el of rows!.children)
-          el.hidden = ![...el.querySelectorAll('[data-quick-field="name"],[data-quick-field="url"]')].some(input =>
+        for (const el of rows!.children as HTMLCollectionOf<HTMLDetailsElement>)
+          el.hidden = ![...el.querySelectorAll<HTMLInputElement>('[data-quick-field="name"],[data-quick-field="url"]')].some(input =>
             input.value.toLocaleLowerCase().includes(term)
           );
       });
       dialog.addEventListener('input', e => {
-        const el = e.target!.closest('[data-quick-row]');
+        const el = (e.target as HTMLElement).closest<HTMLElement>('[data-quick-row]');
         if (!el) return;
-        if (e.target!.dataset.quickField === 'name')
-          el.querySelector('[data-quick-name]').textContent = e.target!.value || 'New link';
-        if (e.target!.dataset.quickField === 'visible')
-          el.querySelector('summary small').textContent =
-            (el.dataset.quickRow.startsWith('default-') ? 'Included' : 'Personal') +
-            (e.target!.checked ? '' : ' · Hidden');
+        if ((e.target as HTMLInputElement).dataset.quickField === 'name')
+          el.querySelector('[data-quick-name]')!.textContent = (e.target as HTMLInputElement).value || 'New link';
+        if ((e.target as HTMLInputElement).dataset.quickField === 'visible')
+          el.querySelector('summary small')!.textContent =
+            (el.dataset.quickRow!.startsWith('default-') ? 'Included' : 'Personal') +
+            ((e.target as HTMLInputElement).checked ? '' : ' · Hidden');
       });
       dialog.addEventListener('click', e => {
         if (saving) return;
-        if (e.target!.closest('[data-quick-cancel]')) finish();
-        if (e.target!.closest('[data-quick-remove]')) e.target!.closest('[data-quick-row]').remove();
-        if (e.target!.closest('[data-quick-reset]'))
+        if ((e.target as HTMLElement).closest('[data-quick-cancel]')) finish();
+        if ((e.target as HTMLElement).closest('[data-quick-remove]')) (e.target as HTMLElement).closest('[data-quick-row]')!.remove();
+        if ((e.target as HTMLElement).closest('[data-quick-reset]'))
           draw([...state.defaults, ...collect().filter(x => x.id.startsWith('personal-'))]);
-        if (e.target!.closest('[data-quick-add]')) {
+        if ((e.target as HTMLElement).closest('[data-quick-add]')) {
           if (collect().filter(x => x.id.startsWith('personal-')).length >= 200) {
             error!.textContent = 'You can add up to 200 personal links.';
             error!.hidden = false;
             return;
           }
           filter!.value = '';
-          for (const el of rows!.children) el.hidden = false;
+          for (const el of rows!.children as HTMLCollectionOf<HTMLElement>) el.hidden = false;
           rows!.insertAdjacentHTML(
             'afterbegin',
             row({ id: 'personal-' + crypto.randomUUID(), name: '', url: '', group: 'personal', hidden: false })
           );
-          rows!.firstElementChild!.open = true;
-          rows!.firstElementChild!.querySelector('input')!.focus!();
+          (rows!.firstElementChild as HTMLDetailsElement).open = true;
+          rows!.firstElementChild!.querySelector('input')!.focus();
         }
       });
       dialog.querySelector('form')!.addEventListener('submit', async e => {
@@ -194,16 +206,16 @@ const QuickLinksUI = (() => {
         const links = collect(),
           invalid = links.find(x => !x.name || !/^https?:\/\/\S+$/i.test(x.url));
         if (invalid) {
-          const el = [...rows!.children].find(el => el.dataset.quickRow === invalid.id);
+          const el = [...(rows!.children as HTMLCollectionOf<HTMLDetailsElement>)].find(el => el.dataset.quickRow === invalid.id);
           el!.hidden = false;
           el!.open = true;
-          el!.querySelector(`[data-quick-field="${invalid.name ? 'url' : 'name'}"]`)!.focus();
+          el!.querySelector<HTMLElement>(`[data-quick-field="${invalid.name ? 'url' : 'name'}"]`)!.focus();
           error!.textContent = 'Each link needs a name and a complete http:// or https:// website address.';
           error!.hidden = false;
           return;
         }
         saving = true;
-        const controls = [...dialog.querySelectorAll('button,input,select')];
+        const controls = [...dialog.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button,input,select')];
         controls.forEach(el => (el.disabled = true));
         try {
           await call('save', { revision: state.revision, links });
@@ -211,7 +223,7 @@ const QuickLinksUI = (() => {
           finish();
           toast('Quick Links saved on this computer.');
         } catch (e) {
-          error!.textContent = (e as any).message;
+          error!.textContent = (e as Error).message;
           error!.hidden = false;
           error!.scrollIntoView({ block: 'nearest' });
         } finally {
@@ -222,30 +234,30 @@ const QuickLinksUI = (() => {
     } catch (e) {
       dialog.remove();
       manager = null;
-      toast((e as any).message, true);
+      toast((e as Error).message, true);
     }
   }
   document.addEventListener('click', async e => {
-    const toggle = e.target!.closest('[data-quick-toggle]');
+    const toggle = (e.target as HTMLElement).closest<HTMLElement>('[data-quick-toggle]');
     if (toggle) {
       void open(toggle);
       return;
     }
-    const link = e.target!.closest('[data-quick-open]');
+    const link = (e.target as HTMLElement).closest<HTMLElement>('[data-quick-open]');
     if (link) {
       const id = link.dataset.quickOpen;
       close(true);
       try {
         await call('open', { id });
       } catch (e) {
-        toast((e as any).message, true);
+        toast((e as Error).message, true);
       }
       return;
     }
-    if (e.target!.closest('[data-quick-manage]')) void manage();
+    if ((e.target as HTMLElement).closest('[data-quick-manage]')) void manage();
   });
   document.addEventListener('pointerdown', e => {
-    if (anchor && !popover?.contains(e.target) && !anchor.contains(e.target)) close();
+    if (anchor && !popover?.contains(e.target as Node) && !anchor.contains(e.target as Node)) close();
   });
   document.addEventListener('keydown', e => {
     if (!popover) return;
@@ -255,12 +267,12 @@ const QuickLinksUI = (() => {
       close(true);
       return;
     }
-    if (!popover.contains(e.target) || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
-    if (e.target!.matches('input') && e.key !== 'ArrowDown') return;
-    const links = [...popover.querySelectorAll('[data-quick-open]')];
+    if (!popover.contains(e.target as Node) || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+    if ((e.target as HTMLElement).matches('input') && e.key !== 'ArrowDown') return;
+    const links = [...popover.querySelectorAll<HTMLElement>('[data-quick-open]')];
     if (!links.length) return;
     e.preventDefault();
-    const index = links.indexOf(document.activeElement),
+    const index = links.indexOf(document.activeElement as HTMLElement),
       next =
         e.key === 'Home'
           ? 0
@@ -272,13 +284,13 @@ const QuickLinksUI = (() => {
     links[next].focus();
   });
   document.addEventListener('focusin', e => {
-    if (popover && !popover.contains(e.target) && !anchor?.contains(e.target)) close();
+    if (popover && !popover.contains(e.target as Node) && !anchor?.contains(e.target as Node)) close();
   });
   window.addEventListener('resize', position);
   window.addEventListener(
     'scroll',
     e => {
-      if (popover && !popover.contains(e.target)) close();
+      if (popover && !popover.contains(e.target as Node)) close();
     },
     true
   );

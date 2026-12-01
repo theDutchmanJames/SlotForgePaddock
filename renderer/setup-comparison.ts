@@ -1,6 +1,6 @@
 (function (root) {
-  function compare(a: any, b: any) {
-    const technical = [...new Set<any>([...Object.keys(a.technical || {}), ...Object.keys(b.technical || {})])]
+  function compare(a: SetupComparisonSide, b: SetupComparisonSide) {
+    const technical = [...new Set<string>([...Object.keys(a.technical || {}), ...Object.keys(b.technical || {})])]
       .filter(k => a.technical?.[k] || b.technical?.[k])
       .map(key => ({
         key,
@@ -8,8 +8,8 @@
         after: b.technical?.[key] || '',
         changed: (a.technical?.[key] || '') !== (b.technical?.[key] || '')
       }));
-    const inventory = (s: any) => {
-      const m = new Map<any, any>();
+    const inventory = (s: SetupComparisonSide) => {
+      const m = new Map<string, { key: string; name: string; position: string; quantity: number }>();
       for (const i of s.installations || []) {
         const key = JSON.stringify([i.partId, i.field || '', i.position || '', i.assemblyId || '']);
         const r = m.get(key) || { key, name: i.name || i.partId, position: i.position || i.field || '', quantity: 0 };
@@ -24,12 +24,12 @@
     const inventoryKnown =
       !a.sourceId && !b.sourceId && Array.isArray(a.installations) && Array.isArray(b.installations);
     const parts = inventoryKnown
-      ? [...new Set<any>([...left.keys(), ...right.keys()])].map(key => ({
+      ? [...new Set<string>([...left.keys(), ...right.keys()])].map(key => ({
           key,
-          name: (right.get(key) || left.get(key)).name,
+          name: (right.get(key) || left.get(key))!.name,
           beforeName: left.get(key)?.name || '',
           afterName: right.get(key)?.name || '',
-          position: (right.get(key) || left.get(key)).position,
+          position: (right.get(key) || left.get(key))!.position,
           before: left.get(key)?.quantity || 0,
           after: right.get(key)?.quantity || 0,
           changed: (left.get(key)?.quantity || 0) !== (right.get(key)?.quantity || 0)

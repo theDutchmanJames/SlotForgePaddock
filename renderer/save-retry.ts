@@ -1,34 +1,34 @@
 (function (root) {
   'use strict';
   const prefix = 'paddock-save-',
-    canonical = (value: any): any =>
+    canonical = (value: unknown): string =>
       Array.isArray(value)
         ? '[' + value.map(canonical).join(',') + ']'
         : value && typeof value === 'object'
           ? '{' +
             Object.keys(value)
               .sort()
-              .map((k): any => JSON.stringify(k) + ':' + canonical(value[k]))
+              .map(k => JSON.stringify(k) + ':' + canonical((value as Record<string, unknown>)[k]))
               .join(',') +
             '}'
           : JSON.stringify(value);
-  function create({ storage, crypto }: any) {
-    const flights = new Map<any, any>(),
-      digest = async (text: any) =>
+  function create({ storage, crypto }: Parameters<SaveRetryApi['create']>[0]): SaveRetryRunner {
+    const flights = new Map<string, Promise<unknown>>(),
+      digest = async (text: string) =>
         prefix +
         Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), v =>
           v.toString(16).padStart(2, '0')
         ).join('');
-    function run(input: any, send: any) {
+    function run<I, T>(input: I, send: (value: I, id: string) => T | PromiseLike<T>): Promise<T> {
       // Capture intent and register before hashing, storage or transport can yield.
-      const value = JSON.parse(JSON.stringify(input)),
+      const value: I = JSON.parse(JSON.stringify(input)),
         fingerprint = canonical(value);
-      if (flights.has(fingerprint)) return flights.get(fingerprint);
+      if (flights.has(fingerprint)) return flights.get(fingerprint) as Promise<T>;
       const job = Promise.resolve()
         .then(async () => {
           const key = await digest(fingerprint),
             legacy = await digest(JSON.stringify(value));
-          let id;
+          let id: string | null;
           try {
             const current = storage.getItem(key),
               old = legacy === key ? current : storage.getItem(legacy);
@@ -43,7 +43,7 @@
             }
             storage.setItem(key, id);
           } catch (e) {
-            throw Error('Cannot safely remember this save. ' + (e as any).message + ' No save was sent.');
+            throw Error('Cannot safely remember this save. ' + (e as Error).message + ' No save was sent.');
           }
           const clear = () => {
             if (legacy !== key) storage.removeItem(legacy);
@@ -53,13 +53,13 @@
           try {
             result = await send(value, id);
           } catch (e) {
-            if ((e as any).definiteRejection === true) {
+            if ((e as { definiteRejection?: unknown }).definiteRejection === true) {
               try {
                 clear();
               } catch {
                 throw Error(
                   'The save was rejected, but its retry tracking could not be cleared. Retry the same save. ' +
-                    (e as any).message
+                    (e as Error).message
                 );
               }
             }

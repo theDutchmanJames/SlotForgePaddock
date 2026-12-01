@@ -1,6 +1,18 @@
 'use strict';
 // "A new version is available": a quiet notice in the top bar, plus Settings → Database → Updates.
-let updateState: any = null;
+/** UpdateCheck.status() in src/update-check.cts, as the main process answers it. */
+interface UpdateStatus {
+  enabled: boolean;
+  automatic: boolean;
+  current: string;
+  latest: { version: string } | null;
+  upToDate: boolean;
+  notify: boolean;
+  lastCheck: number | null;
+  lastError: string | null;
+  checking: boolean;
+}
+let updateState: UpdateStatus | null = null;
 let updateLoading = false;
 let updateReloadQueued = false;
 
@@ -35,7 +47,7 @@ function showUpdateState() {
   if (!updateAppReady()) return;
   if (page === 'Settings' && settingsSection === 'Database') {
     // Never redraw under an open form or a running action; the next redraw shows it.
-    if (!document.querySelector('#dialog')?.open && !actionBusy && !modalSaving) render();
+    if (!document.querySelector<HTMLDialogElement>('#dialog')?.open && !actionBusy && !modalSaving) render();
     return;
   }
   const bar = document.querySelector('#database-bar');
@@ -58,7 +70,7 @@ function updateNoticeHtml() {
   );
 }
 
-function updateWhen(ms: any) {
+function updateWhen(ms: number) {
   return new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
@@ -95,7 +107,7 @@ function renderUpdateSettings() {
   return panel('Updates', body);
 }
 
-async function updateAction(action: any) {
+async function updateAction(action: string) {
   if (!action.startsWith('update-')) return false;
   if (action === 'update-open') {
     await api('updateCheck', 'open');
@@ -113,12 +125,12 @@ async function updateAction(action: any) {
     // Not awaited: a slow network must not hold up every other button. The status event
     // redraws Settings when the check ends.
     api('updateCheck', 'check').then(
-      s => {
+      (s: UpdateStatus) => {
         updateState = s;
         showUpdateState();
         toast(s.latest ? `Version ${s.latest.version} is available.` : 'You have the latest version.');
       },
-      e => {
+      (e: Error) => {
         toast(e.message, true);
         void loadUpdateStatus();
       }

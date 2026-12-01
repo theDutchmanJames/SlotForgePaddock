@@ -1,6 +1,17 @@
 'use strict';
-const $ = (s: any) => document.querySelector(s);
-const esc = (v: any) =>
+// Short names for the collection's records, used across the interface scripts.
+type AppCar = import('../types/domain.js').Car;
+type AppCarEvent = import('../types/domain.js').CarEvent;
+type AppPart = import('../types/domain.js').Part;
+type AppInstallation = import('../types/domain.js').Installation;
+type AppCustomField = import('../types/domain.js').CustomField;
+/** A modal form's fields by name (Object.fromEntries of its FormData). The forms have no file inputs, so every
+ * value is text; an unchecked checkbox is missing. */
+type ModalFormValues = Record<string, string>;
+type ModalFormSubmit = (values: ModalFormValues) => unknown;
+// The interface's own fixed elements; a missing one is a bug, so the result is not null-checked.
+const $ = <T extends HTMLElement = HTMLElement>(s: string) => document.querySelector<T>(s) as T;
+const esc = (v: unknown) =>
   String(v ?? '').replace(
     /[&<>"']/g,
     c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]
@@ -22,16 +33,16 @@ const icons = {
   download: '<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',
   lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/>'
 };
-const icon = (name: any) =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(icons as any)[name] || uiIcons[name] || icons.car}</svg>`;
-const btn = (label: any, action: any, cls = '', id = '') =>
+const icon = (name: string) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name as keyof typeof icons] || uiIcons[name] || icons.car}</svg>`;
+const btn = (label: string, action: string, cls = '', id = '') =>
   `<button type="button" class="btn ${cls}" data-action="${action}"${id ? ` data-id="${esc(id)}"` : ''}>${label}</button>`;
-const iconBtn = (name: any, label: any, action: any, cls = '', id = '', disabled = false) =>
+const iconBtn = (name: string, label: string, action: string, cls = '', id = '', disabled = false) =>
   `<button type="button" class="btn small icon ${cls}" data-action="${action}"${id ? ` data-id="${esc(id)}"` : ''} aria-label="${esc(label)}" title="${esc(label)}"${disabled ? ' disabled' : ''}>${icon(name)}</button>`;
-const pagerBtn = (direction: any, label: any, action: any, id = '', disabled = false) =>
+const pagerBtn = (direction: string, label: string, action: string, id = '', disabled = false) =>
   iconBtn(direction === 'prev' ? 'arrow' : 'next', label, action, 'outline', id, disabled);
-const binBtn = (label: any, action: any, id = '') => iconBtn('trash', label, action, 'danger', id);
-const badge = (text: any, cls = '') =>
+const binBtn = (label: string, action: string, id = '') => iconBtn('trash', label, action, 'danger', id);
+const badge = (text: string, cls = '') =>
   `<span class="badge ${cls}${cls === 'usage' ? (/collection|display/i.test(text) ? ' collecting' : /home/i.test(text) ? ' home-use' : '') : ''}">${esc(text)}</span>`;
 const date = slotforgeDomain.displayDate;
 const navs = [
@@ -62,8 +73,8 @@ const carListStatus = () => (wishlistTab() ? 'wishlist' : 'collection');
 const carListCount = () =>
   local() && db._view?.carCounts
     ? db._view.carCounts[carListStatus()]
-    : current().cars.filter((c: any) => !c.archived && (c.collectionStatus || 'collection') === carListStatus()).length;
-function switchCarScope(value: any) {
+    : current().cars.filter((c) => !c.archived && (c.collectionStatus || 'collection') === carListStatus()).length;
+function switchCarScope(value: string | undefined) {
   carSavedView = '';
   carScope = value === 'wishlist' && wishlistUi && local() ? 'wishlist' : 'collection';
   carId = null;
@@ -77,35 +88,35 @@ function switchCarScope(value: any) {
 function carTabs() {
   return carCollectionTabs();
 }
-let db: any,
-  net: any,
-  remote: any = null,
+let db: Snapshot,
+  net: any, // any: untrusted IPC payload
+  remote: Snapshot | null = null,
   source = 'local',
   page = 'Overview',
-  carId: any = null,
+  carId: string | null | undefined = null,
   section = 'Overview',
-  selected = new Set<any>(),
+  selected = new Set<string>(),
   query = '',
-  usage: any[] = [],
+  usage: string[] = [],
   matchAll = false,
   mode = 'gallery',
   sort = CarSort.load().sort,
   sortDirection = CarSort.load().sortDirection,
   archived = false,
-  partId: any = null,
+  partId: string | null | undefined = null,
   partQuery = '',
-  reviewId: any = null,
-  reviewCarId: any = null,
+  reviewId: string | null | undefined = null,
+  reviewCarId: string | null | undefined = null,
   version = '',
   dataPath = '',
-  toastTimer: any;
+  toastTimer: ReturnType<typeof setTimeout> | undefined;
 const current = () => (source === 'remote' && remote ? remote : db);
 const local = () => source === 'local';
-function acceptSnapshot(next: any) {
+function acceptSnapshot(next: Snapshot) {
   if (db && db.id === next.id && db.revision > next.revision) return;
   db = next;
 }
-function switchCollection(next: any) {
+function switchCollection(next: string) {
   if (next !== source && net?.portal?.enabled)
     void api('portal', 'stop')
       .then(value => {
@@ -124,25 +135,25 @@ function switchCollection(next: any) {
   archived = false;
   matchAll = false;
 }
-const car = () => current().cars.find((c: any) => c.id === carId);
+const car = () => current().cars.find((c) => c.id === carId);
 // Retry storage holds request hashes and IDs only, never entered values.
 const saveRetries = SaveRetry.create({
   storage: {
     get length() {
       return localStorage.length;
     },
-    key: (i: any) => localStorage.key(i),
-    getItem: (k: any) => localStorage.getItem(k),
-    setItem: (k: any, v: any) => localStorage.setItem(k, v),
-    removeItem: (k: any) => localStorage.removeItem(k)
+    key: (i: number) => localStorage.key(i),
+    getItem: (k: string) => localStorage.getItem(k),
+    setItem: (k: string, v: string) => localStorage.setItem(k, v),
+    removeItem: (k: string) => localStorage.removeItem(k)
   },
   crypto
 });
-async function api(method: any, ...args: any[]) {
+async function api(method: string, ...args: unknown[]): Promise<any> { // any: untrusted IPC payload
   const baseline = db,
     baselinePath = dataPath,
     epoch = baseline?._view?.token?.epoch;
-  const known = baseline
+  const known: import('../types/ipc.js').Known | null = baseline
     ? {
         databaseId: baseline.id,
         revision: baseline.revision,
@@ -160,13 +171,13 @@ async function api(method: any, ...args: any[]) {
   if (
     method === 'mutate' &&
     known?.queryView?.editor &&
-    ['part.save', 'part.appearance', 'supply.save', 'supply.archive', 'planning.list.save'].includes(args[0])
+    ['part.save', 'part.appearance', 'supply.save', 'supply.archive', 'planning.list.save'].includes(args[0] as string)
   )
     known.queryView = desiredView();
-  const dispatch = async (values: any, commandId?: any) => {
+  const dispatch = async (values: unknown[], commandId?: string) => {
     if (method === 'mutate' && baseline) values[2] = { ...known, ...(commandId ? { commandId, epoch } : {}) };
     if (method === 'file' && baseline?._view) values[2] = { queryView: known!.queryView };
-    const r = await (window.slotforge as any)[method](...values);
+    const r = await (window.slotforge as unknown as Record<string, (...values: unknown[]) => Promise<any>>)[method](...values); // any: untrusted IPC payload
     if (r?.error)
       throw Object.assign(new Error(r.error), { code: r.code, definiteRejection: r.definiteRejection === true });
     if (r?.ok !== true) throw Error('Save acknowledgement was lost. Retry the same operation.');
@@ -180,12 +191,12 @@ async function api(method: any, ...args: any[]) {
     return r.value;
   };
   if (method === 'mutate' && baseline)
-    return saveRetries.run([baselinePath, baseline.id, epoch || '', args[0], args[1]], (value: any, id: any) =>
+    return saveRetries.run([baselinePath, baseline.id, epoch || '', args[0], args[1]], (value: unknown[], id: string) =>
       dispatch([value[3], value[4]], id)
     );
   return dispatch(args);
 }
-function toast(message: any, error = false) {
+function toast(message: string, error = false) {
   clearTimeout(toastTimer);
   const t = $('#toast');
   t.textContent = message;
@@ -193,7 +204,7 @@ function toast(message: any, error = false) {
   t.hidden = false;
   toastTimer = setTimeout(() => (t.hidden = true), error ? 10000 : 4000);
 }
-async function change(action: any, p: Record<string, any> = {}) {
+async function change(action: string, p: Record<string, unknown> = {}): Promise<any> { // any: untrusted IPC payload
   if (!local()) throw new Error('Switch to your local database to make changes.');
   const r = await api('mutate', action, p);
   acceptSnapshot(r.data);
@@ -205,34 +216,34 @@ async function change(action: any, p: Record<string, any> = {}) {
 function placeholder(label = 'Add your own photograph') {
   return `<div class="placeholder">${icon('car')}<span>${esc(label)}</span></div>`;
 }
-function thumbnailSource(value: any) {
+function thumbnailSource(value?: string | null) {
   return value?.startsWith('paddock-media://') ? value + '?thumbnail=1' : value;
 }
-function photo(c: any, thumbnail = false) {
+function photo(c: { id: string; name?: string; picture?: string }, thumbnail = false) {
   return c.picture
     ? `<img src="${esc(thumbnail ? thumbnailSource(c.picture) : c.picture)}" alt="${esc(c.name)}" data-focus-car="${esc(c.id)}" data-focus-photo="main" decoding="async" ${thumbnail ? 'loading="lazy"' : ''}>`
     : placeholder();
 }
-function heading(title: any, subtitle = '', actions = '') {
+function heading(title: string, subtitle = '', actions = '') {
   return uiHeading(title, subtitle, actions);
 }
-function empty(title: any, description: any, action = '') {
+function empty(title: string, description: string, action = '') {
   return `<div class="empty"><div class="empty-symbol">${icon('car')}</div><h2>${esc(title)}</h2><p>${esc(description)}</p>${action}</div>`;
 }
-function dl(pairs: any) {
-  return `<dl class="details">${pairs.map(([a, b]: any) => `<div><dt>${esc(a)}</dt><dd>${esc(b || '—')}</dd></div>`).join('')}</dl>`;
+function dl(pairs: (readonly unknown[])[]) {
+  return `<dl class="details">${pairs.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b || '—')}</dd></div>`).join('')}</dl>`;
 }
-function timeline(events: any) {
+function timeline(events: import('../types/domain.js').CarEvent[]) {
   return events.length
     ? events
         .map(
-          (e: any) =>
-            `<div class="timeline-item"><span class="timeline-dot"></span><div><time>${date(e.performedDate || e.date)} · ${esc(JobTypes.valid(e.workCategory) ? JobTypes.get(e.workCategory).label : e.type)}</time><div>${esc(e.title)}</div>${e.notes ? `<p>${esc(e.notes)}</p>` : ''}${e.nextDue || e.nextDueLaps ? `<p>Next due: ${esc(slotforgeDomain.reminderText(e))}</p>` : ''}</div></div>`
+          (e) =>
+            `<div class="timeline-item"><span class="timeline-dot"></span><div><time>${date((e.performedDate as string | undefined) || e.date)} · ${esc(JobTypes.valid(e.workCategory) ? JobTypes.get(e.workCategory).label : e.type)}</time><div>${esc(e.title)}</div>${e.notes ? `<p>${esc(e.notes)}</p>` : ''}${e.nextDue || e.nextDueLaps ? `<p>Next due: ${esc(slotforgeDomain.reminderText(e))}</p>` : ''}</div></div>`
         )
         .join('')
     : '<p class="muted">Nothing recorded yet.</p>';
 }
-function panel(title: any, body: any) {
+function panel(title: string, body: string) {
   return uiPanel(title, body);
 }
 let startupAnnounced = false;
@@ -250,7 +261,7 @@ function render() {
   prepareShowroom();
   applyTheme();
   $('#header').innerHTML =
-    `<div class="brand"><span class="brand-mark" aria-hidden="true"><span class="paddock-brand-symbol"></span></span><div class="brand-copy"><span class="brand-wordmark" role="img" aria-label="SlotForge Paddock"><img class="brand-wordmark-light" src="../assets/paddock-wordmark-light.svg" alt="" width="600" height="90"><img class="brand-wordmark-dark" src="../assets/paddock-wordmark-dark.svg" alt="" width="600" height="90"></span><small>Collection & workshop</small></div></div><nav class="main-nav" aria-label="Main navigation">${navGroups.map(group => `<span class="nav-group">${group.map(n => `<button class="nav-btn ${page === n ? 'active' : ''}" data-action="nav" data-id="${esc(n)}" aria-current="${page === n ? 'page' : 'false'}">${icon((uiPageIcons as any)[n])}${esc(n)}</button>`).join('')}</span>`).join('')}</nav><div class="header-tools">${paletteButtonHtml()}${reviewButton()}</div>`;
+    `<div class="brand"><span class="brand-mark" aria-hidden="true"><span class="paddock-brand-symbol"></span></span><div class="brand-copy"><span class="brand-wordmark" role="img" aria-label="SlotForge Paddock"><img class="brand-wordmark-light" src="../assets/paddock-wordmark-light.svg" alt="" width="600" height="90"><img class="brand-wordmark-dark" src="../assets/paddock-wordmark-dark.svg" alt="" width="600" height="90"></span><small>Collection & workshop</small></div></div><nav class="main-nav" aria-label="Main navigation">${navGroups.map(group => `<span class="nav-group">${group.map(n => `<button class="nav-btn ${page === n ? 'active' : ''}" data-action="nav" data-id="${esc(n)}" aria-current="${page === n ? 'page' : 'false'}">${icon(uiPageIcons[n as keyof typeof uiPageIcons])}${esc(n)}</button>`).join('')}</span>`).join('')}</nav><div class="header-tools">${paletteButtonHtml()}${reviewButton()}</div>`;
   $('#database-bar').innerHTML =
     `<span class="muted">Database</span><select id="database-select" aria-label="Current database"><option value="local">${esc(db.settings.name)}</option>${remote ? `<option value="remote" ${source === 'remote' ? 'selected' : ''}>${esc(remote.settings.name)} · Shared</option>` : ''}</select><span class="db-state">${icon('database')} ${local() ? (clubState?.active ? 'Dealership collection copy' : clubState?.role === 'coordinator' ? 'Dealership Mode' : 'Local database') : net.remote?.permissions?.submit ? 'Shared collection · Submit for review' : 'Shared collection · Browse only'}</span><span class="spacer"></span><span class="db-state"><span class="dot ${local() ? (clubState?.active && clubState.state !== 'connected' ? 'offline' : '') : net.remote?.state !== 'connected' ? 'offline' : ''}"></span>${local() ? (clubState?.active ? (clubState.state === 'connected' ? 'Dealership connected' : clubState.state === 'outdated' ? 'Collection copy out of date' : 'Dealership offline · saved copy') : 'Saved on this computer') : net.remote?.state === 'connected' ? 'Connected' : 'Saved view · offline'}</span>${net.sharing ? badge(net.hostingMode === 'dealership' ? 'Dealership online' : 'Sharing enabled', 'good') : ''}${updateNoticeHtml()}`;
   const views = {
@@ -276,8 +287,8 @@ function render() {
     '<div id="remote-notice">' +
     remoteNotice() +
     '</div>' +
-    (views as any)[page]() +
-    (local() && page === 'Review' ? viewPager(db._view?.list) : '');
+    views[page as keyof typeof views]() +
+    (local() && page === 'Review' ? viewPager(db._view?.list as unknown as QueryPager | undefined) : '');
   paintCustomTile();
   applyPhotoFocus();
   restoreReviewDraft(reviewDraft);
@@ -291,7 +302,7 @@ function filteredCars() {
   if (local() && db._view?.list) return db.cars;
   return current()
     .cars.filter(
-      (c: any) =>
+      (c) =>
         (c.collectionStatus || 'collection') === carListStatus() &&
         !!c.archived === archived &&
         (!query ||
@@ -311,10 +322,10 @@ function filteredCars() {
         (!usage.length ||
           (matchAll ? usage.every(u => (c.usage || []).includes(u)) : usage.some(u => (c.usage || []).includes(u))))
     )
-    .sort((a: any, b: any) => CarSort.compare(a, b, sort, sortDirection, CarSort.kind(sort, current().customFields)));
+    .sort((a, b) => CarSort.compare(a, b, sort, sortDirection, CarSort.kind(sort, current().customFields)));
 }
 // The detail rows of a car card (Garage Card): the label on the left, the value on the right.
-function carCardRows(c: any) {
+function carCardRows(c: AppCar) {
   const rows = [
     ['Manufacturer', c.maker, ''],
     ['Scale', c.scale, 'mono'],
@@ -369,14 +380,14 @@ function renderCarResults() {
         local() ? btn(icon('plus') + (wishlistTab() ? ' Add to Wishlist' : ' Add car'), 'add-car', 'primary') : ''
       )
     );
-  const check = (c: any) =>
+  const check = (c: AppCar) =>
     `<input type="checkbox" aria-label="Select ${esc(c.name)}" data-select-car="${c.id}" ${selected.has(c.id) ? 'checked' : ''}>`;
   if (mode === 'table') return bar + renderCollectionTable(list, check);
   return (
     bar +
     `<div class="car-grid per-row" data-per-row="cars" ${CardColumns.style('cars')}>${list
       .map(
-        (c: any) =>
+        (c) =>
           `<article class="car-card"><label class="car-check">${check(c)}</label><button class="card-photo" data-action="open-car" data-id="${c.id}" aria-label="Open ${esc(c.name)}">${photo(c, true)}</button><div class="card-body"><button class="car-title" data-action="open-car" data-id="${c.id}">${esc(c.name)}</button>${carCardRows(c)}</div><div class="card-foot">${btn('Open', 'open-car', 'small', c.id)}<span class="spacer"></span>${c.availability && c.availability !== 'Available' ? badge(c.availability) : ''}${carCardActions(c)}</div></article>`
       )
       .join('')}</div>`
@@ -394,7 +405,7 @@ const sections = [
   'History'
 ];
 function renderProfile() {
-  const c = car(),
+  const c = car()!,
     wish = slotforgeDomain.isWishlist(c);
   if (local() && wishlistUi && carScope !== (wish ? 'wishlist' : 'collection')) {
     carScope = wish ? 'wishlist' : 'collection';
@@ -409,8 +420,8 @@ function renderProfile() {
     (wish
       ? `<div class="note info wishlist-notice"><strong>Wishlist</strong> · A planned addition to your collection. Ownership text does not move this car to My Cars.</div>`
       : '') +
-    (c.rebuild?.to
-      ? `<div class="note info rebuild-history-notice"><strong>Rebuilt · historical record</strong><span> New work and races belong to ${esc(c.rebuild.to.name)}.</span>${btn('Continue with rebuilt car ' + icon('next'), 'rebuild-open', 'small', c.rebuild.to.id)}</div>`
+    ((c.rebuild as RebuildLinks | undefined)?.to
+      ? `<div class="note info rebuild-history-notice"><strong>Rebuilt · historical record</strong><span> New work and races belong to ${esc((c.rebuild as RebuildLinks).to!.name)}.</span>${btn('Continue with rebuilt car ' + icon('next'), 'rebuild-open', 'small', (c.rebuild as RebuildLinks).to!.id)}</div>`
       : '');
   return `<div class="profile-layout car-race">${renderCarSide(c, wish)}<div class="profile-section-stack">${notices}${profileContent(c)}${local() ? viewPager(db._view?.history) : ''}</div></div>`;
 }
@@ -418,21 +429,21 @@ function renderProfile() {
 const techGroups: Record<string, [string, string][]> = TechGroups;
 const techLabels = Object.fromEntries(Object.values(techGroups).flat());
 // Custom fields chosen for a car section show there, under "Your fields".
-function customDetails(c: any, name: any) {
+function customDetails(c: AppCar, name: string) {
   const fields = CustomFields.inSection(current().customFields, name);
-  return fields.length ? panel('Your fields', dl(fields.map((f: any) => [f.label, c.custom?.[f.id]]))) : '';
+  return fields.length ? panel('Your fields', dl(fields.map((f: AppCustomField) => [f.label, c.custom?.[f.id]]))) : '';
 }
-function profileContent(c: any) {
+function profileContent(c: AppCar) {
   const content = profileSectionContent(c);
   if (!['Technical & parts', 'Real Car History', 'Maintenance', 'Performance'].includes(section)) return content;
   if (slotforgeDomain.isWishlist(c) && ['Maintenance', 'Performance'].includes(section)) return content;
   const extra = customDetails(c, section);
   return extra ? content + '<div class="mt">' + extra + '</div>' : content;
 }
-function profileSectionContent(c: any) {
+function profileSectionContent(c: AppCar) {
   const d = current(),
-    events = d.events.filter((e: any) => e.carId === c.id),
-    setups = d.setups.filter((s: any) => s.carId === c.id);
+    events = d.events.filter((e) => e.carId === c.id),
+    setups = d.setups.filter((s) => s.carId === c.id);
   if (slotforgeDomain.isWishlist(c) && ['Maintenance', 'Performance'].includes(section))
     return empty('Wishlist car', 'Physical work and racing are available after purchase.');
   if (section === 'Overview') return renderCarOverviewDesign(c);
@@ -467,9 +478,9 @@ function profileSectionContent(c: any) {
         ['Borrower', c.loanTo],
         ['Return due', c.returnDate]
       ])
-    )}</div>${panel('Notes', `<p class="prewrap">${esc(c.description || 'No description yet.')}</p>${local() && c.privateNotes ? `<h3>${icon('lock')} Private notes</h3><p class="prewrap">${esc(c.privateNotes)}</p>` : ''}${CustomFields.inSection(d.customFields, CustomFields.DEFAULT).length ? dl(CustomFields.inSection(d.customFields, CustomFields.DEFAULT).map((f: any) => [f.label, c.custom?.[f.id]])) : ''}`)}`;
+    )}</div>${panel('Notes', `<p class="prewrap">${esc(c.description || 'No description yet.')}</p>${local() && c.privateNotes ? `<h3>${icon('lock')} Private notes</h3><p class="prewrap">${esc(c.privateNotes)}</p>` : ''}${CustomFields.inSection(d.customFields, CustomFields.DEFAULT).length ? dl(CustomFields.inSection(d.customFields, CustomFields.DEFAULT).map((f: AppCustomField) => [f.label, c.custom?.[f.id]])) : ''}`)}`;
   if (section === 'Technical & parts') {
-    const installed = d.installations.filter((i: any) => i.carId === c.id && !i.removed);
+    const installed = d.installations.filter((i) => i.carId === c.id && !i.removed);
     return `<div class="actions">${local() ? btn('Edit specifications', 'edit-car', '', c.id) + btn('Use Factory specifications…', 'factory-specs', '', c.id) + (slotforgeDomain.isWishlist(c) ? '' : btn('Install part', 'install-part', 'primary', c.id)) : ''}</div><div class="two-col mt">${Object.entries(
       techGroups
     )
@@ -484,7 +495,7 @@ function profileSectionContent(c: any) {
       )
       .join(
         ''
-      )}</div>${PerformanceModel.keys.some((k: any) => c.technical?.[k]) ? `<div class="mt">${panel('Theoretical performance', performanceStats(c.technical) + '<p class="tiny muted">Ideal calculations before losses and tyre slip. Stall torque is not available at no-load speed. Peak power uses a linear brushed DC model at matching test voltages and is not a continuous rating.</p>')}</div>` : ''}<div class="mt">${panel('Installed inventory', installed.length ? installed.map((i: any) => `<div class="list-row"><div><strong>${esc(d.parts.find((p: any) => p.id === i.partId)?.name)}</strong><div class="tiny muted">${i.quantity} piece(s) · ${esc(i.position)}</div></div>${local() ? (i.assemblyId ? btn('Remove assembly…', 'remove-assembly', 'small', i.assemblyId) : btn('Remove', 'remove-part', 'small', i.id)) : ''}</div>`).join('') : '<p class="muted">No tracked inventory installed. You can still describe all parts in the specifications.</p>')}</div><div class="stack mt">${local() ? slotcarResearchTools(c) : ''}${panel(
+      )}</div>${PerformanceModel.keys.some((k: string) => c.technical?.[k]) ? `<div class="mt">${panel('Theoretical performance', performanceStats(c.technical) + '<p class="tiny muted">Ideal calculations before losses and tyre slip. Stall torque is not available at no-load speed. Peak power uses a linear brushed DC model at matching test voltages and is not a continuous rating.</p>')}</div>` : ''}<div class="mt">${panel('Installed inventory', installed.length ? installed.map((i) => `<div class="list-row"><div><strong>${esc(d.parts.find((p) => p.id === i.partId)?.name)}</strong><div class="tiny muted">${i.quantity} piece(s) · ${esc(i.position)}</div></div>${local() ? (i.assemblyId ? btn('Remove assembly…', 'remove-assembly', 'small', i.assemblyId) : btn('Remove', 'remove-part', 'small', i.id)) : ''}</div>`).join('') : '<p class="muted">No tracked inventory installed. You can still describe all parts in the specifications.</p>')}</div><div class="stack mt">${local() ? slotcarResearchTools(c) : ''}${panel(
       'Factory reference',
       Object.keys(c.factory || {}).length
         ? dl([
@@ -497,22 +508,22 @@ function profileSectionContent(c: any) {
     )}</div>`;
   }
   if (section === 'Setups')
-    return `<div class="page-head"><div><h2>Saved configurations</h2><p class="muted">Save a configuration snapshot or review a suggested setup plan before fitting parts.</p></div>${local() ? btn('Add setup', 'save-setup', 'primary', c.id) : ''}</div>${setups.length ? `<div class="setup-grid">${setups.map((s: any) => panel(s.name, `${s.plan ? badge('Setup plan · ' + (s.plan.source === 'factory' ? 'Factory specifications' : 'Current configuration'), 'info') + '<p class="tiny muted">Planned configuration; saving did not fit parts.</p>' : ''}<div class="tiny muted">${date(s.date)}${s.track ? ' · ' + esc(s.track) : ''}</div><p class="prewrap mt">${esc(s.notes)}</p>${dl([['Motor', s.technical.motor], ...ratioRows(s.technical), ['Rear tyres', s.technical.rearTyres], ['Weight', s.technical.weight]])}${s.plan ? `<details class="mt"><summary>Planned parts (${s.installations.length})</summary>${s.installations.map((i: any) => `<p class="tiny">${esc(i.position || techLabels[i.field] || 'Part')}: ${i.quantity} × ${esc(i.name)}</p>`).join('') || '<p class="tiny muted">Specifications only; no catalogue parts assigned.</p>'}</details>` : ''}<div class="actions mt">${btn('Compare setups…', 'compare-setup', '', s.id)}${local() && !slotforgeDomain.isWishlist(c) ? btn('Apply setup…', 'apply-setup', 'primary', s.id) + btn('Work in stages…', 'start-job', '', s.id) : ''}</div>`)).join('')}</div>` : empty('Save your first setup', 'Review a suggested plan from specifications, or capture your current fitted configuration.', local() ? btn('Add setup', 'save-setup', 'primary', c.id) : '')}`;
+    return `<div class="page-head"><div><h2>Saved configurations</h2><p class="muted">Save a configuration snapshot or review a suggested setup plan before fitting parts.</p></div>${local() ? btn('Add setup', 'save-setup', 'primary', c.id) : ''}</div>${setups.length ? `<div class="setup-grid">${setups.map((s) => panel(s.name, `${s.plan ? badge('Setup plan · ' + (s.plan.source === 'factory' ? 'Factory specifications' : 'Current configuration'), 'info') + '<p class="tiny muted">Planned configuration; saving did not fit parts.</p>' : ''}<div class="tiny muted">${date(s.date)}${s.track ? ' · ' + esc(s.track) : ''}</div><p class="prewrap mt">${esc(s.notes)}</p>${dl([['Motor', s.technical.motor], ...ratioRows(s.technical), ['Rear tyres', s.technical.rearTyres], ['Weight', s.technical.weight]])}${s.plan ? `<details class="mt"><summary>Planned parts (${s.installations.length})</summary>${s.installations.map((i: AppInstallation) => `<p class="tiny">${esc(i.position || techLabels[i.field] || 'Part')}: ${i.quantity} × ${esc(i.name)}</p>`).join('') || '<p class="tiny muted">Specifications only; no catalogue parts assigned.</p>'}</details>` : ''}<div class="actions mt">${btn('Compare setups…', 'compare-setup', '', s.id)}${local() && !slotforgeDomain.isWishlist(c) ? btn('Apply setup…', 'apply-setup', 'primary', s.id) + btn('Work in stages…', 'start-job', '', s.id) : ''}</div>`)).join('')}</div>` : empty('Save your first setup', 'Review a suggested plan from specifications, or capture your current fitted configuration.', local() ? btn('Add setup', 'save-setup', 'primary', c.id) : '')}`;
   if (section === 'Maintenance')
     return panel(
       'Service & modification journal',
-      `<div class="actions">${local() ? btn('Record work', 'add-work', 'primary', c.id) : ''}</div>${timeline(events.filter((e: any) => ['maintenance', 'modification', 'installation', 'removal'].includes(e.type)))}`
+      `<div class="actions">${local() ? btn('Record work', 'add-work', 'primary', c.id) : ''}</div>${timeline(events.filter((e) => ['maintenance', 'modification', 'installation', 'removal'].includes(e.type)))}`
     );
   if (section === 'History') return panel('Car history', timeline(events));
   if (section === 'Performance') {
-    const tests = d.tests.filter((t: any) => t.carId === c.id);
+    const tests = d.tests.filter((t) => t.carId === c.id);
     return `${local() ? `<div class="actions">${btn('Compare pace…', 'compare-pace', '', c.id)}</div>` + renderTimingResults(c) + renderLaneRecords(c) : ''}<hr class="mt"><div class="page-head"><div><h2>Manual test records</h2><p class="muted">Record your own tests independently of imported Timing sessions.</p></div>${local() ? btn('Record test', 'add-test', 'primary', c.id) : ''}</div>${
       tests.length
         ? tests
-            .map((t: any) =>
+            .map((t) =>
               panel(
                 t.track || 'Manual test',
-                `<div class="tiny muted">${date(t.date)} · ${esc(t.setupId ? 'Saved historical snapshot: ' + (setups.find((s: any) => s.id === t.setupId)?.name || 'Setup') : 'Actual current configuration')}${t.jobId ? ' · During workshop job' : ''}</div>${dl([['Recorded motor', t.technical.motor], ...ratioRows(t.technical), ['Recorded rear tyres', t.technical.rearTyres], ['Recorded weight', t.technical.weight]])}<p class="tiny muted">${t.installations ? t.installations.length + ' tracked component record(s) captured' : 'Earlier record: no inventory snapshot'}</p>${dl(
+                `<div class="tiny muted">${date(t.date)} · ${esc(t.setupId ? 'Saved historical snapshot: ' + (setups.find((s) => s.id === t.setupId)?.name || 'Setup') : 'Actual current configuration')}${t.jobId ? ' · During workshop job' : ''}</div>${dl([['Recorded motor', t.technical.motor], ...ratioRows(t.technical), ['Recorded rear tyres', t.technical.rearTyres], ['Recorded weight', t.technical.weight]])}<p class="tiny muted">${t.installations ? t.installations.length + ' tracked component record(s) captured' : 'Earlier record: no inventory snapshot'}</p>${dl(
                   [
                     ['Driver', t.driver],
                     ['Lane', t.lane],
@@ -531,27 +542,27 @@ function profileSectionContent(c: any) {
     }`;
   }
   if (section === 'Photos & documents')
-    return `<div class="page-head"><div><h2>Car photographs</h2><p class="muted">Photos are stored with your database and included in complete backups.</p></div>${local() ? btn('Add photo', 'add-photo', 'primary', c.id) : ''}</div><div class="photo-grid">${c.picture ? `<div class="panel">${photo(c)}<p>Main photograph</p>${local() ? btn('Replace', 'main-photo', 'small', c.id) : ''}</div>` : ''}${(c.photos || []).map((p: any) => `<div class="panel"><img src="${esc(p.data)}" alt="${esc(p.name)}"><p>${esc(p.name)}</p>${local() ? btn('Remove', 'delete-photo', 'small', p.id) : ''}</div>`).join('')}</div>${!c.picture && !c.photos?.length ? `<div class="compact-photo-empty">${empty('Add a photograph', 'Use a PNG, JPEG or WebP image of the car or its components.', local() ? btn('Choose main photo', 'main-photo', 'primary', c.id) : '')}</div>` : ''}${renderDocuments(c)}`;
+    return `<div class="page-head"><div><h2>Car photographs</h2><p class="muted">Photos are stored with your database and included in complete backups.</p></div>${local() ? btn('Add photo', 'add-photo', 'primary', c.id) : ''}</div><div class="photo-grid">${c.picture ? `<div class="panel">${photo(c)}<p>Main photograph</p>${local() ? btn('Replace', 'main-photo', 'small', c.id) : ''}</div>` : ''}${(c.photos || []).map((p) => `<div class="panel"><img src="${esc(p.data)}" alt="${esc(p.name)}"><p>${esc(p.name)}</p>${local() ? btn('Remove', 'delete-photo', 'small', p.id) : ''}</div>`).join('')}</div>${!c.picture && !c.photos?.length ? `<div class="compact-photo-empty">${empty('Add a photograph', 'Use a PNG, JPEG or WebP image of the car or its components.', local() ? btn('Choose main photo', 'main-photo', 'primary', c.id) : '')}</div>` : ''}${renderDocuments(c)}`;
   return '';
 }
-function available(p: any) {
+function available(p: AppPart): number {
   if (local() && db._view?.available && Object.hasOwn(db._view.available, p.id)) return db._view.available[p.id];
   const reserved = (current().assemblies || [])
-    .filter((a: any) => !a.dismantled && !a.carId)
-    .flatMap((a: any) => a.components)
-    .filter((c: any) => c.partId === p.id)
-    .reduce((n: any, c: any) => n + c.quantity, 0);
+    .filter((a) => !a.dismantled && !a.carId)
+    .flatMap((a) => a.components)
+    .filter((c) => c.partId === p.id)
+    .reduce((n, c) => n + c.quantity, 0);
   return (
     p.quantity -
     reserved -
     current()
-      .installations.filter((i: any) => i.partId === p.id && !i.removed)
-      .reduce((n: any, i: any) => n + i.quantity, 0)
+      .installations.filter((i) => i.partId === p.id && !i.removed)
+      .reduce((n, i) => n + i.quantity, 0)
   );
 }
 function renderWorkshopJobs() {
-  const due = (db._view?.maintenance || slotforgeDomain.reminders(db.events)).filter((e: any) =>
-    db.cars.some((c: any) => c.id === e.carId && !c.archived)
+  const due = (db._view?.maintenance || slotforgeDomain.reminders(db.events)).filter((e: AppCarEvent) =>
+    db.cars.some((c) => c.id === e.carId && !c.archived)
   );
   return (
     heading(
@@ -561,18 +572,18 @@ function renderWorkshopJobs() {
     ) +
     toolboxTabs() +
     jobOverview() +
-    `<div class="two-col workshop-panels mt">${panel('Upcoming maintenance', (due.length ? due.map((e: any) => `<div class="list-row"><div><strong>${esc(e.task)}</strong><div class="tiny muted">${esc(db.cars.find((c: any) => c.id === e.carId)?.name)} · ${slotforgeDomain.reminderDue(e) ? '<strong class="reminder-due">Due</strong> · ' : ''}${esc(slotforgeDomain.reminderText(e))}</div></div>${btn('Open car', 'open-car', 'small', e.carId)}</div>`).join('') : '<p class="muted">Record maintenance on a car and set a next due date or a number of laps to create a reminder.</p>') + viewPager(db._view?.reminders))}${panel('Recent work', '<div id="recent-work-content">' + renderRecentWork() + '</div>')}</div>`
+    `<div class="two-col workshop-panels mt">${panel('Upcoming maintenance', (due.length ? due.map((e: AppCarEvent) => `<div class="list-row"><div><strong>${esc(e.task)}</strong><div class="tiny muted">${esc(db.cars.find((c) => c.id === e.carId)?.name)} · ${slotforgeDomain.reminderDue(e) ? '<strong class="reminder-due">Due</strong> · ' : ''}${esc(slotforgeDomain.reminderText(e))}</div></div>${btn('Open car', 'open-car', 'small', e.carId)}</div>`).join('') : '<p class="muted">Record maintenance on a car and set a next due date or a number of laps to create a reminder.</p>') + viewPager(db._view?.reminders))}${panel('Recent work', '<div id="recent-work-content">' + renderRecentWork() + '</div>')}</div>`
   );
 }
-function valuePreview(key: any, value: any) {
+function valuePreview(key: string, value: any) { // any: wire data (any car field's value, from a review)
   if (value === undefined) return 'Not recorded';
   if (key === 'realHistory')
     return [
       value.classification,
       ...historyFields.filter(([k]) => value[k]).map(([k, label]) => label + ': ' + value[k]),
-      ...(value.sources || []).map((s: any) => 'Source: ' + s.title + ' · ' + s.url),
+      ...(value.sources || []).map((s: { title: string; url: string }) => 'Source: ' + s.title + ' · ' + s.url),
       ...(value.evidence || []).map(
-        (e: any) =>
+        (e: { field: string; method: string; uncertainty?: string; sourceUrls: string[] }) =>
           (HistoryResearch.labels[e.field] || e.field) +
           ' · ' +
           (e.method === 'webpage' ? 'Webpage extraction' : 'External research file') +
@@ -599,8 +610,8 @@ function valuePreview(key: any, value: any) {
 }
 function pendingItems() {
   return db.submissions
-    .filter((s: any) => s.status === 'pending')
-    .flatMap((s: any) => s.package.cars.filter((c: any) => !s.outcomes[c.id]).map((c: any) => ({ sub: s, incoming: c })));
+    .filter((s) => s.status === 'pending')
+    .flatMap((s) => s.package.cars.filter((c: { id: string }) => !s.outcomes[c.id]).map((c: { id: string }) => ({ sub: s, incoming: c })));
 }
 function renderReview() {
   return renderSubmissionReview();
@@ -611,7 +622,7 @@ function renderExchange() {
 function renderSettings() {
   return renderSettingsDesign();
 }
-function fieldLabel(k: any) {
+function fieldLabel(k: string) {
   return (
     ({
       number: 'Collection number',
@@ -627,10 +638,10 @@ function fieldLabel(k: any) {
       name: 'Display name',
       privateNotes: 'Private notes',
       realHistory: 'Real Car History'
-    } as Record<string, any>)[k] || k.replace(/([A-Z])/g, ' $1').replace(/^./, (s: any) => s.toUpperCase())
+    } as Record<string, string>)[k] || k.replace(/([A-Z])/g, ' $1').replace(/^./, (s) => s.toUpperCase())
   );
 }
-function field(name: any, label: any, value: any = '', type = 'text', choices: any[] = []) {
+function field(name: string, label: string, value: unknown = '', type = 'text', choices: unknown[] = []) {
   if (type !== 'select') choices = choiceSuggestions(name, choices);
   const dlid = 'dl-' + name.replace(/[^a-z0-9]/gi, '-'),
     required = name === 'name' ? ' required' : '';
@@ -638,13 +649,13 @@ function field(name: any, label: any, value: any = '', type = 'text', choices: a
     return `<label class="field wide">${esc(label)}<textarea name="${esc(name)}">${esc(value)}</textarea></label>`;
   if (type === 'select')
     return `<label class="field">${esc(label)}<select name="${esc(name)}">${choices.map(v => `<option value="${esc(v)}" ${v === value ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`;
-  return `<label class="field">${esc(label)}<input name="${esc(name)}" type="${type}" value="${esc(value)}"${required}${type === 'number' ? (name.startsWith('custom.') ? ' step="any"' : ' step="any" min="0"') : ''}${choices.length ? ` list="${dlid}"` : ''}>${choices.length ? `<datalist id="${dlid}">${[...new Set<any>(choices)].map(v => `<option value="${esc(v)}"></option>`).join('')}</datalist>` : ''}</label>`;
+  return `<label class="field">${esc(label)}<input name="${esc(name)}" type="${type}" value="${esc(value)}"${required}${type === 'number' ? (name.startsWith('custom.') ? ' step="any"' : ' step="any" min="0"') : ''}${choices.length ? ` list="${dlid}"` : ''}>${choices.length ? `<datalist id="${dlid}">${[...new Set(choices)].map(v => `<option value="${esc(v)}"></option>`).join('')}</datalist>` : ''}</label>`;
 }
-let modalSubmit: any = null,
-  modalPhoto: any = null,
+let modalSubmit: ModalFormSubmit | null = null,
+  modalPhoto: string | null = null,
   modalSaving = false;
-function modal(title: any, body: any, onSubmit: any, submitLabel = 'Save') {
-  const dialog = $('#dialog');
+function modal(title: string, body: string, onSubmit: ModalFormSubmit | null, submitLabel = 'Save') {
+  const dialog = $<HTMLDialogElement>('#dialog');
   if (dialog.open) dialog.close();
   modalSubmit = onSubmit;
   dialog.classList.remove('tu-showroom');
@@ -652,38 +663,38 @@ function modal(title: any, body: any, onSubmit: any, submitLabel = 'Save') {
   // A window that removes something gets the "cannot be undone" badge before its title.
   dialog.classList.toggle('dialog-danger', !!onSubmit && /delete|remove|discard|reset|dismantle/i.test(submitLabel));
   dialog.showModal();
-  [...dialog.querySelectorAll('input:not([type=hidden]),select,textarea')]
+  [...dialog.querySelectorAll<HTMLElement>('input:not([type=hidden]),select,textarea')]
     .find(el => !el.hidden && !el.closest('[hidden]'))
     ?.focus();
 }
 // Enter in a search box searches; it never submits (saves and closes) the window around it.
 document.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && e.target!.matches?.('#modal-form input[type="search"]')) e.preventDefault();
+  if (e.key === 'Enter' && (e.target as Element).matches?.('#modal-form input[type="search"]')) e.preventDefault();
 });
 // Keep keyboard focus on the same control when part of a window is redrawn: the button with the same action
 // inside the same item (data-key, data-shelf-car, data-id of an ancestor card), else the same action and id.
-function keepFocus(redraw: any) {
-  const el = document.activeElement,
+function keepFocus(redraw: () => unknown) {
+  const el = document.activeElement as HTMLElement | null,
     action = el?.dataset?.action,
     id = el?.dataset?.id ?? '',
-    owner = el?.closest?.('[data-key],[data-shelf-car]'),
+    owner = el?.closest?.<HTMLElement>('[data-key],[data-shelf-car]'),
     ownerSel = owner
       ? owner.dataset.key !== undefined
         ? `[data-key="${CSS.escape(owner.dataset.key)}"]`
-        : `[data-shelf-car="${CSS.escape(owner.dataset.shelfCar)}"]`
+        : `[data-shelf-car="${CSS.escape(owner.dataset.shelfCar!)}"]`
       : '',
     elId = el?.id;
   redraw();
   if (!el || el === document.body || (document.contains(el) && document.activeElement === el)) return;
-  let next = null;
-  if (action && ownerSel) next = document.querySelector(`${ownerSel} [data-action="${CSS.escape(action)}"]`);
+  let next: HTMLElement | null = null;
+  if (action && ownerSel) next = document.querySelector<HTMLElement>(`${ownerSel} [data-action="${CSS.escape(action)}"]`);
   if (!next && action)
-    next = document.querySelector(`[data-action="${CSS.escape(action)}"][data-id="${CSS.escape(id)}"]`);
+    next = document.querySelector<HTMLElement>(`[data-action="${CSS.escape(action)}"][data-id="${CSS.escape(id)}"]`);
   if (!next && elId) next = document.getElementById(elId);
-  if (next && !next.disabled) next.focus();
+  if (next && !(next as HTMLButtonElement).disabled) next.focus();
 }
-function customFormSections(c: any, sections: any, title = '') {
-  const input = (f: any) =>
+function customFormSections(c: Partial<AppCar>, sections: string[], title = '') {
+  const input = (f: AppCustomField) =>
     field(
       'custom.' + f.id,
       f.label,
@@ -692,11 +703,11 @@ function customFormSections(c: any, sections: any, title = '') {
       f.type === 'yesno'
         ? ['', 'Yes', 'No']
         : f.type === 'choice'
-          ? db._view?.carCustomChoices?.[f.id] || db.cars.map((c: any) => c.custom?.[f.id]).filter(Boolean)
+          ? db._view?.carCustomChoices?.[f.id] || db.cars.map((c) => c.custom?.[f.id]).filter(Boolean)
           : []
     );
   return sections
-    .map((name: any) => {
+    .map((name) => {
       const fields = CustomFields.inSection(db.customFields, name);
       return fields.length
         ? `<section class="form-section"><h3>${esc(title || name)}</h3><div class="form-grid">${fields.map(input).join('')}</div></section>`
@@ -704,10 +715,10 @@ function customFormSections(c: any, sections: any, title = '') {
     })
     .join('');
 }
-function simpleForm(title: any, fields: any, submit: any, label?: any) {
+function simpleForm(title: string, fields: string, submit: ModalFormSubmit, label?: string) {
   modal(title, `<div class="form-grid">${fields}</div>`, submit, label);
 }
-function comma(value: any) {
+function comma(value: unknown) {
   return String(value || '')
     .split(',')
     .map(s => s.trim())
@@ -762,9 +773,9 @@ const ownershipFields = [
   'inspection',
   'privateNotes'
 ];
-function editCar(id?: any) {
-  const c = id
-    ? db.cars.find((c: any) => c.id === id)
+function editCar(id?: string) {
+  const c: Partial<AppCar> = id
+    ? db.cars.find((c) => c.id === id)!
     : {
         technical: {},
         factory: {},
@@ -787,7 +798,7 @@ function editCar(id?: any) {
     currency: ['EUR', 'GBP', 'USD'],
     packaging: ['Original box', 'Replacement box', 'Unboxed']
   };
-  const input = (k: any) =>
+  const input = (k: string) =>
     field(
       k,
       k === 'price' && wish ? 'Price' : fieldLabel(k),
@@ -799,25 +810,25 @@ function editCar(id?: any) {
           : ['price', 'costs', 'valuation', 'salePrice'].includes(k)
             ? 'number'
             : 'text',
-      [...((standard as any)[k] || []), ...(db.choices[k] || []), ...db.cars.map((c: any) => c[k]).filter(Boolean)]
+      [...(standard[k as keyof typeof standard] || []), ...(db.choices[k] || []), ...db.cars.map((c) => c[k]).filter(Boolean)]
     );
-  const tech = (prefix: any) =>
+  const tech = (prefix: 'technical' | 'factory') =>
     Object.entries(techGroups)
       .map(
         ([title, fields]) =>
-          `<section class="form-section"><h3>${title}</h3><div class="form-grid">${fields.map(([k, label]) => field(prefix + '.' + k, label, c[prefix]?.[k] || '', k === 'technicalNotes' ? 'textarea' : PerformanceModel.choices[k] ? 'select' : 'text', PerformanceModel.choices[k] ? ['', ...PerformanceModel.choices[k]] : [...(db.choices['tech_' + k] || []), ...db.cars.flatMap((c: any) => [c.technical?.[k], c.factory?.[k]]).filter(Boolean)])).join('')}${title === 'Motor & transmission' ? ratioEditor(prefix, c[prefix]) : ''}</div></section>`
+          `<section class="form-section"><h3>${title}</h3><div class="form-grid">${fields.map(([k, label]) => field(prefix + '.' + k, label, c[prefix]?.[k] || '', k === 'technicalNotes' ? 'textarea' : PerformanceModel.choices[k] ? 'select' : 'text', PerformanceModel.choices[k] ? ['', ...PerformanceModel.choices[k]] : [...(db.choices['tech_' + k] || []), ...db.cars.flatMap((c) => [c.technical?.[k], c.factory?.[k]]).filter(Boolean)])).join('')}${title === 'Motor & transmission' ? ratioEditor(prefix, c[prefix]) : ''}</div></section>`
       )
       .join('');
   modal(
     id ? 'Edit ' + c.name : wish ? 'Add to Wishlist' : 'Add a car',
-    `<div class="tabs">${['Identity', 'Collection', 'Technical', 'Factory', 'Custom'].map((t, i) => `<button type="button" class="${i === 0 ? 'active' : ''}" data-action="form-tab" data-id="${t}">${icon({ Identity: 'identity', Collection: 'box', Technical: 'gear', Factory: 'database', Custom: 'list' }[t])}${t}</button>`).join('')}</div><div data-form-panel="Identity"><p class="muted tiny">Only a display name is required. Type a new value or choose a previous entry.</p><div class="form-grid">${identityFields.map(input).join('')}${field('usage', 'Usage labels (comma separated)', (c.usage || []).join(', '), 'text', [...usageDefaults, ...(db.choices.usage || [])])}${field('tags', 'Tags (comma separated)', (c.tags || []).join(', '), 'text', db.choices.tags || [])}</div><div class="actions mt"><button type="button" class="btn" data-action="form-photo">Choose main photo</button><span id="photo-status" class="tiny muted">${modalPhoto ? 'Photo attached' : 'No photo yet'}</span></div></div><div data-form-panel="Collection" hidden><p class="muted tiny">Ownership, storage and purchase information stay out of car-sharing packages.</p><div class="form-grid">${ownershipFields.map(input).join('')}</div></div><div data-form-panel="Technical" hidden><p class="muted tiny">${wish ? 'Record the specifications you want or expect. These are plans, not installed inventory.' : 'Describe the configuration currently installed. Use Record work to journal physical changes; editing here records a correction.'}</p>${tech('technical')}${customFormSections(c, ['Technical & parts'], 'Your technical fields')}</div><div data-form-panel="Factory" hidden><p class="muted tiny">Optional original specifications. These do not overwrite the current configuration.</p>${tech('factory')}</div><div data-form-panel="Custom" hidden>${
+    `<div class="tabs">${(['Identity', 'Collection', 'Technical', 'Factory', 'Custom'] as const).map((t, i) => `<button type="button" class="${i === 0 ? 'active' : ''}" data-action="form-tab" data-id="${t}">${icon({ Identity: 'identity', Collection: 'box', Technical: 'gear', Factory: 'database', Custom: 'list' }[t])}${t}</button>`).join('')}</div><div data-form-panel="Identity"><p class="muted tiny">Only a display name is required. Type a new value or choose a previous entry.</p><div class="form-grid">${identityFields.map(input).join('')}${field('usage', 'Usage labels (comma separated)', (c.usage || []).join(', '), 'text', [...usageDefaults, ...(db.choices.usage || [])])}${field('tags', 'Tags (comma separated)', (c.tags || []).join(', '), 'text', db.choices.tags || [])}</div><div class="actions mt"><button type="button" class="btn" data-action="form-photo">Choose main photo</button><span id="photo-status" class="tiny muted">${modalPhoto ? 'Photo attached' : 'No photo yet'}</span></div></div><div data-form-panel="Collection" hidden><p class="muted tiny">Ownership, storage and purchase information stay out of car-sharing packages.</p><div class="form-grid">${ownershipFields.map(input).join('')}</div></div><div data-form-panel="Technical" hidden><p class="muted tiny">${wish ? 'Record the specifications you want or expect. These are plans, not installed inventory.' : 'Describe the configuration currently installed. Use Record work to journal physical changes; editing here records a correction.'}</p>${tech('technical')}${customFormSections(c, ['Technical & parts'], 'Your technical fields')}</div><div data-form-panel="Factory" hidden><p class="muted tiny">Optional original specifications. These do not overwrite the current configuration.</p>${tech('factory')}</div><div data-form-panel="Custom" hidden>${
       customFormSections(
         c,
         CustomFields.SECTIONS.filter(s => s !== 'Technical & parts')
       ) || '<p class="muted">Add custom fields in Library › Custom fields.</p>'
     }</div>`,
-    async (values: any) => {
-      const data: Record<string, any> = {
+    async (values) => {
+      const data: Record<string, unknown> = {
         technical: {},
         factory: {},
         custom: {},
@@ -827,7 +838,7 @@ function editCar(id?: any) {
       for (const [k, v] of Object.entries(values)) {
         if (k.includes('.')) {
           const [group, key] = k.split('.');
-          data[group][key] = v;
+          (data[group] as Record<string, string>)[key] = v;
         } else data[k] = v;
       }
       data.usage = comma(values.usage);
@@ -840,8 +851,8 @@ function editCar(id?: any) {
     id ? 'Save changes' : wish ? 'Add to Wishlist' : 'Add car'
   );
 }
-function purchaseCar(id: any) {
-  const c = db.cars.find((c: any) => c.id === id);
+function purchaseCar(id: string) {
+  const c = db.cars.find((c) => c.id === id);
   if (!wishlistUi || !c || !slotforgeDomain.isWishlist(c) || c.archived)
     throw Error('Open an active Wishlist car to mark it purchased.');
   const revision = c.revision,
@@ -849,7 +860,7 @@ function purchaseCar(id: any) {
   modal(
     'Mark purchased · ' + c.name,
     `<p>${review ? 'This purchase will wait for approval in Dealership Review. The car stays on Wishlist until approved.' : 'Move this car to My Cars and the Showroom.'} Photos, specifications and history stay with the same car.</p><p class="muted tiny">Confirm or update the purchase details below. Ownership will become Owned.</p><div class="form-grid">${field('acquired', 'Purchase date (optional)', c.acquired || '', 'date')}${field('seller', 'Seller (optional)', c.seller || '')}${field('price', 'Purchase price (optional)', c.price || '', 'number')}${field('currency', 'Currency', c.currency || '', 'text', ['EUR', 'GBP', 'USD', ...(db.choices.currency || [])])}</div><label class="check-row mt"><input type="checkbox" name="confirmed" required>I have purchased this car.</label>`,
-    async (values: any) => {
+    async (values) => {
       await change('car.purchase', {
         id,
         revision,
@@ -865,18 +876,18 @@ function purchaseCar(id: any) {
     review ? 'Submit purchase for Review' : 'Mark purchased'
   );
 }
-function installPart(fixedCarId: any, fixedPartId: any) {
+function installPart(fixedCarId: string | null | undefined, fixedPartId: string | null | undefined) {
   const cars = db.cars.filter(slotforgeDomain.activeCar),
-    parts = db.parts.filter((p: any) => available(p) > 0);
+    parts = db.parts.filter((p) => available(p) > 0);
   if (!cars.length || !parts.length) {
     toast('Add a car and available stock before installing a part.');
     return;
   }
-  const options = (items: any, value: any, label: any) =>
-    `<select name="${value}">${items.map((i: any) => `<option value="${i.id}" ${(value === 'carId' ? fixedCarId : fixedPartId) === i.id ? 'selected' : ''}>${esc(label(i))}</option>`).join('')}</select>`;
+  const options = <T extends { id: string }>(items: T[], value: string, label: (item: T) => string) =>
+    `<select name="${value}">${items.map((i) => `<option value="${i.id}" ${(value === 'carId' ? fixedCarId : fixedPartId) === i.id ? 'selected' : ''}>${esc(label(i))}</option>`).join('')}</select>`;
   simpleForm(
     'Install from inventory',
-    `<label class="field">Car${options(cars, 'carId', (c: any) => c.name)}</label><label class="field">Available part${options(parts, 'partId', (p: any) => p.name + ' · ' + available(p) + ' available')}</label>` +
+    `<label class="field">Car${options(cars, 'carId', (c) => c.name)}</label><label class="field">Available part${options(parts, 'partId', (p) => p.name + ' · ' + available(p) + ' available')}</label>` +
       field('quantity', 'Quantity', 1, 'number') +
       field('position', 'Position / description', '') +
       `<label class="field">Update technical field<select name="field"><option value="">Inventory only</option>${Object.entries(
@@ -885,7 +896,7 @@ function installPart(fixedCarId: any, fixedPartId: any) {
         .filter(([k]) => slotforgeDomain.componentFields.includes(k))
         .map(([k, v]) => `<option value="${k}">${v}</option>`)
         .join('')}</select></label>`,
-    async (values: any) => {
+    async (values) => {
       await change('part.install', values);
     },
     'Install part'
@@ -896,12 +907,12 @@ function localDay(offset = 0) {
   d.setDate(d.getDate() + offset);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
-function addWork(id: any) {
-  const c = db.cars.find((c: any) => c.id === id),
+function addWork(id: string) {
+  const c = db.cars.find((c) => c.id === id)!,
     revision = db.revision,
     today = slotforgeDomain.today(),
     yesterday = localDay(-1),
-    tasks = [...new Set<any>(db.events.filter((e: any) => e.carId === id && e.task).map((e: any) => e.task))];
+    tasks = [...new Set(db.events.filter((e) => e.carId === id && e.task).map((e) => e.task))];
   // Record work, touched up after docs/ui-reference/touch-ups-2026-11: the kind of work as tiles (the same as New
   // workshop job), quick dates and the service reminder as a switch. The form keeps its field names.
   modal(
@@ -924,13 +935,13 @@ function addWork(id: any) {
         '</label>',
         `<span class="tu-chips">${[250, 500, 1000].map(n => `<button type="button" data-action="rw-laps" data-id="${n}">${n}</button>`).join('')}</span></label>`
       )}</div></div></div><div id="record-rebuild-fields" class="note info mt" hidden>Start a rebuild project in Workshop. The original car and its history stay intact. Choose parts later in the rebuild editor; inventory changes only when the rebuild is completed.</div></div>`,
-    async (values: any) => {
+    async (values) => {
       if (values.category === 'rebuild') {
         await openRebuildJob(await change('rebuild.start', { carId: id, revision }));
         return;
       }
       // With the reminder switched off, no reminder is saved.
-      if (!$('#rw-remind')?.checked) for (const k of ['task', 'nextDue', 'nextDueLaps']) delete values[k];
+      if (!$<HTMLInputElement>('#rw-remind')?.checked) for (const k of ['task', 'nextDue', 'nextDueLaps']) delete values[k];
       await change('work.add', {
         carId: id,
         revision,
@@ -943,86 +954,86 @@ function addWork(id: any) {
     },
     'Save work'
   );
-  $('#dialog [name=title]').required = true;
-  $('#dialog [name=title]').maxLength = 200;
-  $('#dialog [name=performedDate]').required = true;
+  $<HTMLInputElement>('#dialog [name=title]').required = true;
+  $<HTMLInputElement>('#dialog [name=title]').maxLength = 200;
+  $<HTMLInputElement>('#dialog [name=performedDate]').required = true;
   $('#dialog [name=category]').id = 'record-work-category';
 }
 function updateRecordWork() {
-  const value = $('#record-work-category').value,
+  const value = $<HTMLSelectElement>('#record-work-category').value,
     rebuild = value === 'rebuild';
   $('#record-work-fields').hidden = rebuild;
   $('#record-rebuild-fields').hidden = !rebuild;
-  for (const el of $('#record-work-fields').querySelectorAll('input,textarea,select')) el.disabled = rebuild;
+  for (const el of $('#record-work-fields').querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input,textarea,select')) el.disabled = rebuild;
   $('#dialog button[type=submit]').textContent = rebuild ? 'Start rebuild' : 'Save work';
-  document.querySelectorAll('[data-action="rw-category"]').forEach(b => {
+  document.querySelectorAll<HTMLElement>('[data-action="rw-category"]').forEach(b => {
     b.classList.toggle('on', b.dataset.id === value);
     b.setAttribute('aria-pressed', String(b.dataset.id === value));
   });
 }
 function recordWorkSync(typed = false) {
-  const form = $('#modal-form');
+  const form = $<HTMLFormElement>('#modal-form');
   if (!form?.querySelector('.tu-work')) return;
-  const remind = $('#rw-remind'),
-    any = ['task', 'nextDue', 'nextDueLaps'].some(k => form.querySelector(`[name="${k}"]`).value.trim());
+  const remind = $<HTMLInputElement>('#rw-remind'),
+    any = ['task', 'nextDue', 'nextDueLaps'].some(k => form.querySelector<HTMLInputElement>(`[name="${k}"]`)!.value.trim());
   if (typed && any && !remind.checked) remind.checked = true;
   $('#rw-reminder').hidden = !remind.checked;
-  const date = form.querySelector('[name="performedDate"]').value;
-  form.querySelectorAll('[data-action="rw-date"]').forEach((b: any) => b.classList.toggle('on', b.dataset.id === date));
-  const laps = form.querySelector('[name="nextDueLaps"]').value;
-  form.querySelectorAll('[data-action="rw-laps"]').forEach((b: any) => b.classList.toggle('on', b.dataset.id === laps));
+  const date = form.querySelector<HTMLInputElement>('[name="performedDate"]')!.value;
+  form.querySelectorAll<HTMLElement>('[data-action="rw-date"]').forEach((b) => b.classList.toggle('on', b.dataset.id === date));
+  const laps = form.querySelector<HTMLInputElement>('[name="nextDueLaps"]')!.value;
+  form.querySelectorAll<HTMLElement>('[data-action="rw-laps"]').forEach((b) => b.classList.toggle('on', b.dataset.id === laps));
 }
 document.addEventListener('input', e => {
-  if (e.target!.closest?.('.tu-work')) recordWorkSync(['task', 'nextDue', 'nextDueLaps'].includes(e.target!.name));
+  if ((e.target as HTMLElement).closest?.('.tu-work')) recordWorkSync(['task', 'nextDue', 'nextDueLaps'].includes((e.target as HTMLInputElement).name));
 });
 document.addEventListener('change', e => {
-  if (e.target!.id === 'rw-remind') recordWorkSync();
+  if ((e.target as HTMLInputElement).id === 'rw-remind') recordWorkSync();
 });
-function recordWorkAction(action: any, id: any) {
+function recordWorkAction(action: string, id: string | undefined) {
   if (!['rw-category', 'rw-date', 'rw-months', 'rw-laps'].includes(action)) return false;
-  const form = $('#modal-form');
+  const form = $<HTMLFormElement>('#modal-form');
   if (!form?.querySelector('.tu-work')) return true;
   if (action === 'rw-category') {
-    const select = $('#record-work-category');
-    select.value = id;
+    const select = $<HTMLSelectElement>('#record-work-category');
+    select.value = id!;
     select.dispatchEvent(new Event('change', { bubbles: true }));
   }
-  if (action === 'rw-date') form.querySelector('[name="performedDate"]').value = id;
+  if (action === 'rw-date') form.querySelector<HTMLInputElement>('[name="performedDate"]')!.value = id!;
   if (action === 'rw-months') {
-    const from = form.querySelector('[name="performedDate"]').value || slotforgeDomain.today(),
+    const from = form.querySelector<HTMLInputElement>('[name="performedDate"]')!.value || slotforgeDomain.today(),
       d = new Date(from + 'T12:00:00');
     d.setMonth(d.getMonth() + Number(id));
-    form.querySelector('[name="nextDue"]').value =
+    form.querySelector<HTMLInputElement>('[name="nextDue"]')!.value =
       `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    $('#rw-remind').checked = true;
+    $<HTMLInputElement>('#rw-remind').checked = true;
   }
   if (action === 'rw-laps') {
-    form.querySelector('[name="nextDueLaps"]').value = id;
-    $('#rw-remind').checked = true;
+    form.querySelector<HTMLInputElement>('[name="nextDueLaps"]')!.value = id!;
+    $<HTMLInputElement>('#rw-remind').checked = true;
   }
   recordWorkSync();
   return true;
 }
-async function saveSetup(id: any) {
+async function saveSetup(id: string | undefined) {
   await setupSuggestionEditor(id);
 }
 // addTest lives in manual-test.js.
 function updateCarExportFormat() {
-  const timing = $('#car-export-format')?.value === 'timing';
+  const timing = $<HTMLSelectElement>('#car-export-format')?.value === 'timing';
   const detail = $('#car-export-paddock'),
     notice = $('#car-export-timing');
   if (detail) {
     detail.hidden = timing;
-    detail.querySelectorAll('input').forEach((el: any) => (el.disabled = timing));
+    detail.querySelectorAll('input').forEach((el) => (el.disabled = timing));
   }
   if (notice) notice.hidden = !timing;
 }
-function share(ids: any, network = false) {
+function share(ids: string[], network = false) {
   if (!ids.length) {
     toast('Select at least one car.');
     return;
   }
-  const cars = ids.map((id: any) => db.cars.find((c: any) => c.id === id)).filter(Boolean);
+  const cars = ids.map((id) => db.cars.find((c) => c.id === id)).filter(Boolean) as AppCar[];
   const wishes = cars.some(slotforgeDomain.isWishlist);
   if (cars.length !== ids.length)
     throw Error('Some selected cars are no longer available. Refresh and select them again.');
@@ -1039,7 +1050,7 @@ function share(ids: any, network = false) {
     '<p>' +
     cars.length +
     ' car(s): ' +
-    cars.map((c: any) => esc(c.name)).join(', ') +
+    cars.map((c) => esc(c.name)).join(', ') +
     '</p>' +
     format +
     '<div class="note info">Includes the main photograph and public car details. Ownership, storage, prices, private notes, custom fields and club inspections are excluded.</div><label class="check-row"><input name="photos" type="checkbox">Include additional photos (check them for private information)</label><div id="car-export-paddock"><label class="check-row"><input name="setups" type="checkbox">Include saved setup snapshots and their notes</label><p class="tiny muted">The recipient reviews the car file before accepting new cars or changes. Extra photos and setup notes may contain information you entered.</p></div>' +
@@ -1049,7 +1060,7 @@ function share(ids: any, network = false) {
   modal(
     network ? 'Send cars to ' + net.remote.name : 'Export cars',
     body,
-    async (values: any) => {
+    async (values) => {
       const timing = !network && values.format === 'timing',
         options = { photos: !!values.photos, setups: !timing && !!values.setups };
       if (network) {
@@ -1070,11 +1081,11 @@ function share(ids: any, network = false) {
 let exportChoosing = false;
 let actionBusy = false;
 document.addEventListener('click', async event => {
-  const target = event.target!.closest('[data-action]');
+  const target = (event.target as HTMLElement).closest<HTMLElement>('[data-action]');
   if (!target) return;
   event.preventDefault();
   if (actionBusy || modalSaving) return;
-  const action = target.dataset.action,
+  const action = target.dataset.action!,
     id = target.dataset.id;
   try {
     actionBusy = true;
@@ -1139,7 +1150,7 @@ document.addEventListener('click', async event => {
         break;
       case 'nav':
         exportChoosing = false;
-        page = id;
+        page = id!;
         carId = null;
         selected.clear();
         if (id === 'Workshop') recentWorkLimit = 3;
@@ -1167,7 +1178,7 @@ document.addEventListener('click', async event => {
         addChoice();
         return;
       case 'rename-choice':
-        renameChoice(id);
+        renameChoice(id!);
         return;
       case 'preview-choice':
         await previewChoice();
@@ -1199,7 +1210,7 @@ document.addEventListener('click', async event => {
         refreshColumnEditor();
         return;
       case 'column-add': {
-        const value = $('#column-add-select').value;
+        const value = $<HTMLSelectElement>('#column-add-select').value;
         if (columnDraft.length >= 16) {
           toast('Choose no more than 16 columns.');
           return;
@@ -1209,7 +1220,7 @@ document.addEventListener('click', async event => {
         return;
       }
       case 'attach-document':
-        await attachDocument(id);
+        await attachDocument(id!);
         return;
       case 'open-document':
         await api('file', 'document.open', { id });
@@ -1218,7 +1229,7 @@ document.addEventListener('click', async event => {
         if (await api('file', 'document.export', { id })) toast('Document copy saved.');
         return;
       case 'remove-document':
-        removeDocument(id);
+        removeDocument(id!);
         return;
       case 'add-car':
         editCar();
@@ -1227,7 +1238,7 @@ document.addEventListener('click', async event => {
         editCar(id);
         return;
       case 'purchase-car':
-        purchaseCar(id);
+        purchaseCar(id!);
         return;
       case 'google-car': {
         const c = car();
@@ -1251,13 +1262,13 @@ document.addEventListener('click', async event => {
         carId = null;
         break;
       case 'section':
-        section = id;
+        section = id!;
         break;
       case 'mode':
-        mode = id;
+        mode = id!;
         break;
       case 'usage':
-        usage = usage.includes(id) ? usage.filter(u => u !== id) : [...usage, id];
+        usage = usage.includes(id!) ? usage.filter(u => u !== id) : [...usage, id!];
         selected.clear();
         carSavedView = '';
         break;
@@ -1270,11 +1281,11 @@ document.addEventListener('click', async event => {
           toast('Narrow the filters to 1,000 cars or fewer.');
           return;
         }
-        selected = new Set<any>(rows.map((c: any) => c.id));
+        selected = new Set<string>(rows.map((c) => c.id));
         break;
       }
       case 'save-view':
-        simpleForm('Save this collection view', field('name', 'View name', ''), async (values: any) =>
+        simpleForm('Save this collection view', field('name', 'View name', ''), async (values) =>
           change('view.save', {
             ...values,
             collectionStatus: carListStatus(),
@@ -1293,28 +1304,28 @@ document.addEventListener('click', async event => {
         await change('view.delete', { id });
         break;
       case 'car-more':
-        toggleCarMore(id);
+        toggleCarMore(id!);
         return;
       case 'duplicate-car':
         carId = await change('car.duplicate', { id });
-        $('#dialog').close();
+        $<HTMLDialogElement>('#dialog').close();
         section = 'Overview';
         break;
       case 'archive-car': {
-        const c = db.cars.find((c: any) => c.id === id);
+        const c = db.cars.find((c) => c.id === id)!;
         await change('car.archive', { id, revision: c.revision });
-        $('#dialog').close();
+        $<HTMLDialogElement>('#dialog').close();
         carId = null;
         break;
       }
       case 'close-modal':
-        $('#dialog').close();
+        $<HTMLDialogElement>('#dialog').close();
         modalSubmit = null;
         modalPhoto = null;
         return;
       case 'form-tab':
-        for (const e of document.querySelectorAll('[data-form-panel]')) e.hidden = e.dataset.formPanel !== id;
-        for (const e of document.querySelectorAll('[data-action="form-tab"]'))
+        for (const e of document.querySelectorAll<HTMLElement>('[data-form-panel]')) e.hidden = e.dataset.formPanel !== id;
+        for (const e of document.querySelectorAll<HTMLElement>('[data-action="form-tab"]'))
           e.classList.toggle('active', e.dataset.id === id);
         return;
       case 'form-photo': {
@@ -1327,7 +1338,7 @@ document.addEventListener('click', async event => {
       }
       case 'main-photo':
       case 'add-photo': {
-        const c = db.cars.find((c: any) => c.id === id),
+        const c = db.cars.find((c) => c.id === id)!,
           revision = c.revision,
           result = await api('file', 'image');
         if (!result) return;
@@ -1339,11 +1350,11 @@ document.addEventListener('click', async event => {
         break;
       }
       case 'delete-photo': {
-        const c = car();
+        const c = car()!;
         await change('car.save', {
           id: c.id,
           revision: c.revision,
-          data: { photos: c.photos.filter((p: any) => p.id !== id) }
+          data: { photos: c.photos.filter((p) => p.id !== id) }
         });
         break;
       }
@@ -1359,17 +1370,17 @@ document.addEventListener('click', async event => {
             partQuery = '';
             partId = null;
           }
-          partsTab = id;
+          partsTab = id!;
         }
         break;
       case 'add-assembly':
         createAssembly();
         return;
       case 'assembly-photo':
-        await editAssemblyPhoto(id);
+        await editAssemblyPhoto(id!);
         return;
       case 'assembly-photo-view':
-        viewAssemblyPhoto(id);
+        viewAssemblyPhoto(id!);
         return;
       case 'assembly-photo-pick':
         await pickAssemblyPhoto();
@@ -1384,16 +1395,16 @@ document.addEventListener('click', async event => {
         if (assemblyRowCount < 100) $('#assembly-rows').insertAdjacentHTML('beforeend', assemblyRow());
         return;
       case 'install-assembly':
-        installAssemblyDialog(id);
+        installAssemblyDialog(id!);
         return;
       case 'remove-assembly':
-        removeAssemblyDialog(id);
+        removeAssemblyDialog(id!);
         return;
       case 'dismantle-assembly':
-        dismantleAssemblyDialog(id);
+        dismantleAssemblyDialog(id!);
         return;
       case 'start-job':
-        startJob(id);
+        startJob(id!);
         return;
       case 'new-job':
         newWorkshopJob();
@@ -1402,7 +1413,7 @@ document.addEventListener('click', async event => {
         recordJobProgress();
         return;
       case 'open-job':
-        await openJob(id);
+        await openJob(id!);
         return;
       case 'jobs-back':
         workshopJob = null;
@@ -1413,13 +1424,13 @@ document.addEventListener('click', async event => {
       case 'job-setting':
       case 'finish-job':
       case 'cancel-job':
-        jobAction(action, id);
+        jobAction(action, id!);
         return;
       case 'replace-assembly':
-        replaceAssemblyDialog(id);
+        replaceAssemblyDialog(id!);
         return;
       case 'apply-setup':
-        await openApplySetup(id);
+        await openApplySetup(id!);
         return;
       case 'preview-setup':
         await previewSetup();
@@ -1444,7 +1455,7 @@ document.addEventListener('click', async event => {
           'Remove installed component',
           field('destination', 'Destination', 'spares', 'select', ['spares', 'discarded']) +
             field('location', 'Return location', 'Used spares'),
-          async (values: any) => change('part.remove', { id, ...values }),
+          async (values) => change('part.remove', { id, ...values }),
           'Record removal'
         );
         return;
@@ -1456,7 +1467,7 @@ document.addEventListener('click', async event => {
         return;
 
       case 'add-work':
-        addWork(id);
+        addWork(id!);
         return;
       case 'timing-session':
         await openTimingSession(id);
@@ -1486,8 +1497,8 @@ document.addEventListener('click', async event => {
         await changeLapPage(1);
         return;
       case 'test-snapshot': {
-        const t = db.tests.find((t: any) => t.id === id);
-        modal('Recorded test configuration', snapshotDetails(t), null);
+        const t = db.tests.find((t) => t.id === id)!;
+        modal('Recorded test configuration', snapshotDetails(t as import('../types/domain.js').Test & JobSnapshot), null); // a recorded test keeps its configuration snapshot
         return;
       }
       case 'add-test':
@@ -1500,10 +1511,10 @@ document.addEventListener('click', async event => {
         share([...selected], true);
         return;
       case 'export-car':
-        share([id]);
+        share([id!]);
         return;
       case 'send-car':
-        share([id], true);
+        share([id!], true);
         return;
       case 'backup': {
         const result = await api('file', 'backup');
@@ -1571,7 +1582,7 @@ document.addEventListener('click', async event => {
           'Database preferences',
           field('name', 'Database name', db.settings.name) +
             `<label class="field">Theme<select name="theme">${themeOptions(db.settings.theme)}</select></label>`,
-          async (values: any) => change('settings.save', { ...values, revision })
+          async (values) => change('settings.save', { ...values, revision })
         );
         return;
       }
@@ -1665,18 +1676,18 @@ document.addEventListener('click', async event => {
         break;
       case 'accept-review':
       case 'reject-review': {
-        const fields = [...document.querySelectorAll('[data-review-field]:checked')].map(e => e.dataset.reviewField);
+        const fields = [...document.querySelectorAll<HTMLElement>('[data-review-field]:checked')].map(e => e.dataset.reviewField);
         await change('submission.review', {
           id: reviewId,
           carId: reviewCarId,
           decision: action === 'accept-review' ? 'accept' : 'reject',
           fields,
-          stockOverrides: [...document.querySelectorAll('[data-stock-override]:checked')].map(
+          stockOverrides: [...document.querySelectorAll<HTMLElement>('[data-stock-override]:checked')].map(
             e => e.dataset.stockOverride
           ),
-          revision: Number($('#review-revision').value),
-          note: $('#review-note').value,
-          includeSetups: !!$('#review-setups')?.checked
+          revision: Number($<HTMLInputElement>('#review-revision').value),
+          note: $<HTMLTextAreaElement>('#review-note').value,
+          includeSetups: !!$<HTMLInputElement>('#review-setups')?.checked
         });
         reviewCarId = null;
         toast(action === 'accept-review' ? 'Selected changes accepted.' : 'Submission rejected.');
@@ -1687,34 +1698,34 @@ document.addEventListener('click', async event => {
     }
     render();
   } catch (e) {
-    if (!finishClubQueued(e)) toast((e as any).message, true);
+    if (!finishClubQueued(e)) toast((e as Error).message, true);
   } finally {
     actionBusy = false;
     if (pendingDatabaseChange) scheduleDatabaseChange();
   }
 });
 document.addEventListener('submit', async event => {
-  if (event.target!.id !== 'modal-form') return;
+  if ((event.target as HTMLFormElement).id !== 'modal-form') return;
   event.preventDefault();
   if (!modalSubmit || modalSaving || actionBusy) return;
   modalSaving = true;
   const values = Object.fromEntries(new FormData(event.target as HTMLFormElement)),
-    controls = [...event.target!.querySelectorAll('button,input,select,textarea')].map(el => ({
+    controls = [...(event.target as HTMLFormElement).querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('button,input,select,textarea')].map(el => ({
       el,
       disabled: el.disabled
     }));
   controls.forEach(({ el }) => (el.disabled = true));
   const fn = modalSubmit;
   try {
-    await fn(values);
-    $('#dialog').close();
+    await fn(values as ModalFormValues);
+    $<HTMLDialogElement>('#dialog').close();
     modalSubmit = null;
     modalPhoto = null;
     render();
   } catch (e) {
     if (finishClubQueued(e)) return;
     const error = $('#form-error');
-    error.textContent = (e as any).message;
+    error.textContent = (e as Error).message;
     error.hidden = false;
     error.scrollIntoView({ block: 'nearest' });
   } finally {
@@ -1723,7 +1734,7 @@ document.addEventListener('submit', async event => {
     if (pendingDatabaseChange) scheduleDatabaseChange();
   }
 });
-$('#dialog').addEventListener('cancel', (event: any) => {
+$('#dialog').addEventListener('cancel', (event: Event) => {
   if (modalSaving || actionBusy) event.preventDefault();
   else {
     modalSubmit = null;
@@ -1733,25 +1744,25 @@ $('#dialog').addEventListener('cancel', (event: any) => {
 document.addEventListener(
   'invalid',
   event => {
-    const panel = event.target!.closest('[data-form-panel]');
+    const panel = (event.target as HTMLElement).closest<HTMLElement>('[data-form-panel]');
     if (panel?.hidden) {
-      for (const p of document.querySelectorAll('[data-form-panel]')) p.hidden = p !== panel;
-      for (const tab of document.querySelectorAll('[data-action="form-tab"]'))
+      for (const p of document.querySelectorAll<HTMLElement>('[data-form-panel]')) p.hidden = p !== panel;
+      for (const tab of document.querySelectorAll<HTMLElement>('[data-action="form-tab"]'))
         tab.classList.toggle('active', tab.dataset.id === panel.dataset.formPanel);
     }
   },
   true
 );
 document.addEventListener('input', event => {
-  if (event.target!.id === 'car-search') {
-    query = event.target!.value;
+  if ((event.target as HTMLInputElement).id === 'car-search') {
+    query = (event.target as HTMLInputElement).value;
     selected.clear();
     carSavedView = '';
     if (local()) scheduleView();
     else refreshRemoteCarsSearch();
   }
-  if (event.target!.id === 'part-search') {
-    partQuery = event.target!.value;
+  if ((event.target as HTMLInputElement).id === 'part-search') {
+    partQuery = (event.target as HTMLInputElement).value;
     partCategory = '';
     partTypeFilter = '';
     partId = null;
@@ -1759,31 +1770,31 @@ document.addEventListener('input', event => {
       scheduleView();
       return;
     }
-    const position = event.target!.selectionStart;
+    const position = (event.target as HTMLInputElement).selectionStart;
     $('#main').innerHTML = renderParts();
     $('#part-search').focus();
-    $('#part-search').setSelectionRange(position, position);
+    $<HTMLInputElement>('#part-search').setSelectionRange(position, position);
   }
 });
 document.addEventListener('change', event => {
-  const el = event.target;
+  const el = event.target as HTMLInputElement;
   try {
-    if (el!.dataset.selectCar) {
-      el!.checked ? selected.add(el!.dataset.selectCar) : selected.delete(el!.dataset.selectCar);
+    if (el.dataset.selectCar) {
+      el.checked ? selected.add(el.dataset.selectCar) : selected.delete(el.dataset.selectCar);
       $('#cars-results').innerHTML = renderCarResults();
       applyPhotoFocus();
       return;
     }
-    if (el!.id === 'car-export-format') {
+    if (el.id === 'car-export-format') {
       updateCarExportFormat();
       return;
     }
-    switch (el!.id) {
+    switch (el.id) {
       case 'database-select':
-        switchCollection(el!.value);
+        switchCollection(el.value);
         break;
       case 'cars-sort': {
-        const [key, direction] = el!.value.split(':');
+        const [key, direction] = el.value.split(':');
         if (!CarSort.valid(key) || !['asc', 'desc'].includes(direction)) return;
         sort = key;
         sortDirection = direction;
@@ -1792,27 +1803,27 @@ document.addEventListener('change', event => {
         break;
       }
       case 'sort':
-        sort = el!.value;
+        sort = el.value;
         sortDirection = CarSort.direction(sort);
         CarSort.save(sort, sortDirection);
         break;
       case 'sort-direction':
-        sortDirection = el!.value;
+        sortDirection = el.value;
         CarSort.save(sort, sortDirection);
         break;
       case 'match':
-        matchAll = el!.value === 'all';
+        matchAll = el.value === 'all';
         selected.clear();
         carSavedView = '';
         break;
       case 'archived':
-        archived = el!.checked;
+        archived = el.checked;
         selected.clear();
         carSavedView = '';
         break;
       case 'saved-view': {
-        carSavedView = el!.value;
-        if (!el!.value) {
+        carSavedView = el.value;
+        if (!el.value) {
           query = '';
           usage = [];
           matchAll = false;
@@ -1820,7 +1831,7 @@ document.addEventListener('change', event => {
           selected.clear();
           break;
         }
-        const v = current().views.find((v: any) => v.id === el!.value);
+        const v = current().views.find((v) => v.id === el.value);
         if (!v || (v.collectionStatus || 'collection') !== carListStatus()) return;
         ({ query, usage, matchAll, mode, sort, archived } = structuredClone(v));
         sortDirection = CarSort.direction(sort, v.sortDirection);
@@ -1834,21 +1845,21 @@ document.addEventListener('change', event => {
     }
     render();
   } catch (e) {
-    toast((e as any).message, true);
+    toast((e as Error).message, true);
   }
 });
 // A saved Timing session also raises a dealership notification. Coalesce bursts
 // and allow only one read at a time instead of copying all photos for each event.
-let pendingDatabaseChange: any = null,
-  databaseChangeTimer: any = null,
+let pendingDatabaseChange: import('../types/ipc.js').Change | null = null,
+  databaseChangeTimer: ReturnType<typeof setTimeout> | null = null,
   databaseChangeReading = false;
 function scheduleDatabaseChange() {
-  if (!db || databaseChangeReading || databaseChangeTimer || $('#dialog').open || actionBusy || modalSaving) return;
+  if (!db || databaseChangeReading || databaseChangeTimer || $<HTMLDialogElement>('#dialog').open || actionBusy || modalSaving) return;
   databaseChangeTimer = setTimeout(flushDatabaseChange, 60);
 }
 async function flushDatabaseChange() {
   databaseChangeTimer = null;
-  if (!pendingDatabaseChange || !db || $('#dialog').open || actionBusy || modalSaving) return;
+  if (!pendingDatabaseChange || !db || $<HTMLDialogElement>('#dialog').open || actionBusy || modalSaving) return;
   const change = pendingDatabaseChange;
   pendingDatabaseChange = null;
   databaseChangeReading = true;
@@ -1858,7 +1869,7 @@ async function flushDatabaseChange() {
     const r = await api('read', { ...context, queryView: request });
     // Joining/leaving a dealership has its own explicit reload. Never merge a
     // background reply into a different collection or storage context.
-    if ($('#dialog').open || actionBusy || modalSaving) {
+    if ($<HTMLDialogElement>('#dialog').open || actionBusy || modalSaving) {
       pendingDatabaseChange = change;
       return;
     }
@@ -1892,12 +1903,12 @@ async function flushDatabaseChange() {
     if (!changed) return;
     updateReviewIndicator();
     if (
-      !$('#dialog').open &&
+      !$<HTMLDialogElement>('#dialog').open &&
       !(page === 'Review' && reviewTab === 'Incoming cars') &&
       !(page === 'Build from Scratch' || (page === 'Parts' && partsTab === 'Build from Scratch')) &&
       !(page === 'Import & Export' && catalogueReview?.active)
     ) {
-      const focused = document.activeElement,
+      const focused = document.activeElement as HTMLInputElement | null,
         search = ['car-search', 'part-search', 'supply-search', 'showroom-search'].includes(focused?.id as string)
           ? {
               id: focused!.id,
@@ -1908,10 +1919,10 @@ async function flushDatabaseChange() {
           : null;
       render();
       if (search) {
-        const input = document.getElementById(search.id);
+        const input = document.getElementById(search.id) as HTMLInputElement | null;
         if (input) {
           input.focus({ preventScroll: true });
-          input.setSelectionRange(search.start, search.end, search.direction);
+          input.setSelectionRange(search.start, search.end, search.direction as SelectionDirection | undefined);
         }
       }
     }
@@ -1924,7 +1935,7 @@ async function flushDatabaseChange() {
             : 'A new club submission has arrived. Refresh the inbox when your current review is ready.'
       );
   } catch (e) {
-    toast((e as any).message, true);
+    toast((e as Error).message, true);
   } finally {
     databaseChangeReading = false;
     if (pendingDatabaseChange) scheduleDatabaseChange();
@@ -1932,7 +1943,7 @@ async function flushDatabaseChange() {
 }
 window.slotforge.onChange(change => {
   if (change?.kind === 'shared-library-error') {
-    toast(change.message, true);
+    toast(change.message as string, true);
     return;
   }
   invalidateSharedPace(change);
@@ -1959,12 +1970,17 @@ async function init() {
     } else render();
     if (pendingDatabaseChange) scheduleDatabaseChange();
   } catch (e) {
-    $('#main').innerHTML = empty('Unable to open the database', (e as any).message);
+    $('#main').innerHTML = empty('Unable to open the database', (e as Error).message);
     announceStartup();
   }
 }
-function followCarLink(target: any) {
-  if (target.databaseId !== db.id || (!db._view && !db.cars.some((c: any) => c.id === target.carId))) {
+/** A link to a car in a collection (sf:open-car, from a paddock:// link or another app). */
+interface CarLinkTarget {
+  databaseId: string;
+  carId: string;
+}
+function followCarLink(target: CarLinkTarget) {
+  if (target.databaseId !== db.id || (!db._view && !db.cars.some((c) => c.id === target.carId))) {
     render();
     toast('This car link belongs to another collection or a missing car. Open the matching collection first.', true);
     return;
@@ -1975,8 +1991,8 @@ function followCarLink(target: any) {
   section = 'Overview';
   render();
 }
-let queuedCarLink: any = null;
-window.slotforge.onOpenCar(target => {
+let queuedCarLink: CarLinkTarget | null = null;
+window.slotforge.onOpenCar((target: CarLinkTarget) => {
   if (db) followCarLink(target);
   else queuedCarLink = target;
 });

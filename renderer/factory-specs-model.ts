@@ -4,8 +4,13 @@
   else root.FactorySpecs = model;
 })(typeof globalThis !== 'undefined' ? globalThis : this, () => {
   'use strict';
-  const present = (value: any) => typeof value === 'string' && value.trim() !== '';
-  function preview(car: any, labels: any, installations: any[] = [], parts: any[] = []) {
+  const present = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
+  function preview(
+    car: import('../types/domain.js').Car,
+    labels: Record<string, string>,
+    installations: import('../types/domain.js').Installation[] = [],
+    parts: import('../types/domain.js').Part[] = []
+  ): FactorySpecsModelRow[] {
     return Object.entries(labels).flatMap(([field, label]) => {
       const value = car.factory?.[field],
         current = car.technical?.[field] || '';
@@ -21,14 +26,14 @@
       return [{ field, label, value, current, returns, selected: !present(current) && !returns.length }];
     });
   }
-  function patch(rows: any, fields: any) {
+  function patch(rows: FactorySpecsModelRow[], fields: string[]) {
     if (!Array.isArray(fields) || !fields.length) throw Error('Select at least one Factory specification to apply.');
-    const technical = {},
+    const technical: Record<string, string> = {},
       stockOverrides = [];
-    for (const field of new Set<any>(fields)) {
-      const row = rows.find((r: any) => r.field === field);
+    for (const field of new Set<string>(fields)) {
+      const row = rows.find(r => r.field === field);
       if (!row) throw Error('Invalid Factory specification selection.');
-      (technical as any)[field] = row.value;
+      technical[field] = row.value;
       if (row.returns.length) stockOverrides.push(field);
     }
     return { data: { technical }, ...(stockOverrides.length ? { stockOverrides } : {}) };

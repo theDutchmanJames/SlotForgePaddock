@@ -9,35 +9,51 @@ function reviewButton() {
     merges = mergeReviewAvailable ? db._view?.carMerges?.total || 0 : 0;
   return `<button type="button" id="review-button" class="btn header-review ${page === 'Review' ? 'on' : ''}" data-action="open-review" aria-current="${page === 'Review' ? 'page' : 'false'}" aria-label="Review local database: ${clubCount()} dealership changes, ${s.incoming.length} incoming cars, ${s.due.length} maintenance reminders due, ${db._view?.resultInbox?.total || 0} unread race results, ${db._view?.historyImports?.total || 0} historical imports${mergeReviewAvailable ? ', ' + merges + ' merge or late-history reviews' : ''}" title="${clubCount()} dealership changes · ${s.incoming.length} incoming cars · ${s.due.length} maintenance reminders due, ${db._view?.resultInbox?.total || 0} unread race results, ${db._view?.historyImports?.total || 0} historical imports${mergeReviewAvailable ? ', ' + merges + ' merge or late-history reviews' : ''}">${icon('inbox')} REVIEW${s.attention + clubCount() + (db._view?.resultInbox?.total || 0) + (db._view?.historyImports?.total || 0) + merges ? '<span class="review-alert-dot" aria-hidden="true"></span>' : ''}</button>`;
 }
-function captureReviewDraft() {
-  const group = document.querySelector('[data-timing-collection]');
+type ReviewDueItem = import('../types/domain.js').CarEvent & {
+  task?: string;
+  nextDue?: string;
+  lapStatus?: { driven: number; interval: number; reached: boolean };
+};
+interface ReviewDraft {
+  timingCollection?: string;
+  keys?: (string | undefined)[];
+  database?: string;
+  id?: string;
+  carId?: string;
+  note?: string;
+  fields?: [string, boolean][];
+  overrides?: [string, boolean][];
+  setups?: boolean;
+}
+function captureReviewDraft(): ReviewDraft | null {
+  const group = document.querySelector<HTMLElement>('[data-timing-collection]');
   if (group && page === 'Review' && reviewTab === 'Timing collection')
     return {
       timingCollection: group.dataset.timingCollection,
-      keys: [...group.querySelectorAll('[data-collection-item]:checked')].map(e => e.dataset.collectionKey)
+      keys: [...group.querySelectorAll<HTMLElement>('[data-collection-item]:checked')].map(e => e.dataset.collectionKey)
     };
-  const card = document.querySelector('[data-review-submission]');
+  const card = document.querySelector<HTMLElement>('[data-review-submission]');
   if (!card || page !== 'Review' || reviewTab !== 'Incoming cars') return null;
   return {
     database: card.dataset.reviewDatabase,
     id: card.dataset.reviewSubmission,
     carId: card.dataset.reviewCar,
-    note: $('#review-note')?.value || '',
-    fields: [...card.querySelectorAll('[data-review-field]')].map(e => [e.dataset.reviewField, e.checked]),
-    overrides: [...card.querySelectorAll('[data-stock-override]')].map(e => [e.dataset.stockOverride, e.checked]),
-    setups: $('#review-setups')?.checked
+    note: $<HTMLTextAreaElement>('#review-note')?.value || '',
+    fields: [...card.querySelectorAll<HTMLInputElement>('[data-review-field]')].map(e => [e.dataset.reviewField!, e.checked]),
+    overrides: [...card.querySelectorAll<HTMLInputElement>('[data-stock-override]')].map(e => [e.dataset.stockOverride!, e.checked]),
+    setups: $<HTMLInputElement>('#review-setups')?.checked
   };
 }
-function restoreReviewDraft(draft: any) {
+function restoreReviewDraft(draft: ReviewDraft | null) {
   if (draft?.timingCollection) {
-    const group = document.querySelector('[data-timing-collection]');
+    const group = document.querySelector<HTMLElement>('[data-timing-collection]');
     if (group?.dataset.timingCollection === draft.timingCollection)
       group!
-        .querySelectorAll('[data-collection-item]:not(:disabled)')
-        .forEach(e => (e.checked = draft.keys.includes(e.dataset.collectionKey)));
+        .querySelectorAll<HTMLInputElement>('[data-collection-item]:not(:disabled)')
+        .forEach(e => (e.checked = draft.keys!.includes(e.dataset.collectionKey)));
     return;
   }
-  const card = document.querySelector('[data-review-submission]');
+  const card = document.querySelector<HTMLElement>('[data-review-submission]');
   if (
     !draft ||
     !card ||
@@ -46,16 +62,16 @@ function restoreReviewDraft(draft: any) {
     draft.carId !== card.dataset.reviewCar
   )
     return;
-  $('#review-note').value = draft.note;
-  for (const [key, checked] of draft.fields) {
-    const el = card.querySelector('[data-review-field="' + CSS.escape(key) + '"]');
+  $<HTMLTextAreaElement>('#review-note').value = draft.note!;
+  for (const [key, checked] of draft.fields!) {
+    const el = card.querySelector<HTMLInputElement>('[data-review-field="' + CSS.escape(key) + '"]');
     if (el) el.checked = checked;
   }
-  for (const [key, checked] of draft.overrides) {
-    const el = card.querySelector('[data-stock-override="' + CSS.escape(key) + '"]');
+  for (const [key, checked] of draft.overrides!) {
+    const el = card.querySelector<HTMLInputElement>('[data-stock-override="' + CSS.escape(key) + '"]');
     if (el) el.checked = checked;
   }
-  if ($('#review-setups')) $('#review-setups').checked = !!draft.setups;
+  if ($('#review-setups')) $<HTMLInputElement>('#review-setups').checked = !!draft.setups;
   ReviewSelection.update(card);
 }
 function updateReviewIndicator() {
@@ -66,9 +82,9 @@ function updateReviewIndicator() {
   const next = holder.firstElementChild;
   button.innerHTML = next!.innerHTML;
   for (const name of ['class', 'aria-label', 'aria-current', 'title'])
-    button.setAttribute(name, next!.getAttribute(name));
+    button.setAttribute(name, next!.getAttribute(name)!);
 }
-function openReview(tab?: any) {
+function openReview(tab?: string) {
   const raw = ReviewModel.summary(db),
     counts = db._view?.review,
     s = counts
@@ -107,7 +123,7 @@ function renderReviewHub() {
       btn('Open local Review', 'open-review', 'primary')
     );
   const s = ReviewModel.summary(db),
-    tabs = [
+    tabs: [string, string, number | null][] = [
       ['Incoming cars', 'inbox', db._view?.review?.incoming ?? s.incoming.length],
       ['Workshop jobs', 'tool', db._view?.review?.jobs ?? s.jobs.length],
       ['Maintenance', 'calendar', db._view?.review?.maintenance ?? s.maintenance.length]
@@ -158,9 +174,9 @@ function renderReviewHub() {
             btn('New workshop job', 'new-job', 'primary')
           ))
     );
-  const groups = [
-    ['Overdue', s.due.filter((e: any) => e.lapStatus?.reached || (e.nextDue && e.nextDue < s.day)), 'overdue'],
-    ['Due today', s.due.filter((e: any) => !e.lapStatus?.reached && e.nextDue === s.day), 'today'],
+  const groups: [string, ReviewDueItem[], string][] = [
+    ['Overdue', s.due.filter((e: ReviewDueItem) => e.lapStatus?.reached || (e.nextDue && e.nextDue < s.day)), 'overdue'],
+    ['Due today', s.due.filter((e: ReviewDueItem) => !e.lapStatus?.reached && e.nextDue === s.day), 'today'],
     ['Upcoming', s.upcoming, 'upcoming']
   ];
   return (
@@ -172,9 +188,9 @@ function renderReviewHub() {
           .map(
             ([title, items, tone]) =>
               `<section class="review-maintenance-section"><div class="section-heading"><h2>${title} <span class="badge">${items.length}</span></h2></div><div class="review-maintenance-grid">${items
-                .map((e: any) => {
-                  const c = db.cars.find((c: any) => c.id === e.carId),
-                    job = s.jobs.find((j: any) => j.carId === c.id);
+                .map(e => {
+                  const c = db.cars.find(c => c.id === e.carId)!,
+                    job = s.jobs.find((j: import('../types/domain.js').Job) => j.carId === c.id);
                   return `<article class="panel review-maintenance-card ${tone}"><div class="row">${uiTile('calendar', tone === 'overdue' ? 'accent' : 'amber')}<div><h3>${esc(e.task || e.title)}</h3><p class="muted">${esc(c.name)}</p></div></div><p class="review-due">${title === 'Upcoming' ? 'Due' : title} · ${esc(slotforgeDomain.reminderText(e))}</p><div class="actions">${btn('Open car', 'open-car', 'small', c.id)}${job ? btn('Resume job', 'open-job', 'small', job.id) : btn('Plan workshop job', 'maintenance-job', 'small', e.id)}</div></article>`;
                 })
                 .join('')}</div></section>`
@@ -186,7 +202,7 @@ function renderReviewHub() {
         ))
   );
 }
-async function reviewAction(action: any, id: any) {
+async function reviewAction(action: string, id: string | undefined) {
   if (await timingCollectionAction(action, id)) return true;
   if (action === 'review-select-safe' || action === 'review-select-none') {
     const card = document.querySelector('[data-review-submission]');
@@ -209,9 +225,9 @@ async function reviewAction(action: any, id: any) {
         'Maintenance',
         'Race results',
         'Historical imports'
-      ].includes(id)
+      ].includes(id!)
     ) {
-      reviewTab = id;
+      reviewTab = id!;
       render();
     }
     return true;
@@ -233,7 +249,7 @@ async function reviewAction(action: any, id: any) {
         sessionId: row.session,
         carId: row.primaryCar || row.cars[0],
         offset: 0,
-        token: db._view.token
+        token: db._view!.token
       });
       if (context !== db.id) return true;
       timingDetail = { record: result.record, carId: row.primaryCar || row.cars[0], query: result };
@@ -251,7 +267,7 @@ async function reviewAction(action: any, id: any) {
         session: row.session,
         hash: row.hash
       });
-      if (db._view.resultInbox.rows.length === 1) viewOffset = Math.max(0, viewOffset - 20);
+      if (db._view!.resultInbox.rows.length === 1) viewOffset = Math.max(0, viewOffset - 20);
       await loadView();
     }
     return true;
@@ -264,11 +280,11 @@ async function reviewAction(action: any, id: any) {
     return true;
   }
   if (action === 'edit-job') {
-    editWorkshopJob(id);
+    editWorkshopJob(id!);
     return true;
   }
   if (action === 'maintenance-job') {
-    const e = ReviewModel.summary(db).maintenance.find((e: any) => e.id === id);
+    const e = ReviewModel.summary(db).maintenance.find((e: ReviewDueItem) => e.id === id);
     if (e) newWorkshopJob(e.carId, e.task || e.title);
     return true;
   }
@@ -279,12 +295,12 @@ function refreshReviewDate() {
   const day = slotforgeDomain.today();
   if (day === reviewDay) return;
   reviewDay = day;
-  if (local() && db._view && !$('#dialog').open) {
+  if (local() && db._view && !$<HTMLDialogElement>('#dialog').open) {
     void loadView();
     return;
   }
   updateReviewIndicator();
-  if (page === 'Review' && reviewTab === 'Maintenance' && !$('#dialog').open && !actionBusy && !modalSaving) render();
+  if (page === 'Review' && reviewTab === 'Maintenance' && !$<HTMLDialogElement>('#dialog').open && !actionBusy && !modalSaving) render();
 }
 function renderHistoricalImports() {
   if (clubState?.active)
@@ -301,7 +317,7 @@ function renderHistoricalImports() {
     '</p>' +
     (rows.length
       ? rows
-          .map((r: any, i: any) =>
+          .map((r: any, i: number) => // any: wire data
             panel(
               r.summary.name,
               `<div class="actions">${badge(r.status === 'pending' ? 'Awaiting review' : r.status, r.status === 'pending' ? 'info' : '')}<span class="muted">${esc(r.summary.track || 'Unknown track')} · ${r.summary.startedAt ? date(r.summary.startedAt) : 'Race date unknown'} · ${r.summary.laps} laps</span></div><p>${esc(r.summary.cars.slice(0, 5).join(' · ') || 'No linked physical cars')}${r.summary.cars.length > 5 ? ' · …' : ''}</p><p class="muted">From ${esc(r.batch.editor.name || r.batch.editor.application)} · Received ${date(r.receivedAt)}</p>${r.recoveryChanged ? '<p class="note warning">Retained from an earlier recovery generation. Reconcile this evidence with Timing before resubmitting.</p>' : ''}<p>${esc(r.message)}</p>${r.decisionNote ? '<p>Review note: ' + esc(r.decisionNote) + '</p>' : ''}<div class="actions">${btn('Inspect evidence', 'history-import-inspect', '', String(i))}</div>`
@@ -314,7 +330,7 @@ function renderHistoricalImports() {
         ))
   );
 }
-async function inspectHistoricalImport(index: any) {
+async function inspectHistoricalImport(index: string | undefined) {
   const info = db._view?.historyImports,
     row = info?.rows?.[Number(index)];
   if (!row) return;
@@ -333,13 +349,13 @@ function renderResultInbox() {
     '<p class="note info">New or updated race results have been saved by Timing. Inspect them here; they already contribute to the car’s performance history. Corrections and withdrawals are made in Timing. Marking a notice as seen does not change its results.</p>' +
     (rows.length
       ? rows
-          .map((r: any, i: any) =>
+          .map((r: any, i: number) => // any: wire data
             panel(
               r.name || 'Timing session',
               `<div class="actions">${badge(r.state === 'withdrawn' ? 'Withdrawn' : r.corrections ? 'Corrected' : 'Received', r.state === 'withdrawn' ? '' : 'info')}<span class="muted">Revision ${r.revision} · ${esc(connectionTime(r.received))}</span></div><p>${esc(r.track || 'Track not included in withdrawal')}</p><div class="actions">${r.cars
                 .slice(0, 5)
-                .map((id: any) => {
-                  const c = db.cars.find((c: any) => c.id === id);
+                .map((id: string) => {
+                  const c = db.cars.find(c => c.id === id);
                   return c
                     ? btn('View ' + esc(c.name) + ' results', 'result-open-car', '', id)
                     : '<span class="muted">Car no longer in collection</span>';
