@@ -4,7 +4,7 @@ self.onmessage = async ({ data }) => {
   try {
     const response = await fetch(data.picture);
     image = await createImageBitmap(await response.blob());
-    const result = { ok: true, width: image.width, height: image.height };
+    const result: Record<string, any> = { ok: true, width: image.width, height: image.height };
     if (data.thumbnail) {
       const scale = Math.min(1, 512 / image.width, 512 / image.height),
         canvas = new OffscreenCanvas(

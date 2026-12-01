@@ -4,7 +4,8 @@
 // (node:module stripTypeScriptTypes), so lines and columns stay where they were:
 // .ts becomes .js, .cts becomes .cjs and .mts becomes .mjs. Type declarations and tsconfig
 // files are not copied. Files in app/ that no longer have a source are removed.
-// Development and tests run from the sources; only packaging uses app/.
+// Tests and the main process run from the sources; packaging uses app/, and so does the window of a
+// development run (its interface, workers and preload; see dev() below).
 const fs = require('node:fs');
 const path = require('node:path');
 const { stripTypeScriptTypes } = require('node:module');
@@ -108,7 +109,14 @@ function build({ root = ROOT, out = path.join(root, 'app'), folders = FOLDERS, q
   return { files: files.length, typescript, written, removed };
 }
 
-const api = { build, strip, plan, FOLDERS };
+// A development run (src/main-process.cts, not packaged) loads the interface and the preload from
+// app/. Builds it quietly (only changed files are written) and returns its folder.
+function dev() {
+  build({ quiet: true });
+  return path.join(ROOT, 'app');
+}
+
+const api = { build, dev, strip, plan, FOLDERS };
 module.exports = api;
 export type BuildAppApi = typeof api;
 if (require.main === module) build();

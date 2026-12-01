@@ -1,6 +1,5 @@
-// @ts-check
+import type { SlotforgeBridge } from '../types/ipc.js';
 const { contextBridge, ipcRenderer, webFrame } = require('electron');
-/** @satisfies {import('../types/ipc.js').SlotforgeBridge} */
 const bridge = {
   startupReady: () => ipcRenderer.send('sf:startup-ready'),
   setZoom: factor => {
@@ -61,5 +60,5 @@ const bridge = {
     ipcRenderer.on('sf:changed', handler);
     return () => ipcRenderer.removeListener('sf:changed', handler);
   }
-};
+} satisfies SlotforgeBridge;
 contextBridge.exposeInMainWorld('slotforge', bridge);

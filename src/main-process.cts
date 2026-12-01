@@ -114,7 +114,11 @@ const ipcWork = new (require('./work-gate.cjs').WorkGate)();
 const backupJobs = new (require('./backup-jobs.cjs').BackupJobs)(value => {
   if (win && !win.isDestroyed()) win.webContents.send('sf:file-progress', value);
 });
-const entry = path.join(__dirname, '..', 'renderer', 'index.html');
+// The window's files. The packaged app runs from app/, where the interface and the preload are plain
+// JavaScript. A development run builds app/ first (only changed files are written) and loads the
+// interface, its workers and the preload from there, so they are the files the packaged app runs.
+const shipped: string = app.isPackaged ? path.join(__dirname, '..') : require('../scripts/build-app.cjs').dev();
+const entry = path.join(shipped, 'renderer', 'index.html');
 const entryURL = applicationFrame.fileURL(entry);
 const sharedEncoder = new (require('./shared-thumbnail-encoder.cjs').SharedThumbnailEncoder)({
   getWindow: () => win,
@@ -964,8 +968,6 @@ const startupTask = app
             if (fs.statSync(file).isFile()) fs.unlinkSync(file);
           } catch {}
       }
-    // Development only: interface scripts converted to TypeScript are served as JavaScript.
-    if (!app.isPackaged) require('./dev-renderer.cjs').serve(protocol, net, path.dirname(entry));
     protocol.handle('paddock-media', async request => {
       if (request.method !== 'GET') return new Response(null, { status: 405 });
       try {
@@ -1286,7 +1288,7 @@ const startupTask = app
       title: 'SlotForge Paddock',
       autoHideMenuBar: true,
       webPreferences: {
-        preload: path.join(__dirname, 'preload.cjs'),
+        preload: path.join(shipped, 'src', 'preload.cjs'),
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true
