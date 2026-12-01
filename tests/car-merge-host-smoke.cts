@@ -7,7 +7,7 @@ module.exports=async({win,store,js,wait,click,qa})=>{
  const f=require('./support/timing-fixtures.cjs').fixtures();store.data=f.store.data;store.persist(store.data);
  await store.whenIdle();
  const threads=require('node:worker_threads'),Worker=threads.Worker;
- threads.Worker=class extends Worker{constructor(file,options){super(path.basename(String(file))==='domain-worker.cjs'?path.join(__dirname,'support/merge-host-worker.cts'):file,options);}};
+ threads.Worker=class extends Worker{constructor(file,options){super(/^domain-worker\.c[jt]s$/.test(path.basename(String(file)))?path.join(__dirname,'support/merge-host-worker.cts'):file,options);}};
  delete require.cache[require.resolve('../src/domain-tasks.cjs')];const tasks=require('../src/domain-tasks.cjs');threads.Worker=Worker;gate.enabled=true;
  const ready=(): any=>wait(`!!document.querySelector('.merge-dialog')&&document.querySelector('.merge-dialog').getAttribute('aria-busy')!=='true'`);
  const mc=async(a,key?): Promise<any>=>{await click(`.merge-dialog [data-merge="${a}"]${key!==undefined?'[data-key='+JSON.stringify(key)+']':''}`);await ready();};

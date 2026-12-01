@@ -18,8 +18,12 @@ for (const folder of ['src', 'renderer'])
     recursive: true,
     filter: file => fs.statSync(file).isDirectory() || /\.(?:cjs|js|json)$/.test(file)
   });
-for (const file of ['index.cjs', 'thumbnail-client.cjs', 'CONTRACT.md'])
-  fs.copyFileSync(path.join(root, 'packages', 'shared-library', file), path.join(destination, file));
+// The entry: its JavaScript from app/ (built from the .cts sources), its types beside it (since 1.1.0).
+for (const file of ['index.cjs', 'thumbnail-client.cjs'])
+  fs.copyFileSync(path.join(root, 'app', 'packages', 'shared-library', file), path.join(destination, file));
+for (const file of ['index.d.cts', 'thumbnail-client.d.cts'])
+  fs.copyFileSync(path.join(root, 'packages', 'shared-library', 'declarations', file), path.join(destination, file));
+fs.copyFileSync(path.join(root, 'packages', 'shared-library', 'CONTRACT.md'), path.join(destination, 'CONTRACT.md'));
 fs.cpSync(
   path.join(root, 'tests', 'fixtures', 'contracts', 'car-merges-v1'),
   path.join(destination, 'merge-contract'),
@@ -31,8 +35,9 @@ fs.writeFileSync(
   JSON.stringify(
     {
       name: '@slotforge/shared-library',
-      version: '1.0.0',
+      version: '1.1.0',
       main: 'index.cjs',
+      types: 'index.d.cts',
       private: true,
       license: 'SEE LICENSE IN LICENSE'
     },

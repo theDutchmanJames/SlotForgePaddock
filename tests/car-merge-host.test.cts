@@ -98,7 +98,7 @@ test('guarded rich intake and corrections commit one pending decision with the o
 });
 test('actual background dispatcher updates the parent Store and serializes merge approval',async t=>{
  const threads=require('node:worker_threads'),Worker=threads.Worker;
- threads.Worker=class extends Worker{constructor(file,options){super(path.basename(String(file))==='domain-worker.cjs'?path.join(__dirname,'support/merge-host-worker.cts'):file,options);}};
+ threads.Worker=class extends Worker{constructor(file,options){super(/^domain-worker\.c[jt]s$/.test(path.basename(String(file)))?path.join(__dirname,'support/merge-host-worker.cts'):file,options);}};
  const gate=require('../src/car-merge-activation.json'),old=gate.enabled;gate.enabled=true;
  t.after(()=>{gate.enabled=old;threads.Worker=Worker;});
  const service=require('../src/car-merge-review-service.cjs'),x=fixture(t),store=x.open();let emits=0;store.emit=()=>{emits++;};

@@ -1,7 +1,7 @@
 'use strict';
 const path = require('node:path'),
   { Worker } = require('node:worker_threads');
-const writer = new (require('./sqlite-writer.cjs').Writer)(() => new Worker(path.join(__dirname, 'domain-worker.cjs')));
+const writer = new (require('./sqlite-writer.cjs').Writer)(() => new Worker(require('./worker-file.cjs').workerFile(__dirname, 'domain-worker.cjs')));
 function adopt(store, value) {
   if (value.token.id !== store.data.id) throw Error('The background operation returned a different database.');
   const seed = Object.fromEntries(

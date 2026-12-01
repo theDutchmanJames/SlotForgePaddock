@@ -4,6 +4,7 @@
 import type { SlotforgeBridge } from './ipc.js';
 import type { MutateResponse } from './mutate.js';
 import type { StoreApi } from '../src/store.cjs';
+import type { SharedLibraryApi } from '../packages/shared-library/index.cjs';
 
 declare const bridge: SlotforgeBridge;
 declare const store: InstanceType<StoreApi['Store']>;
@@ -40,3 +41,9 @@ saved.data.customFields[0].group;
 store.mutate('custom.remove', { id: 'f1' });
 // @ts-expect-error The favourite flag is true or false.
 store.mutate('car.favourite', { id: 'c1', value: 'yes' });
+
+// The shared car library: its source (packages/shared-library/index.cts) gives what its shipped types
+// (declarations/index.d.cts, index.d.cts in the package) promise, and nothing it promises is missing.
+declare const library: SharedLibraryApi;
+const shipped: typeof import('../packages/shared-library/declarations/index.d.cts') = library;
+void shipped;

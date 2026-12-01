@@ -17,9 +17,9 @@ function install(next){
  // Worker defaults come from Node's startup options, not subsequent edits to
  // process.execArgv. Pass the selected test state explicitly to the unchanged
  // domain worker through a test-only bootstrap, before it imports any schema.
- const threads=require('node:worker_threads'),Worker=threads.Worker,domain=path.resolve(__dirname,'../../src/domain-worker.cjs');
+ const threads=require('node:worker_threads'),Worker=threads.Worker,domain=['.cjs','.cts'].map(ext=>path.resolve(__dirname,'../../src/domain-worker'+ext));
  threads.Worker=class extends Worker{constructor(file,options){
-  if(typeof file==='string'&&path.resolve(file)===domain)super(path.join(__dirname,'history-gate-worker.cjs'),{...options,workerData:{...(options?.workerData||{}),__testHistoryGates:{...states}}});
+  if(typeof file==='string'&&domain.includes(path.resolve(file)))super(path.join(__dirname,'history-gate-worker.cjs'),{...options,workerData:{...(options?.workerData||{}),__testHistoryGates:{...states}}});
   else super(file,options);
  }};
  const original=Module._extensions['.js'];
