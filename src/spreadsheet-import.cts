@@ -1,5 +1,5 @@
 'use strict';
-import type { Store } from '../types/any-src-core.js';
+import type { FileStore } from '../types/any-src-core.js';
 import type { ParsedFile } from './spreadsheet-parser.cjs';
 import type { ImportConfig, RowData, RowValue } from './spreadsheet-fields.cjs';
 const fs: typeof import('node:fs') = require('node:fs'),
@@ -24,7 +24,7 @@ const selected = (data: RowData, keys: string[]) => {
 };
 class SpreadsheetImports {
   declare file: string;
-  declare getStore: () => Store;
+  declare getStore: () => FileStore;
   declare club: Club;
   declare onChange: () => void;
   declare busy: boolean;
@@ -38,7 +38,7 @@ class SpreadsheetImports {
     onChange = () => {}
   }: {
     profile: string;
-    getStore: () => Store;
+    getStore: () => FileStore;
     club: Club;
     onChange?: () => void;
   }) {
@@ -361,7 +361,7 @@ class SpreadsheetImports {
         });
       check();
       this.guard(j);
-      j.rows = result.rows;
+      j.rows = result.rows as ImportRow[]; // the worker fills candidates, duplicate, choice and fields on every row
       j.fieldHash = hash(F.fields(customFields));
       j.state = 'review';
       j.error = '';
@@ -625,8 +625,8 @@ type Attempt = {
   id: string;
   payload: { id?: string; revision?: number; data: RowData };
   mode: 'dealership' | 'local';
-  /** The dealership proposal, once made. */
-  proposal?: Record<string, unknown>;
+  /** The dealership proposal, once made (src/club.cjs command). */
+  proposal?: Parameters<Club['receiveAsync']>[0];
 };
 /** One spreadsheet row under review (spreadsheet-worker.cjs preview), with the person's choice. */
 export type ImportRow = {

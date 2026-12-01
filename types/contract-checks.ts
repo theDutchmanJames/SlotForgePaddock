@@ -11,7 +11,9 @@ declare const store: InstanceType<StoreApi['Store']>;
 
 // The bridge (window.slotforge).
 bridge.mutate('car.save', { data: { name: 'Lancia 037' } });
-bridge.mutate('car.save', { id: 'c1', data: { maker: 'Slot.it', technical: { motor: 'V12/6' } } });
+bridge.mutate('car.save', { id: 'c1', revision: 4, data: { maker: 'Slot.it', technical: { motor: 'V12/6' } } });
+// @ts-expect-error Updating a car needs the revision the editor showed.
+bridge.mutate('car.save', { id: 'c1', data: { maker: 'Slot.it' } });
 bridge.mutate('car.delete', { id: 'c1', revision: 4, confirmed: true, confirmName: 'Lancia 037' });
 bridge.mutate('custom.add', { label: 'Box code', type: 'text', group: 'Identity & ownership' });
 bridge.mutate('planning.shopping.add', { anything: 1 });
@@ -34,13 +36,13 @@ bridge.mutate('car.compare', {});
 bridge.setZoom('large');
 
 // Store.mutate in the main process, with the same names and payloads.
-const saved: MutateResponse = store.mutate('car.favourite', { id: 'c1', value: true });
+const saved: MutateResponse = store.mutate('car.favourite', { id: 'c1', revision: 4, value: true });
 saved.data.cars[0].technical.motor?.toUpperCase();
 saved.data.customFields[0].group;
 // @ts-expect-error A misspelled action name.
 store.mutate('custom.remove', { id: 'f1' });
 // @ts-expect-error The favourite flag is true or false.
-store.mutate('car.favourite', { id: 'c1', value: 'yes' });
+store.mutate('car.favourite', { id: 'c1', revision: 4, value: 'yes' });
 
 // The shared car library: its source (packages/shared-library/index.cts) gives what its shipped types
 // (declarations/index.d.cts, index.d.cts in the package) promise, and nothing it promises is missing.

@@ -480,16 +480,41 @@ export type CarPackage = {
   created: string;
   cars: PackageCar[];
 };
+/** The review decision for one car of a submission (src/store.cjs submission.review). */
+export interface SubmissionOutcome {
+  decision: string;
+  date: string;
+  note?: string;
+  cancelled?: boolean;
+  carRevision?: number | null;
+  [key: string]: unknown;
+}
+/** One car of a transfer from Timing's local library. */
+export interface LocalTransferItem {
+  itemId: string;
+  timingCarId: string;
+  paddockCarId: string;
+  action: string;
+  expectedRevision?: number;
+}
+/** How a transfer from Timing's local library is recorded on its submission (src/local-library-model.cjs). */
+export interface LocalTransfer {
+  version: number;
+  sourceId: string;
+  transferId: string;
+  hash: string;
+  items: LocalTransferItem[];
+}
 /** A received car package and its review state (src/store.cjs). */
 export interface Submission {
   id: string;
   package: CarPackage;
   received: string;
   status: 'pending' | 'reviewed' | string;
-  outcomes: Record<string, { decision: string; date: string; note?: string; [key: string]: unknown }>;
+  outcomes: Record<string, SubmissionOutcome>;
   note?: string;
   wishlistImport?: { version: number; carIds: unknown[] };
-  localTransfer?: unknown;
+  localTransfer?: LocalTransfer;
   [key: string]: unknown;
 }
 
@@ -694,4 +719,19 @@ export interface Collection {
   documents: Document[];
   views: SavedView[];
   customFields: CustomField[];
+  // Records other modules keep in the collection. Their exact types are in types/any-src-services.d.ts
+  // (MergeDb), which this file cannot import.
+  /** Car merges (src/car-merge-model.cjs init() adds them). */
+  mergeMeta?: unknown;
+  mergeProposals?: unknown[];
+  mergeMappings?: unknown[];
+  mergeInclusions?: unknown[];
+  mergeArchives?: unknown[];
+  mergeChunks?: unknown[];
+  mergeCompanions?: unknown[];
+  /** Raw history kept for the shared car library (src/shared-library-raw-history.cjs). */
+  libraryOrigins?: unknown[];
+  libraryExtras?: unknown[];
+  /** Set while a shared-library restore is written (src/shared-library-restore.cjs). */
+  libraryRestore?: unknown;
 }

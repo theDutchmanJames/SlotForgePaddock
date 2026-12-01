@@ -25,7 +25,8 @@ function update(db: DatabaseSync, key: string, bucket: string, record: TimingSes
     projection: import('./timing-projection.cjs').TimingProjection = require('./timing-projection.cjs');
   const prepared = projection.build(record, previous ? JSON.parse(previous.json as string) : null),
     { lite } = prepared,
-    { summaries, runs }: { summaries: SessionSummary[]; runs: PaceRun[] } = lite._query,
+    // Runs are made only for physical participants with a car (renderer/pace-model sessionRuns), so each has carId.
+    { summaries, runs }: { summaries: SessionSummary[]; runs: PaceRun[] } = lite._query as unknown as { summaries: SessionSummary[]; runs: PaceRun[] },
     s = record.payload;
   db.prepare(
     'INSERT INTO query_sessions(key,source,session,received,json) VALUES(?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET source=excluded.source,session=excluded.session,received=excluded.received,json=excluded.json'
@@ -41,7 +42,7 @@ function update(db: DatabaseSync, key: string, bucket: string, record: TimingSes
   );
   // Reuse each participant's statistics and stint measurements. Never rescan
   // every participant's laps once for each car in a multi-car session.
-  const statisticsByCar = new Map<string | undefined, unknown[]>(),
+  const statisticsByCar = new Map<string | null, unknown[]>(),
     runsByCar = new Map<string, PaceRun[]>();
   for (const summary of summaries)
     if (summary.included) {
@@ -104,7 +105,14 @@ function receipt(reader: Reader, source: string, id: string) {
   const record: SessionReceipt = JSON.parse(row.json as string);
   if (record.format === 'history-v1')
     throw timing.fault('RESULT_REQUIRES_SHARED_HISTORY', 'Read this session through the shared-history API.', 409);
-  return timing.formatReceipt({ id: reader.id }, record, false, record.requiresCorrection, record.summaries);
+  return timing.formatReceipt(
+    { id: reader.id },
+    // formatReceipt reads only payload, warnings, contentHash and receivedAt, which the receipt row has.
+    record as unknown as import('../types/any-src-services.js').TimingRecord,
+    false,
+    record.requiresCorrection,
+    record.summaries
+  );
 }
 function session(reader: Reader, source: string, id: string, participant: string, offset = 0) {
   if (!Number.isSafeInteger(offset) || offset < 0) throw Error('Invalid lap page.');
@@ -112,7 +120,9 @@ function session(reader: Reader, source: string, id: string, participant: string
     row = db.prepare('SELECT key,json FROM query_sessions WHERE source=? AND session=?').get(source, id);
   if (!row) throw Error('Session not found.');
   const record: TimingSessionRecord = JSON.parse(row.json as string),
-    p = record.payload.participants?.find(p => p.id === participant || p.carId === participant);
+    p = (record.payload as Partial<Pick<import('../types/any-src-services.js').TimingActive, 'participants'>>).participants?.find(
+      p => p.id === participant || p.carId === participant
+    ); // a withdrawal has no participants
   const total = p
     ? (db.prepare('SELECT count(*) n FROM query_laps WHERE key=? AND participant=?').get(row.key, p.id)!.n as number)
     : 0;
@@ -212,34 +222,19 @@ export interface TimingSessionPayload {
   [key: string]: unknown;
 }
 /** A participant's result summary (renderer/timing-results-model.js participantSummary), kept in _query. */
-export interface SessionSummary {
-  participantId?: string;
-  carId?: string;
-  included?: boolean;
-  statistics?: unknown;
-  [key: string]: unknown;
-}
+export type SessionSummary = import('../types/any-src-services.js').TimingSummary;
 /** A measured pace run (renderer/pace-model.js sessionRuns), kept in _query. */
 export interface PaceRun {
   id: string;
   carId: string;
   [key: string]: unknown;
 }
-/** A stored Timing session (timing.sessions[], query_sessions.json): Timing's payload plus what Paddock adds. */
-export interface TimingSessionRecord {
-  /** 'history-v1' for a shared-history race; absent for a Timing session. */
-  format?: string;
-  contentHash?: string;
-  /** ISO time stamp. */
-  receivedAt: string;
-  warnings?: unknown[];
-  carIds: string[];
-  lastName?: string;
-  payload: TimingSessionPayload;
+/** A stored Timing session (timing.sessions[], query_sessions.json): Timing's record plus what Paddock adds. */
+export type TimingSessionRecord = import('../types/any-src-services.js').TimingRecord & {
   /** The query index's projections (query_sessions only). */
   _query?: { requiresCorrection: boolean; summaries: SessionSummary[]; runs: PaceRun[]; [key: string]: unknown };
   [key: string]: unknown;
-}
+};
 /** receipt(): the receipt fields read out of a stored session. */
 interface SessionReceipt {
   format: string | null;

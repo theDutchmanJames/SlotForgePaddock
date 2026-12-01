@@ -278,7 +278,11 @@ function prepare<R>(
 function compact(store: Store, action: MutateAction, p: any) { // any: untrusted IPC payload
   if (action !== 'car.save' || !p?.id) return p;
   const car = store.deferredState!.read(r => r.record(JSON.stringify(['cars', 'id:' + p.id]), { assetHandle: true }));
-  return (require('./club-model.cjs') as import('./club-model.cjs').ClubModelApi).compactPayload({ cars: [car] }, action, p);
+  return (require('./club-model.cjs') as import('./club-model.cjs').ClubModelApi).compactPayload(
+    { cars: [car] } as Pick<Collection, 'cars' | 'parts'>, // parts is read only for part.save
+    action,
+    p
+  );
 }
 function command(store: Store, action: MutateAction, p: any): Prepared { // any: untrusted IPC payload
   if ((require('./review-query.cjs') as import('./review-query.cjs').ReviewQueryApi).supports(action))

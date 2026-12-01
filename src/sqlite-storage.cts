@@ -108,7 +108,8 @@ interface Packed {
   /** Photos kept although no record uses them. */
   pinnedAssets?: string[];
   /** Proof of this save for retries. */
-  commandReceipt?: { epoch: unknown; [key: string]: unknown };
+  /** The command's save receipt (src/command-receipts.cjs), written in the same transaction. */
+  commandReceipt?: import('./command-receipts.cjs').Receipt;
 }
 function pack(
   data: object,
@@ -430,7 +431,7 @@ function unpack(
         }
         const key = ref.path.at(-1)!;
         if (!Object.hasOwn(parent, key)) throw Error('Invalid SQLite attachment reference.');
-        if (lazyFile) (require('./lazy-assets.cjs') as LazyAssetsApi).attach(parent, key, media.get(ref.hash));
+        if (lazyFile) (require('./lazy-assets.cjs') as LazyAssetsApi).attach(parent, key, media.get(ref.hash) as LazyAsset); // lazy reads keep assets
         else own(parent, key, media.get(ref.hash));
       }
     }
