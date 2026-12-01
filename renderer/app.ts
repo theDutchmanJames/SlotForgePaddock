@@ -42,8 +42,8 @@ const iconBtn = (name: string, label: string, action: string, cls = '', id = '',
 const pagerBtn = (direction: string, label: string, action: string, id = '', disabled = false) =>
   iconBtn(direction === 'prev' ? 'arrow' : 'next', label, action, 'outline', id, disabled);
 const binBtn = (label: string, action: string, id = '') => iconBtn('trash', label, action, 'danger', id);
-const badge = (text: string, cls = '') =>
-  `<span class="badge ${cls}${cls === 'usage' ? (/collection|display/i.test(text) ? ' collecting' : /home/i.test(text) ? ' home-use' : '') : ''}">${esc(text)}</span>`;
+const badge = (text: string | number, cls = '') =>
+  `<span class="badge ${cls}${cls === 'usage' ? (/collection|display/i.test(text as string) ? ' collecting' : /home/i.test(text as string) ? ' home-use' : '') : ''}">${esc(text)}</span>`;
 const date = slotforgeDomain.displayDate;
 const navs = [
   'Overview',
@@ -87,6 +87,111 @@ function switchCarScope(value: string | undefined) {
 }
 function carTabs() {
   return carCollectionTabs();
+}
+/** The collection as the interface holds it: the main process's snapshot plus the page data for the page on screen. */
+type Snapshot = import('../types/domain.js').Collection & { _view?: RendererView };
+
+/**
+ * db._view as the interface reads it. types/view.d.ts leaves most page parts `unknown` (their exact
+ * types are src/view-query.cts ViewInfo, which the interface projects cannot import); these are the
+ * shapes the interface scripts rely on. It stays assignable to View.
+ */
+interface RendererView {
+  token?: import('../types/view.js').ViewToken;
+  request?: Record<string, unknown>;
+  editor?: boolean;
+  compatibility?: boolean;
+  /** Paged lists: the page shown and where the next one starts. */
+  list?: QueryPager;
+  history?: QueryPager;
+  partHistory?: QueryPager;
+  reminders?: QueryPager;
+  stats?: Partial<Record<string, number>>;
+  groups?: InventoryGroupFigures[];
+  activeCars?: number;
+  carCounts?: { collection: number; wishlist: number };
+  usage?: string[];
+  review?: import('../types/view.js').View['review'];
+  carMerges?: import('../types/view.js').View['carMerges'];
+  info?: import('../types/view.js').View['info'];
+  lanes?: PaceModelLaneRecord[];
+  /** The car page's Timing summary; `background` when the results come from shared history. */
+  timing?: { background?: boolean; total?: number; aggregate?: TimingResultsModelAggregate };
+  viewerTiming?: import('../types/view.js').CarFigures['timing'];
+  carFigures?: import('../types/view.js').CarFigures;
+  resultInbox?: { total: number; rows: RendererResultInboxRow[]; error?: string };
+  historyImports?: { total: number; rows: RendererHistoryImportRow[]; approvalEnabled?: boolean; recoveryId: string };
+  timingCollection?: TimingCollectionInfo;
+  rebuild?: RebuildContext;
+  rebuildLinks?: Partial<Record<'from' | 'to', import('../types/domain.js').Car>>;
+  shopping?: { listCounts?: Record<string, number>; sources?: ShoppingRequirementSource[]; conflicts?: ShoppingConflict[] };
+  shoppingRequirements?: ShoppingRequirementOffer;
+  showroomChoices?: ShowroomChoice[];
+  allShowroomChoices?: import('../types/domain.js').Car[];
+  galleryIds?: string[];
+  featuredId?: string;
+  paceRuns?: PaceModelRun[];
+  /** Parts each stock figure counts as available, by part id. */
+  available?: Record<string, number>;
+  maintenance?: SlotforgeDomainReminder[];
+  carCustomChoices?: Record<string, string[]>;
+  buildIds?: string[];
+  partIds?: string[];
+  partMakers?: string[];
+  partTypes?: string[];
+  catalogueMakers?: string[];
+  partSuggestions?: RendererStockSuggestions;
+  supplySuggestions?: RendererStockSuggestions;
+  assemblies?: number;
+  jobCounts?: { active: number; closed: number };
+  recentTotal?: number;
+  reviewedCount?: number;
+  originalHistoryCount?: number;
+  wishlistPurchasePending?: boolean;
+  proposalContexts?: Record<string, ReviewModelProposalContext>;
+  value?: CollectionValueSummary;
+  storage?: {
+    fileBytes: number;
+    mediaBytes: number;
+    mediaCount: number;
+    retainedMediaBytes: number;
+    logicalBytes: number;
+    metadataBytes: number;
+    metadataLimit: number;
+    freeBytes: number;
+  };
+  /** Other page-specific parts. */
+  [key: string]: unknown;
+}
+/** Earlier values offered for a stock field, by field; the part types also by category. */
+type RendererStockSuggestions = {
+  typesByCategory?: { category?: string; partType?: string }[];
+  [field: string]: string[] | { category?: string; partType?: string }[] | undefined;
+};
+/** An unread race result delivered by Timing (src/result-inbox.cts). */
+interface RendererResultInboxRow {
+  source: string;
+  session: string;
+  hash: string;
+  primaryCar?: string;
+  cars: string[];
+  name?: string;
+  track?: string;
+  state?: string;
+  corrections?: number;
+  revision: number;
+  received: string;
+}
+/** A historical import awaiting review (src/history-imports.cts). */
+interface RendererHistoryImportRow extends HistoryEvidenceRow {
+  id: string;
+  requestHash: string;
+  status: string;
+  message?: string;
+  decisionNote?: string;
+  receivedAt?: string;
+  recoveryChanged?: boolean;
+  summary: { name: string; track?: string; startedAt?: string; laps: number; cars: string[] };
 }
 let db: Snapshot,
   net: any, // any: untrusted IPC payload
@@ -508,7 +613,7 @@ function profileSectionContent(c: AppCar) {
     )}</div>`;
   }
   if (section === 'Setups')
-    return `<div class="page-head"><div><h2>Saved configurations</h2><p class="muted">Save a configuration snapshot or review a suggested setup plan before fitting parts.</p></div>${local() ? btn('Add setup', 'save-setup', 'primary', c.id) : ''}</div>${setups.length ? `<div class="setup-grid">${setups.map((s) => panel(s.name, `${s.plan ? badge('Setup plan · ' + (s.plan.source === 'factory' ? 'Factory specifications' : 'Current configuration'), 'info') + '<p class="tiny muted">Planned configuration; saving did not fit parts.</p>' : ''}<div class="tiny muted">${date(s.date)}${s.track ? ' · ' + esc(s.track) : ''}</div><p class="prewrap mt">${esc(s.notes)}</p>${dl([['Motor', s.technical.motor], ...ratioRows(s.technical), ['Rear tyres', s.technical.rearTyres], ['Weight', s.technical.weight]])}${s.plan ? `<details class="mt"><summary>Planned parts (${s.installations.length})</summary>${s.installations.map((i: AppInstallation) => `<p class="tiny">${esc(i.position || techLabels[i.field] || 'Part')}: ${i.quantity} × ${esc(i.name)}</p>`).join('') || '<p class="tiny muted">Specifications only; no catalogue parts assigned.</p>'}</details>` : ''}<div class="actions mt">${btn('Compare setups…', 'compare-setup', '', s.id)}${local() && !slotforgeDomain.isWishlist(c) ? btn('Apply setup…', 'apply-setup', 'primary', s.id) + btn('Work in stages…', 'start-job', '', s.id) : ''}</div>`)).join('')}</div>` : empty('Save your first setup', 'Review a suggested plan from specifications, or capture your current fitted configuration.', local() ? btn('Add setup', 'save-setup', 'primary', c.id) : '')}`;
+    return `<div class="page-head"><div><h2>Saved configurations</h2><p class="muted">Save a configuration snapshot or review a suggested setup plan before fitting parts.</p></div>${local() ? btn('Add setup', 'save-setup', 'primary', c.id) : ''}</div>${setups.length ? `<div class="setup-grid">${setups.map((s) => panel(s.name, `${s.plan ? badge('Setup plan · ' + (s.plan.source === 'factory' ? 'Factory specifications' : 'Current configuration'), 'info') + '<p class="tiny muted">Planned configuration; saving did not fit parts.</p>' : ''}<div class="tiny muted">${date(s.date)}${s.track ? ' · ' + esc(s.track) : ''}</div><p class="prewrap mt">${esc(s.notes)}</p>${dl([['Motor', s.technical.motor], ...ratioRows(s.technical), ['Rear tyres', s.technical.rearTyres], ['Weight', s.technical.weight]])}${s.plan ? `<details class="mt"><summary>Planned parts (${s.installations.length})</summary>${s.installations.map((i) => `<p class="tiny">${esc(i.position || techLabels[i.field] || 'Part')}: ${i.quantity} × ${esc(i.name)}</p>`).join('') || '<p class="tiny muted">Specifications only; no catalogue parts assigned.</p>'}</details>` : ''}<div class="actions mt">${btn('Compare setups…', 'compare-setup', '', s.id)}${local() && !slotforgeDomain.isWishlist(c) ? btn('Apply setup…', 'apply-setup', 'primary', s.id) + btn('Work in stages…', 'start-job', '', s.id) : ''}</div>`)).join('')}</div>` : empty('Save your first setup', 'Review a suggested plan from specifications, or capture your current fitted configuration.', local() ? btn('Add setup', 'save-setup', 'primary', c.id) : '')}`;
   if (section === 'Maintenance')
     return panel(
       'Service & modification journal',
@@ -523,7 +628,7 @@ function profileSectionContent(c: AppCar) {
             .map((t) =>
               panel(
                 t.track || 'Manual test',
-                `<div class="tiny muted">${date(t.date)} · ${esc(t.setupId ? 'Saved historical snapshot: ' + (setups.find((s) => s.id === t.setupId)?.name || 'Setup') : 'Actual current configuration')}${t.jobId ? ' · During workshop job' : ''}</div>${dl([['Recorded motor', t.technical.motor], ...ratioRows(t.technical), ['Recorded rear tyres', t.technical.rearTyres], ['Recorded weight', t.technical.weight]])}<p class="tiny muted">${t.installations ? t.installations.length + ' tracked component record(s) captured' : 'Earlier record: no inventory snapshot'}</p>${dl(
+                `<div class="tiny muted">${date(t.date)} · ${esc(t.setupId ? 'Saved historical snapshot: ' + (setups.find((s) => s.id === t.setupId)?.name || 'Setup') : 'Actual current configuration')}${t.jobId ? ' · During workshop job' : ''}</div>${dl([['Recorded motor', t.technical.motor], ...ratioRows(t.technical), ['Recorded rear tyres', t.technical.rearTyres], ['Recorded weight', t.technical.weight]])}<p class="tiny muted">${t.installations ? (t.installations as unknown[]).length + ' tracked component record(s) captured' : 'Earlier record: no inventory snapshot'}</p>${dl(
                   [
                     ['Driver', t.driver],
                     ['Lane', t.lane],
@@ -611,7 +716,7 @@ function valuePreview(key: string, value: any) { // any: wire data (any car fiel
 function pendingItems() {
   return db.submissions
     .filter((s) => s.status === 'pending')
-    .flatMap((s) => s.package.cars.filter((c: { id: string }) => !s.outcomes[c.id]).map((c: { id: string }) => ({ sub: s, incoming: c })));
+    .flatMap((s) => s.package.cars.filter((c) => !s.outcomes[c.id]).map((c) => ({ sub: s, incoming: c })));
 }
 function renderReview() {
   return renderSubmissionReview();

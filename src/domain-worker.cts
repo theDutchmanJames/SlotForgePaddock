@@ -18,7 +18,13 @@ function describe(store: OpenStore) {
     photoPreviewWrites: store.photoPreviewWrites
   };
 }
-parentPort!.on('message', (job: { id: number; file: string; packed: unknown; expected: string | null }) => {
+parentPort!.on('message', (job: {
+  id: number;
+  file: string;
+  /** src/domain-transfer.cjs pack() in the main thread. */
+  packed: Parameters<import('./domain-transfer.cjs').DomainTransfer['unpack']>[0];
+  expected: string | null;
+}) => {
   let task: any, // any: wire data (a task from the main thread, dispatched on its kind below)
     completed = false;
   try {
@@ -37,7 +43,7 @@ parentPort!.on('message', (job: { id: number; file: string; packed: unknown; exp
       if (!M.enabled()) M.execute();
       if (store.data.club?.replica)
         throw Object.assign(Error('Review merges on the dealership computer.'), { code: 'MERGE_AUTHORITY_REQUIRED' });
-      const repo = M.openHost(store.file),
+      const repo = M.openHost(store.file!),
         q = task.input;
       if (q?.command) result = repo.command(q.command);
       else {
@@ -103,7 +109,10 @@ parentPort!.on('message', (job: { id: number; file: string; packed: unknown; exp
           'Send unambiguous UTF-8 JSON with unique keys, finite numbers and valid Unicode.'
         );
       }
-      result = (require('./shared-history.cjs') as import('./shared-history.cjs').SharedHistoryApi).receive(store, input);
+      result = (require('./shared-history.cjs') as import('./shared-history.cjs').SharedHistoryApi).receive(
+        store,
+        input as import('../types/any-src-services.js').HistoryOperation // receive() checks the envelope
+      );
     } else if (task.kind === 'shared-history-receipt') {
       result = (require('./shared-history.cjs') as import('./shared-history.cjs').SharedHistoryApi).lookup(
         store,
@@ -161,7 +170,7 @@ parentPort!.on('message', (job: { id: number; file: string; packed: unknown; exp
       );
     } else if (task.kind === 'receipt')
       result = (require('./command-receipts.cjs') as import('./command-receipts.cjs').CommandReceiptsApi).lookupFile(
-        store.file,
+        store.file!, // opened from job.file
         task.command
       );
     else if (task.kind === 'portal-read')

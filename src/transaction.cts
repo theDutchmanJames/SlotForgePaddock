@@ -9,7 +9,11 @@ export type Prepared<R = unknown> = {
   result?: R;
   scope?: import('./store.cjs').PersistScope;
 };
-type CarMergeIntake = import('./car-merge-intake.cjs').CarMergeIntakeApi;
+/**
+ * src/car-merge-intake.cjs prepare(): returns the same preparation, or a copy whose collection carries
+ * reconciled merge history. Its own type is not generic, so the result type is kept here.
+ */
+type CarMergeIntake = { prepare<P extends Prepared<unknown>>(store: Store, prepared: P): P };
 // One commit boundary for both targeted commands and compatibility drafts.
 // Preparation must not mutate the committed state. Publication follows storage.
 function commit<R>(store: Store, prepared: Prepared<R>): R | undefined {

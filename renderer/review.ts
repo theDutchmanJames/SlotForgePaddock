@@ -267,7 +267,7 @@ async function reviewAction(action: string, id: string | undefined) {
         session: row.session,
         hash: row.hash
       });
-      if (db._view!.resultInbox.rows.length === 1) viewOffset = Math.max(0, viewOffset - 20);
+      if (db._view!.resultInbox!.rows.length === 1) viewOffset = Math.max(0, viewOffset - 20);
       await loadView();
     }
     return true;

@@ -83,6 +83,8 @@ class Reader {
   declare assetExists: StatementSync | undefined;
   declare assetInfo: StatementSync | undefined;
   declare cachedReminders: ReminderRow[] | undefined;
+  /** Merge lineage, set by src/car-merge-query.cjs install() when the reader opens. */
+  declare merges: import('../types/any-src-services.js').MergeIndex;
   constructor(file: string, expected: RevisionToken | null | undefined) {
     this.file = file;
     this.db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
@@ -140,9 +142,9 @@ class Reader {
         meta = JSON.parse(row.meta);
         if (lazy.digest(row.meta) !== row.meta_digest || !lazy.valid(meta, ref.hash, row.size))
           throw Error('Attachment metadata integrity check failed.');
-        lazy.remember(this.file, this.epoch, ref.hash, meta);
+        lazy.remember(this.file, this.epoch, ref.hash, meta!);
       }
-      const asset = lazy.asset(this.file, meta);
+      const asset = lazy.asset(this.file, meta!); // remembered, or read and checked above
       if (!ref.path.length) {
         envelope.value = assetHandle ? asset : asset.read();
         continue;
@@ -153,7 +155,7 @@ class Reader {
         owner = owner[k];
       }
       if (!owner || !Object.hasOwn(owner, ref.path.at(-1)!)) throw Error('Invalid attachment reference.');
-      lazy.attach(owner, ref.path.at(-1), asset);
+      lazy.attach(owner, ref.path.at(-1)!, asset);
     }
     return envelope.value;
   }

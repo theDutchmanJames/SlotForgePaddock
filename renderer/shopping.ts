@@ -1,68 +1,14 @@
 'use strict';
-/** A unit price: whole minor units (cents) and a currency code (src/purchase-orders.cts price()). */
-interface ShoppingPrice {
-  minor: number;
-  currency: string;
-}
-interface ShoppingReceipt {
-  id: string;
-  quantity: number;
-  fromOrdered: number;
-  receivedAt: string;
-  supplier: string;
-  price?: ShoppingPrice;
-}
-interface ShoppingOrderEvent {
-  id: string;
-  type: string;
-  quantity: number;
-  date: string;
-  supplier: string;
-  price?: ShoppingPrice;
-}
-interface ShoppingReceiptCorrection {
-  id: string;
-  receiptId: string;
-  quantity: number;
-  fromOrdered: number;
-  restoredOrdered: number;
-  reason: string;
-  date: string;
-}
+// Shopping records are types/domain.d.ts's (src/purchasing.cts, src/purchase-orders.cts, src/shopping-checklist.cts).
+type ShoppingPrice = import('../types/domain.js').Price;
+type ShoppingReceipt = import('../types/domain.js').PurchaseReceipt;
+type ShoppingOrderEvent = import('../types/domain.js').OrderEvent;
+type ShoppingReceiptCorrection = import('../types/domain.js').ReceiptCorrection;
 /** What a shopping line buys: an item of your own, or a part or workshop supply record. */
-type ShoppingItemRef = { kind: 'free'; name: string; maker: string; reference: string } | { kind: 'part' | 'supply'; id: string };
-/** A shopping line's purchase record (src/purchasing.cts, src/purchase-orders.cts, src/shopping-checklist.cts). */
-interface ShoppingPurchase {
-  version: number;
-  item: ShoppingItemRef;
-  listId: string;
-  ordered: number;
-  legacyReceived?: number;
-  orderBaseline?: number;
-  receipts: ShoppingReceipt[];
-  orderLog?: ShoppingOrderEvent[];
-  receiptCorrections?: ShoppingReceiptCorrection[];
-  price?: ShoppingPrice;
-  checklist?: { version: number; quantity: number; done: boolean; deleted: boolean };
-}
-/** One line of db.planning.shopping (src/planning.cts), as the page data gives it. */
-interface ShoppingLine {
-  id: string;
-  partId: string;
-  jobId: string;
-  quantity: number;
-  received: number;
-  notes: string;
-  supplier: string;
-  date: string;
-  url: string;
-  purchase?: ShoppingPurchase;
-  done?: boolean;
-  /** Set for lines that come from a saved build; buildAvailable is added by src/view-context.cts. */
-  buildId?: string;
-  buildName?: string;
-  buildAvailable?: boolean;
-}
+type ShoppingItemRef = import('../types/domain.js').PurchaseItem;
+type ShoppingPurchase = import('../types/domain.js').Purchase;
+/** One line of db.planning.shopping, plus what the page data adds (done, buildAvailable: src/view-context.cts). */
+type ShoppingLine = import('../types/domain.js').ShoppingLine & { done?: boolean; buildAvailable?: boolean };
 /** What a line shows: its free-text item, or the part or supply it links to. */
 interface ShoppingItemView extends IconItem {
   id?: string;

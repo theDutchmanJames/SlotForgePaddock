@@ -88,7 +88,7 @@ export type GuidePayload = {
 /** Helpers the store hands to mutate(). */
 export type GuideTools = {
   /** Checks a picture (a data URL) and returns what to store. */
-  photo: (value: string) => string;
+  photo: (value: unknown) => string;
   event: (carId: string, type: string, title: string, notes?: string) => void;
   touch: (car: Car) => void;
 };

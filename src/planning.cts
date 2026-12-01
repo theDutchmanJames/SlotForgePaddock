@@ -47,7 +47,7 @@ const photoData = (car: Car | null | undefined, key: string): string | null => {
     field = key === 'main' ? 'picture' : 'data',
     lazy: import('./lazy-assets.cjs').LazyAssetsApi = require('./lazy-assets.cjs'),
     asset = lazy.property(object, field);
-  return asset?.meta.hash || (object?.[field] ? lazy.digest(object[field]) : null);
+  return asset?.meta.hash || (object?.[field] ? lazy.digest(object[field] as string) : null); // a photo's data URL
 };
 const number = (value: unknown) => {
   check(typeof value === 'number' || (typeof value === 'string' && value.trim() !== ''), 'Enter a numeric value.');

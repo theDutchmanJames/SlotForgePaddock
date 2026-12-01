@@ -44,7 +44,9 @@ function validate(db: Pick<Collection, 'supplies'>, photo: PhotoCheck) {
     text(s.notes, 20000);
     (require('./lazy-assets.cjs') as import('./lazy-assets.cjs').LazyAssetsApi).copyPhoto({}, 'picture', s, photo);
     if (s.pictureProvenance !== undefined)
-      (require('./catalogue-pictures-contract.cjs') as import('./catalogue-pictures-contract.cjs').CataloguePicturesContractApi).validateProvenance(s.pictureProvenance);
+      (require('./catalogue-pictures-contract.cjs') as import('./catalogue-pictures-contract.cjs').CataloguePicturesContractApi).validateProvenance(
+        s.pictureProvenance as Parameters<import('./catalogue-pictures-contract.cjs').CataloguePicturesContractApi['validateProvenance']>[0] // checked there
+      );
     iconAppearance.validate(s);
     check(typeof s.archived === 'boolean', 'Invalid supply archive flag.');
     for (const key of ['remaining', 'minimum'])

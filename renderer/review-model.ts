@@ -1,11 +1,11 @@
 (function (root) {
   const domain = typeof module === 'object' && module.exports ? require('./domain.js') : root.slotforgeDomain;
   function summary(db: import('../types/domain.js').Collection, day = domain.today()) {
-    // Submissions are club packages kept as received (Collection.submissions is not typed yet).
+    // Submissions are club packages kept as received.
     const incoming = db.submissions
       .filter(s => s.status === 'pending')
-      .flatMap((s): import('../types/domain.js').Car[] =>
-        s.package.cars.filter((c: import('../types/domain.js').Car) => !s.outcomes[c.id])
+      .flatMap((s): ReviewModelIncomingCar[] =>
+        s.package.cars.filter((c) => !s.outcomes[c.id])
       );
     const jobs = db.jobs.filter(j => j.status === 'active');
     const maintenance = domain.reminders(db.events).filter(e => db.cars.some(c => c.id === e.carId && !c.archived));
@@ -15,24 +15,24 @@
   }
   // Technical values are independent choices, not one all-or-nothing object.
   function incomingFields(
-    incoming: import('../types/domain.js').Car,
+    incoming: ReviewModelIncomingCar,
     existing: import('../types/domain.js').Car | null | undefined
   ): ReviewModelIncomingField[] {
     return Object.keys(incoming)
       .filter(k => !['id', 'sharedSetups'].includes(k))
       .flatMap(k =>
         k === 'technical'
-          ? Object.keys(incoming.technical).map(field => ({
+          ? Object.keys(incoming.technical!).map(field => ({
               key: 'technical.' + field,
               field,
               before: existing?.technical?.[field],
-              after: incoming.technical[field]
+              after: incoming.technical![field]
             }))
           : [{ key: k, field: k, before: existing?.[k], after: incoming[k] }]
       )
       .filter(r => JSON.stringify(r.before ?? '') !== JSON.stringify(r.after));
   }
-  function selection(incoming: import('../types/domain.js').Car, fields?: string[] | null) {
+  function selection(incoming: ReviewModelIncomingCar, fields?: string[] | null) {
     const allowed = Object.keys(incoming).filter(k => !['id', 'sharedSetups'].includes(k)),
       out: { technical?: import('../types/domain.js').Specifications; [key: string]: unknown } = {};
     fields ??= allowed;
@@ -43,7 +43,7 @@
       if (key.startsWith('technical.')) {
         const field = key.slice(10);
         if (!Object.hasOwn(incoming.technical || {}, field)) throw Error('Invalid submitted technical field.');
-        (out.technical ??= {})[field] = incoming.technical[field];
+        (out.technical ??= {})[field] = incoming.technical![field];
       } else {
         if (!allowed.includes(key)) throw Error('Invalid submitted field.');
         out[key] = key === 'technical' ? { ...incoming.technical } : incoming[key];
@@ -111,14 +111,14 @@
         (carId
           ? 'Car no longer in collection'
           : part?.name ||
-            record?.title ||
-            record?.name ||
+            (record?.title as string | undefined) ||
+            (record?.name as string | undefined) ||
             p.title ||
             (action === 'part.deleteMany' ? (p.ids || []).length + ' catalogue entries' : '') ||
             p.data?.name ||
             ''),
       picture: car?.picture || '',
-      detail: p.title || p.name || record?.title || record?.name || part?.name || '',
+      detail: p.title || p.name || (record?.title as string | undefined) || (record?.name as string | undefined) || part?.name || '',
       renamedTo: action === 'car.save' && car && p.data?.name && p.data.name !== car.name ? p.data.name : ''
     };
   }

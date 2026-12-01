@@ -104,7 +104,7 @@ function renderCatalogueManager() {
   libraryContext();
   const parts = db.parts,
     total = (db._view?.list as unknown as QueryPager | undefined)?.total ?? parts.length,
-    makers: string[] = db._view?.catalogueMakers || [...new Set<string>(parts.map(p => p.maker).filter(Boolean))];
+    makers: string[] = db._view?.catalogueMakers || [...new Set<string>(parts.map(p => p.maker).filter(Boolean) as string[])];
   return (
     heading(
       'Parts catalogue',

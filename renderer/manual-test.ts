@@ -49,7 +49,7 @@ function addTest(id?: string) {
     all = db.tests || [],
     t = c?.technical || {},
     recent = (key: string) => [
-      ...new Set<string>(all.map(x => x[key]).filter((v: unknown) => typeof v === 'string' && v.trim()))
+      ...new Set<string>(all.map(x => x[key]).filter((v: unknown) => typeof v === 'string' && v.trim()) as string[])
     ],
     tracks = choiceSuggestions('track', recent('track')),
     drivers = choiceSuggestions('driver', recent('driver')),
