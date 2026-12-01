@@ -1,7 +1,11 @@
 'use strict';
 require('./typescript-dev.cjs'); // Development: load converted .cts files (see that file).
-const { parentPort, workerData } = require('node:worker_threads'),
-  fs = require('node:fs');
+// Started by collection-open.cjs with the collection file.
+const {
+  parentPort,
+  workerData
+}: { parentPort: import('node:worker_threads').MessagePort; workerData: { file: string } } = require('node:worker_threads'),
+  fs: typeof import('node:fs') = require('node:fs');
 try {
   const file = workerData.file;
   if (!fs.existsSync(file)) parentPort.postMessage({ value: { ready: false } });
@@ -13,5 +17,5 @@ try {
     parentPort.postMessage({ value: { ready: !!state, token: state?.token, recoveryFile: store.storageRecoveryFile } });
   }
 } catch (e) {
-  parentPort.postMessage({ error: (e as any).message, code: (e as any).code });
+  parentPort.postMessage({ error: (e as Error).message, code: (e as NodeJS.ErrnoException).code });
 }
