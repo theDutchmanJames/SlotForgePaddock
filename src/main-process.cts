@@ -964,6 +964,8 @@ const startupTask = app
             if (fs.statSync(file).isFile()) fs.unlinkSync(file);
           } catch {}
       }
+    // Development only: interface scripts converted to TypeScript are served as JavaScript.
+    if (!app.isPackaged) require('./dev-renderer.cjs').serve(protocol, net, path.dirname(entry));
     protocol.handle('paddock-media', async request => {
       if (request.method !== 'GET') return new Response(null, { status: 405 });
       try {

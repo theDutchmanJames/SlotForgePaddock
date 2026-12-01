@@ -48,7 +48,7 @@ test('encoder times out missing replies and rejects excess pending work',async()
 test('renderer worker recovers once from a crash and ignores stale failure events',()=>{
  const workers=[],calls=[];class Worker{constructor(file){this.file=file;workers.push(this);}terminate(){this.terminated=true;}postMessage(){}}
  const slotforge={onAssemblyPhoto(){},onAssemblyPhotoCancel(){},assemblyPhotoResult(){},onThumbnail(){},thumbnailResult(){},onSharedThumbnail(fn){this.receive=fn;},sharedThumbnailResult(){},sharedThumbnailReady(){calls.push('ready');},sharedThumbnailFailed(){calls.push('failed');},mediaLease(){}};
- require('node:vm').runInNewContext(fs.readFileSync(path.join(__dirname,'../renderer/media-lifecycle.js'),'utf8'),{Worker,window:{slotforge},document:{body:{}},MutationObserver:class{observe(){}}});
+ require('node:vm').runInNewContext(require('./support/renderer-source.cjs')('media-lifecycle.js'),{Worker,window:{slotforge},document:{body:{}},MutationObserver:class{observe(){}}});
  const first=workers[1];first.onerror();assert(first.terminated);assert.equal(workers.length,3);assert.deepEqual(calls,['ready','failed','ready']);first.onmessageerror();assert.equal(workers[2].terminated,undefined);
  workers[2].onerror();assert.equal(workers.length,3);assert.deepEqual(calls,['ready','failed','ready','failed']);
 });

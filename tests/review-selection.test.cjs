@@ -74,7 +74,7 @@ test('setup-based workshop proposals and checklist steps identify their car and 
 });
 test('review list markup does not repeat full-size photos for every pending or historical proposal',()=>{
  const vm=require('node:vm'),fs=require('node:fs'),picture='data:image/png;base64,'+'A'.repeat(1024*1024),context={ReviewModel:model,db:{cars:[{id:'car',name:'Car',picture}]},esc:String,uiTile:()=>'<icon>',fieldLabel:String};
- vm.createContext(context);vm.runInContext(fs.readFileSync(require.resolve('../renderer/club.js'),'utf8'),context);
+ vm.createContext(context);vm.runInContext(require('./support/renderer-source.cjs')('club.js'),context);
  context.proposal={action:'work.add',payload:{carId:'car',title:'Work'}};
  const markup=vm.runInContext('clubReviewIdentity(proposal)',context);assert.ok(markup.length<1000);assert.ok(!markup.includes(picture));
  assert.ok(vm.runInContext('clubReviewIdentity(proposal,true)',context).includes(picture));

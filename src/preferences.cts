@@ -1,6 +1,6 @@
 import type { Settings } from '../types/domain.js';
-const Theme: typeof import('../renderer/theme.js') = require('../renderer/theme.js');
-const OverviewLayout: typeof import('../renderer/overview-layout.js') = require('../renderer/overview-layout.js');
+const Theme: any = require('../renderer/theme.js');
+const OverviewLayout: any = require('../renderer/overview-layout.js');
 const check = (ok: unknown, message: string): void => {
   if (!ok) throw Error(message);
 };

@@ -21,7 +21,7 @@ test('qualified handoff schemas and examples match real rich reads and statistic
 test('legacy performance models and renderer guard richer records without inventing statistics',t=>{
  const {store,op}=setup(t);R.receiveQualified(store,op);const records=store.data.timing.sessions;
  const model=require('../renderer/timing-results-model.js'),pace=require('../renderer/pace-model.js');assert.deepEqual(model.aggregate(records,'car-a'),model.aggregateStatistics([]));assert.deepEqual(pace.runs({timing:{sessions:records},tests:[]},'car-a'),[]);
- const vm=require('node:vm'),context={db:{timing:{sessions:records}},TimingResultsModel:model,badge:x=>x,panel:(name,body)=>name+body,esc:x=>x};vm.createContext(context);vm.runInContext(fs.readFileSync(path.join(__dirname,'../renderer/timing-results.js'),'utf8'),context);
+ const vm=require('node:vm'),context={db:{timing:{sessions:records}},TimingResultsModel:model,badge:x=>x,panel:(name,body)=>name+body,esc:x=>x};vm.createContext(context);vm.runInContext(require('./support/renderer-source.cjs')('timing-results.js'),context);
  const html=vm.runInContext("renderTimingResults({id:'car-a'})",context);assert.match(html,/expanded history is preserved/);assert.match(html,/excluded from the legacy totals/);
 });
 test('qualified rich history persists losslessly in the existing store, with exact paged reads and independent records',t=>{

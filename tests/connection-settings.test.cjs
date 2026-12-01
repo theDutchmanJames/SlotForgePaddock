@@ -4,7 +4,7 @@ const {libraryStatus}=require('../src/library-status.cjs');
 function renderer(){
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const c=vm.createContext({net:{portal:{enabled:false,available:true},localLibrary:{enabled:false,name:'Personal'},sharedFile:{shared:true,databaseId:'personal',name:'Personal',file:'C:/personal/library.sqlite',folder:'C:/personal'}},db:{settings:{name:'Personal'}},clubState:{},document:{querySelectorAll:()=>[]},local:()=>true,esc,icon:()=>'',btn:(s,a)=>`<button data-action="${a}">${s}</button>`,panel:(t,b)=>`<section><h2>${t}</h2>${b}</section>`,heading:t=>`<h1>${t}</h1>`,badge:s=>s,dl:()=>'',renderClubConnections:()=>'<h2>Dealership Mode</h2>',renderDealershipExit:()=>'',switchCollection:()=>{},render:()=>{},simpleForm:(title,body,save)=>{c.form={title,body,save};}});
- vm.runInContext(fs.readFileSync(require.resolve('../renderer/connections.js'),'utf8'),c);return c;
+ vm.runInContext(require('./support/renderer-source.cjs')('connections.js'),c);return c;
 }
 test('desktop library status reads only main identity/settings/file and does not hydrate collection records',()=>{
  const data={id:'canonical',settings:{name:'Main'}};for(const k of ['cars','events','parts','timing'])Object.defineProperty(data,k,{get(){throw Error('Hydrated '+k);}});

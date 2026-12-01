@@ -4,7 +4,7 @@
 // renderer/collection-value-model.js. Private values stay on this computer's screen.
 import type { Collection } from '../types/domain.js';
 import type { DatabaseSync } from 'node:sqlite';
-const model: typeof import('../renderer/collection-value-model.js') = require('../renderer/collection-value-model.js');
+const model: any = require('../renderer/collection-value-model.js');
 
 const FIELDS = ['price', 'currency', 'costs', 'valuation', 'acquired', 'collectionStatus', 'merge'];
 

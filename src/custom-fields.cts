@@ -4,7 +4,7 @@
 import type { Car, CarSection, Collection, CustomField, CustomFieldType } from '../types/domain.js';
 import type { MutatePayloads } from '../types/mutate.js';
 const { randomUUID } = require('node:crypto');
-const CustomFields: typeof import('../renderer/custom-fields.js') = require('../renderer/custom-fields.js');
+const CustomFields: any = require('../renderer/custom-fields.js');
 const TYPES = Object.keys(CustomFields.TYPES);
 
 // Payloads come from the interface over IPC: their types say what is expected, and every field is

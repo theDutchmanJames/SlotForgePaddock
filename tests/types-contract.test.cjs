@@ -69,8 +69,8 @@ test('every preview the store handles is listed in PlanAction', () => {
 
 test('every action the interface sends is a listed save action', () => {
   const sent = new Set();
-  for (const file of fs.readdirSync(path.join(ROOT, 'renderer')).filter(f => f.endsWith('.js'))) {
-    const text = read('renderer/' + file);
+  for (const file of fs.readdirSync(path.join(ROOT, 'renderer')).filter(f => /\.[jt]s$/.test(f))) {
+    const text = fs.readFileSync(path.join(ROOT, 'renderer', file), 'utf8');
     for (const m of text.matchAll(/\b(?:change|api\('mutate',)\s*\(?\s*'([a-z][A-Za-z0-9.-]+)'/g)) sent.add(m[1]);
     for (const m of text.matchAll(/\bplanningChange\(\s*'([a-z][A-Za-z0-9.-]+)'/g)) sent.add('planning.' + m[1]);
   }

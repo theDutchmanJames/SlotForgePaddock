@@ -2,8 +2,8 @@
 // Optional, versioned calculation hints within a disposable session projection.
 // Hashes cover calculation inputs, not public identities or accepted revisions.
 const crypto = require('node:crypto'),
-  results: typeof import('../renderer/timing-results-model.js') = require('../renderer/timing-results-model.js'),
-  pace: typeof import('../renderer/pace-model.js') = require('../renderer/pace-model.js');
+  results: any = require('../renderer/timing-results-model.js'),
+  pace: any = require('../renderer/pace-model.js');
 const hash = (value: unknown): string => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const lapInputs = {
   overlap: ['durationMs', 'endedAtMs'],
