@@ -30,7 +30,7 @@ Local.prototype.start = function () {
 };
 const model: import('../src/store.cjs').StoreApi = require('../src/store.cjs'),
   BaseStore = model.Store;
-model.Store = class extends BaseStore {
+model.Store = class<F extends string | null | undefined = string | null | undefined> extends BaseStore<F> {
   static async open(...args: Parameters<typeof BaseStore.open>) {
     const t = performance.now(),
       store = await BaseStore.open(...args);
@@ -38,7 +38,7 @@ model.Store = class extends BaseStore {
     openedStore = store;
     return store;
   }
-  constructor(...args: ConstructorParameters<typeof BaseStore>) {
+  constructor(...args: ConstructorParameters<typeof BaseStore<F>>) {
     const t = performance.now();
     super(...args);
     stages.storeOpenMs = +(performance.now() - t).toFixed(1);

@@ -117,7 +117,7 @@ test('rich production fixtures cannot escape public gates or corrupt existing Ti
  rejected(()=>H.receive(store,op),'INVALID_PAYLOAD');assert.equal(store.data.timing.sessions.length,0);
  T.receive(store,seed.normal);R.receiveQualified(store,op);
  const legacy=read(store,'sessions/'+seed.normal.source.id+'/'+seed.normal.sessionId);assert.equal(legacy.body.format,'timing-v1');assert.equal(stats(store).distanceM,100);
- const manifest=(require('../src/telemetry-export.cjs') as import('../src/telemetry-export.cjs').TelemetryExportApi).handleStore(store,'GET',new URL('http://localhost/v1/telemetry/results'),{timingResults:true},op.databaseId);assert.equal(manifest.entries.length,1);assert.equal(manifest.entries[0].sessionId,seed.normal.sessionId);
+ const manifest=(require('../src/telemetry-export.cjs') as import('../src/telemetry-export.cjs').TelemetryExportApi).handleStore(store,'GET',new URL('http://localhost/v1/telemetry/results'),{timingResults:true},op.databaseId) as import('../src/telemetry-export.cjs').TelemetryReplies['index'];assert.equal(manifest.entries.length,1);assert.equal(manifest.entries[0].sessionId,seed.normal.sessionId);
  rejected(()=>(require('../src/sqlite-query.cjs') as import('../src/sqlite-query.cjs').SqliteQueryApi).read(store,null,(r: InstanceType<import('../src/sqlite-query.cjs').SqliteQueryApi['Reader']>)=>(require('../src/query-timing.cjs') as import('../src/query-timing.cjs').QueryTimingApi).receipt(r,op.sourceId,op.sessionId)),'RESULT_REQUIRES_SHARED_HISTORY');
  const cross={...op,operationId:'cross-format',action:'replace' as const,sourceId:seed.normal.source.id,sessionId:seed.normal.sessionId,expected:legacy.accepted};rejected(()=>R.receiveQualified(store,cross),'UNSUPPORTED_COVERAGE');
 });

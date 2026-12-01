@@ -1,4 +1,6 @@
 'use strict';
+/** the Telemetry export's reply for each route */
+type Replies = import('../src/telemetry-export.cjs').TelemetryReplies;
 import type { CodedError, Store as OpenStore, TestContext } from '../types/any-tests-b.js';
 /** tests/support/timing-fixtures.cjs, with its payloads typed as the Timing payloads they are */
 type TimingFixtures={fixtures(store?: OpenStore): {store: OpenStore; profiles: ReturnType<import('../src/timing-integration.cjs').TimingIntegrationApi['profile']>[]; normal: TimingActive; multi: TimingActive; endurance: TimingActive; correction: TimingActive; withdrawal: TimingWithdrawal}};
@@ -51,12 +53,12 @@ test('historical intake remains pending; approval and direct adoption reject Wis
 
 test('Wishlist edits and purchases preserve existing Telemetry payloads and snapshot tokens',async (_t)=>{
  const f=(require('./support/timing-fixtures.cjs') as TimingFixtures).fixtures(),s=f.store,E: import('../src/telemetry-export.cjs').TelemetryExportApi=require('../src/telemetry-export.cjs');T.receive(s,f.normal);
- const read=(route: string)=>E.handleStore(s,'GET',new URL('http://localhost/v1/telemetry/'+route),{timingResults:true},s.data.id);
- const before=read('results'),detail=read('results/timing-demo/session-normal?snapshot='+before.snapshot),id=s.mutate('car.save',{data:{name:'Private wishlist name',collectionStatus:'wishlist',price:'100'}}).result;
+ const read=<R = Replies[keyof Replies],>(route: string)=>E.handleStore(s,'GET',new URL('http://localhost/v1/telemetry/'+route),{timingResults:true},s.data.id) as R;
+ const before=read('results'),detail=read<Replies['session']>('results/timing-demo/session-normal?snapshot='+before.snapshot),id=s.mutate('car.save',{data:{name:'Private wishlist name',collectionStatus:'wishlist',price:'100'}}).result;
  s.mutate('car.purchase',{id,revision:1,confirmed:true});
- assert.equal(read('results').snapshot,before.snapshot);assert.deepEqual(read('results/timing-demo/session-normal?snapshot='+before.snapshot).payload,detail.payload);
+ assert.equal(read('results').snapshot,before.snapshot);assert.deepEqual(read<Replies['session']>('results/timing-demo/session-normal?snapshot='+before.snapshot).payload,detail.payload);
  assert.equal(JSON.stringify(read('results')).includes('Private wishlist name'),false);
- T.receive(s,f.correction);assert.equal(read('results').entries[0].revision,2);T.receive(s,f.withdrawal);assert.equal(read('results').entries[0].state,'withdrawn');
+ T.receive(s,f.correction);assert.equal(read<Replies['index']>('results').entries[0].revision,2);T.receive(s,f.withdrawal);assert.equal(read<Replies['index']>('results').entries[0].state,'withdrawn');
 });
 
 const timingRoot=process.env.SLOTFORGE_TIMING_SOURCE,telemetryRoot=process.env.SLOTFORGE_TELEMETRY_SOURCE;
