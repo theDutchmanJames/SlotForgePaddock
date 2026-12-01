@@ -323,11 +323,12 @@ function parse(bytes: unknown) {
   rows(value);
   return value;
 }
-function validateProvenance(value: PictureProvenance) {
+/** Checks a stored or imported provenance (untrusted until validateShape() has passed it). */
+function validateProvenance(value: unknown) {
   validateShape(value, provenance);
-  link(value.imageUrl);
-  link(value.imagePageUrl);
-  return value;
+  link((value as PictureProvenance).imageUrl);
+  link((value as PictureProvenance).imagePageUrl);
+  return value as PictureProvenance;
 }
 function validateIntent(value: PictureIntent) {
   shape(value, 'intent');

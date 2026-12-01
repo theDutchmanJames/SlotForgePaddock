@@ -31,7 +31,7 @@ async function resolve(previews: PicturePreviews, source: PictureRequest, pendin
       if ((error as Error & { code?: string }).code !== 'REQUEST_NOT_FOUND') throw error;
     }
   if (!descriptor) {
-    const result = await previews.read(previews.getStore().file, 'matchPictures', {
+    const result = await previews.read(previews.getStore().file!, 'matchPictures', {
       expected: active,
       response: source,
       requestId: id

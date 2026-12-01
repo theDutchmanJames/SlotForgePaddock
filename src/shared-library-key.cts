@@ -14,7 +14,10 @@ function ensure(file: string) {
     });
   }
   store.ensureLoaded();
-  const db = store.data;
+  // Legacy Timing collections may still carry these lists beside sessions; Collection does not name them.
+  const db: import('../types/domain.js').Collection & {
+    timing: { audit?: { record?: HistoryRecord }[]; imports?: { item?: { bundle?: Bundle } }[] };
+  } = store.data;
   const unsigned = (b: Bundle | undefined) =>
     b?.provenance?.kind === 'historical' &&
     Array.isArray(b.race?.participants) &&

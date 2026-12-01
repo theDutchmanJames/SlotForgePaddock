@@ -1,5 +1,6 @@
 'use strict';
 import type { LibraryReader, PortalExpected, RebuiltCar, StoreInstance } from '../types/any-src-services.js';
+import type { MutatePayloads } from '../types/mutate.js';
 const { DatabaseSync }: typeof import('node:sqlite') = require('node:sqlite');
 const fault = (code: string, message: string, httpStatus = 400) => Object.assign(Error(message), { code, httpStatus });
 function identity(store: StoreInstance, expected: PortalExpected) {
@@ -65,7 +66,7 @@ function create(store: StoreInstance, input: unknown, expected: PortalExpected) 
 }
 function receipt(store: StoreInstance, id: unknown, expected: PortalExpected) {
   identity(store, expected);
-  const db = new DatabaseSync(store.file, { readOnly: true, timeout: 5000 });
+  const db = new DatabaseSync(store.file!, { readOnly: true, timeout: 5000 });
   try {
     db.exec('BEGIN');
     const state = Object.fromEntries(
@@ -158,7 +159,7 @@ function append(store: StoreInstance, input: any, expected: PortalExpected) { //
     epoch: expected.recoveryId
   };
   const saved = C.execute(store, command, () => {
-    store.deferredState.read((r: LibraryReader) => selected(r, input));
+    store.deferredState!.read((r: LibraryReader) => selected(r, input));
     const scope = S.context(store, 'car.favourite', { id: input.carId }),
       before = scope.data,
       c = before.cars[0];
@@ -176,14 +177,15 @@ function append(store: StoreInstance, input: any, expected: PortalExpected) { //
         data: p.data
       }))
     ];
-    scope.mutate('car.save', { id: c.id, revision: c.revision, data: { photos } }, { snapshot: false });
+    // mutate.d.ts leaves out the revision store.cjs checks when a car is updated.
+    scope.mutate('car.save', { id: c.id, revision: c.revision, data: { photos } } as MutatePayloads['car.save'], { snapshot: false });
     return S.prepare(store, before, scope.data, { carId: c.id, count: input.photos.length });
   });
   return { ...saved.result, duplicate: saved.duplicate };
 }
 function read(store: StoreInstance, input: any, expected: PortalExpected) { // any: wire data, checked here
   identity(store, expected);
-  return store.deferredState.read((r: LibraryReader) => {
+  return store.deferredState!.read((r: LibraryReader) => {
     if (input.kind === 'thumbnail') {
       const c = selected(r, input);
       return { picture: c.picture || '' };
@@ -202,10 +204,10 @@ function read(store: StoreInstance, input: any, expected: PortalExpected) { // a
       throw fault('LIST_CHANGED', 'The collection changed. Search again to refresh the list.', 409);
     const where = `q.bucket='["cars"]' AND q.archived=0 AND NOT EXISTS(SELECT 1 FROM record_fields membership WHERE membership.record=q.key AND membership.path='["collectionStatus"]' AND membership.json='"wishlist"') AND (?='' OR EXISTS(SELECT 1 FROM record_fields f WHERE f.record=q.key AND f.path IN ('["name"]','["maker"]','["model"]','["reference"]') AND instr(sf_sort_text(json_extract(f.json,'$')),?)>0))`;
     const params = [query.toLowerCase(), query.toLowerCase()],
-      total = r.db.prepare('SELECT count(*) n FROM query_records q WHERE ' + where).get(...params).n;
+      total = (r.db.prepare('SELECT count(*) n FROM query_records q WHERE ' + where).get(...params) as { n: number }).n;
     const keys = r.db
       .prepare('SELECT q.key FROM query_records q WHERE ' + where + ' ORDER BY q.name,q.key LIMIT 20 OFFSET ?')
-      .all(...params, offset);
+      .all(...params, offset) as { key: string }[];
     const cars = keys
       .map((row: { key: string }) => r.record(row.key))
       .filter((c: RebuiltCar) => !c.rebuild?.to && r.merges.identity(c.id).state === 'current')

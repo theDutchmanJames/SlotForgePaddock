@@ -53,7 +53,7 @@ function load(r: LibraryReader, input: SettingsInput) {
         `SELECT o.key FROM record_fields c CROSS JOIN records o ON o.key=c.record JOIN record_fields s ON s.record=o.key AND s.path='["sourceId"]' AND s.json=?1
  WHERE c.path='["carId"]' AND c.json=?2 AND length(c.json)<=512 AND o.bucket='["libraryOrigins"]' ORDER BY o.identity,o.rowid`
       )
-      .all(JSON.stringify(input.sourceId), JSON.stringify(input.carId));
+      .all(JSON.stringify(input.sourceId), JSON.stringify(input.carId)) as { key: string }[];
     const origins = keys.map((k: { key: string }): LibraryOrigin => r.record(k.key)).filter((o: LibraryOrigin) => o.entity === 'car');
     const extras = origins
       .map((o: LibraryOrigin): EvidenceRow | null =>
@@ -150,7 +150,10 @@ function prepare(store: LibraryStore, options: { installationId: string }, input
     provenance,
     ...(stored?.mergeId ? { mergeId: stored.mergeId } : {})
   };
-  const before = S.context(store, '@history-import').data;
+  const before: import('../types/domain.js').Collection = S.context(
+    store,
+    '@history-import'
+  ).data;
   before.mergeCompanions = stored ? [stored] : [];
   const after = { ...before, revision: before.revision + 1, mergeCompanions: [row] };
   const result = {

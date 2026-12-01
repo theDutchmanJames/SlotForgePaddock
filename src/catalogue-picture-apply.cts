@@ -13,7 +13,7 @@ interface PicturePayload {
   picture: string;
 }
 const fault = (code: string, message: string) => Object.assign(Error(message), { code });
-const action = 'catalogue.picture';
+const action: import('../types/mutate.js').MutateAction = 'catalogue.picture';
 function validate(p: PicturePayload) {
   if (!p || Object.keys(p).some(k => !['intent', 'picture'].includes(k)))
     throw fault('INVALID_INTENT', 'Invalid picture-only command.');
@@ -32,7 +32,8 @@ function validate(p: PicturePayload) {
   return i;
 }
 function current(store: Store, i: PictureIntent) {
-  return P.withReader(store, (r, active) => {
+  // FileStore wants a string file: a picture is saved only into a saved collection.
+  return P.withReader(store as { file: string }, (r, active) => {
     P.identity(active, i);
     if (active.revision !== store.data.revision) throw fault('QUERY_CHANGED', 'The collection changed before saving.');
     const bucket: 'parts' | 'supplies' = i.kind === 'part' ? 'parts' : 'supplies',

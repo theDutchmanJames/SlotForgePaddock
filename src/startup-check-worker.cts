@@ -8,7 +8,7 @@ parentPort.on('message', (job: { id: number; file: string; packed: ConstructorPa
   try {
     reader = new Reader(job.file, job.packed);
     if (
-      reader.db.prepare('PRAGMA quick_check').get().quick_check !== 'ok' ||
+      (reader.db.prepare('PRAGMA quick_check').get() as { quick_check: string }).quick_check !== 'ok' ||
       reader.db.prepare('PRAGMA foreign_key_check').get()
     )
       throw Error('SQLite integrity check failed.');

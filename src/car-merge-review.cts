@@ -38,7 +38,7 @@ type RecordCollection = 'documents' | 'setups' | 'tests' | 'jobs' | 'events';
 const fail: (code: string, message: string) => never = (code, message) => {
   throw Object.assign(Error(message), { code });
 };
-const name = (db: Pick<MergeDb, 'cars'>, id: string) => db.cars.find(c => c.id === id)?.name || id;
+const name = (db: Pick<MergeDb, 'cars'>, id: string | null) => db.cars.find(c => c.id === id)?.name || id;
 const get = (o: unknown, p: string[]) => p.reduce<unknown>((v, k) => (v as Tree | null | undefined)?.[k], o);
 const labels: Record<string, string> = {
   maker: 'Slotcar manufacturer',

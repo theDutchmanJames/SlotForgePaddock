@@ -36,7 +36,7 @@ function identity(sourceId: string, transferId: string) {
 function find(store: StoreInstance, packageId: string): Submission | undefined {
   return store.deferredState
     ? store.deferredState.read((r: Reader) => require('./query-local-library.cjs').find(r, packageId))
-    : store.data.submissions.find((s: Submission) => s.package.packageId === packageId);
+    : (store.data.submissions as Submission[]).find((s: Submission) => s.package.packageId === packageId);
 }
 function origin(
   store: StoreInstance,
@@ -45,7 +45,7 @@ function origin(
 ): { sub: Submission; item: LocalTransferItem } | null {
   return store.deferredState
     ? store.deferredState.read((r: Reader) => require('./query-local-library.cjs').origin(r, sourceId, timingCarId))
-    : model.origin(store.data, sourceId, timingCarId);
+    : model.origin(store.data as { submissions: Submission[] }, sourceId, timingCarId);
 }
 function car(store: StoreInstance, id: string): Car | undefined {
   return store.deferredState

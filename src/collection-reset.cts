@@ -30,13 +30,13 @@ async function reset(
   };
   guard();
   store.assertIdle();
-  const folder = path.join(path.dirname(store.file), 'recovery-backups');
+  const folder = path.join(path.dirname(store.file!), 'recovery-backups');
   fs.mkdirSync(folder, { recursive: true });
   const recovery = path.join(folder, 'before-reset-' + Date.now() + '-' + randomUUID() + '.sfpbackup');
   await store.exclusiveFileOperation(() => {
     guard();
     if (!store.expectedIdentity) store.persist(store.data);
-    return backupJobs.run('export', store.file, recovery, { expectedIdentity: store.expectedIdentity, protectedFiles });
+    return backupJobs.run('export', store.file!, recovery, { expectedIdentity: store.expectedIdentity, protectedFiles });
   });
   guard();
   await network.stop();

@@ -18,18 +18,19 @@ interface PreviewInput {
   config: Parameters<Fields['mapRows']>[1] & { sheet: number };
 }
 type Job = { method: 'parse'; p: ParseInput } | { method: 'preview'; p: PreviewInput };
+type SqlValue = import('node:sqlite').SQLOutputValue;
 /** A car as the preview query reads it (its identity fields, straight from the saved record). */
-interface CarRow {
+type CarRow = {
   key: string;
   id: string;
-  name: unknown;
-  maker: unknown;
-  reference: unknown;
-  number: unknown;
-  revision: unknown;
-  archived: unknown;
-  collectionStatus: unknown;
-}
+  name: SqlValue;
+  maker: SqlValue;
+  reference: SqlValue;
+  number: SqlValue;
+  revision: SqlValue;
+  archived: SqlValue;
+  collectionStatus: SqlValue;
+};
 type PreviewRow = ReturnType<Fields['mapRows']>[number] & {
   key?: string;
   candidates?: { id: string; name: unknown; revision: unknown; archived: boolean; wishlist: boolean }[];
@@ -97,7 +98,8 @@ function preview(p: PreviewInput) {
       row.fields = available
         .filter((f: { id: string }) => {
           const [a, b] = f.id.split('.');
-          return b ? Object.hasOwn(row.data[a] || {}, b) : Object.hasOwn(row.data, a);
+          // A field id with a dot names a group (technical, factory...), which mapRows() makes an object.
+          return b ? Object.hasOwn((row.data[a] as Record<string, unknown> | undefined) || {}, b) : Object.hasOwn(row.data, a);
         })
         .map((f: { id: string }) => f.id);
     }

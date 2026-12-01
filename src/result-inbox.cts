@@ -33,7 +33,7 @@ class ResultInbox {
       reader.resultInboxAttached = true;
     }
   }
-  read(reader: InboxReader, offset: unknown = null) {
+  read(reader: InboxReader, offset: number | null = null) {
     try {
       return this.readPage(reader, offset);
     } catch {
@@ -44,12 +44,12 @@ class ResultInbox {
       };
     }
   }
-  readPage(reader: InboxReader, offset: unknown = null) {
+  readPage(reader: InboxReader, offset: number | null = null) {
     const cacheKey = JSON.stringify([reader.token, this.generation]);
     if (offset === null && this.cache?.key === cacheKey) return { total: this.cache.total };
     this.attach(reader);
     const from = `FROM query_sessions s INDEXED BY query_session_notice LEFT JOIN result_review.seen a ON a.database_id=? AND a.source=s.source AND a.session=s.session WHERE a.hash IS NULL OR a.hash<>json_extract(s.json,'$.contentHash')`;
-    const total = reader.db.prepare('SELECT count(*) n ' + from).get(reader.id).n;
+    const total = (reader.db.prepare('SELECT count(*) n ' + from).get(reader.id) as { n: number }).n;
     this.cache = { key: cacheKey, total };
     if (offset === null) return { total };
     const rows = reader.db
@@ -59,7 +59,7 @@ class ResultInbox {
    (SELECT json_extract(p.value,'$.carId') FROM json_each(s.json,'$.payload.participants') p WHERE json_extract(p.value,'$.kind')='physical' LIMIT 1) primaryCar,json_extract(s.json,'$.payload.track.name') track,json_extract(s.json,'$.carIds') cars,
    json_array_length(s.json,'$.history') corrections ${from} ORDER BY s.received DESC,s.key LIMIT 20 OFFSET ?`
       )
-      .all(reader.id, offset);
+      .all(reader.id, offset) as { cars: string | null; [column: string]: unknown }[];
     return {
       total,
       rows: rows.map((row: { cars: string | null; [column: string]: unknown }) => ({

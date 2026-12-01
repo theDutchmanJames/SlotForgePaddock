@@ -105,12 +105,12 @@ function lookupFile(file: string, command: ReceiptCommand) {
   }
 }
 function execute(store: Store, command: ReceiptCommand, prepare = (s: Store, c: ReceiptCommand) => require('./scoped-write.cjs').command(s, c.action, c.payload)) {
-  const existing = lookupFile(store.file, command);
+  const existing = lookupFile(store.file!, command);
   if (existing) return existing;
   const prepared = prepare(store, command),
     saved = receipt(command, prepared.result);
   if (prepared.noop) {
-    const db = new DatabaseSync(store.file, { timeout: 5000 });
+    const db = new DatabaseSync(store.file!, { timeout: 5000 });
     try {
       db.exec('PRAGMA synchronous=FULL; BEGIN IMMEDIATE;');
       const release = require('./car-merge-fence.cjs').begin(db);

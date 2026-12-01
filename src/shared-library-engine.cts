@@ -2,13 +2,13 @@
 // Common, trusted same-account storage operations. No network permission or
 // Dealership routing applies here; ordinary domain invariants still apply.
 import type {
+  CollectionScope,
   EvidenceRow,
   LibraryInput,
   LibraryOptions,
   LibraryOrigin,
   LibraryReader,
   LibraryStore,
-  PreparedResult,
   ScopedChange
 } from '../types/any-src-services.js';
 const Q: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs'),
@@ -122,7 +122,7 @@ function attach(store: LibraryStore, prepared: ScopedChange, origin: LibraryOrig
   }
   return S.prepare(store, before, after, prepared.result);
 }
-function emptyChange(store: LibraryStore, result: PreparedResult): ScopedChange {
+function emptyChange<R>(store: LibraryStore, result: R): ScopedChange<R> {
   const before = S.context(store, '@history-import').data;
   return { scope: { before, after: { ...before, revision: before.revision + 1 } }, result };
 }
@@ -396,7 +396,7 @@ async function call(store: LibraryStore, options: LibraryOptions, method: string
         JSON.stringify({
           databaseId: r.id,
           epoch: r.epoch,
-          after: Number(r.db.prepare("SELECT value FROM state WHERE key='change_sequence'").get().value)
+          after: Number((r.db.prepare("SELECT value FROM state WHERE key='change_sequence'").get() as { value: string }).value)
         })
       ).toString('base64url'),
       capabilities: { sharedLocal: true, cars: true, history: true, automaticAdoption: true, wishlistFiltering: 1 }
@@ -498,10 +498,11 @@ async function call(store: LibraryStore, options: LibraryOptions, method: string
         });
         const result = { ...prepared.result, timingSettings: settings.result };
         if (prepared.noop) return { ...settings, result };
+        // scoped-write's Workspace names only the identity fields; the slices carry whole buckets.
         return S.prepare(
           store,
-          { ...prepared.scope.before, mergeCompanions: settings.scope.before.mergeCompanions },
-          { ...prepared.scope.after, mergeCompanions: settings.scope.after.mergeCompanions },
+          { ...prepared.scope.before, mergeCompanions: settings.scope.before.mergeCompanions } as CollectionScope,
+          { ...prepared.scope.after, mergeCompanions: settings.scope.after.mergeCompanions } as CollectionScope,
           result
         );
       }
@@ -517,7 +518,7 @@ async function call(store: LibraryStore, options: LibraryOptions, method: string
         fail('REVISION_CONFLICT', 'Timing companion fields changed. Reopen this car before saving.');
       const oid = originId(timingExtras.sourceId, 'car', timingExtras.originalId),
         origin: LibraryOrigin | null = one(store, 'libraryOrigins', oid),
-        carId = prepared.result.car.id;
+        carId = prepared.result.car!.id;
       if (origin && origin.carId !== carId)
         fail('ORIGIN_CONFLICT', 'This Timing identity already belongs to another shared car.');
       if (prepared.noop) prepared = emptyChange(store, prepared.result);
@@ -595,7 +596,7 @@ async function call(store: LibraryStore, options: LibraryOptions, method: string
     return Q.read(store, null, (r: LibraryReader) => {
       const row = r.db
         .prepare('SELECT epoch,result FROM command_receipts WHERE id=?')
-        .get(key(options.installationId, input.operationId));
+        .get(key(options.installationId, input.operationId)) as { epoch: string; result: string } | undefined;
       if (!row) fail('OPERATION_NOT_FOUND', 'No durable receipt exists. Retry only the identical operation.');
       if (row.epoch !== input.recoveryId) fail('RECOVERY_CHANGED', 'Receipt belongs to an older recovery generation.');
       return { ...R.decodeResult(row.result), duplicate: true };
@@ -630,11 +631,12 @@ async function call(store: LibraryStore, options: LibraryOptions, method: string
           ' AND EXISTS(SELECT 1 FROM record_fields e WHERE e.record=r.key AND e.path=\'["entity"]\' AND e.json=?)';
         args.push(JSON.stringify(input.entity));
       }
-      const total = r.db.prepare('SELECT count(*) n ' + where).get(...args).n,
-        rows = r.db
-          .prepare('SELECT r.key ' + where + ' ORDER BY r.key LIMIT ? OFFSET ?')
-          .all(...args, limit, offset)
-          .map((x: { key: string }) => r.record(x.key));
+      const total = (r.db.prepare('SELECT count(*) n ' + where).get(...args) as { n: number }).n,
+        rows = (
+          r.db
+            .prepare('SELECT r.key ' + where + ' ORDER BY r.key LIMIT ? OFFSET ?')
+            .all(...args, limit, offset) as { key: string }[]
+        ).map((x: { key: string }) => r.record(x.key));
       return { rows, total, token: r.token, nextOffset: offset + rows.length < total ? offset + rows.length : null };
     }).value;
   if (method === 'extensionRead') {

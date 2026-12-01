@@ -1,5 +1,5 @@
 'use strict';
-import type { LibraryInput, LibraryReader, LibraryStore, PreparedWrite } from '../types/any-src-services.js';
+import type { LibraryInput, LibraryReader, LibraryStore, PreparedWrite, ScopedChange } from '../types/any-src-services.js';
 import type { Car, CustomField } from '../types/domain.js';
 const crypto: typeof import('node:crypto') = require('node:crypto'),
   Q: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs'),
@@ -129,7 +129,7 @@ function attach(store: LibraryStore, prepared: PreparedWrite, operation: Library
       id: operation.carId,
       revision: operation.expectedRevision,
       data: { custom }
-    });
+    }) as ScopedChange<unknown>; // a car.save that is not a noop always has its scoped before/after
     next.result = { ...prepared.result, car: C.project(next.scope.after.cars.find((c: Car) => c.id === operation.carId)) };
     return next;
   }
