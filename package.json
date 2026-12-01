@@ -9,7 +9,7 @@
     "start": "electron .",
     "build": "node scripts/build-app.cts",
     "typecheck": "node scripts/typecheck.cts",
-    "test": "node --require ./tests/support/real-tmpdir.cjs --require ./scripts/typescript-require.cjs --test --test-timeout=600000 tests/*.test.cjs",
+    "test": "node --require ./tests/support/real-tmpdir.cjs --require ./scripts/typescript-require.cjs --test --test-timeout=600000 tests/*.test.cts",
     "check": "node scripts/typecheck.cts",
     "stress:crash": "node tests/stress/save-crash.cjs",
     "stress:crash-backups": "node tests/stress/save-crash.cjs --backups",
