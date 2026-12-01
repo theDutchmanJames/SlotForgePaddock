@@ -1,19 +1,20 @@
 'use strict';
+import type { Collection } from '../types/domain.js';
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Synthetic collections only. Reports backend timings, not desktop startup time.
-const fs = require('node:fs'),
-  os = require('node:os'),
-  path = require('node:path'),
-  { performance } = require('node:perf_hooks');
-const { Store, migrate } = require('../src/store.cjs'),
-  { RendererMedia } = require('../src/renderer-media.cjs');
+const fs: typeof import('node:fs') = require('node:fs'),
+  os: typeof import('node:os') = require('node:os'),
+  path: typeof import('node:path') = require('node:path'),
+  { performance }: typeof import('node:perf_hooks') = require('node:perf_hooks');
+const { Store, migrate }: import('../src/store.cjs').StoreApi = require('../src/store.cjs'),
+  { RendererMedia }: import('../src/media-registry.cjs').MediaRegistryApi = require('../src/renderer-media.cjs'); // renderer-media.cjs re-exports media-registry.cjs
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-sqlite-benchmark-'));
-const measure = (fn: any) => {
+const measure = <T,>(fn: () => T): { ms: number; value: T | null } => {
   const start = performance.now(),
     value = fn();
   return { ms: Math.round(performance.now() - start), value };
 };
-async function run(count: any) {
+async function run(count: number) {
   const seed = new Store(),
     id = seed.mutate('car.save', {
       data: { name: 'Synthetic car', technical: { motor: '21.5k', pinion: '9', gear: '27' } }
@@ -46,18 +47,18 @@ async function run(count: any) {
   legacy.value = null;
   const migration = measure(() => new Store(file));
   migration.value = null;
-  const lazy = require('../src/lazy-assets.cjs');
+  const lazy: import('../src/lazy-assets.cjs').LazyAssetsApi = require('../src/lazy-assets.cjs');
   lazy.clearCache();
   const reopen = measure(() => new Store(file)),
-    store = reopen.value;
+    store = reopen.value!;
   reopen.value = null;
   const originalsReadOnOpen = lazy.stats().reads;
   const media = new RendererMedia(),
-    projection = measure(() => media.project(store.snapshot())),
+    projection = measure(() => (media.project as (value: unknown, key?: unknown, literal?: boolean) => ReturnType<typeof media.project>)(store.snapshot())),
     payloadBytes = Buffer.byteLength(JSON.stringify(projection.value));
   projection.value = null;
   const start = performance.now();
-  await store.transactAsync((db: any) => {
+  await store.transactAsync((db: Collection) => {
     db.cars[0].livery = 'Benchmark edit';
     db.cars[0].revision++;
   });
@@ -88,8 +89,8 @@ async function run(count: any) {
     edits.sort((a, b) => a - b);
     report.commandEditP50Ms = edits[2];
     report.commandEditP95Ms = edits[4];
-    const { Network } = require('../src/network.cjs'),
-      { Club } = require('../src/club.cjs'),
+    const { Network }: import('../src/network.cjs').NetworkApi = require('../src/network.cjs'),
+      { Club }: import('../src/club.cjs').ClubApi = require('../src/club.cjs'),
       network = new Network(store),
       club = new Club(store, network, path.join(dir, 'club-' + count));
     try {

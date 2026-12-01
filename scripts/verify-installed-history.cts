@@ -1,12 +1,12 @@
 'use strict';
-const fs = require('node:fs'),
-  path = require('node:path'),
-  assert = require('node:assert/strict'),
-  crypto = require('node:crypto'),
-  asar = require('@electron/asar');
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  crypto: typeof import('node:crypto') = require('node:crypto'),
+  asar: typeof import('@electron/asar') = require('@electron/asar');
 const root = path.resolve(__dirname, '../.qa/installed-history'),
-  hash = (b: any) => crypto.createHash('sha256').update(b).digest('hex'),
-  result: any[] = [],
+  hash = (b: Buffer) => crypto.createHash('sha256').update(b).digest('hex'),
+  result: { role: string; originalSha256: string; qualifiedSha256: string; sourceFilesCompared: number; unpackedFilesNotCompared: number; changes: string[] }[] = [],
   allowCandidate = process.argv.includes('--candidate');
 for (const role of ['paddock', 'timing']) {
   const base = path.join(root, role),
@@ -14,20 +14,20 @@ for (const role of ['paddock', 'timing']) {
     qualified = path.join(base, 'win-unpacked/resources/app.asar'),
     gates =
       role === 'paddock' ? ['src/historical-approval-gate.cjs', 'src/rich-history-gate.cjs'] : ['paddock-rich-gate.js'];
-  const files = asar.listPackage(original).map((f: any) => f.replace(/^[/\\]/, '').replaceAll('\\', '/')),
-    next = asar.listPackage(qualified).map((f: any) => f.replace(/^[/\\]/, '').replaceAll('\\', '/'));
+  const files = (asar.listPackage as (archivePath: string, options?: import('@electron/asar').ListOptions) => string[])(original).map((f) => f.replace(/^[/\\]/, '').replaceAll('\\', '/')),
+    next = (asar.listPackage as (archivePath: string, options?: import('@electron/asar').ListOptions) => string[])(qualified).map((f) => f.replace(/^[/\\]/, '').replaceAll('\\', '/'));
   for (const gate of gates) assert(files.includes(gate), 'Required compiled gate missing: ' + role + ' ' + gate);
   assert.deepEqual(
-    next.filter((f: any) => f !== 'installed-history-bootstrap.cjs').sort(),
+    next.filter((f) => f !== 'installed-history-bootstrap.cjs').sort(),
     [...files].sort(),
     'No additional application files'
   );
   let sourceFiles = 0,
     unpackedFiles = 0;
-  const changes = [];
+  const changes: string[] = [];
   for (const file of files) {
     const native = path.normalize(file),
-      stat = asar.statFile(original, native);
+      stat: { files?: unknown; unpacked?: boolean } = asar.statFile(original, native);
     if (stat.files) continue;
     if (stat.unpacked) {
       unpackedFiles++;
@@ -39,7 +39,7 @@ for (const role of ['paddock', 'timing']) {
     // Check gate values even when the archive bytes did not change. Otherwise a
     // failed preparation could leave both copies closed and still pass review.
     if (gates.includes(file)) {
-      assert.equal(after.toString(), require('../tests/support/history-gates.cjs').compile(before.toString(), true));
+      assert.equal(after.toString(), (require('../tests/support/history-gates.cjs') as typeof import('../tests/support/history-gates.cjs')).compile(before.toString(), true));
       if (!before.equals(after)) changes.push(file);
       continue;
     }

@@ -1,11 +1,11 @@
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Standalone local test host; never opens or writes a user's Paddock collection.
-const { Network } = require('../src/network.cjs');
-const { fixtures } = require('../tests/support/timing-fixtures.cjs');
+const { Network }: import('../src/network.cjs').NetworkApi = require('../src/network.cjs');
+const { fixtures }: typeof import('../tests/support/timing-fixtures.cjs') = require('../tests/support/timing-fixtures.cjs');
 const { store } = fixtures();
 const network = new Network(store);
-network
-  .start()
+(network
+  .start as (token?: unknown) => ReturnType<typeof network.start>)()
   .then(() => {
     console.log(
       JSON.stringify(
@@ -20,7 +20,7 @@ network
       )
     );
   })
-  .catch((e: any) => {
+  .catch((e) => {
     console.error(e.message);
     process.exitCode = 1;
   });

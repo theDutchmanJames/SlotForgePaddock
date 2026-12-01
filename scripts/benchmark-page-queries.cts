@@ -1,18 +1,20 @@
 'use strict';
+import type { Collection } from '../types/domain.js';
+import type { MutateAction } from '../types/mutate.js';
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Synthetic, isolated collection. Counts full record decoding separately from
 // lightweight SQL descriptors; no personal profiles or installed apps are used.
-const fs = require('node:fs'),
-  os = require('node:os'),
-  path = require('node:path');
-const { Store } = require('../src/store.cjs'),
-  { Reader } = require('../src/sqlite-query.cjs'),
-  { view } = require('../src/view-query.cjs');
+const fs: typeof import('node:fs') = require('node:fs'),
+  os: typeof import('node:os') = require('node:os'),
+  path: typeof import('node:path') = require('node:path');
+const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs'),
+  { Reader }: import('../src/sqlite-query.cjs').SqliteQueryApi = require('../src/sqlite-query.cjs'),
+  { view }: import('../src/view-query.cjs').ViewQueryApi = require('../src/view-query.cjs');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-page-bench-'));
 try {
   const file = path.join(dir, 'db.sqlite'),
     s = new Store(file),
-    act = (a: any, p = {}) => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result;
+    act = (a: MutateAction, p: Record<string, unknown> = {}) => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result;
   const car = act('car.save', { data: { name: 'Benchmark car', privateNotes: 'Private details. '.repeat(100) } });
   act('part.save', {
     data: {
@@ -26,7 +28,7 @@ try {
   });
   act('job.start', { kind: 'general', carId: car, name: 'Benchmark job' });
   act('supply.save', { data: { name: 'Oil', kind: 'Consumable', category: 'Cleaning & lubrication', quantity: 2 } });
-  s.transact((d: any) => {
+  s.transact((d: Collection) => {
     for (let i = 1; i < 500; i++) d.cars.push({ ...d.cars[0], id: 'car-' + i, name: 'Car ' + i });
     for (let i = 1; i < 3000; i++)
       d.parts.push({
@@ -55,7 +57,7 @@ try {
       const store = new Store(file, { deferred: true }),
         original = Reader.prototype.record;
       let reads = 0;
-      Reader.prototype.record = function (...args: any[]) {
+      Reader.prototype.record = function (this: InstanceType<typeof Reader>, ...args: Parameters<typeof original>) {
         reads++;
         return original.apply(this, args);
       };

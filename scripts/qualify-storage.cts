@@ -2,17 +2,17 @@
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Synthetic fixtures only. Separate measurement processes avoid counting the
 // fixture generator's allocations as application startup memory. OS cache is warm.
-const fs = require('node:fs'),
-  os = require('node:os'),
-  path = require('node:path'),
-  { spawnSync } = require('node:child_process'),
-  assert = require('node:assert/strict');
-const { Store } = require('../src/store.cjs'),
-  { view } = require('../src/view-query.cjs'),
-  lazy = require('../src/lazy-assets.cjs');
-const ms = (start: any) => +(performance.now() - start).toFixed(1),
-  percentile = (a: any, p: any) => [...a].sort((a, b) => a - b)[Math.ceil(a.length * p) - 1];
-async function measure(file: any) {
+const fs: typeof import('node:fs') = require('node:fs'),
+  os: typeof import('node:os') = require('node:os'),
+  path: typeof import('node:path') = require('node:path'),
+  { spawnSync }: typeof import('node:child_process') = require('node:child_process'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs'),
+  { view }: import('../src/view-query.cjs').ViewQueryApi = require('../src/view-query.cjs'),
+  lazy: import('../src/lazy-assets.cjs').LazyAssetsApi = require('../src/lazy-assets.cjs');
+const ms = (start: number) => +(performance.now() - start).toFixed(1),
+  percentile = (a: number[], p: number) => [...a].sort((a, b) => a - b)[Math.ceil(a.length * p) - 1];
+async function measure(file: string) {
   const started = performance.now(),
     store = new Store(file),
     openMs = ms(started),
@@ -20,7 +20,7 @@ async function measure(file: any) {
     overview = view(store, { page: 'Overview' }),
     firstViewMs = ms(first),
     originalReadsOnOpen = lazy.stats().reads,
-    projected = new (require('../src/renderer-media.cjs').RendererMedia)().project(overview),
+    projected = (new ((require('../src/renderer-media.cjs') as import('../src/media-registry.cjs').MediaRegistryApi).RendererMedia)().project as (value: unknown, key?: unknown, literal?: boolean) => unknown)(overview),
     samples = [],
     sync = [];
   lazy.clearCache();
@@ -63,8 +63,8 @@ async function measure(file: any) {
     originalReads: lazy.stats().reads,
     writes: store.lastWrite
   };
-  const { Club } = require('../src/club.cjs'),
-    { Network } = require('../src/network.cjs'),
+  const { Club }: import('../src/club.cjs').ClubApi = require('../src/club.cjs'),
+    { Network }: import('../src/network.cjs').NetworkApi = require('../src/network.cjs'),
     net = new Network(store),
     club = new Club(store, net, path.join(path.dirname(file), 'club'));
   const proposals = [];
@@ -90,7 +90,7 @@ async function measure(file: any) {
         cars: store.data.cars.length,
         parts: store.data.parts.length,
         laps: store.data.timing.sessions.reduce(
-          (n: any, s: any) => n + s.payload.participants.reduce((n: any, p: any) => n + p.laps.length, 0),
+          (n: number, s: { payload: { participants: { laps: unknown[] }[] } }) => n + s.payload.participants.reduce((n, p) => n + p.laps.length, 0),
           0
         ),
         openMs,
@@ -103,7 +103,7 @@ async function measure(file: any) {
         proposal: {
           p50Ms: percentile(proposals, 0.5),
           p95Ms: percentile(proposals, 0.95),
-          bytes: require('../src/json-encoding.cjs').byteLength(p),
+          bytes: (require('../src/json-encoding.cjs') as import('../src/json-encoding.cjs').JsonEncodingApi).byteLength(p),
           approvalMs
         },
         storage: settings,
@@ -115,9 +115,9 @@ async function measure(file: any) {
     net.close();
   }
 }
-function generate(file: any, count: any) {
-  const { fixtures } = require('../tests/support/timing-fixtures.cjs'),
-    timing = require('../src/timing-integration.cjs'),
+function generate(file: string, count: number) {
+  const { fixtures }: typeof import('../tests/support/timing-fixtures.cjs') = require('../tests/support/timing-fixtures.cjs'),
+    timing: import('../src/timing-integration.cjs').TimingIntegrationApi = require('../src/timing-integration.cjs'),
     f = fixtures(),
     seed = f.store;
   const payload = structuredClone(f.normal);

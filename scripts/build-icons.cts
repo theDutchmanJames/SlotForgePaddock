@@ -1,13 +1,13 @@
 // Repo-native vector additions: same 256px canvas, 8px rounded strokes and single colour as the supplied pack.
-const fs = require('node:fs'),
-  path = require('node:path');
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path');
 const dir = path.join(__dirname, '../renderer/icons');
-const p = (d: any) => `<path d="${d}"/>`,
-  c = (x: any, y: any, r: any, fill = false) =>
+const p = (d: string) => `<path d="${d}"/>`,
+  c = (x: number, y: number, r: number, fill = false) =>
     `<circle cx="${x}" cy="${y}" r="${r}"${fill ? ' fill="currentColor" stroke="none"' : ''}/>`,
-  rect = (x: any, y: any, w: any, h: any, r = 0, fill = false) =>
+  rect = (x: number, y: number, w: number, h: number, r = 0, fill = false) =>
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"${fill ? ' fill="currentColor" stroke="none"' : ''}/>`;
-const coil = (x: any, y: any) =>
+const coil = (x: number, y: number) =>
   p(
     `M${x + 18} ${y - 12}V${y}M${x} ${y}H${x + 36}L${x} ${y + 18}L${x + 36} ${y + 36}L${x} ${y + 54}H${x + 36}M${x + 18} ${y + 54}V${y + 66}`
   );
@@ -224,10 +224,10 @@ for (const [id, geometry] of Object.entries(additions))
     path.join(dir, id + '.svg'),
     `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"><title>${id.replaceAll('-', ' ')}</title><g fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">${geometry}</g></svg>\n`
   );
-const art = {};
+const art: Record<string, string> = {};
 for (const filename of fs
   .readdirSync(dir)
-  .filter((f: any) => f.endsWith('.svg'))
+  .filter((f) => f.endsWith('.svg'))
   .sort()) {
   const svg = fs.readFileSync(path.join(dir, filename), 'utf8');
   if (/<script|<foreignObject|\bon\w+\s*=|\bhref\s*=|url\(/i.test(svg))
@@ -236,7 +236,7 @@ for (const filename of fs
     .replace(/^[\s\S]*?<svg\b[^>]*>/, '')
     .replace(/<\/svg>\s*$/, '')
     .replace(/<title>[\s\S]*?<\/title>/g, '');
-  (art as any)[filename.slice(0, -4)] = inner;
+  art[filename.slice(0, -4)] = inner;
 }
 fs.writeFileSync(
   path.join(__dirname, '../renderer/icon-art.ts'),

@@ -1,23 +1,24 @@
+import type { Collection } from '../types/domain.js';
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Synthetic local benchmark: 40 cars, 512 KiB photo payload each.
 // Creates and removes a temporary test collection; never opens a user database.
 // Timings include durable synchronous saves and depend on CPU/storage load.
 
-const { performance } = require('node:perf_hooks'),
-  fs = require('node:fs'),
-  path = require('node:path'),
-  os = require('node:os');
+const { performance }: typeof import('node:perf_hooks') = require('node:perf_hooks'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  os: typeof import('node:os') = require('node:os');
 const root = path.resolve(__dirname, '..'),
-  { Store } = require(path.join(root, 'src/store.cjs')),
-  { Club } = require(path.join(root, 'src/club.cjs')),
-  { Network } = require(path.join(root, 'src/network.cjs')),
-  timing = require(path.join(root, 'src/timing-integration.cjs')),
-  M = require(path.join(root, 'src/club-model.cjs'));
+  { Store }: import('../src/store.cjs').StoreApi = require(path.join(root, 'src/store.cjs')),
+  { Club }: import('../src/club.cjs').ClubApi = require(path.join(root, 'src/club.cjs')),
+  { Network }: import('../src/network.cjs').NetworkApi = require(path.join(root, 'src/network.cjs')),
+  timing: import('../src/timing-integration.cjs').TimingIntegrationApi = require(path.join(root, 'src/timing-integration.cjs')),
+  M: import('../src/club-model.cjs').ClubModelApi = require(path.join(root, 'src/club-model.cjs'));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-benchmark-')),
   s = new Store(path.join(dir, 'database.json')),
-  report: Record<string, any> = {};
-let club: any, net;
-const measure = (name: any, fn: any) => {
+  report: Record<string, number> = {};
+let club: InstanceType<typeof Club> | undefined, net: InstanceType<typeof Network> | undefined;
+const measure = <T,>(name: string, fn: () => T) => {
   const start = performance.now(),
     v = fn();
   report[name] = Math.round(performance.now() - start);
@@ -26,7 +27,7 @@ const measure = (name: any, fn: any) => {
 (async () => {
   try {
     for (let i = 0; i < 40; i++) s.mutate('car.save', { data: { name: 'Benchmark car ' + i } });
-    s.transact((db: any) => {
+    s.transact((db: Collection) => {
       for (const [i, car] of db.cars.entries())
         car.picture = 'data:image/jpeg;base64,' + Buffer.alloc(512 * 1024, 72 + i).toString('base64');
     });
@@ -57,8 +58,8 @@ const measure = (name: any, fn: any) => {
       data: { name: 'Proposed' }
     });
     report.propose = Math.round(performance.now() - start);
-    const p = measure('reviewPreview', () => club.preview(s.data.club.proposals[0].id));
-    measure('reviewApproval', () => club.review({ id: p.id, token: p.token, decision: 'accept' }));
+    const p = measure('reviewPreview', () => club!.preview(s.data.club.proposals[0].id));
+    measure('reviewApproval', () => club!.review({ id: p.id, token: p.token, decision: 'accept' }));
     console.log(JSON.stringify(report, null, 2));
   } finally {
     club?.close();

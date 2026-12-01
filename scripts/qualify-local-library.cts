@@ -1,19 +1,19 @@
 'use strict';
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Reusable qualification entry point. All mutations use generated profiles.
-const fs = require('node:fs'),
-  path = require('node:path'),
-  os = require('node:os'),
-  { spawn } = require('node:child_process');
-async function child(args: any) {
-  return new Promise<any>((resolve, reject) => {
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  os: typeof import('node:os') = require('node:os'),
+  { spawn }: typeof import('node:child_process') = require('node:child_process');
+async function child(args: string[]) {
+  return new Promise<unknown>((resolve, reject) => {
     const p = spawn(process.execPath, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let output = '',
       error = '';
-    p.stdout.on('data', (b: any) => (output += b));
-    p.stderr.on('data', (b: any) => (error += b));
+    p.stdout.on('data', (b) => (output += b));
+    p.stderr.on('data', (b) => (error += b));
     p.on('error', reject);
-    p.on('exit', (code: any) => {
+    p.on('exit', (code) => {
       if (code) reject(Error(error || output));
       else
         try {
@@ -27,11 +27,11 @@ async function child(args: any) {
 (async () => {
   const qa = path.resolve(__dirname, '..', '.qa');
   fs.mkdirSync(qa, { recursive: true });
-  const report: Record<string, any> = {
+  const report: Record<string, unknown> = {
     date: new Date().toISOString(),
     environment: { node: process.version, platform: process.platform, cpu: os.cpus()[0]?.model },
-    recovery: await require('../tests/support/local-recovery-qualification.cjs').run({
-      progress: (message: any) => console.log('PASS ' + message)
+    recovery: await (require('../tests/support/local-recovery-qualification.cjs') as typeof import('../tests/support/local-recovery-qualification.cjs')).run({
+      progress: (message: string) => console.log('PASS ' + message)
     })
   };
   if (process.argv.includes('--large')) {

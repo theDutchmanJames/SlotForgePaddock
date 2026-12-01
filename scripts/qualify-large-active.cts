@@ -1,22 +1,23 @@
 'use strict';
+import type { Car } from '../types/domain.js';
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Opt-in active collection qualification. Synthetic QA files only.
-const fs = require('node:fs'),
-  path = require('node:path'),
-  crypto = require('node:crypto'),
-  assert = require('node:assert/strict'),
-  { spawnSync } = require('node:child_process'),
-  { DatabaseSync } = require('node:sqlite');
-const B = require('../src/portable-backup.cjs'),
-  { Store } = require('../src/store.cjs'),
-  hash = (x: any) => crypto.createHash('sha256').update(x).digest('hex');
-async function active(file: any) {
-  const lazy = require('../src/lazy-assets.cjs'),
-    T = require('../src/timing-integration.cjs'),
-    V = require('../src/view-query.cjs'),
-    { Network } = require('../src/network.cjs'),
-    { Club } = require('../src/club.cjs'),
-    f = require('../tests/support/timing-fixtures.cjs').fixtures();
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  crypto: typeof import('node:crypto') = require('node:crypto'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  { spawnSync }: typeof import('node:child_process') = require('node:child_process'),
+  { DatabaseSync }: typeof import('node:sqlite') = require('node:sqlite');
+const B: import('../src/portable-backup.cjs').PortableBackupApi = require('../src/portable-backup.cjs'),
+  { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs'),
+  hash = (x: string) => crypto.createHash('sha256').update(x).digest('hex');
+async function active(file: string) {
+  const lazy: import('../src/lazy-assets.cjs').LazyAssetsApi = require('../src/lazy-assets.cjs'),
+    T: import('../src/timing-integration.cjs').TimingIntegrationApi = require('../src/timing-integration.cjs'),
+    V: import('../src/view-query.cjs').ViewQueryApi = require('../src/view-query.cjs'),
+    { Network }: import('../src/network.cjs').NetworkApi = require('../src/network.cjs'),
+    { Club }: import('../src/club.cjs').ClubApi = require('../src/club.cjs'),
+    f = (require('../tests/support/timing-fixtures.cjs') as typeof import('../tests/support/timing-fixtures.cjs')).fixtures();
   const started = performance.now(),
     s = new Store(file),
     openMs = performance.now() - started;
@@ -31,7 +32,7 @@ async function active(file: any) {
   assert.ok(size.logicalBytes > 200 * 1024 * 1024);
   assert.ok(size.metadataBytes < 1024 * 1024);
   assert.equal(size.logicalLimit, null);
-  const car = s.data.cars.find((c: any) => c.id === 'large-0');
+  const car = s.data.cars.find((c: Car) => c.id === 'large-0');
   await s.mutateAsync(
     'car.save',
     { id: car.id, revision: car.revision, data: { name: 'Edited above old cap' } },
@@ -59,7 +60,7 @@ async function active(file: any) {
     cc = new Club(cs, cn, clientFolder);
   try {
     await club.enableAsync('Large host', '1234');
-    await net.start();
+    await (net.start as (token?: unknown) => ReturnType<typeof net.start>)();
     const address = '127.0.0.1:' + net.port;
     const general = await club.mutate(
       'work.add',
@@ -79,27 +80,27 @@ async function active(file: any) {
     cc.disconnect();
     let bytes = 0;
     const request = cc.request.bind(cc);
-    cc.request = async (...args: any[]) => {
+    cc.request = async (...args: Parameters<typeof request>) => {
       const result = await request(...args);
       bytes += Buffer.byteLength(JSON.stringify(result));
       return result;
     };
-    const selected = s.data.cars.find((c: any) => c.id === 'large-0');
+    const selected = s.data.cars.find((c: Car) => c.id === 'large-0');
     await s.mutateAsync(
       'car.save',
       { id: selected.id, revision: selected.revision, data: { livery: 'After sync' } },
       { snapshot: false }
     );
     await cc.connect({ address, code: '1234', name: 'Large client' });
-    assert.equal(cc.cache.data.cars.find((c: any) => c.id === selected.id).livery, 'After sync');
+    assert.equal(cc.cache.data.cars.find((c: Car) => c.id === selected.id).livery, 'After sync');
     assert.ok(bytes < 100000);
     assert.ok(cc.cache.lastWrite.submittedRecords < 12);
     assert.equal(lazy.stats().reads, 0);
     const reopened = new Store(file);
-    assert.equal(reopened.data.cars.find((c: any) => c.id === selected.id).livery, 'After sync');
+    assert.equal(reopened.data.cars.find((c: Car) => c.id === selected.id).livery, 'After sync');
     assert.equal(T.receive(reopened, f.withdrawal).duplicate, true);
     const asset = lazy.property(
-      reopened.data.cars.find((c: any) => c.id === 'large-0'),
+      reopened.data.cars.find((c: Car) => c.id === 'large-0'),
       'picture'
     );
     assert.equal(lazy.digest(asset.read()), asset.meta.hash);
@@ -162,19 +163,19 @@ async function active(file: any) {
     stage = path.join(dir, 'stage.sqlite'),
     output = path.join(dir, 'roundtrip.sfpbackup');
   const seed = new Store(path.join(dir, 'seed.sqlite'));
-  seed.replace(require('../tests/support/timing-fixtures.cjs').fixtures().store.snapshot());
+  seed.replace((require('../tests/support/timing-fixtures.cjs') as typeof import('../tests/support/timing-fixtures.cjs')).fixtures().store.snapshot());
   B.exportBackup(seed.file, archive);
   const db = new DatabaseSync(archive);
   db.exec('BEGIN');
-  const meta = Object.fromEntries(
+  const meta: Record<string, string> = Object.fromEntries(
       db
         .prepare('SELECT name,value FROM metadata')
         .all()
-        .map((x: any) => [x.name, x.value])
+        .map((x) => [x.name, x.value])
     ),
-    manifest = JSON.parse(meta.manifest),
-    cars = manifest.object.find((x: any) => x[0] === 'cars')[1].array,
-    template = JSON.parse(db.prepare('SELECT json FROM records WHERE key=?').get(cars[0].record).json).value;
+    manifest: { object: [string, { array: { record: string }[] }][] } = JSON.parse(meta.manifest),
+    cars = manifest.object.find((x) => x[0] === 'cars')![1].array,
+    template = JSON.parse((db.prepare('SELECT json FROM records WHERE key=?').get(cars[0].record) as { json: string }).json).value;
   const png = fs.readFileSync(path.join(__dirname, '../assets/icon.png')),
     padding = Buffer.alloc(6 * 1024 * 1024 - png.length - 4);
   let assetsBytes = 0;
@@ -194,7 +195,7 @@ async function active(file: any) {
     assetsBytes += Buffer.byteLength(asset);
   }
   meta.manifest = JSON.stringify(manifest);
-  meta.recordCount = String(db.prepare('SELECT count(*) n FROM records').get().n);
+  meta.recordCount = String((db.prepare('SELECT count(*) n FROM records').get() as { n: number }).n);
   meta.assetCount = String(count);
   const digest = crypto.createHash('sha256');
   digest.update(JSON.stringify([2, meta.created, meta.identity, meta.manifest]));
