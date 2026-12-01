@@ -4,7 +4,11 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
-const source = fs.readFileSync(path.join(__dirname, '../scripts/build-desktop.cjs'), 'utf8');
+// The builder script is TypeScript; the sandbox runs its JavaScript (types removed, as the build does).
+const source = require('../scripts/build-app.cts').strip(
+  fs.readFileSync(path.join(__dirname, '../scripts/build-desktop.cts'), 'utf8'),
+  'build-desktop.cts'
+);
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-builder-'));

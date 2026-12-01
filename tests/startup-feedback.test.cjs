@@ -45,7 +45,7 @@ test('portable splash is a valid 24-bit bitmap and packaged with the startup pag
  const html=fs.readFileSync(path.join(root,'renderer/opening.html'),'utf8');for(const [,src]of html.matchAll(/(?:src|href)="([^"]+)"/g))assert.ok(fs.existsSync(path.resolve(root,'renderer',src)),src);
 });
 test('portable build hook keeps the established background command and suppresses only its splash',async()=>{
- const fs=require('node:fs'),hook=require('../scripts/portable-splash.cjs');
+ const fs=require('node:fs'),hook=require('../scripts/portable-splash.cts');
  const stock=fs.readFileSync(require.resolve('app-builder-lib/templates/nsis/portable.nsi'),'utf8');
  const patched=hook.adapt(stock);
  assert.match(patched,/GetOptions.*--slotforge-library-start=/);assert.match(patched,/IfNot.*Errors[\s\S]*?SetSilent silent/);

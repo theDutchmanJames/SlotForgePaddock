@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-const { build, FOLDERS } = require('../scripts/build-app.cjs');
+const { build, FOLDERS } = require('../scripts/build-app.cts');
 
 const ROOT = path.resolve(__dirname, '..');
 const TYPED = [
@@ -173,7 +173,7 @@ test('the installers are packaged from app/, holding exactly the folders the bui
   );
   assert.equal(pkg.main, 'src/main.cjs');
   for (const script of ['dist', 'pack', 'dist:mac', 'dist:linux', 'dist:portable', 'dist:installer'])
-    assert.match(pkg.scripts[script], /^node scripts\/build-app\.cjs && electron-builder /, script);
+    assert.match(pkg.scripts[script], /^node scripts\/build-app\.cts && electron-builder /, script);
 });
 
 test('the main process and every worker load the TypeScript hook before anything else', () => {

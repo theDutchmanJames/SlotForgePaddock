@@ -2,7 +2,7 @@
 
 The v1 formats were frozen on 13 November 2026. **Phase 5 picture application, Dealership review and recovery are now implemented.** Phases 3–4 provide [request export, private journals, safe downloads and local previews](../../CATALOGUE-PICTURE-REQUESTS.md). Response import validates the entire file before automatically downloading eligible previews; selection and application remain separate explicit actions. Phase 2 implements [manual assembly photographs](../../ASSEMBLY-PHOTOGRAPHS.md) using these resource budgets and the existing command/receipt infrastructure. The schemas and pure validators are unchanged. No public Timing/Telemetry endpoint or capability has changed.
 
-Source: `src/catalogue-pictures-contract.cjs`. Published machine definitions: [schema.json](schema.json), [limits.json](limits.json). External-AI instructions: [AI-INSTRUCTIONS.txt](AI-INSTRUCTIONS.txt). Synthetic examples: `tests/fixtures/contracts/catalogue-pictures-v1`. Export deterministically with `node scripts/export-catalogue-pictures-contract.cjs`.
+Source: `src/catalogue-pictures-contract.cjs`. Published machine definitions: [schema.json](schema.json), [limits.json](limits.json). External-AI instructions: [AI-INSTRUCTIONS.txt](AI-INSTRUCTIONS.txt). Synthetic examples: `tests/fixtures/contracts/catalogue-pictures-v1`. Export deterministically with `node scripts/export-catalogue-pictures-contract.cts`.
 
 ## User-facing defaults
 

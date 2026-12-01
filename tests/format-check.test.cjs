@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { sameProgram } = require('../scripts/format-check.cjs');
+const { sameProgram } = require('../scripts/format-check.cts');
 
 test('the formatting guard accepts layout-only changes', async () => {
   assert.equal(await sameProgram("const a=(1+2)*3,b='x';", 'const a = (1 + 2) * 3,\n  b = "x";\n'), true);

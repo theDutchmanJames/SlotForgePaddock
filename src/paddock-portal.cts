@@ -440,7 +440,7 @@ class PaddockPortal {
   }
 }
 // The Portal page's files. Its scripts are TypeScript in the sources: app/ and the packaged app hold the
-// .js (types removed by scripts/build-app.cjs), which is read as before; during development only the .ts
+// .js (types removed by scripts/build-app.cts), which is read as before; during development only the .ts
 // exists and is served with its types removed the same way.
 function portalFile(file: string): Buffer {
   const full = path.join(__dirname, '..', 'assets', 'portal', file);

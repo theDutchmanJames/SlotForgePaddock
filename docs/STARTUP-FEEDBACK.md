@@ -23,7 +23,7 @@ from the same HTML/CSS and approved application artwork; there are no estimated
 percentages. This static splash ends before Electron starts. A short process-launch
 gap between the two windows remains possible.
 
-`scripts/portable-splash.cjs`, configured as the packaging `afterPack` hook, adapts
+`scripts/portable-splash.cts`, configured as the packaging `afterPack` hook, adapts
 the pinned electron-builder portable template to enter silent mode for the existing
 `--slotforge-library-start=` command. That prevents an extraction splash during
 Timing's automatic background launches without adding arguments to the protected

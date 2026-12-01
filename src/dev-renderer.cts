@@ -3,7 +3,7 @@
 // index.html loads `x.js`; in the sources a converted script is `x.ts`, which a browser cannot run.
 // The main process answers the window's file: requests itself: a missing renderer `x.js` whose
 // `x.ts` exists is served as that file with its types removed (the same transform as
-// scripts/build-app.cjs, so lines and columns stay where they were). Every other request goes
+// scripts/build-app.cts, so lines and columns stay where they were). Every other request goes
 // to the normal file handler unchanged. The packaged app and app/ hold plain .js files.
 const fs = require('node:fs'),
   path = require('node:path'),

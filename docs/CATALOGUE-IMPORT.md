@@ -69,4 +69,4 @@ Source evidence still matters. Vocabulary hints are not automatic classification
 
 Import through the existing review screen and select the products you want. Catalogue imports create **zero-owned stock**, not quantities you possess. A gear-set SKU is one catalogue product; it does not automatically create an owned assembly.
 
-For maintainers: regenerate the standalone template with `node scripts/export-catalogue-kit.cjs` after changing the instructions or taxonomy. Automated tests check it against the app's generated kit.
+For maintainers: regenerate the standalone template with `node scripts/export-catalogue-kit.cts` after changing the instructions or taxonomy. Automated tests check it against the app's generated kit.
