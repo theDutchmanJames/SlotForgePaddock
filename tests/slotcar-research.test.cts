@@ -2,6 +2,9 @@
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
 const M=require('../renderer/slotcar-research-model.js'),{Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 import type { Loose } from '../types/any-tests-b.js';
+import type { MutatePayload } from '../types/mutate.js';
+/** a save with its revision guard (MutatePayloads does not list `revision` for this action yet) */
+type CarSave = MutatePayload<'car.save'>;
 import type { Car } from '../types/domain.js';
 /** a research kit as the AI returns it; the tests also break it on purpose */
 type Kit = { target: Loose; version: number; language: string; reference: Loose; identification: Loose; sources?: Loose[] | null; research: Record<string, Loose>; instructions: string[] };
@@ -53,9 +56,9 @@ test('current imports selectively override filled fields independently of factor
 
 test('research changes persist through deferred SQLite saves without touching installed stock or historical setups',async (t)=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-slotcar-research-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));let s=new Store(path.join(dir,'db.sqlite'));
- const id=s.mutate('car.save',{data:{name:'Product',maker:car.maker,reference:car.reference,scale:car.scale,technical:{pinion:'8'},factory:{technicalNotes:'Keep notes'}}}).result,part=s.mutate('part.save',{data:{name:'Upgraded motor',quantity:1,tracking:'individual'}}).result;
+ const id=s.mutate('car.save',{data:{name:'Product',maker:car.maker,reference:car.reference,scale:car.scale,technical:{pinion:'8'},factory:{technicalNotes:'Keep notes'}}}).result as string,part=s.mutate('part.save',{data:{name:'Upgraded motor',quantity:1,tracking:'individual'}}).result;
  s.mutate('part.install',{carId:id,partId:part,quantity:1,field:'motor'});s.mutate('setup.save',{carId:id,name:'Before research'});const before=s.snapshot();s=new Store(s.file,{deferred:true});const c=s.data.cars.find((c: Car)=>c.id===id),k=filled();k.target={databaseId:s.data.id,carId:id};k.research.category={value:'GT'};k.research.raceClass={value:'GT3'};delete k.sources;delete k.identification.sourceUrls;for(const value of Object.values(k.research))delete (value).sourceUrls;const result=M.preview(k,k.target,c),data=M.patch(c,result,result.proposals.map((_: unknown,i: number)=>i));
- await s.mutateAsync('car.save',{id,revision:c.revision,data},{snapshot:false});const after=new Store(s.file).snapshot();assert.equal(after.cars[0].technical.motor,'Upgraded motor');assert.equal(after.cars[0].technical.pinion,'8');assert.equal(after.cars[0].technical.gear,undefined);assert.equal(after.cars[0].category,'GT');assert.equal(after.cars[0].raceClass,'GT3');assert.equal(after.cars[0].factory.motor,'Original motor');assert.deepEqual(after.installations,before.installations);assert.deepEqual(after.parts,before.parts);assert.deepEqual(after.setups,before.setups);assert.match(after.cars[0].factory.technicalNotes,/Keep notes/);assert.throws(()=>s.mutate('car.save',{id,revision:c.revision,data}),/changed/);
+ await s.mutateAsync('car.save',{id,revision:c!.revision,data},{snapshot:false});const after=new Store(s.file).snapshot();assert.equal(after.cars[0].technical.motor,'Upgraded motor');assert.equal(after.cars[0].technical.pinion,'8');assert.equal(after.cars[0].technical.gear,undefined);assert.equal(after.cars[0].category,'GT');assert.equal(after.cars[0].raceClass,'GT3');assert.equal(after.cars[0].factory.motor,'Original motor');assert.deepEqual(after.installations,before.installations);assert.deepEqual(after.parts,before.parts);assert.deepEqual(after.setups,before.setups);assert.match(after.cars[0].factory.technicalNotes!,/Keep notes/);assert.throws(()=>s.mutate('car.save',{id,revision:c!.revision,data} as CarSave),/changed/);
 });
 
 test('product category and racing class are optional, selectable text fields; ownership remains manual',()=>{
@@ -63,8 +66,8 @@ test('product category and racing class are optional, selectable text fields; ow
  const result=M.preview(k,target,car),category=result.proposals.findIndex((p: Proposal)=>p.field==='category'),raceClass=result.proposals.findIndex((p: Proposal)=>p.field==='raceClass');
  const partial=M.patch(car,result,[category]);assert.equal(partial.category,'GT');assert.equal(partial.raceClass,undefined);
  const data=M.patch(car,result,[category,raceClass]);assert.equal(data.raceClass,'GT3');assert.match(data.factory.technicalNotes,/Racing class: GT3/);
- const s=new Store(),id=s.mutate('car.save',{data:{name:'Product',maker:car.maker,reference:car.reference,owner:'Private owner',location:'Home',category:'Old category',raceClass:'Local rules'}}).result;
- s.mutate('car.save',{id,revision:s.data.cars[0].revision,data});assert.equal(s.data.cars[0].raceClass,'GT3');assert.equal(s.data.cars[0].category,'GT');assert.equal(s.data.cars[0].owner,'Private owner');assert.equal(s.data.cars[0].location,'Home');
+ const s=new Store(),id=s.mutate('car.save',{data:{name:'Product',maker:car.maker,reference:car.reference,owner:'Private owner',location:'Home',category:'Old category',raceClass:'Local rules'}}).result as string;
+ s.mutate('car.save',{id,revision:s.data.cars[0].revision,data} as CarSave);assert.equal(s.data.cars[0].raceClass,'GT3');assert.equal(s.data.cars[0].category,'GT');assert.equal(s.data.cars[0].owner,'Private owner');assert.equal(s.data.cars[0].location,'Home');
  const old=filled();delete old.research.category;delete old.research.raceClass;assert.equal(M.preview(old,target,car).proposals.length,6);
  for(const field of ['owner','serial','condition','price','location']){const bad=filled();bad.research[field]={value:'Do not import'};assert.throws(()=>M.preview(bad,target,car),/Unsupported/);}
  assert.match(M.instructions.join(' '),/club rules/);assert.match(M.instructions.join(' '),/five independent sources/);

@@ -10,9 +10,9 @@ const test: typeof import('node:test') = require('node:test'),
 const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs');
 type Collection = import('../types/domain.js').Collection;
 type MutateAction = import('../types/mutate.js').MutateAction;
-type ShoppingList = { id: string; name: string; source: { kind: string; id: string } };
-type ShoppingLine = { buildId: string; partId: string; quantity: number };
-type BuildDraft = { id: string; data: { rebuild?: { jobId: string }; parts?: unknown[] } };
+type ShoppingList = import('../types/domain.js').ShoppingList;
+type ShoppingLine = import('../types/domain.js').ShoppingLine;
+type BuildDraft = import('../types/domain.js').BuildDraft;
 
 function rebuildLists(data: Collection, jobId: string): ShoppingList[] {
   return (data.planning.shoppingLists || []).filter((l: ShoppingList) => l.source.kind === 'job' && l.source.id === jobId);
@@ -41,7 +41,7 @@ for (const scoped of [false, true])
       assert.equal(lists.length, 1, 'one list for the rebuild');
       assert.equal(lists[0].name, 'Porsche 917 · Rebuild Porsche 917');
       assert.ok(
-        data.planning.shoppingLists.some((l: ShoppingList) => l.id === 'general'),
+        data.planning.shoppingLists!.some((l: ShoppingList) => l.id === 'general'),
         'General shopping is still there'
       );
       assert.equal(data.planning.shopping.length, 0, 'nothing to buy until parts are planned');
@@ -66,7 +66,7 @@ for (const scoped of [false, true])
       const file = path.join(dir, 'db.sqlite');
       let s = new Store(file);
       const carId = s.mutate('car.save', { data: { name: 'Old racer' } }).result;
-      const motor = s.mutate('part.save', { data: { name: 'Motor', quantity: 0, tracking: 'quantity' } }).result;
+      const motor = s.mutate('part.save', { data: { name: 'Motor', quantity: 0, tracking: 'quantity' } }).result as string;
       const run = async (action: MutateAction, p: Loose): Promise<unknown> => {
         if (!scoped) return s.mutate(action, { revision: s.data.revision, ...p }).result;
         s = new Store(file, { deferred: true });
@@ -74,7 +74,7 @@ for (const scoped of [false, true])
       };
       const draftId = await run('rebuild.start', { carId });
       await run('part.save', { data: { name: 'Unrelated tyres', quantity: 4, tracking: 'quantity' } });
-      const plan = structuredClone((new Store(file).snapshot() as Collection).buildDrafts.find((d: BuildDraft) => d.id === draftId).data);
+      const plan = structuredClone((new Store(file).snapshot() as Collection).buildDrafts.find((d: BuildDraft) => d.id === draftId)!.data);
       plan.parts = [{ key: 'motor', partId: motor, name: 'Motor', quantity: 2, slot: 'motor', position: 'Motor' }];
       await run('build.draft.save', { id: draftId, data: plan });
       const lines: ShoppingLine[] = new Store(file).snapshot().planning.shopping.filter((l: ShoppingLine) => l.buildId === draftId);
@@ -103,7 +103,7 @@ for (const scoped of [false, true])
       const shown = (): string[] => {
         const page = new Store(file, { deferred: true });
         const v = (require('../src/view-query.cjs') as import('../src/view-query.cjs').ViewQueryApi).view(page, { page: 'Shopping List' });
-        return (v.data || v).planning.shoppingLists.filter((l: ShoppingList) => l.source.kind === 'job').map((l: ShoppingList) => l.name);
+        return ((v as typeof v & { data?: typeof v }).data || v).planning.shoppingLists!.filter((l: ShoppingList) => l.source.kind === 'job').map((l: ShoppingList) => l.name);
       };
       assert.deepEqual(shown(), ['Bravo · Rebuild Bravo']);
       const car = (new Store(file).snapshot() as Collection).cars.find((c) => c.id === carId);

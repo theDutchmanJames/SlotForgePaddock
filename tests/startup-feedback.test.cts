@@ -2,6 +2,9 @@
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),{EventEmitter}: typeof import('node:events')=require('node:events');
 const {create}: import('../src/startup-feedback.cjs').StartupFeedbackApi=require('../src/startup-feedback.cjs');
 type Emitter=import('node:events').EventEmitter;
+// test doubles stand in for Electron's BrowserWindow class and ipcMain
+type BrowserWindowClass=typeof import('electron').BrowserWindow;
+type PageGate=Parameters<import('../src/startup-feedback.cjs').StartupFeedbackApi['waitForPage']>[0];
 // what the startup window is given and what the tests read back (a stand-in for Electron's BrowserWindow)
 type WindowOptions={webPreferences: {preload?: string; sandbox?: boolean; nodeIntegration?: boolean}};
 type WebContents=Emitter&{setWindowOpenHandler?: (fn: ()=>unknown)=>void};
@@ -16,21 +19,21 @@ test('startup feedback waits for painted content, blocks navigation and closes t
   isDestroyed(){return !!this.destroyed;} show(){this.shows++;} focus(){this.focused=true;}
   destroy(){this.destroyed=true;} setTitle(v: string){this.title=v;} loadFile(file: string){this.file=file;return Promise.resolve();}
  }
- const feedback=create({BrowserWindow:Window,quit:()=>quits++});
+ const feedback=create({BrowserWindow:Window as unknown as BrowserWindowClass,quit:()=>quits++});
  assert.equal(window!.options.webPreferences.preload,undefined);assert.equal(window!.options.webPreferences.sandbox,true);assert.equal(window!.options.webPreferences.nodeIntegration,false);
  t.mock.timers.tick(300);assert.equal(window!.shows,0);window!.emit('ready-to-show');assert.equal(window!.shows,1);assert.equal(await feedback.ready,true);
  assert.deepEqual(window!.open(),{action:'deny'});let blocked=false;window!.webContents.emit('will-navigate',{preventDefault(){blocked=true;}});assert.equal(blocked,true);
  let prevented=false;window!.emit('close',{preventDefault(){prevented=true;}});assert.equal(prevented,true);assert.equal(quits,1);assert.match(window!.title,/Finishing/);assert.equal(window!.isDestroyed(),false);
  feedback.focus();assert.equal(window!.focused,true);feedback.dispose();assert.equal(window!.isDestroyed(),true);feedback.focus();assert.equal(window!.shows,2);
- const hidden=create({BrowserWindow:Window,quit:()=>quits++,visible:false});window!.emit('ready-to-show');t.mock.timers.tick(300);hidden.focus();assert.equal(window!.shows,0);hidden.dispose();
- const fast=create({BrowserWindow:Window,quit:()=>quits++});fast.dispose();window!.emit('ready-to-show');t.mock.timers.tick(300);assert.equal(window!.shows,0);
+ const hidden=create({BrowserWindow:Window as unknown as BrowserWindowClass,quit:()=>quits++,visible:false});window!.emit('ready-to-show');t.mock.timers.tick(300);hidden.focus();assert.equal(window!.shows,0);hidden.dispose();
+ const fast=create({BrowserWindow:Window as unknown as BrowserWindowClass,quit:()=>quits++});fast.dispose();window!.emit('ready-to-show');t.mock.timers.tick(300);assert.equal(window!.shows,0);
 }
 );
 
 test('first-screen handoff ignores other frames, then removes its listeners',async()=>{
  const ipcMain=new EventEmitter(),window=new EventEmitter() as Emitter&{webContents: Emitter};window.webContents=new EventEmitter();
  const {waitForPage}: import('../src/startup-feedback.cjs').StartupFeedbackApi=require('../src/startup-feedback.cjs');
- const gate=waitForPage({ipcMain,window,trusted:(e: {trusted: boolean})=>e.trusted});let finished=false;gate.ready.then(()=>finished=true);
+ const gate=waitForPage({ipcMain,window,trusted:(e: {trusted: boolean})=>e.trusted} as unknown as PageGate);let finished=false;gate.ready.then(()=>finished=true);
  ipcMain.emit('sf:startup-ready',{trusted:false});await Promise.resolve();assert.equal(finished,false);
  ipcMain.emit('sf:startup-ready',{trusted:true});assert.equal(await gate.ready,'ready');
  assert.equal(ipcMain.listenerCount('sf:startup-ready'),0);assert.equal(window.webContents.listenerCount('render-process-gone'),0);assert.equal(window.listenerCount('closed'),0);
@@ -40,7 +43,7 @@ test('first-screen failure, cancellation and timeout cannot leave startup waitin
  t.mock.timers.enable({apis:['setTimeout']});const {waitForPage}: import('../src/startup-feedback.cjs').StartupFeedbackApi=require('../src/startup-feedback.cjs');
  for(const result of ['failed','cancelled','closed','timeout']){
   const ipcMain=new EventEmitter(),window=new EventEmitter() as Emitter&{webContents: Emitter};window.webContents=new EventEmitter();
-  const gate=waitForPage({ipcMain,window,trusted:()=>true});
+  const gate=waitForPage({ipcMain,window,trusted:()=>true} as unknown as PageGate);
   if(result==='failed')window.webContents.emit('render-process-gone');else if(result==='closed'){Object.defineProperty(window,'webContents',{get(){throw Error('Object has been destroyed');}});window.emit('closed');}else if(result==='cancelled')gate.cancel();else t.mock.timers.tick(30000);
   assert.equal(await gate.ready,result==='closed'?'cancelled':result);assert.equal(ipcMain.listenerCount('sf:startup-ready'),0);
  }

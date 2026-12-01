@@ -1,6 +1,9 @@
 'use strict';
 // Desktop side of "Move library…": folder checks, the saved request and the startup run.
 import type { TestContext, CodedError, TempDir, Loose } from '../types/any-tests-b.js';
+/** runPending's stand-ins: the tests fake only what it calls (recover, read, relocate; showMessageBox) */
+type LocationApi=import('../src/shared-library-location.cjs').SharedLibraryLocationApi;
+type MessageDialog=Pick<import('electron').Dialog,'showMessageBox'>;
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 const M: import('../src/shared-library-move.cjs').SharedLibraryMoveApi=require('../src/shared-library-move.cjs');
 
@@ -40,16 +43,16 @@ test('unsafe or impossible destinations are refused with plain reasons',(t)=>{
 
 test('the move request survives a restart and invalid requests are ignored',(t)=>{
  const f=fixture(t);assert.equal(M.pending(f.profile),null);
- M.request(f.profile,{folder:path.join(f.base,'new'),file:f.file,databaseId:'db-1'});assert.equal(M.pending(f.profile).databaseId,'db-1');
+ M.request(f.profile,{folder:path.join(f.base,'new'),file:f.file,databaseId:'db-1'});assert.equal(M.pending(f.profile)!.databaseId,'db-1');
  fs.writeFileSync(path.join(f.profile,'library-move-request.json'),'{"version":1,"folder":"relative","file":"x","databaseId":"y"}');assert.equal(M.pending(f.profile),null);
  M.clear(f.profile);assert.equal(fs.existsSync(path.join(f.profile,'library-move-request.json')),false);
 });
 
 function fakeLocation(f: ReturnType<typeof fixture>,{inUse=0,databaseId='db-1',file}: {inUse?: number; databaseId?: string; file?: string}={}){
  const calls: (string|[string, string])[]=[];let busy=inUse;
- return {calls,location:{recover:async()=>{calls.push('recover');},read:()=>({file:file||f.file,databaseId}),relocate:async(_root: string,input: {folder: string})=>{calls.push(['relocate',input.folder]);if(busy-->0)throw Object.assign(Error('in use'),{code:'LIBRARY_IN_USE'});return {file:path.join(input.folder,'library.sqlite'),from:f.file,databaseId};}}};
+ return {calls,location:{recover:async()=>{calls.push('recover');},read:()=>({file:file||f.file,databaseId}),relocate:async(_root: string,input: {folder: string})=>{calls.push(['relocate',input.folder]);if(busy-->0)throw Object.assign(Error('in use'),{code:'LIBRARY_IN_USE'});return {file:path.join(input.folder,'library.sqlite'),from:f.file,databaseId};}} as unknown as LocationApi};
 }
-const dialog=(answers: number[])=>{const asked: string[]=[];return {asked,showMessageBox:async (o: {title: string})=>{asked.push(o.title);return {response:answers.shift()};}};};
+const dialog=(answers: number[])=>{const asked: string[]=[];return {asked,showMessageBox:(async (o: {title: string})=>{asked.push(o.title);return {response:answers.shift()};}) as unknown as MessageDialog['showMessageBox']};};
 
 test('startup runs a pending move once, and asks to close Timing when the file is in use',async (t)=>{
  const f=fixture(t),target=path.join(f.base,'new');
@@ -63,15 +66,15 @@ test('startup runs a pending move once, and asks to close Timing when the file i
 test('a request from a restart that never happened expires instead of moving later',async (t)=>{
  const f=fixture(t);M.request(f.profile,{folder:path.join(f.base,'new'),file:f.file,databaseId:'db-1'});
  const fake=fakeLocation(f),result=await M.runPending({profile:f.profile,root:f.base,dialog:dialog([]),location:fake.location,now:Date.now()+16*60*1000});
- assert.equal(result!.status,'error');assert.match(result!.error,/not moved/);assert.equal(fake.calls.length,0);assert.equal(M.pending(f.profile),null);
+ assert.equal(result!.status,'error');assert.match(result!.error!,/not moved/);assert.equal(fake.calls.length,0);assert.equal(M.pending(f.profile),null);
 });
 
 test('cancelling, a changed library or an error leave the library in place and clear the request',async (t)=>{
  const f=fixture(t),target=path.join(f.base,'new'),again=()=>M.request(f.profile,{folder:target,file:f.file,databaseId:'db-1'});
  again();assert.deepEqual(await M.runPending({profile:f.profile,root:f.base,dialog:dialog([1]),location:fakeLocation(f,{inUse:5}).location}),{status:'cancelled'});assert.equal(M.pending(f.profile),null);
- again();const changed=fakeLocation(f,{databaseId:'other-library'});assert.match((await M.runPending({profile:f.profile,root:f.base,dialog:dialog([]),location:changed.location}))!.error,/changed/);assert.equal(changed.calls.some((c)=>c[0]==='relocate'),false);
- again();const failing={recover:async()=>{},read:()=>({file:f.file,databaseId:'db-1'}),relocate:async()=>{throw Object.assign(Error('The copied library failed its integrity check.'),{code:'LIBRARY_COPY_INVALID'});}};
- assert.match((await M.runPending({profile:f.profile,root:f.base,dialog:dialog([]),location:failing}))!.error,/integrity/);assert.equal(M.pending(f.profile),null);
+ again();const changed=fakeLocation(f,{databaseId:'other-library'});assert.match((await M.runPending({profile:f.profile,root:f.base,dialog:dialog([]),location:changed.location}))!.error!,/changed/);assert.equal(changed.calls.some((c)=>c[0]==='relocate'),false);
+ again();const failing={recover:async()=>{},read:()=>({file:f.file,databaseId:'db-1'}),relocate:async()=>{throw Object.assign(Error('The copied library failed its integrity check.'),{code:'LIBRARY_COPY_INVALID'});}} as unknown as LocationApi;
+ assert.match((await M.runPending({profile:f.profile,root:f.base,dialog:dialog([]),location:failing}))!.error!,/integrity/);assert.equal(M.pending(f.profile),null);
 });
 
 test('end to end with the real engine: request, restart, moved',async (t)=>{

@@ -1,3 +1,7 @@
+import type { MutatePayloads } from '../types/mutate.js';
+// an encode() result that carries a patch instead of the whole collection (encode()'s inferred
+// return type is only its input type, without the patched form)
+type Patched={dataPatch: {changes: unknown}};
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),crypto: typeof import('node:crypto')=require('node:crypto');
 const encoding: import('../src/json-encoding.cjs').JsonEncodingApi=require('../src/json-encoding.cjs'),{Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 const {SnapshotTransfer}: import('../src/snapshot-transfer.cjs').SnapshotTransferApi=require('../src/snapshot-transfer.cjs'),{apply}=require('../renderer/snapshot-patch.js');
@@ -35,17 +39,17 @@ test('small edits transfer only changes and reconstruct exact snapshots without 
  const s=new Store(),t=new SnapshotTransfer(),path='personal',photo='data:image/jpeg;base64,'+'A'.repeat(1024*1024);
  s.mutate('car.save',{data:{name:'Before',picture:photo}});const before=s.snapshot(),known={databaseId:before.id,revision:before.revision,dataPath:path};
  assert.deepEqual(t.encode({data:before},undefined,path),{data:before});
- s.mutate('car.save',{id:s.data.cars[0].id,revision:1,data:{name:'After'}});
+ s.mutate('car.save',{id:s.data.cars[0].id,revision:1,data:{name:'After'}} as MutatePayloads['car.save']);
  const result=t.encode({data:s.snapshot(),result:'saved'},known,path);
  assert.equal(result.data,null);assert.ok(Buffer.byteLength(JSON.stringify(result))<3000);assert.equal(result.result,'saved');
- const restored=apply(before,result.dataPatch.changes);assert.deepEqual(restored,s.data);assert.equal(before.cars[0].name,'Before');assert.equal(restored.cars[0].picture,photo);
+ const restored=apply(before,(result as unknown as Patched).dataPatch.changes);assert.deepEqual(restored,s.data);assert.equal(before.cars[0].name,'Before');assert.equal(restored.cars[0].picture,photo);
  restored.cars[0].name='Isolated';assert.equal(before.cars[0].name,'Before');
 });
 test('patches preserve changed pictures, added/deleted records and record reordering',()=>{
  const s=new Store(),t=new SnapshotTransfer();for(const name of ['One','Two'])s.mutate('car.save',{data:{name}});
  const before=s.snapshot(),known={databaseId:before.id,revision:before.revision,dataPath:'one'};t.encode({data:before},undefined,'one');
  s.mutate('car.save',{data:{name:'Three',picture:'data:image/png;base64,AAAA'}});s.data.cars.reverse();
- const result=t.encode({data:s.snapshot()},known,'one');assert.deepEqual(apply(before,result.dataPatch.changes),s.data);
+ const result=t.encode({data:s.snapshot()},known,'one');assert.deepEqual(apply(before,(result as unknown as Patched).dataPatch.changes),s.data);
 });
 test('snapshot baselines are scoped to collection, storage path, revision and window lifetime',()=>{
  const t=new SnapshotTransfer(),s=new Store(),before=s.snapshot(),known={databaseId:before.id,revision:before.revision,dataPath:'a'};t.encode({data:before},undefined,'a');
@@ -60,6 +64,6 @@ test('snapshot baselines are scoped to collection, storage path, revision and wi
 test('out-of-order responses each use the requested baseline and do not mutate it',()=>{
  const s=new Store(),t=new SnapshotTransfer(),before=s.snapshot(),known={databaseId:before.id,revision:before.revision,dataPath:'a'};t.encode({data:before},undefined,'a');
  const responses=[];for(let i=0;i<2;i++){s.mutate('car.save',{data:{name:'Car '+i}});responses.push(t.encode({data:s.snapshot()},known,'a'));}
- const newer=apply(before,responses[1].dataPatch.changes),older=apply(before,responses[0].dataPatch.changes);
+ const newer=apply(before,(responses[1] as unknown as Patched).dataPatch.changes),older=apply(before,(responses[0] as unknown as Patched).dataPatch.changes);
  assert.equal(newer.cars.length,2);assert.equal(older.cars.length,1);assert.equal(before.cars.length,0);
 });

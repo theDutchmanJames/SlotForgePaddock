@@ -2,9 +2,12 @@
 import type { TestContext, Store as OpenStore, Loose } from '../types/any-tests-b.js';
 import type { MutateAction } from '../types/mutate.js';
 import type { Collection, Car, Job } from '../types/domain.js';
+// view() as these tests read it: only the _view parts the requested page fills in are read
+type PageView=Omit<import('../src/view-query.cjs').ViewCollection,'_view'>&{_view: Required<import('../src/view-query.cjs').ViewInfo>};
+type PageViewFn=(...a: Parameters<import('../src/view-query.cjs').ViewQueryApi['view']>)=>PageView;
 type Reader=InstanceType<import('../src/sqlite-query.cjs').SqliteQueryApi['Reader']>;
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
-const {Store,migrate}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),{view}: import('../src/view-query.cjs').ViewQueryApi=require('../src/view-query.cjs'),query: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs');
+const {Store,migrate}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),{view}=require('../src/view-query.cjs') as {view: PageViewFn},query: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs');
 const JobTypes=require('../renderer/job-types.js'),CarSort=require('../renderer/car-sort.js'),UiScale=require('../renderer/ui-scale.js');
 const act=(s: OpenStore,a: MutateAction,p: Loose={})=>s.mutate(a,{revision:s.data.revision,...p}).result;
 function fixture(t: TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-round-one-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return new Store(path.join(dir,'database.json'));}
@@ -12,8 +15,8 @@ test('job categories persist across reload, validate edits and preserve physical
  let s=fixture(t);const carId=act(s,'car.save',{data:{name:'Workshop car',technical:{motor:'Original'}}});
  for(const type of JobTypes.types){const id=act(s,'job.start',{kind:'general',carId,name:type.label,notes:'Plan',category:type.id});assert.equal(s.data.jobs[0].category,type.id);act(s,'job.cancel',{id,confirmed:true});}
  const id=act(s,'job.start',{kind:'general',carId,name:'Work',notes:''}),before=s.snapshot();
- act(s,'job.edit',{id,name:'Work',notes:'',category:'motor'});s=new Store(s.file);const job=s.data.jobs.find((j: Job)=>j.id===id);
- assert.equal(job.category,'motor');assert.equal(job.log.at(-1).note,'Category: General Work → Motor.');assert.deepEqual(s.data.cars,before.cars);assert.deepEqual(job.baseline,before.jobs[0].baseline);
+ act(s,'job.edit',{id,name:'Work',notes:'',category:'motor'});s=new Store(s.file);const job=s.data.jobs.find((j: Job)=>j.id===id)!;
+ assert.equal(job.category,'motor');assert.equal(job.log.at(-1)!.note,'Category: General Work → Motor.');assert.deepEqual(s.data.cars,before.cars);assert.deepEqual(job.baseline,before.jobs[0].baseline);
  for(const category of ['unknown',null,{},'__proto__']){const before=s.snapshot();assert.throws(()=>act(s,'job.edit',{id,name:'Work',notes:'',category}),/category/);assert.deepEqual(s.snapshot(),before);}
  const legacy=s.snapshot();delete legacy.jobs[0].category;assert.equal(JobTypes.get(migrate(legacy).jobs[0].category).id,'general');
 });
@@ -33,12 +36,12 @@ test('all car sorts are global, stable across pages, blank-last and Unicode awar
   assert.deepEqual(actual,expected,sort+' '+direction);
  }
  assert.throws(()=>query.read(s,null,(r: Reader)=>r.list('cars',{sort:'marque',direction:'ASC;DELETE'})),/Invalid/);
- const selected=view(s,{page:'Cars',sort:'reference',sortDirection:'desc',query:'SKU',editor:{action:'select-filtered'}});assert.equal(selected.cars.length,123);assert.equal(new Set<string>(selected.cars.map((c: Car)=>c.id)).size,123);
+ const selected=view(s,{page:'Cars',sort:'reference',sortDirection:'desc',query:'SKU',editor:{action:'select-filtered'}});assert.equal(selected.cars.length,123);assert.equal(new Set<string>(selected.cars.map((c)=>c.id)).size,123);
 });
 test('saved views retain new sort direction and accept older views without it',(t)=>{
  const s=fixture(t);act(s,'view.save',{name:'Models',sort:'model',sortDirection:'desc'});assert.equal(new Store(s.file).data.views[0].sortDirection,'desc');
  const legacy=s.snapshot();legacy.views[0].sort='updated';delete legacy.views[0].sortDirection;assert.equal(CarSort.direction('updated',migrate(legacy).views[0].sortDirection),'desc');
- legacy.views[0].sortDirection='sideways';assert.throws(()=>migrate(legacy),/saved view/);
+ legacy.views[0].sortDirection='sideways' as unknown as 'asc';assert.throws(()=>migrate(legacy),/saved view/); // deliberately invalid input
 });
 test('standalone build page has the same stock and drafts as the prior route',(t)=>{
  const s=fixture(t);act(s,'part.save',{data:{name:'Motor',quantity:2,tracking:'quantity',partType:'Motor',category:'Motors & motor parts'}});

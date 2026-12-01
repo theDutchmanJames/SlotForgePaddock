@@ -6,6 +6,9 @@
 import type { TestContext, Loose } from '../types/any-tests-b.js';
 import type { MutateAction } from '../types/mutate.js';
 import type { Collection } from '../types/domain.js';
+type FixturesModule=typeof import('./support/timing-fixtures.cjs');
+// the fixtures' sessions as Timing payloads (timing-fixtures.cjs infers loose string fields)
+type TimingFixtures=Omit<ReturnType<FixturesModule['fixtures']>,'normal'|'multi'|'endurance'|'correction'|'withdrawal'>&{normal: import('../types/any-src-services.js').TimingActive; multi: import('../types/any-src-services.js').TimingActive; endurance: import('../types/any-src-services.js').TimingActive; correction: import('../types/any-src-services.js').TimingActive; withdrawal: import('../types/any-src-services.js').TimingWithdrawal};
 const crypto: typeof import('node:crypto') = require('node:crypto');
 let uuidCounter = 0;
 crypto.randomUUID = (() => {
@@ -29,7 +32,7 @@ const test: typeof import('node:test') = require('node:test'),
   path: typeof import('node:path') = require('node:path');
 const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs'),
   T: import('../src/timing-integration.cjs').TimingIntegrationApi = require('../src/timing-integration.cjs'),
-  { fixtures }: typeof import('./support/timing-fixtures.cjs') = require('./support/timing-fixtures.cjs');
+  { fixtures } = require('./support/timing-fixtures.cjs') as { fixtures: (...a: Parameters<FixturesModule['fixtures']>) => TimingFixtures };
 
 function random(seed: number) {
   let s = seed >>> 0 || 1;
@@ -172,11 +175,11 @@ function normalLists(data: Collection) {
   for (const l of p.shoppingLists)
     if (/^purchase-[0-9a-f]{64}$/.test(l.id) && l.source?.id) {
       ids.set(l.id, 'list:' + l.source.kind + ':' + l.source.id);
-      l.id = ids.get(l.id);
+      l.id = ids.get(l.id)!;
     }
   for (const l of p.shoppingLists) if (l.source?.kind === 'job') l.name = l.name.replace(/^.*? · /, '… · ');
   for (const line of p.shopping)
-    if (line.purchase && ids.has(line.purchase.listId)) line.purchase.listId = ids.get(line.purchase.listId);
+    if (line.purchase && ids.has(line.purchase.listId)) line.purchase.listId = ids.get(line.purchase.listId)!;
   return data;
 }
 // (an ID seen only in a set-aside shopping list has no name and is written as 'undefined', as before)

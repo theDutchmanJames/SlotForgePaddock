@@ -11,8 +11,8 @@ test('history text edits omit photographs and removed source links disappear fro
  assert.deepEqual(research.editedEvidence(history,{team:'Another team'},history.sources),[]);
 });
 test('reference photos need actual image data and validation failure leaves history untouched',()=>{
- const s=new Store(),id=s.mutate('car.save',{data:{name:'Car'}}).result,before=s.snapshot();
- assert.throws(()=>s.mutate('car.save',{id,revision:1,data:{realHistory:{photos:[{id:'photo',name:'Photo',data:''}]}}}),/image data/);assert.deepEqual(s.data,before);
+ const s=new Store(),id=s.mutate('car.save',{data:{name:'Car'}}).result as string,before=s.snapshot();
+ assert.throws(()=>s.mutate('car.save',{id,revision:1,data:{realHistory:{photos:[{id:'photo',name:'Photo',data:''}]}}} as import('../types/mutate.js').MutatePayloads['car.save']),/image data/);assert.deepEqual(s.data,before);
 });
 test('JSON imports accept UTF-8 BOM, enforce exact byte limits and reject invalid encoding',(t)=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-research-json-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const file=path.join(dir,'research.json');
@@ -26,7 +26,7 @@ test('webpage limits reject tag-dense HTML during parsing and definitions tolera
 });
 test('webpage timeouts clean up requests, including DNS stalls and synchronous connection errors',async()=>{
  const lookup=async()=>[{address:'8.8.8.8',family:4}];let destroyed=0;
- await assert.rejects(web.download('https://example.org',{lookup,timeoutMs:20,request:()=>{const r=new EventEmitter() as FakeRequest;r.end=()=>{};r.destroy=()=>{destroyed++;};return r;}}),/timed out/);assert.equal(destroyed,1);
+ await assert.rejects(web.download('https://example.org',{lookup,timeoutMs:20,request:()=>{const r=new EventEmitter() as FakeRequest;r.end=()=>{};r.destroy=()=>{destroyed++;};return r as unknown as import('node:http').ClientRequest;}}),/timed out/);assert.equal(destroyed,1);
  await assert.rejects(web.download('https://example.org',{lookup:()=>new Promise<never>(()=>{}),timeoutMs:20,request:()=>assert.fail('must not connect')}),/lookup timed out/);
  await assert.rejects(web.download('https://example.org',{lookup,request:()=>{throw Error('Connection factory failed');}}),/factory failed/);
 });

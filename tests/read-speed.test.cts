@@ -1,6 +1,6 @@
 'use strict';
 // Guards for speed fixes that must not weaken integrity checks.
-import type { TestContext } from '../types/any-tests-b.js';
+import type { TestContext, FileStore, Store as StoreInstance } from '../types/any-tests-b.js';
 type QueryReader = InstanceType<import('../src/sqlite-query.cjs').SqliteQueryApi['Reader']>;
 const test: typeof import('node:test') = require('node:test');
 const assert: typeof import('node:assert/strict') = require('node:assert/strict');
@@ -18,7 +18,7 @@ const SLOW = 'length(value) size FROM assets';
 function setup(t: TestContext) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-speed-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const s = new Store(path.join(dir, 'db.sqlite'));
+  const s = new Store(path.join(dir, 'db.sqlite')) as FileStore;
   s.mutate('car.save', { data: { name: 'With photo', picture: photo } });
   const key = JSON.stringify(['cars', 'id:' + s.data.cars[0].id]);
   lazy.clearCache();
@@ -207,14 +207,14 @@ test('the Parts page follows the collection', (t) => {
     V.view(new Store(s.file, { deferred: true }), { page: 'Parts', partsTab: 'Stock', stockScope: 'catalogue' })._view;
   const before = page();
   assert.deepEqual(page().groups, before.groups, 'a second visit gives the same answer');
-  const count = (v: { groups: { count: number }[] }) => v.groups.reduce((n, g) => n + g.count, 0);
+  const count = (v: import('../src/view-query.cjs').ViewInfo) => v.groups!.reduce((n, g) => n + g.count, 0);
   assert.equal(count(before), 50);
-  assert.ok(!before.partMakers.includes('Policar'));
-  before.groups.length = 0; // The page's copy is its own: changing it must not change the memory.
+  assert.ok(!before.partMakers!.includes('Policar'));
+  before.groups!.length = 0; // The page's copy is its own: changing it must not change the memory.
   add('Guide', 'Policar', 'P1');
   const after = page();
   assert.equal(count(after), 51);
-  assert.ok(after.partMakers.includes('Policar'));
+  assert.ok(after.partMakers!.includes('Policar'));
 });
 
 test('Ctrl+K: searching the prepared text gives the same answer as asking the database', (t) => {
@@ -249,9 +249,9 @@ test('Ctrl+K: searching the prepared text gives the same answer as asking the da
 test('storage totals for Settings are worked out once per revision', (t) => {
   const { file } = setup(t);
   const store = new Store(file, { deferred: true });
-  const state = store.deferredState;
+  const state = store.deferredState!;
   // Connections are closed before the test ends, so the temporary folder can be removed.
-  const measure = (on: { measure: (db: import('node:sqlite').DatabaseSync) => { logicalBytes: number } }) => {
+  const measure = (on: NonNullable<StoreInstance['deferredState']>) => {
     const db = new DatabaseSync(file, { readOnly: true });
     try {
       return [on.measure(db), on.measure(db)];
@@ -264,5 +264,5 @@ test('storage totals for Settings are worked out once per revision', (t) => {
   assert.equal(again, first, 'the same revision reuses the result');
   store.mutate('car.save', { data: { name: 'Another car' } }, { snapshot: false }); // As the app saves.
   assert.notEqual(store.deferredState, state, 'a save makes a new revision state');
-  assert.ok(measure(store.deferredState)[0].logicalBytes > first.logicalBytes, 'which is measured afresh');
+  assert.ok(measure(store.deferredState!)[0].logicalBytes > first.logicalBytes, 'which is measured afresh');
 });

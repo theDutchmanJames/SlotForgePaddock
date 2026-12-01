@@ -31,7 +31,7 @@ test('Paddock observer adopts restored epochs and rejects foreign replacement wi
  const s=await timing.status(),store=await Store.open(s.file),observer=(require('../src/shared-library-observer.cjs') as ObserverApi).observe(store,()=>{},()=>{});disposers.get(t)!.push(()=>observer.close());
  const source=path.join(root,'before.sfpbackup');await timing.backup({databaseId:s.databaseId,recoveryId:s.recoveryId,revision:s.revision,destination:source});
  const restored=await timing.restore({databaseId:s.databaseId,recoveryId:s.recoveryId,revision:s.revision,source,operationId:'restore-observed'});
- await observer.refresh();assert.equal(store.deferredState.token.epoch,restored.recoveryId);assert.notEqual(store.deferredState.token.epoch,s.recoveryId);
+ await observer.refresh();assert.equal(store.deferredState!.token.epoch,restored.recoveryId);assert.notEqual(store.deferredState!.token.epoch,s.recoveryId);
  const foreign=new Store(s.file);await foreign.restoreAsync((require('../src/store.cjs') as import('../src/store.cjs').StoreApi).initial(),foreign.data.revision);await (require('../src/shared-library-location.cjs') as import('../src/shared-library-location.cjs').SharedLibraryLocationApi).rebind(root,s.file,s.databaseId);
  await assert.rejects(observer.refresh(),(e: CodedError)=>e.code==='DATABASE_MISMATCH'&&/Close and reopen/.test(e.message));assert.equal(store.data.id,s.databaseId);
  const reopened=await open({application:'Paddock',installationId:'Paddock',sharedRoot:root});try{assert.equal((await reopened.status()).databaseId,foreign.data.id);}finally{await reopened.close();}
