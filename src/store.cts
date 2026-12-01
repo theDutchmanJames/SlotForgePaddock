@@ -3,14 +3,19 @@ import type {
   Collection,
   Car,
   CarEvent,
-  CarTextField,
   Part,
-  Photo,
   Installation,
   Assembly,
   Setup,
   Job,
-  Document
+  Document,
+  BuildDraft,
+  CarPackage,
+  PackageCar,
+  PublicCar,
+  Submission,
+  AssemblyHistoryEntry,
+  ClubProposal
 } from '../types/domain.js';
 // @ts-check
 const fs: typeof import('node:fs') = require('node:fs');
@@ -443,7 +448,7 @@ function makePackage(
     cars
   });
 }
-function validatePackage(input: any) { // any: imported file
+function validatePackage(input: any): CarPackage { // any: imported file
   object(input);
   assert(
     input.format === 'slotforge-car-package' && input.version === 1,
@@ -1315,7 +1320,7 @@ class Store {
           : { kind: 'club.edit' as const, proposalId, car: carScope }
     };
   }
-  async addClubProposal(record: { id: string }) {
+  async addClubProposal(record: ClubProposal) {
     return transactions.runAsync(
       this,
       before => this.prepareClubChange(before, record.id, club => club.proposals.unshift(record)),
@@ -1939,7 +1944,7 @@ class Store {
                 !db.assemblies.some(a =>
                   [
                     ...a.components,
-                    ...(a.history || []).flatMap((e: { before: Installation[]; after: Installation[] }) => [
+                    ...(a.history || []).flatMap((e: AssemblyHistoryEntry) => [
                       ...e.before,
                       ...e.after
                     ])
@@ -2426,29 +2431,8 @@ type SqliteQuery = import('./sqlite-query.cjs').SqliteQueryApi;
 type StorageResources = import('./storage-resources.cjs').StorageResources;
 type StringCacheApi = import('./string-cache.cjs').StringCacheApi;
 type Toolbox = import('./toolbox.cjs').ToolboxApi;
-/** A setup as a car package shares it. */
-export type SharedSetup = {
-  id: string;
-  name: string;
-  date: string;
-  technical: Record<string, string>;
-  notes: string;
-  track: string;
-  plan?: ReturnType<SetupSuggestions['planInfo']>;
-};
-/** A checked car package (validatePackage). */
-export type CarPackage = ReturnType<typeof validatePackage>;
-/** A received car package and its review state (Collection.submissions). */
-export type Submission = {
-  id: string;
-  package: CarPackage;
-  received: string;
-  status: 'pending' | 'reviewed' | string;
-  outcomes: Record<string, { decision: string; date: string; note?: string; [key: string]: unknown }>;
-  note?: string;
-  wishlistImport?: { version: number; carIds: unknown[] };
-  localTransfer?: unknown;
-};
+/** A setup as a car package shares it; a checked car package; a received package and its review state. */
+export type { SharedSetup, CarPackage, Submission } from '../types/domain.js';
 /** What a car edit writes (Store.packCarChange): the changed car, its new event and their collection fields. */
 type CarChangeSubset = Pick<Collection, 'id' | 'revision' | 'catalogueRevision' | 'choices'> & {
   cars: Car[];
@@ -2457,21 +2441,8 @@ type CarChangeSubset = Pick<Collection, 'id' | 'revision' | 'catalogueRevision' 
 };
 /** The rows a bulk car edit changed (src/collection.cjs applyBulk()). */
 type BulkRows = { rows: { id: string }[] } | undefined;
-/** A saved build draft (Collection.buildDrafts, src/build.cjs). */
-type BuildDraft = { id: string; data: { rebuild?: { carId?: string; jobId?: string } } };
-/** A car in a package: always has its id. */
-export type PackageCar = PublicCar & { id: string };
-/** A car as other collections see it: public fields only (publicCar, car packages). */
-export type PublicCar = Partial<Record<CarTextField, string>> & {
-  id?: string;
-  technical?: Record<string, string>;
-  picture?: string;
-  usage?: string[];
-  realHistory?: Record<string, unknown>;
-  photos?: Photo[];
-  sharedSetups?: SharedSetup[];
-  collectionStatus?: string;
-};
+/** A car in a package (always has its id); a car as other collections see it (publicCar, car packages). */
+export type { PackageCar, PublicCar } from '../types/domain.js';
 const api = {
   Store,
   validateStock,

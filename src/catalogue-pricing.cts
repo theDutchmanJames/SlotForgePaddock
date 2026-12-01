@@ -1,15 +1,8 @@
 'use strict';
-type Currency = 'EUR' | 'USD' | 'GBP';
 /** An indicative catalogue price, as research results supply it (see `instructions`). */
-export interface CataloguePrice {
-  amount: number;
-  currency: Currency;
-  status: 'published' | 'estimate';
-  basis: 'pack' | 'piece' | 'item';
-  explanation: string;
-  sourceUrl: string;
-  checkedDate: string;
-}
+export type { CataloguePrice } from '../types/domain.js';
+type CataloguePrice = import('../types/domain.js').CataloguePrice;
+type Currency = CataloguePrice['currency'];
 const currencies: Currency[] = ['EUR', 'USD', 'GBP'];
 function currency(value: unknown): Currency {
   if (!currencies.includes(value as Currency)) throw Error('Choose EUR, USD or GBP for catalogue prices.');

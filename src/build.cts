@@ -201,7 +201,7 @@ function plan(db: Collection, p: any): BuildPlan { // any: untrusted IPC payload
                 i =>
                   i.carId === rebuild.car.id &&
                   !data.rebuild!.reuse.includes(i.id) &&
-                  !data.rebuild!.assemblies.includes(i.assemblyId)
+                  !(data.rebuild!.assemblies as (string | undefined)[]).includes(i.assemblyId)
               )
               .reduce((n: number, i) => n + i.quantity, 0)
           }
@@ -221,7 +221,7 @@ function mutate(db: Collection, action: string, p: any, remember: (car: Car) => 
       db.buildDrafts.some((d: BuildDraft) => d.id === p.id),
       'Draft not found.'
     );
-    check(!db.buildDrafts.find((d: BuildDraft) => d.id === p.id).data.rebuild, 'Cancel this rebuild from its Workshop job.');
+    check(!db.buildDrafts.find((d: BuildDraft) => d.id === p.id)!.data.rebuild, 'Cancel this rebuild from its Workshop job.');
     purchasing.cancelBuild(db, p.id, new Date().toISOString());
     db.buildDrafts = db.buildDrafts.filter((d: BuildDraft) => d.id !== p.id);
     return p.id;
@@ -254,7 +254,7 @@ function mutate(db: Collection, action: string, p: any, remember: (car: Car) => 
       'This rebuild already has a draft. Open that draft before saving.'
     );
     Object.assign(draft, { data, updated: stamp });
-    if (!p.id) db.buildDrafts.unshift(draft);
+    if (!p.id) db.buildDrafts.unshift(draft as BuildDraft);
     syncShopping(db, draft as BuildDraft, stamp);
     return draft.id;
   }
@@ -379,42 +379,17 @@ export type BuildModel = {
     db: Pick<Collection, 'parts' | 'assemblies'>
   ): Record<'pinion' | 'gear', ToothCount>;
 };
-/** Motor and tyre figures for the performance estimate, by field name (renderer/performance-model.js). */
-export type PerformanceInputs = Record<string, string>;
+export type { PerformanceInputs, BuildPart, BuildAssembly, BuildData, BuildDraft } from '../types/domain.js';
+type PerformanceInputs = import('../types/domain.js').PerformanceInputs;
+type BuildData = import('../types/domain.js').BuildData;
+type BuildDraft = import('../types/domain.js').BuildDraft;
+type BuildPart = import('../types/domain.js').BuildPart;
+type BuildAssembly = import('../types/domain.js').BuildAssembly;
 /** renderer/performance-model.js: the parts the main process uses. */
 type PerformanceModel = {
   keys: string[];
   clean(input: unknown): PerformanceInputs;
   baseline(input: unknown): PerformanceInputs | null;
-};
-/** A stock part assigned to a build, optionally at a diagram position (`slot`, or '' for none). */
-export type BuildPart = { key: string; partId: string; quantity: number; slot: string; position: string; name: string };
-/** A stored assembly chosen for a build; `signature` is its components when chosen (BuildModel.signature). */
-export type BuildAssembly = { id: string; name: string; signature: string };
-/** A build plan as the build editor saves it (validated by validateData). */
-export type BuildData = {
-  name: string;
-  maker: string;
-  scale: string;
-  notes: string;
-  usage: string[];
-  saveSetup: boolean;
-  rebuild?: RebuildPlan;
-  gearing: { pinion: string; gear: string };
-  performance: PerformanceInputs;
-  performanceBaseline: PerformanceInputs | null;
-  parts: BuildPart[];
-  assemblies: BuildAssembly[];
-};
-/**
- * A saved build plan (Collection.buildDrafts). A rebuild's first draft has no performance figures yet
- * (BuildModel.blank); cleanData fills them in on the next save.
- */
-export type BuildDraft = {
-  id: string;
-  created: string;
-  updated: string;
-  data: Omit<BuildData, 'performance' | 'performanceBaseline'> & Partial<Pick<BuildData, 'performance' | 'performanceBaseline'>>;
 };
 /** One part the build fits: from stock, from an assembly, or reused from the original car of a rebuild. */
 export type BuildRow = {

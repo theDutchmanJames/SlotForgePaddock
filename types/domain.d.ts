@@ -72,6 +72,7 @@ export interface CarFields extends Partial<Record<CarTextField, string>> {
   photos: Photo[];
   picture?: string;
   realHistory?: Record<string, unknown>;
+  rebuild?: RebuildLinks;
   collectionStatus?: string;
   archived?: boolean;
   favourite?: boolean;
@@ -116,61 +117,432 @@ export interface CarEvent {
   /** ISO time stamp. */
   date: string;
   notes: string;
+  /** Maintenance: when it was done and when it is next due (YYYY-MM-DD), or after how many laps. */
+  performedDate?: string;
+  nextDue?: string;
+  nextDueLaps?: number;
+  task?: string;
   [key: string]: unknown;
 }
 
-/** Records not yet typed field by field. */
+/** A car's rebuild links (src/rebuild.cjs validateCar). */
+export interface RebuildLinks {
+  from?: { id: string; name: string; date: string };
+  to?: { id: string; name: string; date: string };
+}
+
+/** One published specification of a catalogue product: its name, value and unit as text. */
+export type CatalogueSpecification = { name: string; value: string; unit: string };
+/** An indicative catalogue price, as research results supply it (src/catalogue-pricing.cjs). */
+export interface CataloguePrice {
+  amount: number;
+  currency: 'EUR' | 'USD' | 'GBP';
+  status: 'published' | 'estimate';
+  basis: 'pack' | 'piece' | 'item';
+  explanation: string;
+  sourceUrl: string;
+  checkedDate: string;
+}
+/** A checked catalogue product (src/catalogue-import.cjs row()). */
+export type CatalogueProduct = {
+  kind: string;
+  name: string;
+  manufacturer: string;
+  reference: string;
+  category: string;
+  partType: string;
+  supplyKind: string;
+  packSize: number | null;
+  packUnit: string;
+  packDescription: string;
+  sourceUrl: string;
+  checkedDate: string;
+  reviewNotes: string;
+  price?: CataloguePrice | null;
+  specifications: CatalogueSpecification[];
+};
+/** The catalogue product a part or supply was created or last updated from (src/catalogue-import.cjs validateStored). */
+export type StockCatalogue = { product: CatalogueProduct; importedAt: string };
+
+/** A stock part or individually tracked component (src/store.cjs validatePart). */
 export interface Part {
   id: string;
-  name?: string;
-  category?: string;
+  name: string;
+  category: string;
   partType?: string;
-  [key: string]: any;
+  tracking: 'quantity' | 'individual';
+  quantity: number;
+  condition: string;
+  location: string;
+  reference: string;
+  notes: string;
+  maker?: string;
+  scale?: string;
+  dimensions?: string;
+  material?: string;
+  compatibility?: string;
+  picture?: string;
+  pictureProvenance?: unknown;
+  /** The part an individually tracked part was split from. */
+  sourcePartId?: string;
+  /** The catalogue product it was imported from (src/catalogue-import.cjs). */
+  catalogue?: StockCatalogue;
+  created: string;
+  updated: string;
+  [key: string]: unknown;
+}
+
+/** A part in a saved assembly (src/workshop.cjs). */
+export interface AssemblyComponent {
+  partId: string;
+  quantity: number;
+  field: string;
+  position: string;
+}
+/** A component replacement (Assembly.history). */
+export interface AssemblyHistoryEntry {
+  date: string;
+  before: AssemblyComponent[];
+  after: AssemblyComponent[];
+  removedName: string;
+  installedName: string;
 }
 export interface Assembly {
   id: string;
-  [key: string]: any;
-}
-export interface Installation {
-  id: string;
-  [key: string]: any;
-}
-export interface Setup {
-  id: string;
-  carId?: string;
-  [key: string]: any;
-}
-export interface Test {
-  id: string;
-  carId?: string;
-  [key: string]: any;
-}
-export interface Job {
-  id: string;
-  status?: string;
-  kind?: string;
-  [key: string]: any;
-}
-export interface Supply {
-  id: string;
-  [key: string]: any;
-}
-export interface Document {
-  id: string;
-  [key: string]: any;
-}
-export interface SavedView {
-  id: string;
-  columns: string[];
-  [key: string]: any;
+  name: string;
+  location: string;
+  notes: string;
+  components: AssemblyComponent[];
+  /** The car it is fitted to, if any. */
+  carId: string | null;
+  created: string;
+  updated: string;
+  /** ISO time stamp once taken apart. */
+  dismantled?: string;
+  history?: AssemblyHistoryEntry[];
+  picture?: string;
+  [key: string]: unknown;
 }
 
+/** A part fitted to a car. */
+export interface Installation {
+  id: string;
+  carId: string;
+  partId: string;
+  name?: string;
+  quantity: number;
+  /** The technical field it fills, or '' for none. */
+  field: string;
+  position: string;
+  /** ISO time stamps; removed is null while fitted. */
+  installed: string;
+  removed: string | null;
+  destination?: string;
+  assemblyId?: string;
+  [key: string]: unknown;
+}
+
+/** A part fitted when a setup was saved (Setup.installations); assembly members name their assembly. */
+export interface SetupInstallation extends AssemblyComponent {
+  name: string;
+  assemblyId?: string;
+  assemblyName?: string;
+}
+/** Where a suggested setup's values came from, and the car revision it was planned against (src/setup-suggestions.cjs planInfo). */
+export type SetupPlan = { source: 'factory' | 'current'; carRevision: number };
+export interface Setup {
+  id: string;
+  carId: string;
+  name: string;
+  date: string;
+  track?: string;
+  notes?: string;
+  technical: Specifications;
+  installations: SetupInstallation[];
+  /** Set when the setup came from a suggestion (src/setup-suggestions.cjs). */
+  plan?: SetupPlan;
+  sourceId?: string;
+  [key: string]: unknown;
+}
+
+/** A track test (Performance). Figures are text as entered. */
+export interface Test {
+  id: string;
+  carId: string;
+  date: string;
+  notes?: string;
+  technical: Specifications;
+  track?: string;
+  lane?: string;
+  driver?: string;
+  voltage?: string;
+  laps?: string;
+  best?: string;
+  average?: string;
+  direction?: string;
+  magnetStatus?: string;
+  setupId?: string;
+  jobId?: string;
+  installations?: unknown;
+  [key: string]: unknown;
+}
+
+/** The car's fitted state at one moment (src/jobs.cjs snapshot). */
+export interface JobSnapshot {
+  technical: Specifications;
+  installations: (Installation & { name: string })[];
+}
+/** One entry in Job.log. */
+export interface JobLogEntry {
+  date: string;
+  action: string;
+  note: string;
+  change?: { key: string; before: string; after: string };
+  actual: JobSnapshot;
+}
+/** What every workshop job has (src/jobs.cjs). */
+interface JobBase {
+  id: string;
+  category?: string;
+  carId: string;
+  name: string;
+  notes?: string;
+  status: 'active' | 'completed' | 'cancelled';
+  /** The fitted state when the job was finished or cancelled. */
+  actual?: JobSnapshot;
+  log: JobLogEntry[];
+  created: string;
+  updated: string;
+  finished?: string;
+  shoppingRequirements?: boolean;
+  [key: string]: unknown;
+}
+/** Free-form work on a car; it records the car's state when started. */
+export interface GeneralJob extends JobBase {
+  kind: 'general';
+  baseline: JobSnapshot;
+  setupId?: undefined;
+  target?: undefined;
+  accepted?: undefined;
+}
+/** Work towards a saved setup. Older jobs have no kind. */
+export interface SetupJob extends JobBase {
+  kind?: 'setup';
+  setupId: string;
+  /** The setup to reach (a copy). */
+  target: Setup;
+  /** Explicitly confirmed requirement rows: requirement key to the fitted rows' signature. */
+  accepted: Record<string, string>;
+  baseline?: undefined;
+}
+/** A workshop job (src/jobs.cjs); `kind` tells the two apart. */
+export type Job = GeneralJob | SetupJob;
+
+/** A supply's counts before or after an edit (Supply.history). */
+export type SupplyCounts = {
+  kind: string;
+  quantity: number;
+  remaining: number | null;
+  minimum: number | null;
+  unit: string;
+};
+/** A workshop tool or consumable (src/toolbox.cjs). */
+export interface Supply {
+  id: string;
+  name: string;
+  category: string;
+  kind: string;
+  quantity: number;
+  remaining: number | null;
+  minimum: number | null;
+  unit: string;
+  partType?: string;
+  maker?: string;
+  reference?: string;
+  location?: string;
+  condition?: string;
+  notes?: string;
+  picture?: string;
+  pictureProvenance?: unknown;
+  iconId?: string;
+  iconColour?: string;
+  /** The catalogue product it was imported from (src/catalogue-import.cjs). */
+  catalogue?: StockCatalogue;
+  archived: boolean;
+  history: { date: string; before: SupplyCounts; after: SupplyCounts }[];
+  created: string;
+  updated: string;
+  [key: string]: unknown;
+}
+
+/** A car document or, with guide set and no car, a general guide (src/documents.cjs, src/guides.cjs). */
+export interface Document {
+  id: string;
+  carId: string | null;
+  guide?: boolean;
+  title: string;
+  name: string;
+  mime: string;
+  size: number;
+  category: string;
+  /** ISO time stamps. */
+  added: string;
+  updated?: string;
+  /** A data URL, or a lazy-asset reference once stored. */
+  data?: string;
+  picture?: string;
+  [key: string]: unknown;
+}
+
+/** A saved Cars view (src/store.cjs validateDatabase). */
+export interface SavedView {
+  id: string;
+  name: string;
+  query: string;
+  usage: string[];
+  mode: 'gallery' | 'table';
+  sort: string;
+  sortDirection?: 'asc' | 'desc';
+  matchAll: boolean;
+  archived: boolean;
+  collectionStatus?: string;
+  columns: string[];
+  [key: string]: unknown;
+}
+
+export type BannerLine = 'line1' | 'line2' | 'line3';
+export type Banner = Record<BannerLine, string>;
 export interface Settings {
   name: string;
   theme: 'dark' | 'light' | string;
   columns: string[];
-  [key: string]: any;
+  /** Overview cards per section (renderer/overview-layout.js). */
+  overviewLayout?: Record<string, string[]>;
+  showroomFeaturedId?: string;
+  customColors?: Record<string, string>;
+  /** The welcome banner's three lines (src/preferences.cjs). */
+  banner?: Banner;
+  [key: string]: unknown;
 }
+
+/** A renamed choice value (Library > Choices). */
+export interface ChoiceAlias {
+  field: string;
+  from: string;
+  to: string;
+}
+
+/** A proposal from the club (Review > Club changes). */
+export interface ClubProposal {
+  id: string;
+  status: string;
+  action?: string;
+  payload?: { id?: string; [key: string]: unknown };
+  [key: string]: unknown;
+}
+/** Club membership and its pending proposals (src/club-model.cjs). */
+export interface Club {
+  id: string;
+  proposals: ClubProposal[];
+  [key: string]: unknown;
+}
+
+/** A setup shared in a car package. A local setup's notes and track may be missing; a received one always has them. */
+export type SharedSetup = {
+  id: string;
+  name: string;
+  date: string;
+  technical: Specifications;
+  notes?: string;
+  track?: string;
+  plan?: SetupPlan;
+};
+/** A car as other collections see it: public fields only (src/store.cjs publicCar, car packages). */
+export type PublicCar = Partial<Record<CarTextField, string>> & {
+  id?: string;
+  technical?: Record<string, string>;
+  picture?: string;
+  usage?: string[];
+  realHistory?: Record<string, unknown>;
+  photos?: Photo[];
+  sharedSetups?: SharedSetup[];
+  collectionStatus?: string;
+};
+/** A car in a package: always has its id. */
+export type PackageCar = PublicCar & { id: string };
+/** A checked car package (src/store.cjs validatePackage). */
+export type CarPackage = {
+  format: 'slotforge-car-package';
+  version: 1;
+  packageId: string;
+  source: string;
+  sender: string;
+  created: string;
+  cars: PackageCar[];
+};
+/** A received car package and its review state (src/store.cjs). */
+export interface Submission {
+  id: string;
+  package: CarPackage;
+  received: string;
+  status: 'pending' | 'reviewed' | string;
+  outcomes: Record<string, { decision: string; date: string; note?: string; [key: string]: unknown }>;
+  note?: string;
+  wishlistImport?: { version: number; carIds: unknown[] };
+  localTransfer?: unknown;
+  [key: string]: unknown;
+}
+
+/** A build plan's link to the car it rebuilds (src/rebuild.cjs). */
+export type RebuildPlan = {
+  carId: string;
+  carRevision: number;
+  jobId: string;
+  reuse: string[];
+  assemblies: string[];
+  carrySpecifications: boolean;
+  copyPhoto: boolean;
+};
+/** Motor and tyre figures for the performance estimate, by field name (renderer/performance-model.js). */
+export type PerformanceInputs = Record<string, string>;
+/** A stock part assigned to a build, optionally at a diagram position (`slot`, or '' for none). */
+export type BuildPart = {
+  key: string;
+  partId: string;
+  quantity: number;
+  slot: string;
+  position: string;
+  name: string;
+};
+/** A stored assembly chosen for a build; `signature` is its components when chosen. */
+export type BuildAssembly = {
+  id: string;
+  name: string;
+  signature: string;
+};
+/** A build plan as the build editor saves it (src/build.cjs validateData). */
+export type BuildData = {
+  name: string;
+  maker: string;
+  scale: string;
+  notes: string;
+  usage: string[];
+  saveSetup: boolean;
+  rebuild?: RebuildPlan;
+  gearing: { pinion: string; gear: string };
+  performance: PerformanceInputs;
+  performanceBaseline: PerformanceInputs | null;
+  parts: BuildPart[];
+  assemblies: BuildAssembly[];
+};
+/** A saved build draft. A rebuild's first draft has no performance figures yet. */
+export type BuildDraft = {
+  id: string;
+  created: string;
+  updated: string;
+  data: Omit<BuildData, 'performance' | 'performanceBaseline'> &
+    Partial<Pick<BuildData, 'performance' | 'performanceBaseline'>>;
+};
 
 // Collection.planning: shopping, workshop job plans, Showroom shelves and photo focus points (src/planning.cjs).
 /** A purchase's stock identity: a catalogue part, a workshop supply, or free text not yet linked. */
@@ -302,10 +674,11 @@ export interface Collection {
   revision: number;
   catalogueRevision: number;
   settings: Settings;
-  club: Record<string, any> | null;
+  club: Club | null;
   planning: Planning;
-  timing: { key: string | null; sessions: any[] };
-  buildDrafts: any[];
+  /** Timing's sessions (src/timing-integration.cjs checks them). */
+  timing: { key: string | null; sessions: Record<string, unknown>[] };
+  buildDrafts: BuildDraft[];
   supplies: Supply[];
   jobs: Job[];
   cars: Car[];
@@ -315,9 +688,9 @@ export interface Collection {
   setups: Setup[];
   events: CarEvent[];
   tests: Test[];
-  submissions: any[];
+  submissions: Submission[];
   choices: Record<string, string[]>;
-  choiceAliases: any[];
+  choiceAliases: ChoiceAlias[];
   documents: Document[];
   views: SavedView[];
   customFields: CustomField[];

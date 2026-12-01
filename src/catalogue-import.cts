@@ -1,5 +1,4 @@
 import type { Collection, Part, Supply } from '../types/domain.js';
-import type { CataloguePrice } from './catalogue-pricing.cjs';
 import type { ClassificationOption, ResearchGroup } from './catalogue-research.cjs';
 const { randomUUID }: typeof import('node:crypto') = require('node:crypto');
 const { isDeepStrictEqual }: typeof import('node:util') = require('node:util');
@@ -605,25 +604,10 @@ const api = { kit, instructions, parse, preview, selected, apply, validateStored
 module.exports = api;
 export type CatalogueImportApi = typeof api;
 /** One published specification: its name, value and unit as text. */
-export type Specification = { name: string; value: string; unit: string };
+export type Specification = import('../types/domain.js').CatalogueSpecification;
 /** A checked catalogue product (row()); kept as `catalogue.product` on the stock record it created or updated. */
-export type CatalogueProduct = {
-  kind: string;
-  name: string;
-  manufacturer: string;
-  reference: string;
-  category: string;
-  partType: string;
-  supplyKind: string;
-  packSize: number | null;
-  packUnit: string;
-  packDescription: string;
-  sourceUrl: string;
-  checkedDate: string;
-  reviewNotes: string;
-  price?: CataloguePrice | null;
-  specifications: Specification[];
-};
+export type { CatalogueProduct } from '../types/domain.js';
+type CatalogueProduct = import('../types/domain.js').CatalogueProduct;
 /** One product of a catalogue file, checked: null when it is not an object. */
 export type ProductRow = { index: number; product: CatalogueProduct | null; errors: string[]; warnings: string[] };
 /** A part or supply in the collection that a product may match. */

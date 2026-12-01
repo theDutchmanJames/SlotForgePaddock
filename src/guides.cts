@@ -15,7 +15,7 @@ function validate(d: Document, photo: GuideTools['photo']) {
     const lazy: import('./lazy-assets.cjs').LazyAssetsApi = require('./lazy-assets.cjs');
     lazy.copyPhoto({}, 'picture', d, photo);
     const asset = lazy.property(d, 'picture');
-    check((asset ? asset.meta.chars : d.picture.length) <= 400000, 'Guide preview is too large.');
+    check((asset ? asset.meta.chars : d.picture!.length) <= 400000, 'Guide preview is too large.');
   }
 }
 function mutate(db: Collection, action: string, p: GuidePayload, { photo, event, touch }: GuideTools) {
@@ -55,7 +55,7 @@ function mutate(db: Collection, action: string, p: GuidePayload, { photo, event,
       picture: photo(p.picture || ''),
       category: 'Manual / part guide',
       added: new Date().toISOString()
-    };
+    } as Document; // its title is set below
     db.documents.push(doc);
   }
   const previous = doc.carId;
@@ -67,7 +67,7 @@ function mutate(db: Collection, action: string, p: GuidePayload, { photo, event,
     const car = db.cars.find(c => c.id === id);
     if (car) {
       touch(car);
-      event(id, 'document', action === 'guide.add' ? 'Guide added' : 'Guide details updated', doc.title);
+      event(id!, 'document', action === 'guide.add' ? 'Guide added' : 'Guide details updated', doc.title);
     }
   }
   return doc.id;
@@ -88,7 +88,7 @@ export type GuidePayload = {
 /** Helpers the store hands to mutate(). */
 export type GuideTools = {
   /** Checks a picture (a data URL) and returns what to store. */
-  photo: (value: string) => unknown;
+  photo: (value: string) => string;
   event: (carId: string, type: string, title: string, notes?: string) => void;
   touch: (car: Car) => void;
 };

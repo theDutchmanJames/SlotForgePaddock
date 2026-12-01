@@ -275,7 +275,7 @@ function view(store: ViewStore, request: ViewRequest = {} as ViewRequest): ViewC
         });
         data.parts = result.rows;
         info.partIds = (result.rows as Part[]).map(p => p.id);
-        info.available = Object.fromEntries(data.parts.map(p => [p.id, p.quantity - (used.get(p.id) || 0)]));
+        info.available = Object.fromEntries(data.parts.map(p => [p.id, p.quantity! - (used.get(p.id) || 0)]));
         info.list = { total: result.total, nextOffset: result.nextOffset, offset: request.offset || 0, limit: 50 };
       }
     } else if (request.page === 'Review') {
@@ -434,7 +434,7 @@ function view(store: ViewStore, request: ViewRequest = {} as ViewRequest): ViewC
         data.timing.sessions = timing.records;
         const tests = r.list('tests', { carId: request.carId, offset: request.offset || 0, limit: 20 });
         data.tests = tests.rows;
-        data.setups = [...new Set<string>(data.tests.map(t => t.setupId).filter(Boolean))]
+        data.setups = [...new Set<string>(data.tests.map(t => t.setupId).filter(Boolean) as string[])]
           .map(id => r.one('setups', id) as Setup | null)
           .filter(Boolean) as Setup[];
         info.history = { offset: request.offset || 0, limit: 20, total: tests.total, nextOffset: tests.nextOffset };
@@ -557,22 +557,10 @@ export type ViewBucket =
   | 'submissions'
   | 'buildDrafts';
 /** A pending submission (an incoming package from another app) as the Review page reads it. */
-export interface IncomingSubmission {
-  id: string;
-  status: string;
-  package: { cars: { id: string; [key: string]: unknown }[]; [key: string]: unknown };
-  /** The decision on each incoming car, by its id. */
-  outcomes: Record<string, unknown>;
-  [key: string]: unknown;
-}
+export type IncomingSubmission = import('../types/domain.js').Submission;
 /** A proposal from the club (Review > Club changes). */
-export interface ClubProposal {
-  id: string;
-  status: string;
-  action?: string;
-  payload?: { id?: string; [key: string]: unknown };
-  [key: string]: unknown;
-}
+export type { ClubProposal } from '../types/domain.js';
+type ClubProposal = import('../types/domain.js').ClubProposal;
 /**
  * The page data (db in the interface): the collection's shape, with each record list holding only what
  * the page on screen shows, and the page's own figures in _view.

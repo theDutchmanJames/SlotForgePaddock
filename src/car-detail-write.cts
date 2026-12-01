@@ -90,7 +90,7 @@ function context(store: Store, action: MutateAction | '@choice', p: any) { // an
     // Include those dependencies without loading unrelated stock or car history.
     for (const job of data.jobs) {
       if (job.setupId) add('setups', job.setupId);
-      for (const snap of [job.baseline, job.target, job.actual, ...job.log.map((e: JobLogEntry) => e.actual)].filter(Boolean))
+      for (const snap of [job.baseline, job.target, job.actual, ...job.log.map((e: JobLogEntry) => e.actual)].filter(Boolean) as Snapshot[])
         for (const i of snap.installations) add('parts', i.partId);
     }
     for (const setup of data.setups) {

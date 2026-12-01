@@ -1,4 +1,5 @@
-import type { Collection, Installation, Job } from '../types/domain.js';
+import type { BuildDraft, Collection, GeneralJob, Installation, Job, JobSnapshot, SetupJob } from '../types/domain.js';
+import type { JobLogEntry } from '../types/domain.js';
 import type { JobPlan, JobStep } from './planning.cjs';
 import type { Choice, Requirement, SetupInstallation } from './workshop.cjs';
 const { randomUUID }: typeof import('node:crypto') = require('node:crypto');
@@ -15,7 +16,7 @@ const signature = (rows: readonly (Installation | SetupInstallation)[]) =>
       .map((i) => [i.partId, i.quantity, i.field || '', i.position || '', i.assemblyId || ''])
       .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
   );
-const snapshot = (db: Pick<Collection, 'cars' | 'parts' | 'installations'>, carId: string) => ({
+const snapshot = (db: Pick<Collection, 'cars' | 'parts' | 'installations'>, carId: string): JobSnapshot => ({
   technical: clone(db.cars.find((c) => c.id === carId)!.technical),
   installations: clone(
     w
@@ -156,7 +157,7 @@ function mutate(db: Collection, action: string, p: any, techFields: string[]) { 
         p.notes === undefined || (typeof p.notes === 'string' && p.notes.length <= 20000),
         'Job notes are too long.'
       );
-      const job = {
+      const job: GeneralJob = {
         id: randomUUID(),
         kind: 'general',
         category: p.category || 'general',
@@ -184,10 +185,10 @@ function mutate(db: Collection, action: string, p: any, techFields: string[]) { 
       !db.jobs.some((j) => j.carId === setup.carId && j.status === 'active'),
       'This car already has an active workshop job.'
     );
-    const job = {
+    const job: SetupJob = {
       id: randomUUID(),
       category: p.category || 'general',
-      carId: setup.carId!,
+      carId: setup.carId,
       setupId: setup.id,
       name: setup.name,
       target: clone(setup),
@@ -336,8 +337,8 @@ function mutate(db: Collection, action: string, p: any, techFields: string[]) { 
           if (i) {
             w.endInstallation(db, i, 'job transfer');
             if (from !== car.id) {
-              w.touch(db, from);
-              w.event(db, from, 'Transferred ' + part.name, 'To ' + car.name);
+              w.touch(db, from!);
+              w.event(db, from!, 'Transferred ' + part.name, 'To ' + car.name);
             }
           }
           check(w.available(db, part) >= row.quantity, 'Insufficient available stock.');
@@ -487,18 +488,9 @@ type JobTypes = {
 type RequirementsSync = { job(db: Collection, j: Job, stamp: string): void };
 /** src/purchasing.cjs cancelBuild(); its PlanningDb is Collection once Collection.planning is typed as Planning. */
 type BuildCancel = { cancelBuild(db: Collection, buildId: string, stamp: string): void };
-/** A saved Build from Scratch draft, as far as workshop jobs read it. */
-type BuildDraft = { id: string; data: { rebuild?: { carId: string; jobId: string } } };
 /** The fitted configuration of a car at one moment (Job.baseline, Job.actual, JobLogEntry.actual). */
-export type Snapshot = ReturnType<typeof snapshot>;
-/** One entry in Job.log. */
-export type JobLogEntry = {
-  date: string;
-  action: string;
-  note: string;
-  change?: { key: string; before: string; after: string };
-  actual: Snapshot;
-};
+export type Snapshot = JobSnapshot;
+export type { JobLogEntry } from '../types/domain.js';
 type JobModelData = Pick<Collection, 'jobs' | 'cars' | 'parts' | 'assemblies' | 'installations'> & { revision?: number };
 /** A target requirement of a setup job and whether the car already has it fitted. */
 export type JobRow = Requirement & {

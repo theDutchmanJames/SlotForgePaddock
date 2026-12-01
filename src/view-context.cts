@@ -102,7 +102,7 @@ function helpers(db: ViewDb, data: ViewCollection, r: Reader) {
     const used = new Map<string, number>();
     for (const i of db.installations) if (!i.removed) used.set(i.partId, (used.get(i.partId) || 0) + i.quantity);
     for (const a of data.assemblies)
-      if (!a.carId) for (const c of a.components) used.set(c.partId, (used.get(c.partId) || 0) + c.quantity);
+      if (!a.carId) for (const c of a.components!) used.set(c.partId, (used.get(c.partId) || 0) + c.quantity);
     data._view.available = Object.fromEntries(db.parts.map(p => [p.id, p.quantity - (used.get(p.id) || 0)]));
   };
   const related = (bucket: 'setups' | 'tests' | 'jobs', carId: string) => {
@@ -334,7 +334,7 @@ function extraView(db: ViewDb, data: ViewCollection, r: Reader, request: ViewReq
     info.list = { total: result.total, offset: request.offset || 0, limit: 24, nextOffset: result.nextOffset };
     for (const a of data.assemblies) {
       h.add('cars', a.carId);
-      for (const c of a.components) h.add('parts', c.partId);
+      for (const c of a.components!) h.add('parts', c.partId);
     }
     info.available = pageQuery.availability(r, data.parts as Part[]);
     return true;
@@ -362,7 +362,7 @@ function extraView(db: ViewDb, data: ViewCollection, r: Reader, request: ViewReq
     info.buildIds.forEach(id => ids.add(id));
     data.assemblies = pageQuery.assemblies(r, [...ids], f.assemblyIds || [], f.rebuildCarId || '');
     for (const a of data.assemblies.filter(a => (f.assemblyIds || []).includes(a.id) || a.carId === f.rebuildCarId))
-      for (const c of a.components) ids.add(c.partId);
+      for (const c of a.components!) ids.add(c.partId);
     for (const id of ids) if (!data.parts.some(p => p.id === id)) h.add('parts', id);
     info.available = pageQuery.availability(r, data.parts as Part[]);
     data.buildDrafts = pageQuery
@@ -640,7 +640,7 @@ function editor(db: ViewDb, data: ViewCollection, r: Reader, request: ViewReques
       r,
       'parts',
       ['name', 'quantity', 'tracking'],
-      data.assemblies.flatMap(a => a.components.map((c: { partId: string }) => c.partId))
+      data.assemblies.flatMap(a => a.components!.map((c: { partId: string }) => c.partId))
     ))
       if (!full.has(p.id)) full.set(p.id, p);
     data.parts = [...full.values()];
@@ -708,8 +708,8 @@ interface AssemblyDescriptor {
   name?: string;
   carId?: string;
   location?: string;
-  dismantled?: boolean;
-  components: { partId: string; quantity: number }[];
+  dismantled?: string;
+  components: import('../types/domain.js').AssemblyComponent[];
   [field: string]: unknown;
 }
 /** renderer/showroom-domain.js (an interface script without module types): the calls made here. */

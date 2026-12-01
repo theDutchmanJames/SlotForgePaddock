@@ -1,5 +1,5 @@
 'use strict';
-import type { Part, Supply } from '../types/domain.js';
+import type { Part, Supply, SupplyCounts } from '../types/domain.js';
 import type { OrderEvent, PlanningDb, Price, Purchase, PurchaseReceipt, ReceiptCorrection, ShoppingLine } from './planning.cjs';
 const { randomUUID }: typeof import('node:crypto') = require('node:crypto');
 const P: import('./purchasing.cjs').PurchasingApi = require('./purchasing.cjs'),
@@ -202,7 +202,7 @@ function mutate(db: PlanningDb, action: string, input: any, stamp: string) { // 
   return rows.map(r => r.line.id);
 }
 function supplyStock(supply: Supply, amount: number, stamp: string) {
-  const before = Object.fromEntries(['kind', 'quantity', 'remaining', 'minimum', 'unit'].map(k => [k, supply[k]]));
+  const before = Object.fromEntries(['kind', 'quantity', 'remaining', 'minimum', 'unit'].map(k => [k, supply[k]])) as SupplyCounts;
   supply.quantity += amount;
   supply.updated = stamp;
   supply.history.push({ date: stamp, before, after: { ...before, quantity: supply.quantity } });

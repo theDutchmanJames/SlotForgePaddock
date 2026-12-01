@@ -71,8 +71,8 @@ function remove(db: Collection, p: MutatePayloads['car.delete']) {
 type RequirementsSync = { job(db: Collection, j: Job, stamp: string): void };
 /** src/purchasing.cjs cancelBuild(); its PlanningDb is Collection once Collection.planning is typed as Planning. */
 type BuildCancel = { cancelBuild(db: Collection, buildId: string, stamp: string): void };
-/** A saved Build from Scratch draft, as far as deleting a car reads it. */
-type BuildDraft = { id: string; data: { rebuild?: { carId: string; jobId: string } } };
+/** A saved Build from Scratch draft. */
+type BuildDraft = import('../types/domain.js').BuildDraft;
 const api = { plan, remove };
 module.exports = api;
 export type CarRemoval = typeof api;

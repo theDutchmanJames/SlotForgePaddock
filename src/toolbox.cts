@@ -55,11 +55,11 @@ function validate(db: Pick<Collection, 'supplies'>, photo: PhotoCheck) {
     check(Array.isArray(s.history), 'Invalid supply history.');
     for (const h of s.history) {
       text(h.date);
-      for (const side of ['before', 'after']) {
+      for (const side of ['before', 'after'] as const) {
         check(h[side] && ['Tool / equipment', 'Consumable'].includes(h[side].kind), 'Invalid supply history amount.');
         const a = h[side];
         check(Number.isSafeInteger(a.quantity) && a.quantity >= 0, 'Invalid historical quantity.');
-        for (const key of ['remaining', 'minimum'])
+        for (const key of ['remaining', 'minimum'] as const)
           check(
             a[key] === null || (typeof a[key] === 'number' && amount(a[key]) === a[key]),
             'Invalid historical amount.'
@@ -124,7 +124,8 @@ function mutate(db: Collection, action: string, p: any, photo: PhotoCheck) { // 
     return old.id;
   }
   const record = { ...v, id: randomUUID(), created: v.updated, archived: false, history: [] };
-  db.supplies.push(record);
+  // v.updated was set above.
+  db.supplies.push(record as Supply);
   return record.id;
 }
 /** renderer/icon-catalogue.js, a classic script (so typed here rather than imported). */

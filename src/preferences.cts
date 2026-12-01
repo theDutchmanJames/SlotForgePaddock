@@ -1,4 +1,4 @@
-import type { Settings } from '../types/domain.js';
+import type { Banner, BannerLine, Settings } from '../types/domain.js';
 // Scripts shared with the interface (their types are written out here).
 type ThemeModel = {
   /** [key, name] */
@@ -41,7 +41,7 @@ function validate(settings: Settings, columns: Column[] = []) {
       ['line1', 120],
       ['line2', 200],
       ['line3', 500]
-    ] as [string, number][])
+    ] as [BannerLine, number][])
       check(
         typeof banner[key] === 'string' &&
           banner[key].trim() &&
@@ -57,7 +57,7 @@ type SettingsPayload = {
   showroomFeaturedId?: string;
   theme?: string;
   customColors?: Record<string, string>;
-  banner?: Record<string, string> | null;
+  banner?: Banner | null;
 };
 function save(settings: Settings, p: SettingsPayload, columns: Column[] = []) {
   if (p.overviewLayout !== undefined) {
@@ -73,7 +73,7 @@ function save(settings: Settings, p: SettingsPayload, columns: Column[] = []) {
   if (p.banner === null) delete settings.banner;
   else if (p.banner !== undefined) {
     validate({ ...settings, banner: p.banner }, columns);
-    settings.banner = Object.fromEntries(['line1', 'line2', 'line3'].map(k => [k, p.banner![k].trim()]));
+    settings.banner = Object.fromEntries((['line1', 'line2', 'line3'] as const).map(k => [k, p.banner![k].trim()])) as Banner;
   }
   validate(settings, columns);
 }

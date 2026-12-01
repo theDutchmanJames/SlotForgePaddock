@@ -371,7 +371,8 @@ export type CollectionApi = typeof api;
 /** What metadata() needs from the store: its text and technical field names. */
 export type CollectionContext = { textFields: string[]; techFields: string[] };
 /** A reusable choice renamed: `from` now reads as `to` (Collection.choiceAliases). */
-export type ChoiceAlias = { field: string; from: string; to: string };
+export type { ChoiceAlias } from '../types/domain.js';
+type ChoiceAlias = import('../types/domain.js').ChoiceAlias;
 /** One field change kept with a car's history event. */
 export type FieldChange = { key: string; before: unknown; after: unknown };
 // Payloads come from the interface over IPC: their types say what is expected, and every field is

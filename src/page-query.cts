@@ -88,7 +88,7 @@ function cars(r: Reader): CarSummary[] {
   }));
 }
 /** Each part's quantity not fitted to a car or reserved by an assembly, by part id. */
-function availability(r: Reader, parts: readonly Part[]): Record<string, number> {
+function availability(r: Reader, parts: readonly Pick<Part, 'id' | 'quantity'>[]): Record<string, number> {
   if (!parts.length) return {};
   const ids = JSON.stringify(parts.map(p => p.id)),
     used = new Map<string, number>();

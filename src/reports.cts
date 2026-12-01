@@ -1,4 +1,4 @@
-import type { Car, Collection, Installation, Specifications } from '../types/domain.js';
+import type { Car, Collection, Installation, SetupInstallation, Specifications } from '../types/domain.js';
 // The QR code generator (src/vendor, third-party JavaScript) and the interface's domain helpers have no
 // module types; only what is used here is typed.
 const QRCode: new (typeNumber: number, errorCorrectLevel: number) => QRCodeModel = require('./vendor/QRCode'),
@@ -184,7 +184,7 @@ function render(
         const installs: [unknown, string][] | null =
           setup && (setup.sourceId || !setup.installations)
             ? null
-            : (setup ? setup.installations : db.installations.filter(i => i.carId === c.id && !i.removed)).map((i: Installation) => [
+            : (setup ? setup.installations : db.installations.filter(i => i.carId === c.id && !i.removed)).map((i: Installation | SetupInstallation) => [
                 i.position || i.field,
                 ((setup ? i.name : db.parts.find(p => p.id === i.partId)?.name) || i.name || 'Part') +
                   ' × ' +

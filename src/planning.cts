@@ -12,7 +12,8 @@ import type {
   Shelf,
   ShoppingLine,
   ShoppingList,
-  Supply
+  Supply,
+  SupplyCounts
 } from '../types/domain.js';
 const validPhoto = (f: JobPhoto) => {
   const m = (require('./lazy-assets.cjs') as import('./lazy-assets.cjs').LazyAssetsApi).property(f, 'data')?.meta;
@@ -335,7 +336,7 @@ function mutate(db: PlanningDb, action: string, p: any) { // any: untrusted IPC 
       check(!p.partId, 'Supply receipt cannot target a part.');
       purchasing.upgrade(db);
       purchasing.receipt(supplyLine, amount, stamp);
-      const before = Object.fromEntries(['kind', 'quantity', 'remaining', 'minimum', 'unit'].map(k => [k, supply[k]]));
+      const before = Object.fromEntries(['kind', 'quantity', 'remaining', 'minimum', 'unit'].map(k => [k, supply[k]])) as SupplyCounts;
       supply.quantity += amount;
       supply.updated = stamp;
       supply.history.push({ date: stamp, before, after: { ...before, quantity: supply.quantity } });

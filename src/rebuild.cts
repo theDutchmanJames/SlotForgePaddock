@@ -200,7 +200,7 @@ function complete(db: Collection, preview: BuildPlan, car: RebuildCar) {
   const old = db.cars.find(c => c.id === p.carId) as RebuildCar,
     job = db.jobs.find(j => j.id === p.jobId)!,
     stamp = new Date().toISOString(),
-    before: Snapshot = (require('./jobs.cjs') as import('./jobs.cjs').JobsApi).snapshot(db, old.id);
+    before: JobSnapshot = (require('./jobs.cjs') as import('./jobs.cjs').JobsApi).snapshot(db, old.id);
   // Freeze the old physical configuration before any inventory changes.
   db.setups.unshift({
     id: randomUUID(),
@@ -226,7 +226,7 @@ function complete(db: Collection, preview: BuildPlan, car: RebuildCar) {
     for (const i of before.installations) if (i.field) delete car.technical[i.field];
     const changed = new Set<string>([
       ...before.installations
-        .filter(i => !p.reuse.includes(i.id) && !p.assemblies.includes(i.assemblyId))
+        .filter(i => !p.reuse.includes(i.id) && !(p.assemblies as (string | undefined)[]).includes(i.assemblyId))
         .map(i => i.field),
       ...preview.rows.filter(r => !r.reuse).map(r => r.field)
     ]);
@@ -323,24 +323,12 @@ type BuildData = import('./build.cjs').BuildData;
 type BuildDraft = import('./build.cjs').BuildDraft;
 type BuildRow = import('./build.cjs').BuildRow;
 type BuildPlan = import('./build.cjs').BuildPlan;
-type Installation = import('../types/domain.js').Installation;
 /** The car's configuration (src/jobs.cjs snapshot): its specifications and fitted parts with their names. */
-type Snapshot = {
-  technical: import('../types/domain.js').Specifications;
-  installations: (Installation & { name: string | undefined })[];
-};
+type JobSnapshot = import('../types/domain.js').JobSnapshot;
 /** A car with its rebuild links (Car.rebuild, checked by validateCar). */
 export type RebuildCar = Car & { rebuild?: import('./workshop.cjs').RebuildLinks };
 /**
  * A rebuild in a build plan (BuildData.rebuild): the original car and revision it was planned against,
  * its rebuild job, the fitted parts and assemblies it reuses, and what to copy from the original.
  */
-export type RebuildPlan = {
-  carId: string;
-  carRevision: number;
-  jobId: string;
-  reuse: string[];
-  assemblies: string[];
-  carrySpecifications: boolean;
-  copyPhoto: boolean;
-};
+export type { RebuildPlan } from '../types/domain.js';

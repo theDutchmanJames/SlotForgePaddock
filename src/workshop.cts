@@ -1,4 +1,5 @@
 import type { Assembly, Car, Collection, Installation, Part } from '../types/domain.js';
+import type { AssemblyComponent, RebuildLinks, SetupInstallation } from '../types/domain.js';
 const { randomUUID }: typeof import('node:crypto') = require('node:crypto');
 const { cloneJSON: clone }: import('./json-data.cjs').JsonData = require('./json-data.cjs');
 const now = () => new Date().toISOString();
@@ -622,18 +623,7 @@ function mutateWorkshop(db: Collection, action: string, p: any, techFields: stri
     a.updated = now();
   } else throw new Error('Unknown workshop operation.');
 }
-/** One component of an assembly: a dedicated part lot in a position (Assembly.components). */
-export type AssemblyComponent = { partId: string; quantity: number; field: string; position: string };
-/** A component replacement (Assembly.history). */
-export type AssemblyHistoryEntry = {
-  date: string;
-  before: AssemblyComponent[];
-  after: AssemblyComponent[];
-  removedName: string;
-  installedName: string;
-};
-/** A part fitted when a setup was saved (Setup.installations); assembly members name their assembly. */
-export type SetupInstallation = AssemblyComponent & { name: string; assemblyId?: string; assemblyName?: string };
+export type { AssemblyComponent, AssemblyHistoryEntry, SetupInstallation, RebuildLinks } from '../types/domain.js';
 export type AssemblyRequirement = {
   key: string;
   kind: 'assembly';
@@ -646,8 +636,6 @@ export type PartRequirement = SetupInstallation & { key: string; kind: 'part' };
 export type Requirement = AssemblyRequirement | PartRequirement;
 /** A stock option for a requirement: `a:`, `p:` or `i:` and the assembly, part or installation id. */
 export type Choice = { value: string; label: string };
-/** A car's rebuild links (src/rebuild.cjs validateCar). */
-export type RebuildLinks = { from?: { id: string; name: string; date: string }; to?: { id: string; name: string; date: string } };
 /** setup.apply and setup.preview: the chosen stock for each requirement, by requirement key. */
 export type ApplySetupPayload = {
   revision: number;

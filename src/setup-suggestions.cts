@@ -18,7 +18,7 @@ const sourceMap = (car: Pick<Car, 'factory' | 'technical'>, source: unknown): Sp
   check(['factory', 'current'].includes(source as string), 'Choose Factory specifications or Current configuration.');
   return source === 'factory' ? car.factory || {} : car.technical || {};
 };
-function planInfo(value: any) { // any: untrusted IPC payload
+function planInfo(value: any): import('../types/domain.js').SetupPlan { // any: untrusted IPC payload
   check(
     value &&
       ['factory', 'current'].includes(value.source) &&
