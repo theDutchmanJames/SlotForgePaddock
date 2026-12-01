@@ -1,7 +1,7 @@
 // @ts-check
 'use strict';
 const queries = require('./sqlite-query.cjs'),
-  { cloneJSON } = /** @type {import('./json-data.cjs').JsonData} */ require('./json-data.cjs');
+  { cloneJSON } = require('./json-data.cjs');
 const arrays = [
   'buildDrafts',
   'supplies',
@@ -122,12 +122,12 @@ function view(store, request: Record<string, any> = {}) {
       request.page === 'Review' && request.reviewTab === 'Historical imports' ? request.offset || 0 : null
     );
     info.timingCollection =
-      /** @type {import('./timing-collection-review.cjs').TimingCollectionReviewApi} */ require('./timing-collection-review.cjs').inbox(
+      require('./timing-collection-review.cjs').inbox(
         r,
         request.page === 'Review' && request.reviewTab === 'Timing collection'
       );
     if (
-      /** @type {import('./car-merge-storage.cjs').CarMergeStorageApi} */ require('./car-merge-storage.cjs').enabled() &&
+      require('./car-merge-storage.cjs').enabled() &&
       !db.club?.replica
     ) {
       const pending = bucket =>
@@ -148,7 +148,7 @@ function view(store, request: Record<string, any> = {}) {
     };
     if (
       request.editor &&
-      /** @type {import('./editor-query.cjs').EditorQueryApi} */ require('./editor-query.cjs').focused(
+      require('./editor-query.cjs').focused(
         request.editor.action
       )
     ) {
@@ -162,13 +162,13 @@ function view(store, request: Record<string, any> = {}) {
       data.jobs.forEach(j => addCar(j.carId));
       info.stats = summary;
       info.value =
-        /** @type {import('./collection-value.cjs').CollectionValue} */ require('./collection-value.cjs').summary(r);
+        require('./collection-value.cjs').summary(r);
     } else if (request.page === 'Parts') {
       // These describe the whole catalogue and scan every part. They are the same on every
       // visit until something is saved, so each is remembered for the revision.
       const {
         remember
-      } = /** @type {import('./revision-memory.cjs').RevisionMemory} */ require('./revision-memory.cjs');
+      } = require('./revision-memory.cjs');
       const owned = request.stockScope === 'owned';
       const used = remember(r, 'parts:used', () => {
         const used = new Map<any, any>();
@@ -324,7 +324,7 @@ function view(store, request: Record<string, any> = {}) {
         data.events = reminders
           .slice(offset, offset + limit)
           .map(x =>
-            /** @type {import('./lap-reminders.cjs').LapRemindersApi} */ require('./lap-reminders.cjs').decorate(
+            require('./lap-reminders.cjs').decorate(
               r.record(x.key),
               x
             )
@@ -365,7 +365,7 @@ function view(store, request: Record<string, any> = {}) {
       );
       const section = request.section || 'Overview';
       // Counts for the side menu on every section; Timing and service figures for the overview cards.
-      info.carFigures = /** @type {import('./car-figures.cjs').CarFiguresApi} */ require('./car-figures.cjs').figures(
+      info.carFigures = require('./car-figures.cjs').figures(
         r,
         request.carId
       );
@@ -389,13 +389,13 @@ function view(store, request: Record<string, any> = {}) {
       }
       if (section === 'Performance') {
         info.originalHistoryCount =
-          /** @type {import('./shared-library-originals.cjs').SharedLibraryOriginalsApi} */ require('./shared-library-originals.cjs').count(
+          require('./shared-library-originals.cjs').count(
             r,
             request.carId
           );
         const timing = request.historyView
           ? { records: [], lanes: [], background: true }
-          : /** @type {import('./query-timing.cjs').QueryTimingApi} */ require('./query-timing.cjs').page(
+          : require('./query-timing.cjs').page(
               r,
               request.carId,
               request.sessionOffset || 0
@@ -412,7 +412,7 @@ function view(store, request: Record<string, any> = {}) {
           {
             ...data,
             timing: { sessions: [] },
-            tests: /** @type {import('./page-query.cjs').PageQueryApi} */ require('./page-query.cjs')
+            tests: require('./page-query.cjs')
               .relatedIds(r, 'tests', request.carId)
               .map(id => r.one('tests', id))
           },
@@ -458,7 +458,7 @@ function view(store, request: Record<string, any> = {}) {
     if (
       !(
         request.editor &&
-        /** @type {import('./editor-query.cjs').EditorQueryApi} */ require('./editor-query.cjs').focused(
+        require('./editor-query.cjs').focused(
           request.editor.action
         )
       ) &&
@@ -489,7 +489,7 @@ function view(store, request: Record<string, any> = {}) {
       data.planning.shopping = cloneJSON(db.planning.shopping.filter(s => s.partId === request.partId));
     }
     require('./view-context.cjs').editor(db, data, r, request);
-    const eq = /** @type {import('./editor-query.cjs').EditorQueryApi} */ require('./editor-query.cjs');
+    const eq = require('./editor-query.cjs');
     data.planning.jobs = eq.relatedPlanning(
       r,
       'jobs',

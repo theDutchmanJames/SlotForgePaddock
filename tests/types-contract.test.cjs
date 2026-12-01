@@ -50,7 +50,7 @@ const MODULES = [
 const NOT_ACTIONS = new Set(['car.edit']);
 
 test('every save action the store handles is listed in MutateAction', () => {
-  const handled = new Set(names(method('\n  mutate(action, p', '\n  restore(')));
+  const handled = new Set(names(method('\n  mutate<A extends MutateAction>(', '\n  restore(')));
   for (const file of MODULES)
     for (const line of read(`src/${file}.cjs`).split('\n'))
       if (/\b(case|action ===|action !==)/.test(line)) for (const name of names(line)) handled.add(name);

@@ -3,10 +3,10 @@
 // Type-checked only: this file never runs and is not part of the app.
 import type { SlotforgeBridge } from './ipc.js';
 import type { MutateResponse } from './mutate.js';
-import type { Store } from '../src/store.cjs';
+import type { StoreApi } from '../src/store.cjs';
 
 declare const bridge: SlotforgeBridge;
-declare const store: InstanceType<typeof Store>;
+declare const store: InstanceType<StoreApi['Store']>;
 
 // The bridge (window.slotforge).
 bridge.mutate('car.save', { data: { name: 'Lancia 037' } });
