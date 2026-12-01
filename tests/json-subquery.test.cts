@@ -10,8 +10,8 @@ const fs: typeof import('node:fs') = require('node:fs');
 const path: typeof import('node:path') = require('node:path');
 
 const root = path.join(__dirname, '..', 'src');
-function sources(folder: any): any {
-  return fs.readdirSync(folder, { withFileTypes: true }).flatMap((entry: any) => {
+function sources(folder: string): string[] {
+  return fs.readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
     const file = path.join(folder, entry.name);
     if (entry.isDirectory()) return ['vendor', 'timing-legacy'].includes(entry.name) ? [] : sources(file);
     // Source files converted to TypeScript (.cts) hold the same queries.
@@ -43,7 +43,7 @@ test('json(...) around a nested list keeps it a list', () => {
       .prepare(
         "SELECT json_object('lanes',json((SELECT json_group_array(value) FROM (SELECT value FROM json_each('[2,1]') ORDER BY value))),'none',json((SELECT json_group_array(value) FROM json_each('[]')))) j"
       )
-      .get();
+      .get() as {j: string};
     assert.deepEqual(JSON.parse(row.j), { lanes: [1, 2], none: [] });
   } finally {
     db.close();

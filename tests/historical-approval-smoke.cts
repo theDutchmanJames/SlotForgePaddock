@@ -1,6 +1,6 @@
 'use strict';
 const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
-module.exports=async({win,store,js,wait,click,qa}: any)=>{
+module.exports=async({win,store,js,wait,click,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
  const H: import('../src/shared-history.cjs').SharedHistoryApi=require('../src/shared-history.cjs');const tasks: import('../src/domain-tasks.cjs').DomainTasksApi=require('../src/domain-tasks.cjs');
  store.replace((require('./support/timing-fixtures.cjs') as typeof import('./support/timing-fixtures.cjs')).fixtures().store.snapshot());
  const b=structuredClone((require('./fixtures/contracts/shared-racing-history-v1/fixtures/historical-import.json') as typeof import('./fixtures/contracts/shared-racing-history-v1/fixtures/historical-import.json')));b.recoveryId=H.status(store).recoveryId;

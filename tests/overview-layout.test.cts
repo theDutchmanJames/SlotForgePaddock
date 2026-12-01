@@ -1,6 +1,6 @@
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
 const {Store,migrate,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),Layout=require('../renderer/overview-layout.js'),Theme=require('../renderer/theme.js');
-const act=(s: any,a: any,p={})=>s.mutate(a,{revision:s.data.revision,...p}).result;
+const act=(s: import('../types/any-tests-a.js').Store,a: import('../types/mutate.js').MutateAction,p={})=>s.mutate(a,{revision:s.data.revision,...p}).result;
 test('overview layout persists independently of car data and survives other preferences and backups',(t)=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-overview-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const s=new Store(path.join(dir,'db.json')),id=act(s,'car.save',{data:{name:'Club car',technical:{pinion:'9',gear:'27'}}});act(s,'custom.add',{label:'Pit box slot',type:'number'});const custom='custom_'+s.data.customFields[0].id,before=s.snapshot(),layout={details:['maker',custom,'usage'],configuration:['gearRatio','tech_motor','gearing']};
  act(s,'settings.save',{overviewLayout:layout});assert.deepEqual(s.data.cars,before.cars);assert.deepEqual(s.data.events,before.events);assert.deepEqual(new Store(s.file).data.settings.overviewLayout,layout);

@@ -2,16 +2,16 @@
 const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),{dialog}: typeof import('electron')=require('electron');
 // The import window after docs/ui-reference/spreadsheet-import-2026-11 option A: a column list with a live
 // car preview, then a car list with the selected car in a side panel; one window size throughout.
-module.exports=async({win,store,js,wait,click,qa,service}: any)=>{
+module.exports=async({win,store,js,wait,click,qa,service}: Omit<import('../types/any-tests-a.js').SmokeContext,'service'>&{service: import('../types/any-tests-a.js').SpreadsheetImports})=>{
  win.showInactive();win.setSize(1440,950);
  const originalCar=store.mutate('car.save',{data:{name:'Keep original',maker:'Fly',reference:'00090',owner:'Owner stays',technical:{motor:'Keep motor'}}}).result;
  const file=path.join(qa,'spreadsheet-smoke-'+Date.now()+'.csv');fs.writeFileSync(file,'Name,Manufacturer,Reference,Owner,Factory motor,Current motor,Private notes\nBMW M1,Sideways,00085,James,Factory motor,Replacement motor,Private note\nAudi R8,NSR,00120,James,King,King,Second car\nUpdated name,Fly,00090,Overwrite owner,Factory,Changed,Changed note');
  const original=dialog.showOpenDialog;let chosenFile=file;dialog.showOpenDialog=async()=>({canceled:false,filePaths:[chosenFile]});
  const settle=()=>wait('!sheetChanging&&!actionBusy');
- const search=async (text: any)=>js(`(()=>{const e=document.querySelector('#sheet-field-search');e.value=${JSON.stringify(text)};e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
- const assign=async(col: any,field: any,query: any)=>{await click(`.sx-pick[data-id="${col}"]`);await wait('!!document.querySelector("#sheet-field-pop")');if(query)await search(query);await click(`[data-action=sheet-field-pick][data-id="${field}"]`);};
- const capture=async (name: any)=>{await new Promise(r=>setTimeout(r,250));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage()).toPNG());};
- const panelReady=(row: any)=>wait(`!!document.querySelector('#sheet-side .sx-choice')&&sheetDetail?.row===${row}&&!sheetChanging`);
+ const search=async (text: string)=>js(`(()=>{const e=document.querySelector('#sheet-field-search');e.value=${JSON.stringify(text)};e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+ const assign=async(col: number,field: string,query: string)=>{await click(`.sx-pick[data-id="${col}"]`);await wait('!!document.querySelector("#sheet-field-pop")');if(query)await search(query);await click(`[data-action=sheet-field-pick][data-id="${field}"]`);};
+ const capture=async (name: string)=>{await new Promise(r=>setTimeout(r,250));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage()).toPNG());};
+ const panelReady=(row: number)=>wait(`!!document.querySelector('#sheet-side .sx-choice')&&sheetDetail?.row===${row}&&!sheetChanging`);
  const height=()=>js(`Math.round(document.querySelector('#dialog').getBoundingClientRect().height)`);
  try{
   // Choosing a file goes straight to the column list; the file settings live in the side panel.
@@ -70,7 +70,7 @@ module.exports=async({win,store,js,wait,click,qa,service}: any)=>{
   await click('[data-action="sheet-confirm"]');assert.equal(store.snapshot().cars.length,1);assert.equal(await js('document.querySelector(".sheet-confirm-counts").textContent.includes("Update existing cars")'),true);
   await click('[data-action="sheet-start"]');await service.work?.promise;await wait('!!document.querySelector("[data-action=sheet-done]")');assert.equal(store.snapshot().cars.length,3);
   await click('[data-action="sheet-done"]');assert.equal(await js('document.querySelector("#dialog").open'),false);
-  const cars=store.snapshot().cars,car=cars.find((c: any)=>c.reference==='00085'),updated=cars.find((c: any)=>c.id===originalCar);assert.equal(car.owner,'James');assert.equal(car.privateNotes,'Private note');assert.equal(car.factory.motor,'Factory motor');assert.equal(car.technical.motor,'Replacement motor');assert.equal(updated.name,'Updated name');assert.equal(updated.owner,'Owner stays');assert.equal(updated.technical.motor,'Keep motor');
+  const cars=store.snapshot().cars,car=cars.find((c: import('../types/domain.js').Car)=>c.reference==='00085'),updated=cars.find((c: import('../types/domain.js').Car)=>c.id===originalCar);assert.equal(car.owner,'James');assert.equal(car.privateNotes,'Private note');assert.equal(car.factory.motor,'Factory motor');assert.equal(car.technical.motor,'Replacement motor');assert.equal(updated.name,'Updated name');assert.equal(updated.owner,'Owner stays');assert.equal(updated.technical.motor,'Keep motor');
   await click('[data-action="nav"][data-id="Cars"]');await wait('document.body.textContent.includes("BMW M1")');
   // A second real XLSX exercises cross-page selection without saving test cars.
   const X: typeof import('xlsx')=require('xlsx'),book=X.utils.book_new();X.utils.book_append_sheet(book,X.utils.aoa_to_sheet([['Name','Reference'],...Array.from({length:50},(_,i)=>['Paged '+i,'PAGE-'+i])]),'Cars');chosenFile=path.join(qa,'spreadsheet-pages-'+Date.now()+'.xlsx');fs.writeFileSync(chosenFile,X.write(book,{type:'buffer',bookType:'xlsx'}));

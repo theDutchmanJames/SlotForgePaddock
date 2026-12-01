@@ -1,8 +1,8 @@
 const assert: typeof import('node:assert/strict')=require('node:assert/strict');
 const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 const {initial,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
-module.exports=async({win,store,js,wait,click,submit,qa,dialog}: any)=>{
-  const checks=[],act=(action: any,p={})=>store.mutate(action,{revision:store.data.revision,...p}).result;
+module.exports=async({win,store,js,wait,click,submit,qa,dialog}: import('../types/any-tests-a.js').SmokeContext)=>{
+  const checks=[],act=(action: import('../types/mutate.js').MutateAction,p={})=>store.mutate(action,{revision:store.data.revision,...p}).result;
   store.data=initial();
   const carId=act('car.save',{data:{name:'Review car'}}),partId=act('part.save',{data:{name:'Original motor',quantity:3,tracking:'quantity'}});
   act('part.install',{carId,partId,quantity:1,position:'Motor mount'});act('setup.save',{carId,name:'Historical setup'});const setupId=store.data.setups[0].id;
@@ -12,11 +12,11 @@ module.exports=async({win,store,js,wait,click,submit,qa,dialog}: any)=>{
   await js(`(async()=>{db=(await api('read')).data;source='local';await openJob(${JSON.stringify(jobId)});})()`);
   await js(`{const steps=[...document.querySelectorAll('[data-job-step]')];steps[0].click();steps[1].click();}`);
   await wait('db.planning.jobs[0].checklist.every(s=>s.done)');
-  assert.ok(store.data.planning.jobs[0].checklist.every((s: any)=>s.done));
+  assert.ok(store.data.planning.jobs[0].checklist.every((s: {done?: boolean})=>s.done));
   checks.push('rapid checklist clicks persist both steps without revision conflicts');
 
   await js(`openSetupComparison(${JSON.stringify(setupId)})`);
-  const comparison=await js(`document.querySelector('#comparison-result').innerText`);
+  const comparison=await js<string>(`document.querySelector('#comparison-result').innerText`);
   assert.match(comparison,/Original motor × 1/);assert.match(comparison,/Corrected motor × 1/);
   await click('[data-action="close-modal"]');
   await js(`openReports([${JSON.stringify(carId)}])`);
@@ -27,20 +27,20 @@ module.exports=async({win,store,js,wait,click,submit,qa,dialog}: any)=>{
 
   const pack=makePackage(store.data,[carId],{setups:true}),subId=act('submission.add',{package:pack});
   act('submission.review',{id:subId,carId,revision:store.data.cars[0].revision,fields:[],decision:'accept',includeSetups:true});
-  const imported=store.data.setups.find((s: any)=>s.sourceId);
+  const imported=store.data.setups.find((s: import('../types/domain.js').Setup)=>s.sourceId);
   await js(`(async()=>{db=(await api('read')).data;openSetupComparison(${JSON.stringify(imported.id)});})()`);
   assert.match(await js(`document.querySelector('#comparison-result').innerText`),/no tracked-inventory record/i);
   assert.equal(await js(`document.querySelector('#comparison-result').innerText.includes('Corrected motor × 1')`),false);
   await click('[data-action="close-modal"]');checks.push('shared setups show unknown inventory instead of false removed-part differences');
 
-  const assemblyId=act('assembly.create',{name:'Dedicated motor',components:[{partId,quantity:1,position:'Motor'}]}),dedicated=store.data.assemblies.find((a: any)=>a.id===assemblyId).components[0].partId;
+  const assemblyId=act('assembly.create',{name:'Dedicated motor',components:[{partId,quantity:1,position:'Motor'}]}),dedicated=store.data.assemblies.find((a: import('../types/domain.js').Assembly)=>a.id===assemblyId).components[0].partId;
   const individual=act('part.save',{data:{name:'Serialised item',tracking:'individual',quantity:1}}),unowned=act('part.save',{data:{name:'Unowned individual',tracking:'individual',quantity:0}});
   await js(`(async()=>{db=(await api('read')).data;page='Parts';partsTab='Stock';stockScope='catalogue';partCategory=db.parts.find(p=>p.id===${JSON.stringify(dedicated)}).category;partId=${JSON.stringify(dedicated)};render();})()`);
   assert.equal(await js(`!!document.querySelector('[data-action="receive-stock"]')`),false);
   await js(`addShopping()`);
   // The dialog now searches the catalogue (data-pick-stock results) instead of a dropdown.
   await wait(`document.querySelectorAll('#dialog [data-pick-stock]').length>0`);
-  const options=await js(`[...document.querySelectorAll('#dialog [data-pick-stock]')].map(b=>b.dataset.pickStock)`);
+  const options=await js<string[]>(`[...document.querySelectorAll('#dialog [data-pick-stock]')].map(b=>b.dataset.pickStock)`);
   // Parts dedicated to an assembly are not offered. An owned individual part is listed by the
   // search but refused on save (checked below with the unowned one at quantity 2).
   assert.equal(options.includes(dedicated),false);assert.ok(options.includes(partId));assert.ok(individual);
@@ -61,14 +61,14 @@ module.exports=async({win,store,js,wait,click,submit,qa,dialog}: any)=>{
 
   const second=act('car.save',{data:{name:'Second report car',maker:'Example',picture:image,technical:{motor:'Example motor',pinion:'9',gear:'27',weight:'85'}}});
   await js(`(async()=>{db=(await api('read')).data;await openJob(${JSON.stringify(jobId)});})()`);
-  const size=win.getContentSize();win.setContentSize(960,700);
+  const size=win.getContentSize() as [number, number];win.setContentSize(960,700);
   assert.ok(await js('document.documentElement.scrollWidth<=window.innerWidth'), 'Workshop should fit the minimum window width');
   fs.writeFileSync(path.join(qa,'planning-review-job.png'),(await win.webContents.capturePage()).toPNG());win.setContentSize(...size);
   const oldSave=dialog.showSaveDialog;
   try{
     for(const kind of ['cards','setup','scrutineering','inventory']){
       const file=path.join(qa,'planning-review-'+kind+'.pdf');dialog.showSaveDialog=async()=>({canceled:false,filePath:file});
-      const result=await js(`api('file','report.pdf',{kind:${JSON.stringify(kind)},ids:${JSON.stringify([carId,second])},revision:db.revision})`);
+      const result=await js<{path: string}>(`api('file','report.pdf',{kind:${JSON.stringify(kind)},ids:${JSON.stringify([carId,second])},revision:db.revision})`);
       const bytes=fs.readFileSync(file);assert.equal(result.path,file);assert.equal(bytes.subarray(0,5).toString(),'%PDF-');
       // Chromium emits uncompressed page dictionaries; count actual PDF pages to catch orphan footer sheets.
       const pages=(bytes.toString('latin1').match(/\/Type\s*\/Page\b/g)||[]).length;

@@ -11,7 +11,8 @@ const V: import('../src/view-query.cjs').ViewQueryApi = require('../src/view-que
 const { fixtures }: typeof import('./support/timing-fixtures.cjs') = require('./support/timing-fixtures.cjs');
 const T: import('../src/timing-integration.cjs').TimingIntegrationApi = require('../src/timing-integration.cjs');
 
-const act = (s: any, action: any, p = {}) => s.mutate(action, { revision: s.data.revision, ...p }, { snapshot: false }).result;
+const act = <A extends import('../types/mutate.js').MutateAction>(s: import('../types/any-tests-a.js').Store, action: A, p = {}) =>
+  s.mutate(action, { revision: s.data.revision, ...p } as import('../types/mutate.js').MutatePayload<A>, { snapshot: false }).result;
 
 test('a car page carries its Timing results, counts and next service reminder', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-car-figures-'));
@@ -21,7 +22,7 @@ test('a car page carries its Timing results, counts and next service reminder', 
   const f = fixtures();
   s.replace(f.store.snapshot());
   T.receive(s, f.normal); // a Timing race for car-a
-  const view = (carId: any, section: any) =>
+  const view = (carId: string, section: string) =>
     V.view(new Store(file, { deferred: true }), { page: 'Cars', carId, section }).info?.carFigures ??
     V.view(new Store(file, { deferred: true }), { page: 'Cars', carId, section })._view.carFigures;
 

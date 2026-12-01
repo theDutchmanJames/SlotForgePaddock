@@ -2,7 +2,7 @@ const assert: typeof import('node:assert/strict') = require('node:assert/strict'
   fs: typeof import('node:fs') = require('node:fs'),
   path: typeof import('node:path') = require('node:path'),
   { focusWindow } = require('./support/window-focus.cts');
-module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: any) => {
+module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: import('../types/any-tests-a.js').SmokeContext) => {
   const checks = [],
     visual = path.join(qa, 'showroom-preview-car.jpg'),
     image = fs.existsSync(visual)
@@ -35,8 +35,8 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: any) 
     name: 'Club racers',
     carIds: [b, a, c]
   }).result;
-  store.transact((db: any) => {
-    db.cars.find((c: any) => c.id === a).realHistory = {
+  store.transact((db: import('../types/domain.js').Collection) => {
+    db.cars.find((c) => c.id === a)!.realHistory = {
       team: 'AC München',
       event: 'Spezial-Tourenwagen-Trophy (STT), Int. Großer Preis der Tourenwagen, Nürburgring, 9 July 1988',
       year: '1988',
@@ -47,26 +47,26 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: any) 
   const before = store.snapshot();
   await js(`(async()=>{page='Showroom';showroom.context='';await loadView()})()`);
   await wait('!!document.querySelector(".showroom-hero")&&!viewPendingKey');
-  const search = async (value: any) => {
+  const search = async (value: string) => {
     await js(
       `(()=>{const el=document.querySelector('#showroom-search');el.focus();el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('input',{bubbles:true}));})()`
     );
     await new Promise(r => setTimeout(r, 180));
     await wait('!viewPendingKey');
   };
-  const set = async (values: any) => {
+  const set = async (values: Record<string, string | number | boolean>) => {
     for (const [key, value] of Object.entries(values)) {
       await fill({ [key]: value });
       await js(`document.querySelector('[name="${key}"]').dispatchEvent(new Event('change',{bubbles:true}))`);
     }
   };
-  const cover = async (values: any) => {
+  const cover = async (values: Record<string, string | number | boolean>) => {
     await click('[data-action="showroom-cover-options"]');
     await set(values);
     await submit();
     await wait('!viewPendingKey');
   };
-  const present = async (values: any) => {
+  const present = async (values: Record<string, string | number | boolean>) => {
     await click('[data-action="showroom-presentation"]');
     await set(values);
     await submit();
@@ -93,7 +93,7 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: any) 
   assert.equal(await js('showroomCars().length'), 1);
   assert.equal(await js('showroomCoverCar().id'), a);
   await click('[data-action="showroom-history"]');
-  assert.ok((await js('document.querySelector(".is-full").textContent')).length > 3000);
+  assert.ok((await js<string>('document.querySelector(".is-full").textContent')).length > 3000);
   await click('[data-action="close-modal"]');
   await click('.showroom-hero-photo');
   await wait('!!showroom.viewer');
@@ -175,7 +175,7 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: any) 
   {
     // usage-0 is the first label alphabetically ("Club racing"). Earlier smoke steps add more
     // Club racing cars, so check the rule rather than a fixed count.
-    const ids = await js('showroomSequence().map(c=>c.id)');
+    const ids = await js<string[]>('showroomSequence().map(c=>c.id)');
     assert.ok(ids.includes(a));
     assert.ok(!ids.includes(b));
     assert.ok(await js('showroomSequence().every(c=>(c.usage||[]).includes("Club racing"))'));
@@ -192,7 +192,7 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: any) 
     [1280, 1000, 'dark'],
     [960, 800, 'light'],
     [700, 900, 'light']
-  ]) {
+  ] as [number, number, string][]) {
     win.setSize(width, height);
     await js(`db.settings.theme=${JSON.stringify(theme)};render()`);
     await wait('!viewPendingKey');

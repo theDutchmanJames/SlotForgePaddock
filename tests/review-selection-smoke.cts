@@ -1,6 +1,6 @@
 'use strict';
 const assert: typeof import('node:assert/strict')=require('node:assert/strict');
-module.exports=async({store,js,wait,click}: any)=>{
+module.exports=async({store,js,wait,click}: import('../types/any-tests-a.js').SmokeContext)=>{
  const checks=[],saved=store.snapshot();
  try{
   const id=store.mutate('car.save',{data:{name:'Selection review car',maker:'Example',reference:'GT-1'}}).result;

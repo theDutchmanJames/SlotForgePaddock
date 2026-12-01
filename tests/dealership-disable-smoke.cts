@@ -1,10 +1,10 @@
 'use strict';
 const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
-module.exports=async(win: any,store: any,root: any)=>{
- win.webContents.setBackgroundThrottling(false);const errors: any[]=[];
- win.webContents.on('console-message',(_e: any,...args: any[])=>{for(const a of args)if(typeof a==='string'&&/Uncaught|ReferenceError|TypeError/.test(a))errors.push(a);});
- const js=(code: any)=>win.webContents.executeJavaScript(code,true),wait=async (expression: any)=>{for(let i=0;i<200;i++){if(await js(expression))return;await new Promise(r=>setTimeout(r,50));}throw Error('Dealership UI wait failed: '+expression+'\n'+await js('document.body.innerText'));};
- const click=async (selector: any)=>{await wait(`!!document.querySelector(${JSON.stringify(selector)})`);await js(`document.querySelector(${JSON.stringify(selector)}).click()`);await wait('!actionBusy&&!viewPendingKey');};
+module.exports=async(win: import('electron').BrowserWindow,store: import('../types/any-tests-a.js').Store,root: string)=>{
+ win.webContents.setBackgroundThrottling(false);const errors: string[]=[];
+ win.webContents.on('console-message',(_e,...args)=>{for(const a of args)if(typeof a==='string'&&/Uncaught|ReferenceError|TypeError/.test(a))errors.push(a);});
+ const js=(code: string)=>win.webContents.executeJavaScript(code,true),wait=async (expression: string)=>{for(let i=0;i<200;i++){if(await js(expression))return;await new Promise(r=>setTimeout(r,50));}throw Error('Dealership UI wait failed: '+expression+'\n'+await js('document.body.innerText'));};
+ const click=async (selector: string)=>{await wait(`!!document.querySelector(${JSON.stringify(selector)})`);await js(`document.querySelector(${JSON.stringify(selector)}).click()`);await wait('!actionBusy&&!viewPendingKey');};
  await wait("document.body.textContent.includes('On the workbench')");
  await click('[data-action="nav"][data-id="Connections"]');
  await wait("document.body.textContent.includes('Dealership offline')");

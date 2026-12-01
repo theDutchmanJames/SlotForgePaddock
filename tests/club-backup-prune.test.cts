@@ -12,7 +12,7 @@ test('automatic Dealership backups keep the newest three; one-off backups are ne
     folder = path.join(dir, 'club-backups');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.mkdirSync(folder);
-  const make = (label: any, time: any) => {
+  const make = (label: string, time: number) => {
     const file = path.join(folder, label + '-' + time + '-' + crypto.randomUUID() + '.sfpbackup');
     fs.writeFileSync(file, 'x');
     return file;

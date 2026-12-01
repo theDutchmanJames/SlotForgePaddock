@@ -1,10 +1,10 @@
 'use strict';
 const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),{dialog,app}: typeof import('electron')=require('electron');
-module.exports=async({win,store,js,wait,click,submit,qa,errors}: any)=>{
+module.exports=async({win,store,js,wait,click,submit,qa,errors}: import('../types/any-tests-a.js').SmokeContext)=>{
  const P: import('../src/catalogue-picture-requests.cjs').CataloguePictureRequestsApi=require('../src/catalogue-picture-requests.cjs'),journal=new P.Journal(app.getPath('userData')),out=path.join(qa,'picture-request-exports');fs.mkdirSync(out,{recursive:true});
  // Use a normal domain-created record as the valid shape for this isolated collection.
  const seed=store.mutate('part.save',{data:{name:'QA illustrated product',maker:'QA Pictures',reference:'QA-01',quantity:0,tracking:'quantity',category:'Motors & motor parts',partType:'Motor'}}).result;
- const expanded=store.snapshot(),p=expanded.parts.find((x: any)=>x.id===seed);for(let i=1;i<=100;i++)expanded.parts.push({...p,id:'qa-picture-'+i,name:'QA illustrated product '+i,reference:'QA-'+i});store.replace(expanded);
+ const expanded=store.snapshot(),p=expanded.parts.find((x: import('../types/domain.js').Part)=>x.id===seed);for(let i=1;i<=100;i++)expanded.parts.push({...p,id:'qa-picture-'+i,name:'QA illustrated product '+i,reference:'QA-'+i});store.replace(expanded);
  const original=dialog.showOpenDialog;let cancel=true;dialog.showOpenDialog=async()=>({canceled:cancel,filePaths:[out]});
  const before=store.snapshot();try{
   await js("(async()=>{page='Import & Export';acceptSnapshot((await api('read',{queryView:{page}})).data);render()})()");

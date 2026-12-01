@@ -4,9 +4,9 @@ const fs: typeof import('node:fs') = require('node:fs'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict');
 // Library > Custom fields: add (same small window as Add option) with a car section, edit, move,
 // show in that car section and edit-form tab, sort the Cars page by it, and delete with a count.
-module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: any) => {
+module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: import('../types/any-tests-a.js').SmokeContext) => {
   const checks = [];
-  const capture = async (name: any) => {
+  const capture = async (name: string) => {
     win.webContents.invalidate();
     await new Promise(r => setTimeout(r, 400));
     fs.writeFileSync(
@@ -36,9 +36,9 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: any) 
   await click('[data-action="custom-add"]');
   await fill({ label: 'Glue used', type: 'text', group: 'Technical & parts' });
   await submit();
-  const [weight, club, glue] = store.data.customFields.map((f: any) => f.id);
+  const [weight, club, glue] = store.data.customFields.map((f: import('../types/domain.js').CustomField) => f.id);
   assert.deepEqual(
-    store.data.customFields.map((f: any) => [f.label, f.type, f.group || '']),
+    store.data.customFields.map((f: import('../types/domain.js').CustomField) => [f.label, f.type, f.group || '']),
     [
       ['Body weight', 'number', 'Technical & parts'],
       ['Club class', 'choice', ''],
@@ -56,7 +56,7 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: any) 
   assert.equal(store.data.customFields[0].label, 'Body weight (g)');
   await click(`[data-action="custom-up"][data-id="${glue}"]`);
   assert.deepEqual(
-    store.data.customFields.map((f: any) => f.id),
+    store.data.customFields.map((f: import('../types/domain.js').CustomField) => f.id),
     [glue, club, weight]
   );
   assert.equal(await js(`document.querySelector('[data-action="custom-up"][data-id="${glue}"]').disabled`), true);
@@ -64,7 +64,7 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: any) 
   checks.push('custom fields rename and move within their car section');
 
   // Values show in their car section and on the matching edit-form tab.
-  const car = (id: any) => store.data.cars.find((c: any) => c.id === id);
+  const car = (id: string) => store.data.cars.find((c: import('../types/domain.js').Car) => c.id === id);
   for (const [id, w] of [
     [cars[0], '18'],
     [cars[1], '120']
@@ -72,7 +72,7 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: any) 
     store.mutate('car.save', { id, revision: car(id).revision, data: { custom: { [weight]: w, [club]: 'GT' } } });
   await js(`(async()=>{await loadView();page='Cars';carId='${cars[1]}';section='Technical & parts';render()})()`);
   await wait('!!document.querySelector(".profile-section-stack")');
-  const technical = await js('document.querySelector(".profile-section-stack").innerText');
+  const technical = await js<string>('document.querySelector(".profile-section-stack").innerText');
   assert.match(technical, /your fields/i);
   assert.match(technical, /Body weight \(g\)[\s\S]*120/);
   assert.doesNotMatch(technical, /Club class/);
@@ -94,7 +94,7 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: any) 
   await js("(async()=>{carId=null;page='Cars';await loadView();render()})()");
   await wait('!!document.querySelector("#cars-sort")');
   assert.ok(await js(`!!document.querySelector('#cars-sort optgroup option[value="custom_${weight}:desc"]')`));
-  const order = async (value: any) => {
+  const order = async (value: string) => {
     await js(
       `(()=>{const el=document.querySelector('#cars-sort');el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('change',{bubbles:true}));})()`
     );
@@ -117,11 +117,11 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: any) 
   assert.match(await js('document.querySelector("#dialog").innerText'), /2 cars have/);
   await submit();
   assert.equal(
-    store.data.customFields.some((f: any) => f.id === weight),
+    store.data.customFields.some((f: import('../types/domain.js').CustomField) => f.id === weight),
     false
   );
   assert.equal(car(cars[1]).custom[weight], undefined);
-  assert.ok(store.data.events.some((e: any) => e.carId === cars[1] && e.title === 'Custom field removed'));
+  assert.ok(store.data.events.some((e: import('../types/domain.js').CarEvent) => e.carId === cars[1] && e.title === 'Custom field removed'));
   for (const id of [club, glue]) {
     await js(`(async()=>{page='Library';libraryTab='fields';render()})()`);
     await click(`[data-action="custom-delete"][data-id="${id}"]`);

@@ -40,7 +40,7 @@ test('value uses the valuation, else the purchase price; spending is per purchas
     { year: 2025, spent: 0, cars: 0 }, // Gaps are filled so every year has a bar.
     { year: 2026, spent: 80, cars: 1 },
   ]);
-  assert.deepEqual(s.currencies.map((c: any) => c.currency), ['EUR', 'GBP'], 'currencies are never added together');
+  assert.deepEqual(s.currencies.map((c: {currency: string}) => c.currency), ['EUR', 'GBP'], 'currencies are never added together');
   assert.deepEqual(s.counts, { active: 6, valued: 1, priceOnly: 4, unknown: 1, unreadable: 0 });
 });
 
@@ -79,12 +79,12 @@ test('the database summary matches the in-memory one and loads no car records', 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-value-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const s = new Store(path.join(dir, 'db.sqlite'));
-  const save = (data: any) => s.mutate('car.save', { revision: s.data.revision, data }, { snapshot: false }).result;
+  const save = (data: import('../types/mutate.js').CarData) => s.mutate('car.save', { revision: s.data.revision, data }, { snapshot: false }).result;
   save({ name: 'A', price: '100', currency: 'EUR', acquired: '2024-03-01', valuation: '120', privateNotes: 'x' });
   save({ name: 'B', price: '50,50', currency: 'EUR', acquired: '2025-03-01' });
   save({ name: 'C', price: '30', currency: 'EUR', acquired: '2025-04-01', collectionStatus: 'wishlist' });
   const d = new Store(s.file, { deferred: true });
-  const fromDb = (require('../src/sqlite-query.cjs') as import('../src/sqlite-query.cjs').SqliteQueryApi).read(d, null, (r: any) => V.summary(r)).value;
+  const fromDb = (require('../src/sqlite-query.cjs') as import('../src/sqlite-query.cjs').SqliteQueryApi).read(d, null, (r: InstanceType<import('../src/sqlite-query.cjs').SqliteQueryApi['Reader']>) => V.summary(r)).value;
   assert.deepEqual(fromDb, V.fromData(s.data));
   assert.equal(fromDb.currencies[0].value, 170.5);
   assert.ok(!d.deferredState.stats.loadedSections.includes('cars'), 'cars were not loaded into memory');

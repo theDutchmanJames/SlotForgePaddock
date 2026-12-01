@@ -1,7 +1,7 @@
 'use strict';
 const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
-module.exports=async({win,store,network,js,wait,click,fill,submit,qa}: any)=>{
- const act=(a: any,p: any)=>store.mutate(a,{revision:store.data.revision,...p}).result,checks=[];
+module.exports=async({win,store,network,js,wait,click,fill,submit,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
+ const act=<A extends import('../types/mutate.js').MutateAction>(a: A,p: Record<string, unknown>)=>store.mutate(a,{revision:store.data.revision,...p} as import('../types/mutate.js').MutatePayload<A>).result,checks=[];
  const car=act('car.save',{data:{name:'Original club car'}}),part=act('part.save',{data:{name:'Planned catalogue motor',quantity:0,tracking:'quantity',category:'Motors & motor parts',partType:'Motor'}});
  network.club.enable('Workshop desktop','test password');
  await js("page='Settings';settingsSection='Appearance';loadView()");await wait("!!document.querySelector('[data-action=choose-theme]')");

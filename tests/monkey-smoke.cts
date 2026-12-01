@@ -38,15 +38,15 @@ const BLOCKED = [
   'auto-backup-open',
   'recovery-import'
 ];
-module.exports = async (win: any, store: any, network: any) => {
+module.exports = async (win: import('electron').BrowserWindow, store: import('../types/any-tests-a.js').Store, network: import('../types/any-tests-a.js').Network) => {
   const qa = path.join(__dirname, '..', '.qa'),
     steps = Number(process.env.MONKEY_STEPS) || 1500;
   let seed = Number(process.env.MONKEY_SEED) || 42;
   const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
   const problems = new Map(),
-    trail: any[] = [],
-    blockedCalls: any[] = [];
-  const note = (kind: any, message: any) => {
+    trail: string[] = [],
+    blockedCalls: string[] = [];
+  const note = (kind: string, message: unknown) => {
     const key = kind + ': ' + String(message).slice(0, 300);
     const p = problems.get(key) || {
       kind,
@@ -59,48 +59,48 @@ module.exports = async (win: any, store: any, network: any) => {
   };
   // Keep everything on this computer.
   const { dialog, shell, app } = electron;
-  const keep: Record<string, any> = {};
-  const stub = (obj: any, name: any, fn: any) => {
-    keep[name] = [obj, obj[name]];
-    obj[name] = fn;
+  const keep: Record<string, [object, unknown]> = {};
+  const stub = (obj: object, name: string, fn: unknown) => {
+    keep[name] = [obj, (obj as Record<string, unknown>)[name]];
+    (obj as Record<string, unknown>)[name] = fn;
   };
   stub(dialog, 'showOpenDialog', async () => (blockedCalls.push('open dialog'), { canceled: true, filePaths: [] }));
   stub(dialog, 'showSaveDialog', async () => (blockedCalls.push('save dialog'), { canceled: true }));
-  stub(dialog, 'showMessageBox', async (...a: any[]) => {
+  stub(dialog, 'showMessageBox', async (...a: Partial<import('electron').MessageBoxOptions>[]) => {
     const o = a.find(x => x && typeof x === 'object' && x.buttons) || {};
     blockedCalls.push('message: ' + (o.message || '').slice(0, 80));
-    const cancel = o.cancelId ?? o.buttons?.findIndex((b: any) => /cancel|keep|not now|no\b|close/i.test(b));
-    return { response: cancel >= 0 ? cancel : 0, checkboxChecked: false };
+    const cancel = o.cancelId ?? o.buttons?.findIndex((b: string) => /cancel|keep|not now|no\b|close/i.test(b));
+    return { response: (cancel as number) >= 0 ? cancel : 0, checkboxChecked: false };
   });
-  stub(dialog, 'showErrorBox', (title: any, body: any) => note('error box', title + ' — ' + body));
-  stub(shell, 'openExternal', async (url: any) => void blockedCalls.push('link ' + url));
-  stub(shell, 'openPath', async (p: any) => (blockedCalls.push('open ' + p), ''));
-  stub(shell, 'showItemInFolder', (p: any) => void blockedCalls.push('show ' + p));
+  stub(dialog, 'showErrorBox', (title: string, body: string) => note('error box', title + ' — ' + body));
+  stub(shell, 'openExternal', async (url: string) => void blockedCalls.push('link ' + url));
+  stub(shell, 'openPath', async (p: string) => (blockedCalls.push('open ' + p), ''));
+  stub(shell, 'showItemInFolder', (p: string) => void blockedCalls.push('show ' + p));
   for (const name of ['quit', 'relaunch'])
     stub(app, name, () => note('tried to ' + name, 'The app asked to ' + name + ' during the run.'));
-  for (const name of ['start', 'startHost'])
+  for (const name of ['start', 'startHost'] as const)
     if (typeof network[name] === 'function') stub(network, name, async () => void blockedCalls.push('network ' + name));
-  const onRejection = (e: any) => note('main process unhandled rejection', e?.stack || e);
-  const onException = (e: any) => note('main process exception', e?.stack || e);
+  const onRejection = (e: unknown) => note('main process unhandled rejection', (e as Error | undefined)?.stack || e);
+  const onException = (e: Error) => note('main process exception', e?.stack || e);
   process.on('unhandledRejection', onRejection);
   process.on('uncaughtException', onException);
-  win.webContents.on('console-message', (...args: any[]) => {
+  win.webContents.on('console-message', (...args: [{ level?: string | number; message?: string } | undefined, ...unknown[]]) => {
     const e = args[0],
       level = e?.level ?? args[1],
       message = e?.message ?? args[2];
     if (level === 'error' || level === 3 || /Uncaught|TypeError|ReferenceError|RangeError/.test(String(message)))
       note('renderer console error', message);
   });
-  win.webContents.on('render-process-gone', (_e: any, d: any) => note('window crashed', JSON.stringify(d)));
+  win.webContents.on('render-process-gone', (_e, d) => note('window crashed', JSON.stringify(d)));
   win.webContents.on('unresponsive', () => note('window unresponsive', 'The window stopped responding.'));
-  const js = (code: any) => win.webContents.executeJavaScript(code, true);
+  const js = <T = unknown,>(code: string): Promise<T> => win.webContents.executeJavaScript(code, true);
   await js(`(() => {
     window.__monkeyErrors = [];
     addEventListener('error', e => __monkeyErrors.push('error: ' + (e.error?.stack || e.message)));
     addEventListener('unhandledrejection', e => __monkeyErrors.push('rejection: ' + (e.reason?.stack || e.reason)));
   })()`);
   // Every candidate is described so a problem can be traced back to the clicks that led to it.
-  const pickAndAct = (r: any) => `(async () => {
+  const pickAndAct = (r: number) => `(async () => {
     const r = ${r}, BLOCKED = new Set(${JSON.stringify(BLOCKED)});
     const dialogOpen = document.querySelector('#dialog')?.open;
     const scope = dialogOpen ? document.querySelector('#dialog') : document;
@@ -154,14 +154,14 @@ module.exports = async (win: any, store: any, network: any) => {
     try {
       action = await js(pickAndAct(rnd()));
     } catch (e) {
-      note('action failed', (e as any).message);
+      note('action failed', (e as Error).message);
       action = 'failed action';
     }
     trail.push(step + ' ' + action);
     if (trail.length > 40) trail.shift();
     await new Promise(r => setTimeout(r, 30));
     try {
-      const s = await js(idle);
+      const s = await js<{ ok: boolean; main?: boolean; what?: string; errors: string[] }>(idle);
       for (const e of s.errors) note('renderer error', e);
       if (!s.ok) {
         note('stuck for 15 s', s.what);
@@ -171,7 +171,7 @@ module.exports = async (win: any, store: any, network: any) => {
       }
       if (s.ok && !s.main) note('blank page', 'The main area was empty after: ' + action);
     } catch (e) {
-      note('window check failed', (e as any).message);
+      note('window check failed', (e as Error).message);
     }
     done++;
   }
@@ -183,12 +183,12 @@ module.exports = async (win: any, store: any, network: any) => {
     const data = new Store(store.file).snapshot();
     collection = `ok: revision ${data.revision}, ${data.cars.length} cars, ${data.parts.length} parts`;
   } catch (e) {
-    collection = 'FAILED: ' + (e as any).stack;
-    note('collection check', (e as any).stack);
+    collection = 'FAILED: ' + (e as Error).stack;
+    note('collection check', (e as Error).stack);
   }
   process.off('unhandledRejection', onRejection);
   process.off('uncaughtException', onException);
-  for (const [name, [obj, fn]] of Object.entries(keep)) obj[name] = fn;
+  for (const [name, [obj, fn]] of Object.entries(keep)) (obj as Record<string, unknown>)[name] = fn;
   const report = {
     steps: done,
     minutes: +((Date.now() - started) / 60000).toFixed(1),

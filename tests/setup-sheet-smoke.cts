@@ -2,9 +2,9 @@
 const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 // Add setup after docs/ui-reference/add-setup-2026-11 option D: specifications you can type over, positions you
 // can add, part links from a search popover, and a setup sheet that shows exactly what will be saved.
-module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
- const capture=async (name: any)=>{win.webContents.invalidate();await new Promise(r=>setTimeout(r,400));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
- const act=(a: any,p={})=>store.mutate(a,{revision:store.data.revision,...p}).result,idle=()=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
+module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
+ const capture=async (name: string)=>{win.webContents.invalidate();await new Promise(r=>setTimeout(r,400));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
+ const act=(a: import('../types/mutate.js').MutateAction,p={})=>store.mutate(a,{revision:store.data.revision,...p}).result,idle=()=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
  const car=act('car.save',{data:{name:'Sheet QA racer',maker:'NSR',scale:'1:32',factory:{motor:'King Evo',rearTyres:'Supergrip',pinion:'12',weight:'78'}}});
  act('part.save',{data:{name:'King Evo',maker:'NSR',reference:'M21',partType:'Motor',quantity:0,tracking:'quantity'}});
  const guide=act('part.save',{data:{name:'Sheet QA wood guide',maker:'Slot.it',reference:'G9',partType:'Guide',quantity:1,tracking:'quantity'}});
@@ -29,7 +29,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
  await js(`document.documentElement.dataset.theme='light';document.documentElement.dataset.tone='light'`);await capture('setup-sheet-light.png');await js(`document.documentElement.dataset.theme='dark';document.documentElement.dataset.tone='dark'`);await capture('setup-sheet.png');
  win.setSize(860,720);await capture('setup-sheet-narrow.png');assert.equal(await js('document.querySelector(".dialog-body").scrollWidth<=document.querySelector(".dialog-body").clientWidth+1'),true);win.setSize(1440,980);
  await submit();await idle();
- const setup=store.data.setups.find((s: any)=>s.name==='Sheet QA plan');assert.ok(setup);assert.equal(setup.technical.motor,'Shark 25K EVO');assert.equal(setup.technical.pinion,'12');assert.equal(setup.technical.weight,'78');assert.equal(setup.technical.guide,'Sheet QA wood guide');
+ const setup=store.data.setups.find((s: import('../types/domain.js').Setup)=>s.name==='Sheet QA plan');assert.ok(setup);assert.equal(setup.technical.motor,'Shark 25K EVO');assert.equal(setup.technical.pinion,'12');assert.equal(setup.technical.weight,'78');assert.equal(setup.technical.guide,'Sheet QA wood guide');
  assert.equal(setup.installations.length,1);assert.equal(setup.installations[0].partId,guide);assert.equal(setup.plan.source,'factory');
  // The snapshot keeps working and shows its own explanation instead of positions.
  await click('[data-action="save-setup"]');await wait('!!document.querySelector(".ss-row")');await click('[data-action="ss-source"][data-id="snapshot"]');assert.equal(await js('document.querySelector("#ss-snapshot").hidden'),false);assert.equal(await js('document.querySelector("#setup-suggestions").textContent'),'');await click('[data-action="close-modal"]');

@@ -6,14 +6,16 @@ const os: typeof import('node:os') = require('node:os');
 const path: typeof import('node:path') = require('node:path');
 const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs');
 const B: import('../src/portable-backup.cjs').PortableBackupApi = require('../src/portable-backup.cjs');
-const { BackupJobs }: import('../src/backup-jobs.cjs').BackupJobsApi = require('../src/backup-jobs.cjs');
+const { BackupJobs } = require('../src/backup-jobs.cjs'); // any: src backup-jobs BackupJobs constructor types notify as taking no argument (cross-session fix)
 const A: import('../src/auto-backup.cjs').AutoBackupApi = require('../src/auto-backup.cjs');
 
 const DAY = 24 * 60 * 60 * 1000;
 const GIB = 1024 * 1024 * 1024;
 const photo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
-function fixture(t: any, overrides: Record<string, any> = {}): any {
+type Progress = { id: string; phase: string; cancelable: boolean };
+type Notice = Progress | null;
+function fixture(t: import('node:test').TestContext, overrides: Record<string, unknown> = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-auto-backup-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const store = new Store(path.join(dir, 'live.sqlite'));
@@ -21,10 +23,10 @@ function fixture(t: any, overrides: Record<string, any> = {}): any {
   const profile = path.join(dir, 'profile');
   fs.mkdirSync(profile);
   const clock = { now: Date.UTC(2026, 10, 16, 12, 0, 0) };
-  const notices: any[] = [];
-  const jobs = new BackupJobs((value: any) => notices.push(value));
-  const env: Record<string, any> = { idle: Infinity, busy: false, disk: { free: 500 * GIB, total: 1000 * GIB } };
-  const make = (): any => new A.AutoBackup({
+  const notices: Notice[] = [];
+  const jobs = new BackupJobs((value: Notice) => notices.push(value));
+  const env = { idle: Infinity, busy: false, disk: { free: 500 * GIB, total: 1000 * GIB } };
+  const make = () => new A.AutoBackup({
     profile,
     defaultFolder: path.join(dir, 'Backups'),
     getStore: () => store,
@@ -40,9 +42,9 @@ function fixture(t: any, overrides: Record<string, any> = {}): any {
   return { dir, store, profile, clock, jobs, notices, env, make, auto, mine: () => A.pattern(store.data.id, auto.state.installation) };
 }
 
-const backups = (folder: any) => fs.existsSync(folder) ? fs.readdirSync(folder).sort() : [];
+const backups = (folder: string) => fs.existsSync(folder) ? fs.readdirSync(folder).sort() : [];
 
-test('defaults: on, weekly, keep five, due straight away in the standard folder', (t: any) => {
+test('defaults: on, weekly, keep five, due straight away in the standard folder', (t) => {
   const f = fixture(t);
   const s = f.auto.status();
   assert.equal(s.enabled, true);
@@ -55,7 +57,7 @@ test('defaults: on, weekly, keep five, due straight away in the standard folder'
   assert.match(f.auto.state.installation, /^[a-z0-9]{8}$/);
 });
 
-test('waits until Paddock is not in use, then makes a verified complete backup', async (t: any) => {
+test('waits until Paddock is not in use, then makes a verified complete backup', async (t) => {
   const f = fixture(t);
   f.env.idle = 5000;
   assert.equal(await f.auto.tick(), null, 'user is active');
@@ -79,24 +81,24 @@ test('waits until Paddock is not in use, then makes a verified complete backup',
   assert.equal(backups(path.join(f.dir, 'Backups')).length, 2);
   // The installation id survives a restart, so rotation keeps recognising earlier files.
   assert.equal(f.make().state.installation, f.auto.state.installation);
-  assert.ok(f.notices.filter(Boolean).every((n: any) => n.phase.startsWith('Automatic backup · ')));
+  assert.ok((f.notices.filter(Boolean) as Progress[]).every((n) => n.phase.startsWith('Automatic backup · ')));
 });
 
-test('"Back up now" works while the user is busy; automatic runs do not', async (t: any) => {
+test('"Back up now" works while the user is busy; automatic runs do not', async (t) => {
   const f = fixture(t);
   f.env.busy = true;
   assert.equal(await f.auto.tick(), null);
   const result = await f.auto.run({ manual: true });
   assert.ok(fs.existsSync(result.file));
-  assert.ok(f.notices.filter(Boolean).every((n: any) => n.phase.startsWith('Backup now · ')));
+  assert.ok((f.notices.filter(Boolean) as Progress[]).every((n) => n.phase.startsWith('Backup now · ')));
 });
 
-test('keeps only the newest backups of this collection on this computer and never touches other files', async (t: any) => {
+test('keeps only the newest backups of this collection on this computer and never touches other files', async (t) => {
   const f = fixture(t);
   const folder = path.join(f.dir, 'Backups');
   fs.mkdirSync(folder);
   const id = f.store.data.id, me = f.auto.state.installation;
-  const at = (s: any) => A.fileName(id, me, new Date(0)).replace(/\d{4}-\d{2}-\d{2}-\d{6}/, s);
+  const at = (s: string) => A.fileName(id, me, new Date(0)).replace(/\d{4}-\d{2}-\d{2}-\d{6}/, s);
   const old = ['2026-01-01-000000', '2026-02-01-000000', '2026-03-01-000000'].map(at);
   for (const name of old) fs.writeFileSync(path.join(folder, name), 'old');
   const otherCollection = A.fileName('another-collection-id', me, new Date(Date.UTC(2020, 0, 1)));
@@ -112,7 +114,7 @@ test('keeps only the newest backups of this collection on this computer and neve
   for (const name of [otherCollection, otherComputer, ...own]) assert.ok(left.includes(name), name + ' was kept');
 });
 
-test('a backup dated after the new one (wrong clock) is never removed, and the new one is kept', async (t: any) => {
+test('a backup dated after the new one (wrong clock) is never removed, and the new one is kept', async (t) => {
   const f = fixture(t);
   const folder = path.join(f.dir, 'Backups');
   fs.mkdirSync(folder);
@@ -125,7 +127,7 @@ test('a backup dated after the new one (wrong clock) is never removed, and the n
   assert.ok(fs.existsSync(path.join(folder, future)));
 });
 
-test('a last backup dated in the future does not postpone backups for years', (t: any) => {
+test('a last backup dated in the future does not postpone backups for years', (t) => {
   const f = fixture(t);
   f.auto.state.lastSuccess = { at: Date.UTC(2036, 0, 1), file: 'x', size: 1, databaseId: f.store.data.id };
   assert.equal(f.auto.nextDue(), 0);
@@ -133,7 +135,7 @@ test('a last backup dated in the future does not postpone backups for years', (t
   assert.ok(f.auto.nextDue() > f.clock.now);
 });
 
-test('a missing custom folder is reported, not created, and retried an hour later', async (t: any) => {
+test('a missing custom folder is reported, not created, and retried an hour later', async (t) => {
   const f = fixture(t);
   const usb = path.join(f.dir, 'usb-drive');
   await assert.rejects(f.auto.save({ folder: usb }), /not available/);
@@ -141,7 +143,7 @@ test('a missing custom folder is reported, not created, and retried an hour late
   await f.auto.save({ folder: usb });
   assert.equal(f.auto.status().customFolder, true);
   fs.rmSync(usb, { recursive: true });
-  await assert.rejects(f.auto.tick(), (e: any) => e.code === 'FOLDER_MISSING');
+  await assert.rejects(f.auto.tick(), (e: NodeJS.ErrnoException) => e.code === 'FOLDER_MISSING');
   assert.equal(fs.existsSync(usb), false, 'a missing drive folder is never created');
   const s = f.auto.status();
   assert.match(s.lastError.message, /not available/);
@@ -154,25 +156,25 @@ test('a missing custom folder is reported, not created, and retried an hour late
   assert.ok(await f.auto.tick());
 });
 
-test('a folder that does not respond (sleeping network drive) times out instead of freezing', async (t: any) => {
-  const f = fixture(t, { folderTimeout: 50, disk: () => new Promise<any>(() => {}) });
+test('a folder that does not respond (sleeping network drive) times out instead of freezing', async (t) => {
+  const f = fixture(t, { folderTimeout: 50, disk: () => new Promise(() => {}) });
   const started = Date.now();
   await assert.rejects(f.auto.tick(), /did not respond/);
   assert.ok(Date.now() - started < 5000);
 });
 
-test('leaves a generous amount of free space on the drive', async (t: any) => {
+test('leaves a generous amount of free space on the drive', async (t) => {
   assert.equal(A.reserve(100 * GIB), 5 * GIB);
   assert.equal(A.reserve(8 * GIB), GIB);
   assert.equal(A.reserve(4000 * GIB), 20 * GIB);
   const f = fixture(t);
   f.env.disk = { free: 2 * GIB, total: 100 * GIB };
-  await assert.rejects(f.auto.tick(), (e: any) => e.code === 'NO_SPACE' && /5 GB free/.test(e.message));
+  await assert.rejects(f.auto.tick(), (e: NodeJS.ErrnoException) => e.code === 'NO_SPACE' && /5 GB free/.test(e.message));
   assert.match(f.auto.status().lastError.message, /free disk space/);
-  assert.deepEqual(backups(path.join(f.dir, 'Backups')).filter((n: any) => n.endsWith('.sfpbackup')), []);
+  assert.deepEqual(backups(path.join(f.dir, 'Backups')).filter((n) => n.endsWith('.sfpbackup')), []);
 });
 
-test('old temporary files from an interrupted backup are cleaned up; recent ones are left alone', async (t: any) => {
+test('old temporary files from an interrupted backup are cleaned up; recent ones are left alone', async (t) => {
   const f = fixture(t);
   const folder = path.join(f.dir, 'Backups');
   fs.mkdirSync(folder);
@@ -189,12 +191,12 @@ test('old temporary files from an interrupted backup are cleaned up; recent ones
   assert.equal(fs.existsSync(other), true);
 });
 
-test('gives way to the user: yield() cancels a running backup without leaving files', async (t: any) => {
+test('gives way to the user: yield() cancels a running backup without leaving files', async (t) => {
   const f = fixture(t);
   const running = f.auto.tick();
   assert.equal(f.auto.status().running, true);
   await f.auto.yield();
-  await assert.rejects(running, (e: any) => e.code === 'CANCELLED');
+  await assert.rejects(running, (e: NodeJS.ErrnoException) => e.code === 'CANCELLED');
   assert.equal(f.jobs.active, null);
   assert.deepEqual(backups(path.join(f.dir, 'Backups')), []);
   const s = f.auto.status();
@@ -205,7 +207,7 @@ test('gives way to the user: yield() cancels a running backup without leaving fi
   f.store.mutate('car.save', { id: car.id, revision: car.revision, data: { name: 'Edited' } });
 });
 
-test('"Back up now" during an automatic run shares it and is no longer interrupted', async (t: any) => {
+test('"Back up now" during an automatic run shares it and is no longer interrupted', async (t) => {
   const f = fixture(t);
   const first = f.auto.run({ manual: false });
   const second = f.auto.run({ manual: true });
@@ -215,19 +217,19 @@ test('"Back up now" during an automatic run shares it and is no longer interrupt
   assert.equal(backups(path.join(f.dir, 'Backups')).length, 1);
 });
 
-test('"Back up now" while an automatic run is being stopped starts a fresh backup', async (t: any) => {
+test('"Back up now" while an automatic run is being stopped starts a fresh backup', async (t) => {
   const f = fixture(t);
   const automatic = f.auto.run({ manual: false });
   const stopping = f.auto.yield();
   f.clock.now += 1000;
   const manual = f.auto.run({ manual: true });
   await stopping;
-  await assert.rejects(automatic, (e: any) => e.code === 'CANCELLED');
+  await assert.rejects(automatic, (e: NodeJS.ErrnoException) => e.code === 'CANCELLED');
   const result = await manual;
   assert.ok(fs.existsSync(result.file));
 });
 
-test('a backup started by hand is not interrupted by user activity, only by quitting', async (t: any) => {
+test('a backup started by hand is not interrupted by user activity, only by quitting', async (t) => {
   const f = fixture(t);
   const manual = f.auto.run({ manual: true });
   await f.auto.yield();
@@ -236,20 +238,20 @@ test('a backup started by hand is not interrupted by user activity, only by quit
   f.clock.now += 1000;
   const again = f.auto.run({ manual: true });
   await f.auto.stop();
-  await assert.rejects(again, (e: any) => e.code === 'CANCELLED');
+  await assert.rejects(again, (e: NodeJS.ErrnoException) => e.code === 'CANCELLED');
   assert.equal(await f.auto.tick(), null);
   await assert.rejects(f.auto.run({ manual: true }), /closing/);
 });
 
-test('refuses to start while a manual Create backup is running', async (t: any) => {
+test('refuses to start while a manual Create backup is running', async (t) => {
   const f = fixture(t);
   const manual = f.jobs.run('export', f.store.file, path.join(f.dir, 'manual.sfpbackup'), { expectedIdentity: f.store.expectedIdentity });
   assert.equal(await f.auto.tick(), null);
-  await assert.rejects(f.auto.run({ manual: true }), (e: any) => e.code === 'BUSY');
+  await assert.rejects(f.auto.run({ manual: true }), (e: NodeJS.ErrnoException) => e.code === 'BUSY');
   await manual;
 });
 
-test('a new collection identity (reset or restore) is backed up straight away', async (t: any) => {
+test('a new collection identity (reset or restore) is backed up straight away', async (t) => {
   const f = fixture(t);
   await f.auto.tick();
   assert.ok(f.auto.status().nextDue > f.clock.now);
@@ -258,7 +260,7 @@ test('a new collection identity (reset or restore) is backed up straight away', 
   assert.equal(f.auto.status().nextDue, 0);
 });
 
-test('settings are validated, saved for this computer and survive a restart', async (t: any) => {
+test('settings are validated, saved for this computer and survive a restart', async (t) => {
   const f = fixture(t);
   await assert.rejects(f.auto.save({ keep: 0 }), /between/);
   await assert.rejects(f.auto.save({ keep: 51 }), /between/);
@@ -275,7 +277,7 @@ test('settings are validated, saved for this computer and survive a restart', as
   assert.equal(await f.auto.tick(), null);
 });
 
-test('a damaged settings file falls back to the defaults', (t: any) => {
+test('a damaged settings file falls back to the defaults', (t) => {
   const f = fixture(t);
   fs.writeFileSync(path.join(f.profile, 'auto-backup.json'), '{not json');
   assert.equal(f.make().status().enabled, true);
@@ -285,12 +287,12 @@ test('a damaged settings file falls back to the defaults', (t: any) => {
   assert.match(fresh.state.installation, /^[a-z0-9]{8}$/);
 });
 
-test('BackupJobs labels progress without passing the label to the worker', async (t: any) => {
+test('BackupJobs labels progress without passing the label to the worker', async (t) => {
   const f = fixture(t);
-  const notices: any[] = [];
-  const jobs = new BackupJobs((value: any) => notices.push(value));
+  const notices: Notice[] = [];
+  const jobs = new BackupJobs((value: Notice) => notices.push(value));
   await jobs.run('export', f.store.file, path.join(f.dir, 'labelled.sfpbackup'), { label: 'Backup now', expectedIdentity: f.store.expectedIdentity });
-  const phases = notices.filter(Boolean).map(n => n.phase);
+  const phases = (notices.filter(Boolean) as Progress[]).map(n => n.phase);
   assert.ok(phases.length > 1);
   assert.ok(phases.every(p => p.startsWith('Backup now · ')));
   B.verify(path.join(f.dir, 'labelled.sfpbackup'));

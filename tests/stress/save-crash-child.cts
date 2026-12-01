@@ -5,13 +5,13 @@
 const fs: typeof import('node:fs') = require('node:fs'),
   path: typeof import('node:path') = require('node:path');
 const SRC = path.join(__dirname, '../../src');
-const { Store } = require(SRC + '/store.cjs'),
+const { Store }: import('../../src/store.cjs').StoreApi = require(SRC + '/store.cjs'),
   png: import('../support/thumbnail-images.cjs').Png = require('../support/thumbnail-images.cjs');
 const [file, ackFile, mode, seedText] = process.argv.slice(2);
 let s = Number(seedText) || 1;
 const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
-const pick = (a: any) => a[Math.floor(rnd() * a.length)];
-const ack = (text: any) => {
+const pick = <T,>(a: readonly T[]): T => a[Math.floor(rnd() * a.length)];
+const ack = (text: string) => {
   const fd = fs.openSync(ackFile, 'a');
   fs.writeSync(fd, text + '\n');
   fs.fsyncSync(fd);
@@ -21,7 +21,7 @@ const ack = (text: any) => {
   let store = new Store(file, { deferred: true });
   const photos = [png(1600, 1200, 30), png(1200, 1600, 200), png(2000, 1000, 90)];
   for (let i = 0; ; i++) {
-    const data = store.data,
+    const data: import('../../types/domain.js').Collection = store.data,
       cars = data.cars,
       parts = data.parts;
     const car = pick(cars),
@@ -37,9 +37,9 @@ const ack = (text: any) => {
         { carId: car.id, partId: part.id, quantity: 1, field: pick(['motor', 'rearTyres', 'gears']) }
       ]
     ].filter(Boolean);
-    const [action, payload] = pick(choices);
+    const [action, payload] = pick(choices) as [import('../../types/mutate.js').MutateAction, Record<string, unknown>];
     if (mode === 'backup' && i % 3 === 0) {
-      const { BackupJobs } = require(SRC + '/backup-jobs.cjs');
+      const { BackupJobs }: import('../../src/backup-jobs.cjs').BackupJobsApi = require(SRC + '/backup-jobs.cjs');
       const jobs = new BackupJobs(),
         target = path.join(path.dirname(file), 'backup-' + i + '.sfpbackup');
       await store.exclusiveFileOperation(() =>
@@ -55,7 +55,7 @@ const ack = (text: any) => {
       await store.mutateAsync(action, payload, { snapshot: false });
       ack('rev ' + store.data.revision);
     } catch (e) {
-      ack('refused ' + action + ' ' + (e as any).message.slice(0, 120));
+      ack('refused ' + action + ' ' + (e as Error).message.slice(0, 120));
     }
     // Reopen now and then, as a new worker job does.
     if (i % 7 === 6) store = new Store(file, { deferred: true });

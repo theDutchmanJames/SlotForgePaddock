@@ -1,12 +1,12 @@
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),vm: typeof import('node:vm')=require('node:vm');
 const icons=require('../renderer/icon-catalogue.js'),catalogue=require('../renderer/catalogue.js');
 const {Store,migrate}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
-const act=(s: any,action: any,p: any): any=>s.mutate(action,{revision:s.data.revision,...p}).result;
-const part=(s: any)=>act(s,'part.save',{data:{name:'Motor',category:'Motors & motor parts',partType:'Motor',tracking:'quantity',quantity:4,iconId:'long-can-motor',iconColour:'blue'}});
+const act=(s: import('../types/any-tests-a.js').Store,action: import('../types/mutate.js').MutateAction,p: Record<string, unknown>)=>s.mutate(action,{revision:s.data.revision,...p}).result;
+const part=(s: import('../types/any-tests-a.js').Store)=>act(s,'part.save',{data:{name:'Motor',category:'Motors & motor parts',partType:'Motor',tracking:'quantity',quantity:4,iconId:'long-can-motor',iconColour:'blue'}});
 test('Every part and supply type has an automatic icon with bundled vector artwork',()=>{
- const art=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../renderer/icon-art.ts'),'utf8')+';slotforgeIconArt');
- assert.equal(icons.icons.length,113);assert.equal(new Set<any>(icons.icons.map((i: any)=>i.id)).size,113);assert.deepEqual(Object.keys(art).sort(),icons.icons.map((i: any)=>i.id).sort());
- for(const [category,types]of Object.entries({...catalogue.parts,...catalogue.supplies}))for(const partType of (types as any)){assert.ok(Object.hasOwn(icons.types,partType),partType);const id=icons.automatic({category,partType});assert.equal(id,icons.types[partType]);assert.ok(art[id],id);assert.ok(fs.existsSync(path.join(__dirname,'../renderer/icons',id+'.svg')));}
+ const art: Record<string, string>=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../renderer/icon-art.ts'),'utf8')+';slotforgeIconArt');
+ assert.equal(icons.icons.length,113);assert.equal(new Set(icons.icons.map((i: {id: string})=>i.id)).size,113);assert.deepEqual(Object.keys(art).sort(),icons.icons.map((i: {id: string})=>i.id).sort());
+ for(const [category,types]of Object.entries({...catalogue.parts,...catalogue.supplies}))for(const partType of (types as string[])){assert.ok(Object.hasOwn(icons.types,partType),partType);const id=icons.automatic({category,partType});assert.equal(id,icons.types[partType]);assert.ok(art[id],id);assert.ok(fs.existsSync(path.join(__dirname,'../renderer/icons',id+'.svg')));}
  for(const [id,svg]of Object.entries(art))assert.doesNotMatch(svg,/<script|<foreignObject|\bhref\s*=|\bon\w+\s*=|url\(|#[0-9a-f]{6}/i,id);
 });
 test('Automatic follows category/type while manual choices survive category changes',()=>{
@@ -19,11 +19,11 @@ test('Appearance persists through ordinary edits, backup restore and returned st
 });
 test('Reserved assembly components can change appearance without changing inventory',()=>{
  const s=new Store(),id=part(s);act(s,'assembly.create',{name:'Motor assembly',components:[{partId:id,quantity:1,field:'motor',position:'Motor'}]});const reserved=s.data.assemblies[0].components[0].partId,before=s.snapshot();
- act(s,'part.appearance',{id:reserved,data:{iconId:'brushless-motor',iconColour:'purple',quantity:999,name:'Ignored'}});assert.deepEqual(s.data.assemblies,before.assemblies);assert.deepEqual(s.data.installations,before.installations);assert.equal(s.data.parts.reduce((n: any,p: any)=>n+p.quantity,0),4);assert.equal(s.data.parts.find((p: any)=>p.id===reserved).name,'Motor');assert.equal(s.data.parts.find((p: any)=>p.id===reserved).iconColour,'purple');
+ act(s,'part.appearance',{id:reserved,data:{iconId:'brushless-motor',iconColour:'purple',quantity:999,name:'Ignored'}});assert.deepEqual(s.data.assemblies,before.assemblies);assert.deepEqual(s.data.installations,before.installations);assert.equal(s.data.parts.reduce((n: number,p: import('../types/domain.js').Part)=>n+p.quantity,0),4);assert.equal(s.data.parts.find((p: import('../types/domain.js').Part)=>p.id===reserved).name,'Motor');assert.equal(s.data.parts.find((p: import('../types/domain.js').Part)=>p.id===reserved).iconColour,'purple');
 });
 test('Supply appearance survives amount changes and does not manufacture amount history',()=>{
  const s=new Store(),id=act(s,'supply.save',{data:{name:'Oil',category:'Cleaning & lubrication',partType:'Bearing oil',kind:'Consumable',quantity:1,remaining:10,unit:'ml',iconId:'bearing-oil',iconColour:'amber'}});
- const first=structuredClone(s.data.supplies[0]);act(s,'supply.save',{id,data:{...first,iconColour:'green'}});assert.equal(s.data.supplies[0].history.length,0);const data: any={...s.data.supplies[0],remaining:5};delete data.iconId;delete data.iconColour;act(s,'supply.save',{id,data});assert.equal(s.data.supplies[0].iconColour,'green');assert.equal(s.data.supplies[0].history.length,1);assert.deepEqual(migrate(s.snapshot()).supplies,s.data.supplies);
+ const first=structuredClone(s.data.supplies[0]);act(s,'supply.save',{id,data:{...first,iconColour:'green'}});assert.equal(s.data.supplies[0].history.length,0);const data={...s.data.supplies[0],remaining:5};delete data.iconId;delete data.iconColour;act(s,'supply.save',{id,data});assert.equal(s.data.supplies[0].iconColour,'green');assert.equal(s.data.supplies[0].history.length,1);assert.deepEqual(migrate(s.snapshot()).supplies,s.data.supplies);
 });
 test('Invalid icons, CSS-like colours, stale edits and failed writes leave data intact',()=>{
  const s=new Store(),id=part(s),before=s.snapshot();for(const data of [{iconId:'../../secret'},{iconId:'__proto__'},{iconId:7},{iconColour:'#fff'},{iconColour:'url(https://example.com)'},{iconColour:'constructor'}]){assert.throws(()=>act(s,'part.appearance',{id,data}));assert.deepEqual(s.snapshot(),before);}

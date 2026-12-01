@@ -2,7 +2,7 @@
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),{open}: import('../packages/shared-library/index.cjs').SharedLibraryApi=require('../packages/shared-library/index.cjs'),E: import('../src/shared-library-engine.cjs').SharedLibraryEngineApi=require('../src/shared-library-engine.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs');
 const projection=require('../src/timing-legacy/projection/paddock-historical-evidence.js');
-async function fixture(t: any){
+async function fixture(t: import('node:test').TestContext){
  const root=(require('./support/temp-dir.cjs') as import('./support/temp-dir.cjs').TempDir)('native-history-'),options={application:'SlotForge Timing',installationId:'native-test',sharedRoot:root,legacyProfiles:[]};
  const h=await open(options),state=await h.status();await h.close();const identity={databaseId:state.databaseId,recoveryId:state.recoveryId},store=()=>new Store(state.file,{deferred:true});
  const car=await E.call(store(),options,'adoptCar',{...identity,operationId:'car',sourceId:'old-timing',originalId:'old-car',rawOriginal:{id:'old-car'},data:{name:'Native car'}});
@@ -11,7 +11,9 @@ async function fixture(t: any){
  const origin=await E.call(store(),options,'adoptSession',{...identity,operationId:'session',sourceId:'old-timing',originalId:'old-session',sessionId:'old-session',rawOriginal:raw,bundle});
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));return {root,options,identity,store,state,car,raw,bundle,origin};
 }
-const operation=(f: any)=>({version:1,...f.identity,operationId:'correction',editor:{installationId:'native-test',application:'SlotForge Timing',name:'Timing'},sourceId:'old-timing',sessionId:'old-session',action:'replace',expected:f.origin.accepted,reason:'User correction',bundle:f.bundle});
+/** A history write: the correction, or a withdrawal without its bundle. */
+type HistoryWrite=Omit<ReturnType<typeof operation>,'bundle'|'action'>&{action: string; bundle?: ReturnType<typeof operation>['bundle']; withdrawalReason?: string};
+const operation=(f: Awaited<ReturnType<typeof fixture>>)=>({version:1,...f.identity,operationId:'correction',editor:{installationId:'native-test',application:'SlotForge Timing',name:'Timing'},sourceId:'old-timing',sessionId:'old-session',action:'replace',expected:f.origin.accepted,reason:'User correction',bundle:f.bundle});
 test('already-adopted native history repairs once from retained originals; dates, lanes and records agree',async (t)=>{
  const f=await fixture(t),before=f.store().snapshot(),h=await open(f.options);
  try{
@@ -28,7 +30,7 @@ test('already-adopted native history repairs once from retained originals; dates
  }finally{await h.close();}
 });
 for(const action of ['replace','withdraw'])test('automatic native repair preserves subsequent '+action,async (t)=>{
- const f=await fixture(t),input={...operation(f),action};if(action==='withdraw'){delete input.bundle;input.withdrawalReason='Withdrawn by user';}
+ const f=await fixture(t),input: HistoryWrite={...operation(f),action};if(action==='withdraw'){delete input.bundle;input.withdrawalReason='Withdrawn by user';}
  await E.call(f.store(),f.options,'historyWrite',input);const before=f.store().snapshot(),h=await open(f.options);try{assert.equal((await h.bootstrapInfo()).nativeHistoryRepair.repaired,0);assert.deepEqual(f.store().snapshot(),before);}finally{await h.close();}
 });
 test('restored originals cannot trigger automatic reacceptance into a new recovery generation',async (t)=>{
@@ -51,7 +53,7 @@ test('accepted history display replaces obsolete pending boilerplate without alt
 test('repair retry returns its durable receipt and refuses stale recovery identities',async (t)=>{
  const f=await fixture(t),client={application:'SlotForge Paddock',installationId:'native-history-repair'},input={...f.identity,operationId:'native-v2-'+T.digest([f.origin.id,f.origin.sourceHash]),originId:f.origin.id,sourceHash:f.origin.sourceHash,expected:f.origin.accepted};
  const first=await E.call(f.store(),client,'repairNativeHistory',input),retry=await E.call(f.store(),client,'repairNativeHistory',input);assert.equal(retry.duplicate,true);assert.deepEqual(retry.accepted,first.accepted);assert.equal(f.store().data.timing.audit.length,2);
- await assert.rejects(E.call(f.store(),client,'repairNativeHistory',{...input,recoveryId:'old-generation'}),(e: any)=>e.code==='RECOVERY_CHANGED');
+ await assert.rejects(E.call(f.store(),client,'repairNativeHistory',{...input,recoveryId:'old-generation'}),(e: Error&{code?: string})=>e.code==='RECOVERY_CHANGED');
 });
 test('changed raw originals are skipped, never overwritten',async (t)=>{
  const f=await fixture(t);await E.call(f.store(),f.options,'extensionWrite',{...f.identity,operationId:'changed-evidence',namespace:'timing.historyOriginals',sourceId:'old-timing',originalId:'old-session',expectedRevision:1,rawOriginal:{...f.raw,extra:'Changed'}});

@@ -12,14 +12,14 @@ for(const name of ['appData','userData']){const folder=path.join(isolated,name);
 process.env.LOCALAPPDATA=path.join(isolated,'local');process.env.APPDATA=app.getPath('appData');process.env.XDG_DATA_HOME=path.join(isolated,'xdg');
 // Also isolate macOS's home-derived library location.
 (require('node:os') as typeof import('node:os')).homedir=()=>isolated;
-app.setAppPath(root);
+(app as typeof app & {setAppPath(path: string): void}).setAppPath(root); // setAppPath exists in Electron but not in its typings
 if(mode==='large'){
  const {Store}=require(root+'/src/store.cjs'),store=new Store(path.join(app.getPath('userData'),'database.sqlite'));
  store.mutate('car.save',{data:{name:'Startup fixture',maker:'Test'}});
  const data=store.snapshot(),car=data.cars[0];data.events=[];data.cars=Array.from({length:1000},(_,i)=>({...structuredClone(car),id:'startup-car-'+i,name:'Startup car '+i}));store.replace(data);
 }
-let splash: any,main: any,shown=false,finished=false;const errors: any[]=[];
-dialog.showErrorBox=(title: any,message: any)=>{errors.push({title,message});};
+let splash: import('electron').BrowserWindow,main: import('electron').BrowserWindow,shown=false,finished=false;const errors: {title: string; message: string}[]=[];
+dialog.showErrorBox=(title,message)=>{errors.push({title,message});};
 const guard=setTimeout(()=>{console.error('Startup window qualification timed out',mode,errors);app.exit(1);},60000);
 if(mode==='background'){
  const launcher=require(root+'/src/local-library-launcher.cjs');launcher.readStart=()=>({profile:app.getPath('userData')});
@@ -27,7 +27,7 @@ if(mode==='background'){
 if(mode==='database-error'){
  const {Store}=require(root+'/src/store.cjs');Store.open=async()=>{throw Error('Isolated simulated database-open failure');};
 }
-app.on('browser-window-created',(_event: any,win: any)=>{
+app.on('browser-window-created',(_event,win)=>{
  if(!splash){
   splash=win;win.on('show',()=>{shown=true;if(mode==='cancel')win.close();});
   if(mode==='normal')win.webContents.once('did-finish-load',async()=>{try{const image=await win.webContents.capturePage();fs.writeFileSync(path.join(isolated,'loading.png'),image.toPNG());}catch{}});

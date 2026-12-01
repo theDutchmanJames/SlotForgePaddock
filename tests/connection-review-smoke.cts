@@ -1,5 +1,6 @@
+type Car=import('../types/domain.js').Car;
 const assert: typeof import('node:assert/strict')=require('node:assert/strict');
-module.exports=async({win,store,network,js,wait,click,fill}: any)=>{
+module.exports=async({win,store,network,js,wait,click,fill}: import('../types/any-tests-a.js').SmokeContext)=>{
  const checks=[],settle=()=>wait('!databaseChangeReading&&!databaseChangeTimer&&!pendingDatabaseChange');
  await settle();await js(`source='local';page='Cars';carId=null;render()`);
  const snapshot=store.snapshot.bind(store);let copies=0;store.snapshot=()=>{copies++;return snapshot();};
@@ -46,7 +47,7 @@ module.exports=async({win,store,network,js,wait,click,fill}: any)=>{
  if(first){
   const picture=first.picture;
   const queued=await js(`(async()=>{const r=await api('mutate','car.save',{id:${JSON.stringify(first.id)},revision:db.cars.find(c=>c.id===${JSON.stringify(first.id)}).revision,data:{name:'IPC refresh checked'}});acceptSnapshot(r.data);if(r.club)clubState=r.club;return !!r.queued;})()`);
-  assert.equal(store.data.cars.find((c: any)=>c.id===first.id).name,queued?first.name:'IPC refresh checked');
+  assert.equal(store.data.cars.find((c: Car)=>c.id===first.id).name,queued?first.name:'IPC refresh checked');
   if(queued)assert.equal(store.data.club.proposals[0].payload.data.name,'IPC refresh checked');
   assert.equal(await js(`db.cars.find(c=>c.id===${JSON.stringify(first.id)}).picture`),picture);
   assert.equal(await js('db.revision'),store.data.revision);

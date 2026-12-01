@@ -10,16 +10,18 @@ const fs: typeof import('node:fs') = require('node:fs'),
   crypto: typeof import('node:crypto') = require('node:crypto'),
   { fork }: typeof import('node:child_process') = require('node:child_process');
 const SRC = path.join(__dirname, '../../src');
-const { Store } = require(SRC + '/store.cjs'),
-  { Network } = require(SRC + '/network.cjs'),
-  { Club } = require(SRC + '/club.cjs');
+const { Store }: import('../../src/store.cjs').StoreApi = require(SRC + '/store.cjs'),
+  { Network } = require(SRC + '/network.cjs'), // any: src network start marks an optional parameter required (cross-session fix)
+  { Club }: import('../../src/club.cjs').ClubApi = require(SRC + '/club.cjs');
+/** A reply from tests/stress/dealership-crash-member.cjs. */
+type Reply = { id: number; error?: string; result: { state?: string; rev?: number; cars?: number; ok?: boolean } };
 const ROUNDS = Number(process.env.ROUNDS) || 12;
 let seed = Number(process.env.SEED) || 5;
-const rnd = (): any => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
+const rnd = (): number => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 // A PNG of random pixels does not compress, so it behaves like a real photo in size.
-function noisePng(w: any, h: any): any {
-  const chunk = (type: any, data: any): any => {
+function noisePng(w: number, h: number): string {
+  const chunk = (type: string, data: Buffer): Buffer => {
     const b = Buffer.alloc(data.length + 12);
     b.writeUInt32BE(data.length);
     b.write(type, 4);
@@ -44,15 +46,15 @@ function noisePng(w: any, h: any): any {
     ]).toString('base64')
   );
 }
-function member(dir: any): any {
+function member(dir: string) {
   const child = fork(path.join(__dirname, 'dealership-crash-member.cts'), [dir], {
     stdio: ['ignore', 'ignore', 'pipe', 'ipc']
   });
   let stderr = '';
-  child.stderr.on('data', (b: any) => (stderr += b));
-  const pending = new Map();
+  child.stderr!.on('data', (b: Buffer) => (stderr += b));
+  const pending = new Map<number, { resolve: (value: Reply['result']) => void; reject: (error: Error) => void }>();
   let id = 0;
-  child.on('message', (m: any) => {
+  child.on('message', (m: Reply) => {
     const p = pending.get(m.id);
     pending.delete(m.id);
     if (p) m.error ? p.reject(Error(m.error)) : p.resolve(m.result);
@@ -63,8 +65,8 @@ function member(dir: any): any {
   });
   return {
     child,
-    call: (cmd: any, arg: any) =>
-      new Promise((resolve, reject) => {
+    call: (cmd: string, arg?: { address: string; code: string }) =>
+      new Promise<Reply['result']>((resolve, reject) => {
         const i = ++id;
         pending.set(i, { resolve, reject });
         child.send({ id: i, cmd, arg });
@@ -122,10 +124,10 @@ function member(dir: any): any {
       else finished++;
       const check = await m.call('verify');
       if (!check.ok) problems.push({ round, kind: 'copy check', check });
-      const left = fs.readdirSync(dir).filter((n: any) => n.startsWith('sync-'));
+      const left = fs.readdirSync(dir).filter((n) => n.startsWith('sync-'));
       if (left.length) console.log('round', round, 'temporary leftovers after rejoining:', left.join(', '));
     } catch (e) {
-      problems.push({ round, kind: 'restart failed', detail: (e as any).message.slice(0, 900) });
+      problems.push({ round, kind: 'restart failed', detail: (e as Error).message.slice(0, 900) });
     } finally {
       m.child.kill('SIGKILL');
       await m.exited;

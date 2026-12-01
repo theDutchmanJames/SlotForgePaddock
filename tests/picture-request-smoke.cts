@@ -2,11 +2,11 @@
 const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 // Picture request after docs/ui-reference/picture-request-2026-11 option A: manufacturers with counts, product
 // cards to tick (existing pictures shown through the cached thumbnails), and the request beside them.
-module.exports=async({win,store,js,wait,click,qa}: any)=>{
- const capture=async (name: any)=>{win.webContents.invalidate();await new Promise(r=>setTimeout(r,500));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
- const shoot=async (name: any)=>{{const [w,h]=win.getSize();win.setSize(w,h+1);await new Promise(r=>setTimeout(r,300));win.setSize(w,h);}const was=await js('db.settings.theme');await js("db.settings.theme='light';applyTheme()");await capture(name+'-light.png');await js(`db.settings.theme=${JSON.stringify(was)};applyTheme()`);await capture(name+'.png');};
+module.exports=async({win,store,js,wait,click,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
+ const capture=async (name: string)=>{win.webContents.invalidate();await new Promise(r=>setTimeout(r,500));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
+ const shoot=async (name: string)=>{{const [w,h]=win.getSize();win.setSize(w,h+1);await new Promise(r=>setTimeout(r,300));win.setSize(w,h);}const was=await js('db.settings.theme');await js("db.settings.theme='light';applyTheme()");await capture(name+'-light.png');await js(`db.settings.theme=${JSON.stringify(was)};applyTheme()`);await capture(name+'.png');};
  const image=(require('./support/thumbnail-images.cjs') as import('./support/thumbnail-images.cjs').Png)(64,48,100);
- const part=(data: any)=>store.mutate('part.save',{revision:store.data.revision,data:{quantity:0,tracking:'quantity',category:'Motors & motor parts',partType:'Motor',...data}}).result;
+ const part=(data: Partial<import('../types/domain.js').Part>)=>store.mutate('part.save',{revision:store.data.revision,data:{quantity:0,tracking:'quantity',category:'Motors & motor parts',partType:'Motor',...data}}).result;
  for(let i=1;i<=5;i++)part({name:'PQ Velox motor '+i,maker:'PQ Velox',reference:'PV-'+i});
  part({name:'PQ Velox motor with a picture',maker:'PQ Velox',reference:'PV-P',picture:image});
  part({name:'PQ Velox tyres no ref',maker:'PQ Velox',reference:'',category:'Wheels & tyres',partType:'Tyre'});
@@ -29,7 +29,7 @@ module.exports=async({win,store,js,wait,click,qa}: any)=>{
  await js(`(()=>{const e=document.querySelector('#pictures-include');e.checked=true;e.dispatchEvent(new Event('change',{bubbles:true}))})()`);
  await wait('pictureRequestView.result.total===7');
  // The existing picture shows as a cached thumbnail, and its reference never travels back to the main process.
- const thumb=await js(`document.querySelector('.pq-card .pq-pic img')?.getAttribute('src')||''`);assert.match(thumb,/^paddock-media:\/\/image\/.+\?thumbnail=1$/);
+ const thumb=await js<string>(`document.querySelector('.pq-card .pq-pic img')?.getAttribute('src')||''`);assert.match(thumb,/^paddock-media:\/\/image\/.+\?thumbnail=1$/);
  await wait(`(()=>{const i=document.querySelector('.pq-card .pq-pic img');return i&&i.complete&&i.naturalWidth>0})()`);
  assert.equal(await js('pictureRequestView.result.rows.some(r=>Object.hasOwn(r,"picture"))'),false);
  // Search narrows after a short pause.

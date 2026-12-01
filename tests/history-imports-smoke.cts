@@ -1,10 +1,10 @@
 'use strict';
 const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
-module.exports=async({win,store,js,wait,click,submit,qa}: any)=>{
+module.exports=async({win,store,js,wait,click,submit,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
  const H: import('../src/shared-history.cjs').SharedHistoryApi=require('../src/shared-history.cjs'),b=JSON.parse(fs.readFileSync(path.join(__dirname,'./fixtures/contracts/shared-racing-history-v1/fixtures/historical-import.json')));
  b.databaseId=store.data.id;b.recoveryId=H.status(store).recoveryId;b.items[0].bundle.race.name='Older club race <img src=x onerror="globalThis.historyInjected=true">';
  if(process.argv.includes('--historical-upload')){
-  const U: import('../src/history-uploads.cjs').HistoryUploadsApi=require('../src/history-uploads.cjs'),bytes=Buffer.from(JSON.stringify(b)+' '.repeat(300000)),base={version:1,databaseId:b.databaseId,recoveryId:b.recoveryId,uploadId:'ui-history'},run=(action: any,input: any)=>(require('../src/domain-tasks.cjs') as import('../src/domain-tasks.cjs').DomainTasksApi).run(store,{kind:'history-upload',action,input});
+  const U: import('../src/history-uploads.cjs').HistoryUploadsApi=require('../src/history-uploads.cjs'),bytes=Buffer.from(JSON.stringify(b)+' '.repeat(300000)),base={version:1,databaseId:b.databaseId,recoveryId:b.recoveryId,uploadId:'ui-history'},run=(action: string,input: Record<string, unknown>)=>(require('../src/domain-tasks.cjs') as import('../src/domain-tasks.cjs').DomainTasksApi).run(store,{kind:'history-upload',action,input});
   await run('start',{...base,editor:b.editor,kind:'import',byteLength:bytes.length,sha256:U.hash(bytes)});
   for(let index=0;index<Math.ceil(bytes.length/U.CHUNK);index++){const chunk=bytes.subarray(index*U.CHUNK,(index+1)*U.CHUNK);await run('chunk',{...base,index,sha256:U.hash(chunk),data:chunk.toString('base64')});}
   await js('loadView()');assert.equal(await js('db._view.historyImports.total'),0);await run('commit',{...base,sha256:U.hash(bytes)});

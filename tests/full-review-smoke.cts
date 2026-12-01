@@ -1,7 +1,7 @@
 const assert: typeof import('node:assert/strict')=require('node:assert/strict');
 const {Store,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
-const {Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs');
-module.exports=async({store,network,js,wait,click}: any)=>{
+const {Network}=require('../src/network.cjs'); // any: src network start marks an optional parameter required (cross-session fix)
+module.exports=async({store,network,js,wait,click}: import('../types/any-tests-a.js').SmokeContext)=>{
   const hostStore=new Store();hostStore.mutate('car.save',{data:{name:'Review fixture'}});const host=new Network(hostStore),status=await host.start(),failures=[];
   try{
     await network.connect('127.0.0.1:'+status.port,status.code);await wait('!!net.remote');
