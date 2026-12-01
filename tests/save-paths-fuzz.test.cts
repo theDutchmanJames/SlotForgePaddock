@@ -3,32 +3,35 @@
 // scoped one the app uses on a SQLite collection (it loads only what an action needs). Both must accept
 // or refuse the same actions and end with the same collection. IDs and the clock are made repeatable
 // so the two paths can be compared exactly. FUZZ_STEPS and FUZZ_SEED run longer or other sequences.
-const crypto = require('node:crypto');
+import type { TestContext, Loose } from '../types/any-tests-b.js';
+import type { MutateAction } from '../types/mutate.js';
+import type { Collection } from '../types/domain.js';
+const crypto: typeof import('node:crypto') = require('node:crypto');
 let uuidCounter = 0;
-crypto.randomUUID = () => {
+crypto.randomUUID = (() => {
   const n = (uuidCounter++).toString(16).padStart(12, '0');
   return '00000000-0000-4000-8000-' + n;
-};
+}) as typeof crypto.randomUUID;
 let clock = Date.parse('2026-01-01T10:00:00.000Z');
 const RealDate = Date;
-(global as any).Date = class extends RealDate {
-  constructor(...a: any[]) {
-    a.length ? super(...(a as [any])) : super(clock);
+(global as { Date: unknown }).Date = class extends RealDate {
+  constructor(...a: (number | string | Date)[]) {
+    a.length ? super(...(a as [number | string | Date])) : super(clock);
   }
   static now() {
     return clock;
   }
 };
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  os = require('node:os'),
-  path = require('node:path');
-const { Store } = require('../src/store.cjs'),
-  T = require('../src/timing-integration.cjs'),
-  { fixtures } = require('./support/timing-fixtures.cjs');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  os: typeof import('node:os') = require('node:os'),
+  path: typeof import('node:path') = require('node:path');
+const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs'),
+  T: import('../src/timing-integration.cjs').TimingIntegrationApi = require('../src/timing-integration.cjs'),
+  { fixtures }: typeof import('./support/timing-fixtures.cjs') = require('./support/timing-fixtures.cjs');
 
-function random(seed: any): any {
+function random(seed: number) {
   let s = seed >>> 0 || 1;
   return () => {
     s ^= s << 13;
@@ -39,10 +42,12 @@ function random(seed: any): any {
     return s / 4294967296;
   };
 }
-const FIELDS: any[] = ['motor', 'rearTyres', 'frontTyres', 'gears', 'guide', 'axle'];
-function actions(db: any, rnd: any): any {
-  const pick = (list: any) => list[Math.floor(rnd() * list.length)],
-    some = (list: any) => (list.length ? pick(list) : null),
+const FIELDS: string[] = ['motor', 'rearTyres', 'frontTyres', 'gears', 'guide', 'axle'];
+// one random action: its name and payload (deliberately not always valid)
+type Action = () => [MutateAction, Loose];
+function actions(db: Collection, rnd: () => number) {
+  const pick = <T,>(list: T[]) => list[Math.floor(rnd() * list.length)],
+    some = <T,>(list: T[]) => (list.length ? pick(list) : null),
     word = () => pick(['Alpha', 'Bravo', 'Delta', 'Echo', 'Lima', 'Zulu', '', ' ', 'Ünïcødé', 'x'.repeat(300)]),
     num = () => pick([0, 1, 2, 3, -1, 1.5, '2', 999]);
   const car = some(db.cars),
@@ -53,7 +58,7 @@ function actions(db: any, rnd: any): any {
     assembly = some(db.assemblies),
     job = some(db.jobs),
     customField = some(db.customFields);
-  const list: any[] = [
+  const list = ([
     () => ['car.save', { data: { name: word(), manufacturer: word(), scale: pick(['1:32', '1:24', '']) } }],
     () => ['car.save', { data: { name: word(), technical: { motor: word() }, tags: [word()] } }],
     car && (() => ['car.save', { id: car.id, revision: car.revision, data: { name: word(), notes: word() } }]),
@@ -141,16 +146,16 @@ function actions(db: any, rnd: any): any {
       car &&
       (() => ['car.save', { id: car.id, revision: car.revision, data: { custom: { [customField.id]: word() } } }]),
     customField && (() => ['custom.delete', { id: customField.id, revision: db.revision, confirmed: true }])
-  ].filter(Boolean);
-  return pick(list)();
+  ] satisfies (Action | null)[]).filter(Boolean);
+  return pick(list)!();
 }
 // The two paths may use generated IDs in a different order, so generated IDs are renamed by where they
 // first appear. The same names are used to translate an ID chosen on one copy to the other copy.
 const GENERATED = /00000000-0000-4000-8000-[0-9a-f]{12}/g;
-function labels(data: any): any {
+function labels(data: unknown) {
   // Numbered without the parts that are set aside below, so they cannot shift the numbering.
   const text = JSON.stringify(data, (k, v) => (k === 'shoppingLists' ? undefined : v)),
-    names = new Map<any, any>();
+    names = new Map<string, string>();
   for (const id of text.match(GENERATED) || []) if (!names.has(id)) names.set(id, 'id#' + names.size);
   return names;
 }
@@ -158,12 +163,12 @@ function labels(data: any): any {
 // IDs, so lists are compared by what they belong to. The stored name of a job's list may
 // lag behind a car rename on one path; it is never shown, because the Shopping page names a job's list from
 // the car and job as they are now (shopping-query.cjs). So the car-name part of those names is set aside.
-function normalLists(data: any): any {
+function normalLists(data: Collection) {
   const p = data.planning;
   if (!p?.shoppingLists) return data;
   if (Array.isArray(p.shoppingChecklistSources) && !p.shoppingChecklistSources.length)
     delete p.shoppingChecklistSources; // none either way
-  const ids = new Map<any, any>();
+  const ids = new Map<string, string>();
   for (const l of p.shoppingLists)
     if (/^purchase-[0-9a-f]{64}$/.test(l.id) && l.source?.id) {
       ids.set(l.id, 'list:' + l.source.kind + ':' + l.source.id);
@@ -174,24 +179,27 @@ function normalLists(data: any): any {
     if (line.purchase && ids.has(line.purchase.listId)) line.purchase.listId = ids.get(line.purchase.listId);
   return data;
 }
-const comparable = (data: any, names = labels(data)) =>
-  normalLists(JSON.parse(JSON.stringify(data).replace(GENERATED, id => names.get(id))));
-function translate(payload: any, from: any, to: any): any {
-  const back = new Map<any, any>([...to].map(([id, name]) => [name, id]));
+// (an ID seen only in a set-aside shopping list has no name and is written as 'undefined', as before)
+const comparable = (data: Collection, names = labels(data)) =>
+  normalLists(JSON.parse(JSON.stringify(data).replace(GENERATED, id => names.get(id) as string)));
+function translate(payload: unknown, from: Map<string, string>, to: Map<string, string>) {
+  const back = new Map<string | undefined, string>([...to].map(([id, name]): [string, string] => [name, id]));
   return JSON.parse(JSON.stringify(payload).replace(GENERATED, id => back.get(from.get(id)) || id));
 }
-function firstDifference(a: any, b: any, at = ''): any {
+function firstDifference(a: unknown, b: unknown, at = ''): string | null {
   if (JSON.stringify(a) === JSON.stringify(b)) return null;
   if (a && b && typeof a === 'object' && typeof b === 'object') {
-    for (const k of new Set<any>([...Object.keys(a), ...Object.keys(b)])) {
-      const d = firstDifference(a[k], b[k], at + '.' + k);
+    for (const k of new Set<string>([...Object.keys(a), ...Object.keys(b)])) {
+      const d = firstDifference((a as Loose)[k], (b as Loose)[k], at + '.' + k);
       if (d) return d;
     }
   }
   return at + ': ' + JSON.stringify(a)?.slice(0, 200) + ' ≠ ' + JSON.stringify(b)?.slice(0, 200);
 }
 
-async function run(t: any, seed: any, steps: any): Promise<any> {
+// a difference between the two save paths
+type Finding = { kind: string; action: string; seed: number; step: number; steps: string; full?: string; scoped?: string; difference?: string };
+async function run(t: TestContext, seed: number, steps: number) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-fuzz-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const f = fixtures(),
@@ -201,10 +209,10 @@ async function run(t: any, seed: any, steps: any): Promise<any> {
   T.receive(seedStore, f.normal);
   let full = new Store();
   full.replace(new Store(file).snapshot());
-  const findings: any[] = [];
+  const findings: Finding[] = [];
   let scoped = new Store(file, { deferred: true });
   const rnd = random(seed),
-    log: any[] = [];
+    log: string[] = [];
   let accepted = 0,
     refused = 0;
   for (let step = 0; step < steps; step++) {
@@ -220,7 +228,7 @@ async function run(t: any, seed: any, steps: any): Promise<any> {
       full.mutate(action, JSON.parse(JSON.stringify(payload)), { snapshot: false });
       a = 'ok';
     } catch (e) {
-      a = 'refused: ' + (e as any).message;
+      a = 'refused: ' + (e as Error).message;
     }
     uuidCounter = start;
     clock = time;
@@ -228,10 +236,10 @@ async function run(t: any, seed: any, steps: any): Promise<any> {
       await scoped.mutateAsync(action, other, { snapshot: false });
       b = 'ok';
     } catch (e) {
-      b = 'refused: ' + (e as any).message;
+      b = 'refused: ' + (e as Error).message;
     }
     log.push(step + ' ' + action + ' ' + JSON.stringify(payload).slice(0, 160) + ' → ' + a);
-    const context = (): any => '\nseed ' + seed + ', last steps:\n' + log.slice(-8).join('\n');
+    const context = () => '\nseed ' + seed + ', last steps:\n' + log.slice(-8).join('\n');
     if (a !== b) findings.push({ kind: 'decision', action, full: a, scoped: b, seed, step, steps: context() });
     a === 'ok' ? accepted++ : refused++;
     // Reopen now and then, as the app does between jobs, and compare what is on disk.
@@ -256,14 +264,14 @@ const EVERY = Number(process.env.FUZZ_EVERY) || 10;
 const STEPS = Number(process.env.FUZZ_STEPS) || 120;
 const SEEDS = process.env.FUZZ_SEED ? [Number(process.env.FUZZ_SEED)] : [1, 2, 3];
 for (const seed of SEEDS)
-  test('random everyday actions give the same collection through both save paths (seed ' + seed + ')', async (t: any) => {
+  test('random everyday actions give the same collection through both save paths (seed ' + seed + ')', async (t) => {
     const r = await run(t, seed, STEPS);
     if (process.env.FUZZ_REPORT) {
       for (const x of r.findings) fs.appendFileSync(process.env.FUZZ_REPORT, JSON.stringify(x) + '\n');
       return;
     }
     assert.deepEqual(
-      r.findings.map((x: any) => x.kind + ' ' + x.action + ': ' + (x.difference || x.full + ' / ' + x.scoped) + x.steps),
+      r.findings.map((x) => x.kind + ' ' + x.action + ': ' + (x.difference || x.full + ' / ' + x.scoped) + x.steps),
       []
     );
     assert.ok(r.accepted > STEPS / 5, 'Too few actions were accepted to be a useful check: ' + JSON.stringify(r));

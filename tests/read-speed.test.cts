@@ -1,19 +1,21 @@
 'use strict';
 // Guards for speed fixes that must not weaken integrity checks.
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { DatabaseSync } = require('node:sqlite');
-const { Store } = require('../src/store.cjs');
-const Q = require('../src/sqlite-query.cjs');
-const lazy = require('../src/lazy-assets.cjs');
+import type { TestContext } from '../types/any-tests-b.js';
+type QueryReader = InstanceType<import('../src/sqlite-query.cjs').SqliteQueryApi['Reader']>;
+const test: typeof import('node:test') = require('node:test');
+const assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const fs: typeof import('node:fs') = require('node:fs');
+const os: typeof import('node:os') = require('node:os');
+const path: typeof import('node:path') = require('node:path');
+const { DatabaseSync }: typeof import('node:sqlite') = require('node:sqlite');
+const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs');
+const Q: import('../src/sqlite-query.cjs').SqliteQueryApi = require('../src/sqlite-query.cjs');
+const lazy: import('../src/lazy-assets.cjs').LazyAssetsApi = require('../src/lazy-assets.cjs');
 
 const photo = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, '../assets/icon.png')).toString('base64');
 const SLOW = 'length(value) size FROM assets';
 
-function setup(t: any): any {
+function setup(t: TestContext) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-speed-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const s = new Store(path.join(dir, 'db.sqlite'));
@@ -24,10 +26,10 @@ function setup(t: any): any {
 }
 
 /** Counts how often a statement containing `fragment` is prepared. */
-function countSlowText(t: any, fragment: any): any {
+function countSlowText(t: TestContext, fragment: string) {
   const prepare = DatabaseSync.prototype.prepare;
   let slow = 0;
-  DatabaseSync.prototype.prepare = function (text: any) {
+  DatabaseSync.prototype.prepare = function (text: string) {
     if (text.includes(fragment)) slow++;
     return prepare.call(this, text);
   };
@@ -35,10 +37,11 @@ function countSlowText(t: any, fragment: any): any {
   return () => slow;
 }
 /** Counts how often the statement that reads through a whole attachment is prepared. */
-const countSlow = (t: any) => countSlowText(t, SLOW);
+const countSlow = (t: TestContext) => countSlowText(t, SLOW);
 
-const readCar = (file: any, key: any): any => {
-  const r = new Q.Reader(file);
+const readCar = (file: string, key: string) => {
+  // Reader's second argument (the expected identity) is optional in practice.
+  const r = new (Q.Reader as new (file: string) => QueryReader)(file);
   try {
     return r.record(key, { assetHandle: true });
   } finally {
@@ -46,7 +49,7 @@ const readCar = (file: any, key: any): any => {
   }
 };
 
-test('a photo description is verified once, then remembered', (t: any) => {
+test('a photo description is verified once, then remembered', (t) => {
   const { file, key } = setup(t);
   const slow = countSlow(t);
   const first = readCar(file, key);
@@ -59,7 +62,7 @@ test('a photo description is verified once, then remembered', (t: any) => {
   assert.equal(first.picture, photo);
 });
 
-test('a remembered description does not hide a missing photograph', (t: any) => {
+test('a remembered description does not hide a missing photograph', (t) => {
   const { file, key } = setup(t);
   readCar(file, key); // Remembered now.
   const db = new DatabaseSync(file);
@@ -68,7 +71,7 @@ test('a remembered description does not hide a missing photograph', (t: any) => 
   assert.throws(() => readCar(file, key), /Missing attachment|integrity/);
 });
 
-test('a damaged description is still rejected on first sight', (t: any) => {
+test('a damaged description is still rejected on first sight', (t) => {
   const { file, key } = setup(t);
   const db = new DatabaseSync(file);
   db.exec(`UPDATE assets SET meta=replace(meta,'"photo":true','"photo":false')`);
@@ -77,7 +80,7 @@ test('a damaged description is still rejected on first sight', (t: any) => {
   assert.throws(() => readCar(file, key), /metadata integrity/, 'and a failure is never remembered');
 });
 
-test('descriptions are remembered per collection file', (t: any) => {
+test('descriptions are remembered per collection file', (t) => {
   const a = setup(t);
   readCar(a.file, a.key);
   const b = setup(t); // setup() clears the memory; read the first again, then a second file.
@@ -87,25 +90,25 @@ test('descriptions are remembered per collection file', (t: any) => {
   assert.equal(slow(), 1, 'another file is verified for itself, even with the same photograph');
 });
 
-function catalogue(t: any): any {
+function catalogue(t: TestContext) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-finder-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const s = new Store(path.join(dir, 'db.sqlite'));
-  const add = (name: any, maker: any, reference: any): any =>
+  const add = (name: string, maker: string, reference: string) =>
     s.mutate('part.save', { data: { name, maker, reference, quantity: 0, tracking: 'quantity' } }, { snapshot: false });
   for (let i = 1; i <= 45; i++) add(`Slick tyre ${String(i).padStart(2, '0')}`, i % 2 ? 'Slot.it' : 'NSR', 'T' + i);
   for (let i = 1; i <= 5; i++) add(`Crown gear ${i}`, 'Sloting Plus', 'G' + i);
   return { s, add };
 }
 
-test('a field search counts and pages in one pass with the same answer as before', (t: any) => {
+test('a field search counts and pages in one pass with the same answer as before', (t) => {
   const { s } = catalogue(t);
   const search = {
     searchFields: ['name', 'maker', 'reference', 'partType'],
     searchTerms: ['tyre', 'slot.it'],
     sort: 'name'
   };
-  Q.read(s, null, (r: any) => {
+  Q.read(s, null, (r: QueryReader) => {
     const counted = r.count('parts', search); // The separate count, as every search used to do.
     assert.equal(counted, 23);
     const first = r.list('parts', { ...search, limit: 20, idsOnly: true });
@@ -126,10 +129,10 @@ test('a field search counts and pages in one pass with the same answer as before
   });
 });
 
-test('Find a Part: the manufacturer choices follow the collection', (t: any) => {
+test('Find a Part: the manufacturer choices follow the collection', (t) => {
   const { s, add } = catalogue(t);
-  const P = require('../src/page-query.cjs');
-  const find = (query: any) => Q.read(s, null, (r: any) => P.finder(r, { kind: 'part', query })).value;
+  const P: import('../src/page-query.cjs').PageQueryApi = require('../src/page-query.cjs');
+  const find = (query: string) => Q.read(s, null, (r: QueryReader) => P.finder(r, { kind: 'part', query })).value;
   const before = find('tyre');
   assert.deepEqual(
     before.makers,
@@ -143,11 +146,11 @@ test('Find a Part: the manufacturer choices follow the collection', (t: any) => 
 });
 
 test('answers are remembered per revision and file, and only for that revision', () => {
-  const M = require('../src/revision-memory.cjs');
+  const M: import('../src/revision-memory.cjs').RevisionMemory = require('../src/revision-memory.cjs');
   M.clear();
   let n = 0;
-  const reader = (file: any, revision: any): any => ({ file, token: { id: 'db', revision, epoch: 'e' } });
-  const ask = (r: any, name = 'q'): any => M.remember(r, name, () => ++n);
+  const reader = (file: string, revision: number) => ({ file, token: { id: 'db', revision, epoch: 'e' } });
+  const ask = (r: Parameters<import('../src/revision-memory.cjs').RevisionMemory['remember']>[0], name = 'q') => M.remember(r, name, () => ++n);
   assert.equal(ask(reader('a', 1)), 1);
   assert.equal(ask(reader('a', 1)), 1, 'same revision: remembered');
   assert.equal(ask(reader('a', 1), 'other question'), 2);
@@ -173,9 +176,9 @@ test('answers are remembered per revision and file, and only for that revision',
   );
 });
 
-test('a remembered list never hides a change', (t: any) => {
+test('a remembered list never hides a change', (t) => {
   const { s, add } = catalogue(t);
-  const names = (): any => Q.read(s, null, (r: any) => r.list('parts', { query: 'crown', sort: 'name', limit: 50 })).value;
+  const names = () => Q.read(s, null, (r: QueryReader) => r.list('parts', { query: 'crown', sort: 'name', limit: 50 })).value;
   const slow = countSlowText(t, 'SELECT count(*) n FROM records r JOIN query_records');
   assert.equal(names().total, 5);
   const counted = slow();
@@ -184,7 +187,7 @@ test('a remembered list never hides a change', (t: any) => {
   add('Crown gear 6', 'Sloting Plus', 'G6');
   const after = names();
   assert.equal(after.total, 6, 'a save shows at once');
-  assert.ok(after.rows.some((p: any) => p.name === 'Crown gear 6'));
+  assert.ok(after.rows.some((p: { name: string }) => p.name === 'Crown gear 6'));
   s.mutate(
     'part.save',
     {
@@ -194,17 +197,17 @@ test('a remembered list never hides a change', (t: any) => {
     },
     { snapshot: false }
   );
-  assert.ok(Q.read(s, null, (r: any) => r.list('parts', { query: 'renamed', limit: 5 })).value.rows[0], 'so does an edit');
+  assert.ok(Q.read(s, null, (r: QueryReader) => r.list('parts', { query: 'renamed', limit: 5 })).value.rows[0], 'so does an edit');
 });
 
-test('the Parts page follows the collection', (t: any) => {
+test('the Parts page follows the collection', (t) => {
   const { s, add } = catalogue(t);
-  const V = require('../src/view-query.cjs');
-  const page = (): any =>
+  const V: import('../src/view-query.cjs').ViewQueryApi = require('../src/view-query.cjs');
+  const page = () =>
     V.view(new Store(s.file, { deferred: true }), { page: 'Parts', partsTab: 'Stock', stockScope: 'catalogue' })._view;
   const before = page();
   assert.deepEqual(page().groups, before.groups, 'a second visit gives the same answer');
-  const count = (v: any) => v.groups.reduce((n: any, g: any) => n + g.count, 0);
+  const count = (v: { groups: { count: number }[] }) => v.groups.reduce((n, g) => n + g.count, 0);
   assert.equal(count(before), 50);
   assert.ok(!before.partMakers.includes('Policar'));
   before.groups.length = 0; // The page's copy is its own: changing it must not change the memory.
@@ -214,17 +217,17 @@ test('the Parts page follows the collection', (t: any) => {
   assert.ok(after.partMakers.includes('Policar'));
 });
 
-test('Ctrl+K: searching the prepared text gives the same answer as asking the database', (t: any) => {
+test('Ctrl+K: searching the prepared text gives the same answer as asking the database', (t) => {
   const { s, add } = catalogue(t);
   add('Citroën DS3 mirror', 'Ørsted Models', 'ØR-1');
-  const G = require('../src/global-search.cjs');
-  const M = require('../src/revision-memory.cjs');
-  const ask = (terms: any, upTo: any): any =>
-    Q.read(s, null, (r: any) => {
+  const G: import('../src/global-search.cjs').GlobalSearchApi = require('../src/global-search.cjs');
+  const M: import('../src/revision-memory.cjs').RevisionMemory = require('../src/revision-memory.cjs');
+  const ask = (terms: string[], upTo: number) =>
+    Q.read(s, null, (r: QueryReader) => {
       M.clear();
-      r.db.function('sf_fold', { deterministic: true }, (value: any) => G.fold(value));
+      r.db.function('sf_fold', { deterministic: true }, (value: unknown) => G.fold(value));
       const found = G.candidates(r, 'parts', terms, upTo);
-      return { keys: found.rows.map((x: any) => x.key), total: found.total };
+      return { keys: found.rows.map((x: { key: string }) => x.key), total: found.total };
     }).value;
   for (const query of ['tyre', 'slot.it tyre', 'citroen', 'orsted mirror', 'crown gear 3', 'nothing here', 'e']) {
     const terms = G.words(query);
@@ -243,12 +246,12 @@ test('Ctrl+K: searching the prepared text gives the same answer as asking the da
   assert.equal(G.searchStore(store, 'POLICAR guide').parts.items[0].label, 'Guide');
 });
 
-test('storage totals for Settings are worked out once per revision', (t: any) => {
+test('storage totals for Settings are worked out once per revision', (t) => {
   const { file } = setup(t);
   const store = new Store(file, { deferred: true });
   const state = store.deferredState;
   // Connections are closed before the test ends, so the temporary folder can be removed.
-  const measure = (on: any) => {
+  const measure = (on: { measure: (db: import('node:sqlite').DatabaseSync) => { logicalBytes: number } }) => {
     const db = new DatabaseSync(file, { readOnly: true });
     try {
       return [on.measure(db), on.measure(db)];

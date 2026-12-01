@@ -1,8 +1,9 @@
-const test=require('node:test'),assert=require('node:assert/strict');
-const {Store,migrate}=require('../src/store.cjs');
-const {Network}=require('../src/network.cjs');
-const timing=require('../src/timing-integration.cjs'),contract=require('../src/timing-schema.cjs');
-const {fixtures}=require('./support/timing-fixtures.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {Store,migrate}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
+const {Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs');
+const timing: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),contract: import('../src/timing-schema.cjs').TimingSchemaApi=require('../src/timing-schema.cjs');
+import type { CodedError } from '../types/any-tests-b.js';
+const {fixtures}: typeof import('./support/timing-fixtures.cjs')=require('./support/timing-fixtures.cjs');
 const Performance=require('../renderer/performance-model.js');
 const Results=require('../renderer/timing-results-model.js');
 
@@ -21,7 +22,7 @@ test('Timing identifiers and signatures reject trailing line terminators at the 
     if(field==='source')p.source.id+=suffix;
     if(field==='session')p.sessionId+=suffix;
     if(field==='signature')p.participants[0].configuration.signature+=suffix;
-    assert.throws(()=>contract.validate(p),(e: any)=>e.apiCode==='INVALID_PAYLOAD',field+' '+JSON.stringify(suffix));
+    assert.throws(()=>contract.validate(p),(e: CodedError)=>e.apiCode==='INVALID_PAYLOAD',field+' '+JSON.stringify(suffix));
   }
 });
 
@@ -36,10 +37,10 @@ test('a physical participant cannot double-count overlapping measured intervals 
   p.laps[1].durationMs=10000;assert.equal(timing.receive(f.store,s).summaries[0].statistics.validLaps,2);
 });
 
-test('first configuration capture notifies the desktop of its persisted revision without claiming a submission',async (t: any)=>{
-  const store=new Store(),changes: any[]=[];const id=store.mutate('car.save',{data:{name:'Car'}}).result;
-  const network=new Network(store,(change: any)=>changes.push(change));t.after(()=>network.stop());await network.start();
-  const read=(): any=>fetch('http://127.0.0.1:'+network.port+'/v1/timing/cars/'+id,{headers:{Authorization:'Bearer '+network.browseCode,'X-SlotForge-Database':store.data.id}});
+test('first configuration capture notifies the desktop of its persisted revision without claiming a submission',async (t)=>{
+  const store=new Store(),changes: unknown[]=[];const id=store.mutate('car.save',{data:{name:'Car'}}).result;
+  const network=new Network(store,(change?: unknown)=>changes.push(change));t.after(()=>network.stop());await (network.start as (token?: unknown) => ReturnType<typeof network.start>)();
+  const read=()=>fetch('http://127.0.0.1:'+network.port+'/v1/timing/cars/'+id,{headers:{Authorization:'Bearer '+network.browseCode,'X-SlotForge-Database':store.data.id}});
   assert.equal((await read()).status,200);assert.deepEqual(changes,[{kind:'timing-capture'}]);
   assert.equal((await read()).status,200);assert.equal(changes.length,1);
 });

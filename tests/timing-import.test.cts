@@ -1,9 +1,12 @@
-const test=require('node:test'),assert=require('node:assert/strict');
-const {timingPackage,timingCarId}=require('../src/timing-import.cjs');
-const {Store,migrate}=require('../src/store.cjs');
+import type { Loose } from '../types/any-tests-b.js';
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {timingPackage,timingCarId}: import('../src/timing-import.cjs').TimingImportApi=require('../src/timing-import.cjs');
+const {Store,migrate}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 const {gearRatio,gearRatioText}=require('../renderer/domain.js');
 const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
-const fixture=(): any=>({format:'slotforge-timing-export',fileVersion:1,exported:'2026-10-30T19:50:54.519Z',items:{raceclasses:[{id:'gt3',name:'GT3'}],slotcars:[{id:'timing-original',brand:'NSR',manufacturer:'Mosler',model:'MT900R',scale:'1:32',motor:'King Evo',tyres:'SC30',gearing:'13/31',weight:'63gr',raceClass:'gt3',picture:image,extraPictures:[image],lapsDriven:7278,lapsSinceService:0,custom:{myField:'Blue'}}]},customFields:{slotcars:[{id:'myField',label:'Paint'}]}});
+/** a Timing export, as the malformed-file test changes it */
+type Malformable={fileVersion: unknown; items: {slotcars: Loose[]}};
+const fixture=()=>({format:'slotforge-timing-export',fileVersion:1,exported:'2026-10-30T19:50:54.519Z',items:{raceclasses:[{id:'gt3',name:'GT3'}],slotcars:[{id:'timing-original',brand:'NSR',manufacturer:'Mosler',model:'MT900R',scale:'1:32',motor:'King Evo',tyres:'SC30',gearing:'13/31',weight:'63gr',raceClass:'gt3',picture:image,extraPictures:[image],lapsDriven:7278,lapsSinceService:0,custom:{myField:'Blue'}}]},customFields:{slotcars:[{id:'myField',label:'Paint'}]}});
 
 test('Timing cars map identity, units, class and pictures including rear tyres without inventing lap records',()=>{
   const input=fixture(),original=structuredClone(input),p=timingPackage(input),c=p.cars[0];
@@ -36,7 +39,7 @@ test('Empty Timing values do not clear existing local photos or specifications',
   for(const k of ['picture','photos'])assert.equal(Object.hasOwn(c,k),false);for(const k of ['motor','pinion','gear','weight'])assert.equal(Object.hasOwn(c.technical,k),false);
 });
 test('Malformed Timing files fail conversion before adding any submission',()=>{
-  for(const mutate of [(d: any)=>d.fileVersion=2,(d: any)=>d.items.slotcars=[],(d: any)=>d.items.slotcars.push({...d.items.slotcars[0]}),(d: any)=>d.items.slotcars[0].picture='https://example.com/picture.png',(d: any)=>d.items.slotcars[0].extraPictures=[{data:image}],(d: any)=>d.items.slotcars[0].custom={bad:{}},(d: any)=>delete d.items.slotcars[0].id]){
+  for(const mutate of [(d: Malformable)=>d.fileVersion=2,(d: Malformable)=>d.items.slotcars=[],(d: Malformable)=>d.items.slotcars.push({...d.items.slotcars[0]}),(d: Malformable)=>d.items.slotcars[0].picture='https://example.com/picture.png',(d: Malformable)=>d.items.slotcars[0].extraPictures=[{data:image}],(d: Malformable)=>d.items.slotcars[0].custom={bad:{}},(d: Malformable)=>delete d.items.slotcars[0].id]){
     const input=fixture(),s=new Store();mutate(input);assert.throws(()=>s.mutate('submission.add',{package:timingPackage(input)}));assert.equal(s.data.submissions.length,0);assert.equal(s.data.revision,0);
   }
 });

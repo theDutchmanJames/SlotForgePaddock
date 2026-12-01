@@ -1,9 +1,9 @@
-const test=require('node:test'),assert=require('node:assert/strict');
-const {Store}=require('../src/store.cjs');
-const {timingExport}=require('../src/timing-export.cjs');
-const {timingPackage}=require('../src/timing-import.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
+const {timingExport}: import('../src/timing-export.cjs').TimingExport=require('../src/timing-export.cjs');
+const {timingPackage}: import('../src/timing-import.cjs').TimingImportApi=require('../src/timing-import.cjs');
 const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
-function fixture(): any{const store=new Store();const id=store.mutate('car.save',{data:{name:'Club Aston',maker:'NSR',marque:'Aston Martin',model:'DB9R',scale:'1:32',raceClass:'GT3',picture:image,owner:'PRIVATE OWNER',privateNotes:'PRIVATE NOTES',technical:{motor:'King Evo',rearTyres:'Rear rubber',frontTyres:'FRONT ONLY',pinion:'9',gear:'27',weight:'83.5',technicalNotes:'PRIVATE TECH'}}}).result;return {store,id};}
+function fixture(){const store=new Store();const id=store.mutate('car.save',{data:{name:'Club Aston',maker:'NSR',marque:'Aston Martin',model:'DB9R',scale:'1:32',raceClass:'GT3',picture:image,owner:'PRIVATE OWNER',privateNotes:'PRIVATE NOTES',technical:{motor:'King Evo',rearTyres:'Rear rubber',frontTyres:'FRONT ONLY',pinion:'9',gear:'27',weight:'83.5',technicalNotes:'PRIVATE TECH'}}}).result;return {store,id};}
 
 test('Timing export maps selected public car fields, rear tyres and linked class definitions without mutation',()=>{
   const {store,id}=fixture(),before=store.snapshot(),out=timingExport(store.data,[id]),car=out.items.slotcars[0];
@@ -32,7 +32,7 @@ test('minimal and partial cars use name as model without inventing a gear ratio 
 test('additional photos are opt-in and Timing exports never include saved setups or private custom fields',()=>{
   const {store,id}=fixture();store.data.cars[0].photos=[{id:'photo-1',name:'PRIVATE PHOTO TITLE',data:image}];store.data.cars[0].custom={secret:'SECRET CUSTOM'};
   store.mutate('setup.save',{carId:id,name:'Secret setup',notes:'SECRET SETUP'});
-  const out=timingExport(store.data,[id],{photos:true,setups:true});assert.deepEqual(out.items.slotcars[0].extraPictures,[image]);
+  const out=timingExport(store.data,[id],{photos:true,setups:true} as {photos?: boolean});assert.deepEqual(out.items.slotcars[0].extraPictures,[image]);
   for(const secret of ['PRIVATE PHOTO TITLE','SECRET CUSTOM','SECRET SETUP'])assert.ok(!JSON.stringify(out).includes(secret));
   assert.deepEqual(timingExport(store.data,[id]).items.slotcars[0].extraPictures,[]);
 });
