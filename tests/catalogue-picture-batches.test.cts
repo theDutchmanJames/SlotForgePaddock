@@ -1,7 +1,7 @@
 'use strict';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),os: typeof import('node:os')=require('node:os');
 const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),P: import('../src/catalogue-picture-requests.cjs').CataloguePictureRequestsApi=require('../src/catalogue-picture-requests.cjs'),{PicturePreviews}: import('../src/catalogue-picture-previews.cjs').CataloguePicturePreviewsApi=require('../src/catalogue-picture-previews.cjs'),{PictureApplication}: import('../src/catalogue-picture-application.cjs').CataloguePictureApplicationApi=require('../src/catalogue-picture-application.cjs'),{PictureBatches}: import('../src/catalogue-picture-batches.cjs').CataloguePictureBatchesApi=require('../src/catalogue-picture-batches.cjs');
-const picture=(require('./support/thumbnail-images.cjs') as import('./support/thumbnail-images.cjs').Png)(24,16,80),bytes=Buffer.from(picture.split(',')[1],'base64');
+const picture=(require('./support/thumbnail-images.cjs'))(24,16,80),bytes=Buffer.from(picture.split(',')[1],'base64');
 type Fixture=ReturnType<typeof fixture>;
 /** A row of an import view (catalogue-picture-batches.cjs view). */
 type Row={itemId: string; status: string; selected: boolean; sourceFile?: string; [key: string]: unknown};
@@ -10,10 +10,10 @@ type View=Extract<Awaited<ReturnType<InstanceType<typeof PictureBatches>['view']
 /** The import batches, read as these tests use them: importing, opening, viewing and selecting return the combined import's view. */
 type Batches={view(id: string): Promise<View>; open(id: string): Promise<View>; importFiles(inputs: {name?: string; bytes: Buffer}[]): Promise<View>; command(method: string,id: string,p?: Record<string, unknown>): Promise<View>}&InstanceType<typeof PictureBatches>;
 function fixture(t: import('node:test').TestContext,count=8){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-combined-')),store=new Store(path.join(dir,'library.sqlite')) as import('../types/any-tests-a.js').Store&{file: string} /* opened from a file */,profile=path.join(dir,'profile');let calls=0,service!: InstanceType<typeof PicturePreviews>,batch!: Batches,app!: InstanceType<typeof PictureApplication>;const files=[];
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-combined-')),store=new Store(path.join(dir,'library.sqlite')),profile=path.join(dir,'profile');let calls=0,service!: InstanceType<typeof PicturePreviews>,batch!: Batches,app!: InstanceType<typeof PictureApplication>;const files=[];
  const options: {profile: string; getStore: ()=>import('../types/any-tests-a.js').Store; decode: ()=>Promise<{bytes: Buffer; mime: string; width: number; height: number}>; download: ()=>Promise<{picture: string; bytes: Buffer; mime: string}>; checkSpace?: ()=>void}={profile,getStore:()=>store,decode:async()=>({bytes,mime:'image/png',width:24,height:16}),download:async()=>{calls++;return {picture,bytes,mime:'image/png'};}};
- const open=()=>{service=new PicturePreviews(options);app=new PictureApplication(service,null as never /* no club: these imports save locally */);batch=new PictureBatches(service) as Batches;};open();
- for(let n=0;n<count;n++){const manufacturer=n%2?'NSR':'Slot.it',selected: Parameters<typeof P.prepare>[1]['selected']=[];for(let i=0;i<2;i++)selected.push({kind:'part',id:store.mutate('part.save',{data:{name:'Product '+n+'-'+i,maker:manufacturer,reference:'R'+n+'-'+i,category:'Motors & motor parts',partType:'Motor',quantity:0,tracking:'quantity'}}).result as string /* the new part's id */});
+ const open=()=>{service=new PicturePreviews(options);app=new PictureApplication(service,null);batch=new PictureBatches(service) as Batches;};open();
+ for(let n=0;n<count;n++){const manufacturer=n%2?'NSR':'Slot.it',selected: Parameters<typeof P.prepare>[1]['selected']=[];for(let i=0;i<2;i++)selected.push({kind:'part',id:store.mutate('part.save',{data:{name:'Product '+n+'-'+i,maker:manufacturer,reference:'R'+n+'-'+i,category:'Motors & motor parts',partType:'Motor',quantity:0,tracking:'quantity'}}).result});
   const d=P.prepare(store,{expected:P.browse(store,{}),manufacturer,selected})[0];service.journal.save([d]);const response=structuredClone(d.request);response.items.forEach((r: {itemId: string; imageUrl?: string})=>r.imageUrl='https://images.example/'+r.itemId);files.push({name:'pictures-'+n+'.json',bytes:Buffer.from(JSON.stringify(response)),response});}
  t.after(async()=>{await service.close();fs.rmSync(dir,{recursive:true,force:true});});
  return {files,store,options,open,get service(){return service;},get batch(){return batch;},get app(){return app;},calls:()=>calls};
@@ -74,7 +74,7 @@ test('pending Dealership receipts retain originals and hold downloads until appr
  f.app.mode=()=>'dealership';const saved=new Map();let approved=false;
  f.app.club={lookupPicture:async (i: {operationId: string})=>saved.has(i.operationId)?approved?{status:'accepted',result:saved.get(i.operationId).result}:{status:'pending'}:{status:'absent'},submitPicture:async (payload: {intent: {operationId: string}})=>{saved.set(payload.intent.operationId,payload);return {status:'pending'};}};
  await f.batch.command('select',id,{itemIds:v.rows.filter((r: Row)=>r.status==='ready').map((r: Row)=>r.itemId)});await f.batch.command('apply',id);v=await finish(f,id);assert.equal(v.rows.filter((r: Row)=>r.status==='pending').length,2);assert.equal(f.calls(),2);assert.equal(v.remainingDownloads,2);assert.ok(f.service.used()>0);
- for(const payload of saved.values())payload.result=(await f.store.mutateAsync((require('../src/catalogue-picture-apply.cjs') as import('../src/catalogue-picture-apply.cjs').CataloguePictureApplyApi).action as import('../types/mutate.js').MutateAction /* src exports the action as a plain string (cross-session) */,payload,{snapshot:false,commandId:payload.intent.operationId,databaseId:payload.intent.databaseId,epoch:payload.intent.recoveryId})).result;
+ for(const payload of saved.values())payload.result=(await f.store.mutateAsync((require('../src/catalogue-picture-apply.cjs')).action,payload,{snapshot:false,commandId:payload.intent.operationId,databaseId:payload.intent.databaseId,epoch:payload.intent.recoveryId})).result;
  approved=true;await f.batch.command('reconcile',id);v=await finish(f,id);assert.equal(v.rows.filter((r: Row)=>r.status==='applied').length,2);assert.equal(v.rows.filter((r: Row)=>r.status==='ready').length,2);assert.equal(v.remainingDownloads,0);assert.equal(f.calls(),4);assert.ok(v.rows.every((r: Row)=>!r.selected));
 });
 test('stopping a confirmed import retains unsent selections and retry receipts across files',async (t)=>{
@@ -83,7 +83,7 @@ test('stopping a confirmed import retains unsent selections and retry receipts a
  f.store.mutateAsync=async(...args)=>{if(first){first=false;entered();await resume;}return write(...args);};
  await f.batch.command('apply',id);await blocked;const stopped=f.batch.command('stop-save',id);release!();await stopped;v=await f.batch.view(id);
  assert.equal(v.rows.filter((r: Row)=>r.status==='applied').length,1);assert.equal(v.rows.filter((r: Row)=>r.status==='uncertain').length,1);assert.equal(v.rows.filter((r: Row)=>r.selected).length,4);
- const original=f.service.job(id)!.rows[1].attempt!.intent.operationId;await f.batch.command('retry-save',id);await finish(f,id);assert.equal(f.service.job(id)!.rows[1].attempt!.intent.operationId,original); // !: the job and its save attempt exist
+ const original=f.service.job(id).rows[1].attempt!.intent.operationId;await f.batch.command('retry-save',id);await finish(f,id);assert.equal(f.service.job(id).rows[1].attempt!.intent.operationId,original); // !: the job and its save attempt exist
  await f.batch.command('apply',id);v=await finish(f,id);assert.ok(v.rows.every((r: Row)=>r.status==='applied'));assert.equal(f.service.used(),0);
 });
 test('discard excludes concurrent regrouping and leaves an intact surviving batch',async (t)=>{
@@ -96,7 +96,7 @@ test('reimport repairs disappeared preview files without fetching intact preview
 });
 test('a stale capacity pause on a completed request cannot block the next file after restart',async (t)=>{
  const f=fixture(t,2);let v=await f.batch.importFiles(f.files);v=await finish(f,v.requestId);const id=v.requestId,job=f.service.job(id),second=f.files[1].response.requestId;
- await f.service.clear(second);job.downloadPause={code:'STAGING_FULL',message:'Old pause',remaining:1};job.batch!/* a batch member */.queue=[{requestId:id,itemId:job.rows[0].itemId},...f.service.job(second)!/* the second file's job */.rows.map((r)=>({requestId:second,itemId:r.itemId}))];f.service.save(job);
+ await f.service.clear(second);job.downloadPause={code:'STAGING_FULL',message:'Old pause',remaining:1};job.batch!/* a batch member */.queue=[{requestId:id,itemId:job.rows[0].itemId},...f.service.job(second).rows.map((r)=>({requestId:second,itemId:r.itemId}))];f.service.save(job);
  await f.batch.open(id);v=await finish(f,id);assert.equal(f.calls(),6);assert.equal(v.remainingDownloads,0);assert.equal(v.downloadPause,null);assert.ok(v.rows.every((r: Row)=>r.status==='ready'));
 });
 test('Stop still cancels the downloader if persisting its preference fails',async (t)=>{

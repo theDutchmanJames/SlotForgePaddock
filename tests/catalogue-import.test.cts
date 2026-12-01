@@ -20,7 +20,7 @@ test('AI classification guidance uses only supported pairs and the downloadable 
   assert.match(kit.instructions,/Generate the entire product list in English/);
   assert.match(kit.instructions,/Do not refresh checkedDate unless you actually recheck/);
   assert.match(kit.instructions,/Retain genuinely unresolved rows/);
-  assert.deepEqual(JSON.parse((require('node:fs') as typeof import('node:fs')).readFileSync((require('node:path') as typeof import('node:path')).join(__dirname,'../docs/templates/slotforge-catalogue-kit.json'),'utf8')),kit);
+  assert.deepEqual(JSON.parse((require('node:fs')).readFileSync((require('node:path')).join(__dirname,'../docs/templates/slotforge-catalogue-kit.json'),'utf8')),kit);
 });
 
 test('additional catalogue types import as zero-stock items and survive backup validation',()=>{
@@ -33,7 +33,7 @@ test('additional catalogue types import as zero-stock items and survive backup v
 });
 test('selected products create zero-owned parts and supplies with packaging and units intact',()=>{
   const s=new Store(),pack=input([product({packSize:4,packUnit:'pieces'}),product({kind:'supply',name:'Oil',reference:'OIL',category:'Cleaning & lubrication',partType:'Bearing oil',supplyKind:'Consumable',specifications:[{name:'Capacity',value:'20',unit:'ml'}]}),product({name:'Not selected',reference:'SKIP'})]);
-  const before=s.snapshot(),preview=s.plan('catalogue.preview',{input:pack}) as import('../src/catalogue-import.cjs').Preview;assert.deepEqual(s.snapshot(),before);assert.ok(preview.rows.every((r: {status: string})=>r.status==='new'));
+  const before=s.snapshot(),preview=s.plan('catalogue.preview',{input:pack});assert.deepEqual(s.snapshot(),before);assert.ok(preview.rows.every((r: {status: string})=>r.status==='new'));
   assert.deepEqual(apply(s,pack,[{index:0,create:true},{index:1,create:true}]),{created:2,updated:0});
   assert.equal(s.data.parts.length,1);assert.equal(s.data.parts[0].quantity,0);assert.equal(s.data.parts[0].catalogue!/* imported part */.product.packSize,4);assert.equal(s.data.parts[0].catalogue!/* imported part */.product.specifications[0].unit,'rpm');
   assert.equal(s.data.supplies.length,1);assert.equal(s.data.supplies[0].quantity,0);assert.equal(s.data.supplies[0].remaining,null);

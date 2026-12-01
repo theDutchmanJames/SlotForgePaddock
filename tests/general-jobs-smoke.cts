@@ -1,6 +1,6 @@
 const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
-  const checks=[],first=store.mutate('car.save',{data:{name:'General job QA car',technical:{weight:'80'}}}).result as string,second=store.mutate('car.save',{data:{name:'Setup job QA car'}}).result as string;
+  const checks=[],first=store.mutate('car.save',{data:{name:'General job QA car',technical:{weight:'80'}}}).result,second=store.mutate('car.save',{data:{name:'Setup job QA car'}}).result;
   store.mutate('setup.save',{carId:second,name:'Workshop chosen setup'});const setup=store.data.setups[0].id;
   await js(`(async()=>{acceptSnapshot((await api('read')).data);source='local';page='Workshop';toolboxTab='Jobs';workshopJob=null;render()})()`);
   await click('[data-action="new-job"]');await fill({carId:first,name:'Cancelled draft'});await click('[data-action="close-modal"]');assert.equal(store.data.jobs.some((j: import('../types/domain.js').Job)=>j.name==='Cancelled draft'),false);

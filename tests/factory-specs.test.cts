@@ -30,7 +30,7 @@ test('Factory replacement returns fitted stock while retaining Factory reference
  const id=s.mutate('car.save',{data:{name:'Car',factory:{motor:'Factory motor'}}}).result,part=s.mutate('part.save',{data:{name:'Upgrade',quantity:2,tracking:'quantity'}}).result;
  s.mutate('part.install',{carId:id,partId:part,field:'motor',quantity:1});s.mutate('setup.save',{carId:id,name:'Before'});
  const before=s.snapshot(),car=before.cars.find((c: import('../types/domain.js').Car)=>c.id===id)!/* just saved */,rows=M.preview(car,labels,before.installations,before.parts),payload={id,revision:car.revision,...M.patch(rows,['motor'])};
- const focused=new Store(s.file,{deferred:true}),context=(require('../src/view-query.cjs') as import('../src/view-query.cjs').ViewQueryApi).view(focused,{page:'Cars',carId:id,section:'Technical & parts',editor:{action:'factory-specs',id}});
+ const focused=new Store(s.file,{deferred:true}),context=(require('../src/view-query.cjs')).view(focused,{page:'Cars',carId:id,section:'Technical & parts',editor:{action:'factory-specs',id}});
  assert.equal(context.cars.length,1);assert.equal(context.parts.length,1);assert.equal(context.installations.length,1);assert.equal(context.setups.length,0);
  assert.deepEqual(M.preview(context.cars[0],labels,context.installations,context.parts),rows);
  await new Store(s.file,{deferred:true}).mutateAsync('car.save',payload,{snapshot:false});const after=new Store(s.file).snapshot();
@@ -39,7 +39,7 @@ test('Factory replacement returns fitted stock while retaining Factory reference
 test('Factory dialog escapes text, requires consent, saves only selected fields and rejects a stale review',async()=>{
  let dialog: {title: string; html: string; save: ((values: Record<string, string>)=>Promise<unknown>)|null; action: unknown}|undefined,write: {action: string; p: unknown}|undefined,stale=false;const car: {id: string; name: string; revision: number; factory: Record<string, string>; technical: Record<string, string>}={id:'c',name:'<Car>',revision:4,factory:{motor:'<Factory>',gear:'27'},technical:{motor:'Upgrade'}};
  const ctx=vm.createContext({FactorySpecs:M,techLabels:labels,db:{cars:[car],installations:[],parts:[]},local:()=>true,slotcarResearchContext:()=>({carId:'c',revision:4}),checkSlotcarResearch:()=>{if(stale)throw Error('changed');},esc:(v: unknown)=>String(v).replaceAll('<','&lt;').replaceAll('>','&gt;'),ReviewSelection:{toolbar:()=>'<button>Select all</button>'},modal:(title: string,html: string,save: ((values: Record<string, string>)=>Promise<unknown>)|null,action: unknown)=>{dialog={title,html,save,action};},change:async(action: string,p: unknown)=>{write={action,p};}});
- vm.runInContext((require('./support/renderer-source.cjs') as import('./support/renderer-source.cjs').RendererSource)('factory-specs.js'),ctx);ctx.useFactorySpecifications('c');
+ vm.runInContext((require('./support/renderer-source.cjs'))('factory-specs.js'),ctx);ctx.useFactorySpecifications('c');
  assert.match(dialog!.html,/&lt;Factory&gt;/);assert.doesNotMatch(dialog!.html,/<Factory>/);assert.match(dialog!.html,/name="factory-copy-gear" checked/);assert.doesNotMatch(dialog!.html,/name="factory-copy-motor" checked/);
  await assert.rejects(dialog!.save!({'factory-copy-gear':'on'}),/Confirm/);assert.equal(write,undefined);
  await dialog!.save!({confirmed:'on','factory-copy-gear':'on'});assert.equal(write!.action,'car.save');assert.deepEqual(JSON.parse(JSON.stringify(write!.p)),{id:'c',revision:4,data:{technical:{gear:'27'}}});

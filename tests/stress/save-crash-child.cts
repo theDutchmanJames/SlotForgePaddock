@@ -1,5 +1,5 @@
 'use strict';
-(require('../../src/typescript-dev.cjs') as typeof import('../../src/typescript-dev.cjs')); // Development: load converted .cts files.
+(require('../../src/typescript-dev.cjs')); // Development: load converted .cts files.
 // Keeps saving into a collection until it is killed. After each save is confirmed it appends the
 // revision to an acknowledgement file (synced to disk), so the parent knows what must survive.
 const fs: typeof import('node:fs') = require('node:fs'),
@@ -43,7 +43,7 @@ const ack = (text: string) => {
       const jobs = new BackupJobs(),
         target = path.join(path.dirname(file), 'backup-' + i + '.sfpbackup');
       await store.exclusiveFileOperation(() =>
-        jobs.run('export', store.file!/* opened on a file */, target, {
+        jobs.run('export', store.file, target, {
           expectedIdentity: store.expectedIdentity,
           protectedFiles: store.protectedFiles()
         })

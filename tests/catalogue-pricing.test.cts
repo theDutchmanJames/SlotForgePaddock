@@ -13,7 +13,7 @@ test('every complete and focused kit has explicit coverage, currency and safe es
 });
 test('optional prices preserve legacy normalized products and accept labelled estimates and published evidence',()=>{
  const legacy=C.validateProduct(product(),0);assert.equal(Object.hasOwn(legacy.product!/* a valid product */,'price'),false);
- for(const p of [price(),price({status:'published',explanation:'Retail price, VAT included; shipping excluded.',sourceUrl:'https://example.com/m1',checkedDate:'2026-11-14'}),price({amount:0,basis:'piece'})]){const row=C.validateProduct(product({price:p}),0);assert.deepEqual(row.errors,[]);assert.deepEqual(row.product!.price,p);assert.deepEqual(C.validateProduct(row.product!,0).product,row.product);} // !: each row is valid
+ for(const p of [price(),price({status:'published',explanation:'Retail price, VAT included; shipping excluded.',sourceUrl:'https://example.com/m1',checkedDate:'2026-11-14'}),price({amount:0,basis:'piece'})]){const row=C.validateProduct(product({price:p}),0);assert.deepEqual(row.errors,[]);assert.deepEqual(row.product!.price,p);assert.deepEqual(C.validateProduct(row.product,0).product,row.product);} // !: each row is valid
 });
 test('malformed price metadata cannot be imported or silently presented as published',()=>{
  const invalid=[null,[],1,price({amount:'24.5'}),price({amount:NaN}),price({amount:Infinity}),price({amount:-1}),price({amount:1000001}),price({currency:'CAD'}),price({basis:'box'}),price({status:'verified'}),price({explanation:''}),price({explanation:'x'.repeat(2001)}),price({status:'published'}),price({sourceUrl:'javascript:alert(1)'}),price({sourceUrl:'https://name:secret@example.com'}),price({checkedDate:'2026-02-30'}),price({checkedDate:'2026-13-01'}),price({quantity:100})];

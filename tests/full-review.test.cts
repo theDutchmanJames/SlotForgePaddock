@@ -6,9 +6,9 @@ type JobRow=import('../src/jobs.cjs').JobRow;
 type JobView=import('../src/jobs.cjs').SetupJobModel;
 type SetupOptions=ReturnType<import('../src/workshop.cjs').WorkshopApi['setupOptions']>;
 type OptionRow={key: string; selected: string};
-const car=(s: Store)=>s.mutate('car.save',{data:{name:'Review car'}}).result as string;
-const part=(s: Store,n=2)=>s.mutate('part.save',{data:{name:'Screws',tracking:'quantity',quantity:n,category:'Fasteners'}}).result as string;
-const act=(s: Store,a: import('../types/mutate.js').MutateAction,p={})=>s.mutate(a,{...p,revision:s.data.revision}).result as string;
+const car=(s: Store)=>s.mutate('car.save',{data:{name:'Review car'}}).result;
+const part=(s: Store,n=2)=>s.mutate('part.save',{data:{name:'Screws',tracking:'quantity',quantity:n,category:'Fasteners'}}).result;
+const act=(s: Store,a: import('../types/mutate.js').MutateAction,p={})=>s.mutate(a,{...p,revision:s.data.revision}).result;
 test('public car projection excludes unknown restored technical fields',async (t)=>{
   const s=new Store();car(s);const backup=s.snapshot();backup.cars[0].technical={motor:'Approved public value',privateServiceCode:'Do not share'};s.restore(backup,s.data.revision);
   assert.equal(publicCar(s.data.cars[0]).technical!.privateServiceCode,undefined); // fixture has it
@@ -45,8 +45,8 @@ test('a multi-page read has an overall deadline as well as individual request ti
   await assert.rejects(client.connect('127.0.0.1:1234','test-code'),/timeout|timed out|too long/i);assert.equal(client.remote,null);
 });
 test('setup defaults assign distinct installed parts to identical inventory-only rows',()=>{
-  const s=new Store(),c=car(s),p=part(s,2);for(let n=0;n<2;n++)s.mutate('part.install',{carId:c,partId:p,quantity:1,field:'',position:'Body screws'});s.mutate('setup.save',{carId:c,name:'Matching screws'});const id=s.data.setups[0].id,options=s.plan('setup.options',{id}) as SetupOptions;assert.equal(new Set(options.rows.map((r: OptionRow)=>r.selected)).size,2);act(s,'setup.apply',{id,selections:Object.fromEntries(options.rows.map((r: OptionRow)=>[r.key,r.selected])),confirmed:true});assert.equal(s.data.installations.filter((i: import('../types/domain.js').Installation)=>!i.removed).length,2);
+  const s=new Store(),c=car(s),p=part(s,2);for(let n=0;n<2;n++)s.mutate('part.install',{carId:c,partId:p,quantity:1,field:'',position:'Body screws'});s.mutate('setup.save',{carId:c,name:'Matching screws'});const id=s.data.setups[0].id,options=s.plan('setup.options',{id});assert.equal(new Set(options.rows.map((r: OptionRow)=>r.selected)).size,2);act(s,'setup.apply',{id,selections:Object.fromEntries(options.rows.map((r: OptionRow)=>[r.key,r.selected])),confirmed:true});assert.equal(s.data.installations.filter((i: import('../types/domain.js').Installation)=>!i.removed).length,2);
 });
 test('applying an old setup captures current stock names in its new audit snapshot',()=>{
-  const s=new Store(),c=car(s),p=part(s,2);s.mutate('part.install',{carId:c,partId:p,quantity:1,field:'',position:'Mount'});s.mutate('setup.save',{carId:c,name:'Before correction'});const id=s.data.setups[0].id;s.mutate('part.save',{id:p,revision:s.data.revision,data:{...s.data.parts.find((p2: import('../types/domain.js').Part)=>p2.id===p),name:'Corrected screws'}});const options=s.plan('setup.options',{id}) as SetupOptions;act(s,'setup.apply',{id,selections:Object.fromEntries(options.rows.map((r: OptionRow)=>[r.key,r.selected])),confirmed:true});assert.equal((s.data.events[0].installations as {name: string}[])[0].name,'Corrected screws');assert.equal(s.data.setups[0].installations[0].name,'Screws');
+  const s=new Store(),c=car(s),p=part(s,2);s.mutate('part.install',{carId:c,partId:p,quantity:1,field:'',position:'Mount'});s.mutate('setup.save',{carId:c,name:'Before correction'});const id=s.data.setups[0].id;s.mutate('part.save',{id:p,revision:s.data.revision,data:{...s.data.parts.find((p2: import('../types/domain.js').Part)=>p2.id===p),name:'Corrected screws'}});const options=s.plan('setup.options',{id});act(s,'setup.apply',{id,selections:Object.fromEntries(options.rows.map((r: OptionRow)=>[r.key,r.selected])),confirmed:true});assert.equal((s.data.events[0].installations as {name: string}[])[0].name,'Corrected screws');assert.equal(s.data.setups[0].installations[0].name,'Screws');
 });

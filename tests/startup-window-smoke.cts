@@ -11,7 +11,7 @@ const isolated=fs.mkdtempSync(path.resolve(__dirname,'../.qa/startup-window-'));
 for(const name of ['appData','userData']){const folder=path.join(isolated,name);fs.mkdirSync(folder);app.setPath(name,folder);}
 process.env.LOCALAPPDATA=path.join(isolated,'local');process.env.APPDATA=app.getPath('appData');process.env.XDG_DATA_HOME=path.join(isolated,'xdg');
 // Also isolate macOS's home-derived library location.
-(require('node:os') as typeof import('node:os')).homedir=()=>isolated;
+(require('node:os')).homedir=()=>isolated;
 (app as typeof app & {setAppPath(path: string): void}).setAppPath(root); // setAppPath exists in Electron but not in its typings
 if(mode==='large'){
  const {Store}=require(root+'/src/store.cjs'),store=new Store(path.join(app.getPath('userData'),'database.sqlite'));

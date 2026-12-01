@@ -2,7 +2,7 @@ const test: typeof import('node:test')=require('node:test'),assert: typeof impor
 const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),encoding: import('../src/json-encoding.cjs').JsonEncodingApi=require('../src/json-encoding.cjs');
 const {Club}: import('../src/club.cjs').ClubApi=require('../src/club.cjs'),M: import('../src/club-model.cjs').ClubModelApi=require('../src/club-model.cjs');
 type Collection=import('../types/domain.js').Collection;
-function fixture(t: import('node:test').TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-async-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return {dir,s:new Store(path.join(dir,'db.json')) as import('../types/any-tests-a.js').Store&{file: string} /* opened from a file */};}
+function fixture(t: import('node:test').TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-async-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return {dir,s:new Store(path.join(dir,'db.json'))};}
 function gate(){let release: ()=>void;return {promise:new Promise<void>(r=>release=r),release:()=>release()};}
 test('idle callbacks cannot race a second queued write and run against the committed state',async()=>{
  const s=new Store(),hold=gate();let saves=0;const seen: string[]=[];
@@ -72,7 +72,7 @@ test('a failed queued write does not discard the following successful transactio
 test('concurrent duplicate proposals are acknowledged once, permissions rechecked after waiting, and receipts survive restart',async (t)=>{
  const {s,dir}=fixture(t),club=new Club(s,{} as import('../types/any-tests-a.js').Network /* test double: no network */,dir);t.after(()=>club.close());club.enable('Test','password');
  const input={id:'proposal',sourceId:'source',device:'Laptop',databaseId:s.data.id,clubId:s.data.club!/* enabled above */.id,base:M.digest(s.data),action:'car.save',payload:{data:{name:'Proposed'}},original:[]};
- const results=await Promise.all([club.receiveAsync(input),club.receiveAsync(input)]);assert.equal(results.filter((r)=>(r as {duplicate?: boolean}).duplicate).length,1);assert.equal(s.data.club!.proposals.length,1);assert.equal(new Store(s.file).data.club!.proposals.length,1); // !: the club is enabled
+ const results=await Promise.all([club.receiveAsync(input),club.receiveAsync(input)]);assert.equal(results.filter((r)=>(r).duplicate).length,1);assert.equal(s.data.club!.proposals.length,1);assert.equal(new Store(s.file).data.club!.proposals.length,1); // !: the club is enabled
  await assert.rejects(club.receiveAsync({...input,payload:{data:{name:'Different'}}}),/different content/);
  const hold=gate(),entered=gate(),persist=s.persistAsync.bind(s);s.persistAsync=async (db: Collection)=>{entered.release();await hold.promise;await persist(db);};
  const write=s.transactAsync((db: Collection)=>db.settings.name='Saving');await entered.promise;
@@ -85,6 +85,6 @@ test('one history field produces a sparse proposal and approvals preserve other 
  await club.propose('car.save',{id:c.id,revision:c.revision,data:{realHistory:{...c.realHistory,team:'New team'}}});assert.equal(simulations,1);
  const first=s.data.club!/* enabled above */.proposals[0];assert.deepEqual((first.payload!/* a car.save proposal */.data as {realHistory: unknown}).realHistory,{team:'New team'});assert.ok(JSON.stringify(first).length<2000);
  await club.propose('car.save',{id:c.id,revision:c.revision,data:{realHistory:{...c.realHistory,classification:'Fantasy Livery'}}});const second=s.data.club!/* enabled above */.proposals[0];
- for(const proposal of [first,second]){const view=club.preview(proposal.id);club.review({id:proposal.id,token:view.token as string,decision:'accept',confirmConflict:true});}
+ for(const proposal of [first,second]){const view=club.preview(proposal.id);club.review({id:proposal.id,token:view.token,decision:'accept',confirmConflict:true});}
  const saved=new Store(s.file).data.cars[0].realHistory!/* set by the approvals */;assert.equal(saved.team,'New team');assert.equal(saved.classification,'Fantasy Livery');assert.deepEqual(saved.photos,[photo]);
 });

@@ -29,7 +29,7 @@ module.exports=async({ win, store, js, wait, click, qa }: import('../types/any-t
     (_, i) =>
       store.mutate('car.save', {
         data: { name: 'Per row QA ' + (i + 1), maker: 'NSR', scale: '1:32', picture: photos[i % 3] }
-      }).result as string
+      }).result
   );
   await js(
     "(()=>{try{localStorage.removeItem('paddock-per-row-cars');localStorage.removeItem('paddock-per-row-showroom')}catch{}})()"

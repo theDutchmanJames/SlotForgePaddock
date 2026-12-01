@@ -2,23 +2,22 @@
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),os: typeof import('node:os')=require('node:os');
 const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),P: import('../src/catalogue-picture-requests.cjs').CataloguePictureRequestsApi=require('../src/catalogue-picture-requests.cjs');
 const {PicturePreviews}: import('../src/catalogue-picture-previews.cjs').CataloguePicturePreviewsApi=require('../src/catalogue-picture-previews.cjs'),{PictureBatches}: import('../src/catalogue-picture-batches.cjs').CataloguePictureBatchesApi=require('../src/catalogue-picture-batches.cjs'),{PictureApplication}: import('../src/catalogue-picture-application.cjs').CataloguePictureApplicationApi=require('../src/catalogue-picture-application.cjs');
-const picture=(require('./support/thumbnail-images.cjs') as import('./support/thumbnail-images.cjs').Png)(24,16,80),original=(require('./support/thumbnail-images.cjs') as import('./support/thumbnail-images.cjs').Png)(24,16,150),bytes=Buffer.from(picture.split(',')[1],'base64');
+const picture=(require('./support/thumbnail-images.cjs'))(24,16,80),original=(require('./support/thumbnail-images.cjs'))(24,16,150),bytes=Buffer.from(picture.split(',')[1],'base64');
 const product=(reference='M-01',extra={})=>({kind:'part',name:'King motor',manufacturer:'Example Racing',reference,category:'Motors & motor parts',partType:'Motor',supplyKind:'',packSize:1,packUnit:'piece',packDescription:'',sourceUrl:'https://example.com/product',checkedDate:'2026-11-15',reviewNotes:'',specifications:[],...extra});
 type Product=ReturnType<typeof product>;
 /** A store opened on a library file. */
-type FileStore=import('../types/any-tests-a.js').Store & {file: string};
 /** A batch's view (importFiles makes the request a batch lead). */
 type BatchView=Extract<Awaited<ReturnType<InstanceType<typeof PictureBatches>['view']>>, {files: unknown}>;
 interface Item{itemId: string; imageUrl: string; reference: string; manufacturer: string; name: string}
 interface Row{itemId: string; status: string; selected?: boolean; hasCurrent?: boolean; name?: string}
 function importParts(store: import('../types/any-tests-a.js').Store,products: Product[]){store.mutate('catalogue.apply',{revision:store.data.revision,input:{format:'slotforge-catalogue',version:1,products},selections:products.map((_,index)=>({index,create:true})),confirmed:true});}
 function fixture(t: import('node:test').TestContext,products=[product()]){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-shared-pictures-')),source=new Store(path.join(dir,'source.sqlite')) as FileStore,store=new Store(path.join(dir,'destination.sqlite')) as FileStore;// opened on files
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-shared-pictures-')),source=new Store(path.join(dir,'source.sqlite')),store=new Store(path.join(dir,'destination.sqlite'));// opened on files
  importParts(source,products);importParts(store,products);let calls=0;
  const options={profile:path.join(dir,'profile'),getStore:()=>store,decode:async()=>({bytes,mime:'image/png',width:24,height:16}),download:async()=>{calls++;return {picture,bytes,mime:'image/png'};}};
  const d=P.prepare(source,{expected:P.browse(source,{}),manufacturer:products[0].manufacturer,selected:[...source.snapshot().parts.map((r: import('../types/domain.js').Part): {kind: 'part'; id: string}=>({kind:'part',id:r.id})),...source.snapshot().supplies.map((r: import('../types/domain.js').Supply): {kind: 'supply'; id: string}=>({kind:'supply',id:r.id}))]})[0];
  const response=structuredClone(d.request);response.items.forEach((r: Item)=>r.imageUrl='https://images.example/'+r.itemId);
- let service: import('../types/any-tests-a.js').PicturePreviews,batch: InstanceType<typeof PictureBatches>,app: InstanceType<typeof PictureApplication>;const open=()=>{service=new PicturePreviews(options);app=new PictureApplication(service,null as never/* no club: these tests never reach it */);batch=new PictureBatches(service);};open();
+ let service: import('../types/any-tests-a.js').PicturePreviews,batch: InstanceType<typeof PictureBatches>,app: InstanceType<typeof PictureApplication>;const open=()=>{service=new PicturePreviews(options);app=new PictureApplication(service,null);batch=new PictureBatches(service);};open();
  t.after(async()=>{await service.close();fs.rmSync(dir,{recursive:true,force:true});});
  return {source,store,response,options,open,calls:()=>calls,get service(){return service;},get batch(){return batch;},get app(){return app;}};
 }
@@ -93,7 +92,7 @@ test('changing the saved picture during preview cannot overwrite the new origina
 test('matching holds the batch lock; cancellation before completion creates no mappings or downloads',async (t)=>{
  const f=fixture(t),read=f.service.read.bind(f.service);let entered!: ()=>void,release!: ()=>void;const started=new Promise<void>(r=>entered=r),resume=new Promise<void>(r=>release=r);
  f.service.read=(async(...args: Parameters<typeof read>)=>{entered();await resume;return read(...args);}) as typeof f.service.read/* test double */;const pending=f.batch.importFiles([file(f.response)]);await started;
- await assert.rejects(f.batch.importFiles([file(f.response)]),{code:'BATCH_BUSY'});await assert.rejects(f.batch.single('clear','older-window',{}),{code:'BATCH_BUSY'});await f.batch.stop();release!();await assert.rejects(pending,{code:'BATCH_STOPPED'});assert.equal(f.service.journal.list().length,0);assert.equal(f.calls(),0);
+ await assert.rejects(f.batch.importFiles([file(f.response)]),{code:'BATCH_BUSY'});await assert.rejects(f.batch.single('clear','older-window',{}),{code:'BATCH_BUSY'});await f.batch.stop();release();await assert.rejects(pending,{code:'BATCH_STOPPED'});assert.equal(f.service.journal.list().length,0);assert.equal(f.calls(),0);
 });
 
 test('a local file without its saved request can match, but an existing local response cannot evade context checks',async (t)=>{

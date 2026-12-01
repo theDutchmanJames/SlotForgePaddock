@@ -1,5 +1,5 @@
 'use strict';
-(require('../../src/typescript-dev.cjs') as typeof import('../../src/typescript-dev.cjs')); // Development: load converted .cts files.
+(require('../../src/typescript-dev.cjs')); // Development: load converted .cts files.
 // Pulls the plug on a saving Paddock process at random moments, then checks the collection:
 // it opens with its integrity checks, every confirmed save is still there, and backups that
 // finished can be restored. Run: npm run stress:crash (or stress:crash-backups). ROUNDS and SEED adjust it.
@@ -91,7 +91,7 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
       const [, target, rev] = a.split(' ');
       const staged = path.join(dir, 'restored-' + round + '.sqlite');
       try {
-        (require(SRC + '/portable-backup.cjs') as import('../../src/portable-backup.cjs').PortableBackupApi).stageBackup(target, staged);
+        (require(SRC + '/portable-backup.cjs')).stageBackup(target, staged);
         const r = new Store(staged).data.revision;
         if (r !== Number(rev)) problems.push({ round, kind: 'backup revision', detail: r + ' vs ' + rev });
         backupsChecked++;

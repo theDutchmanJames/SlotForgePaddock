@@ -5,7 +5,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/
  const idle=()=>wait('!viewPendingKey&&!actionBusy&&!modalSaving');
  const select=async(id: string,value: string)=>{await js(`(()=>{const e=document.getElementById(${JSON.stringify(id)});e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('change',{bubbles:true}));})()`);await idle();};
  try{
-  store.replace(initial());const carId=store.mutate('car.save',{data:{name:'Guide car'}}).result as string;
+  store.replace(initial());const carId=store.mutate('car.save',{data:{name:'Guide car'}}).result;
   for(const [name,quantity]of [['Unused motor',0],['Owned motor',2]])store.mutate('part.save',{data:{name,quantity,maker:'NSR',tracking:'quantity'}});
   const pdf=path.join(qa,'round2-manual.pdf'),png=path.join(qa,'round2-image.png');fs.writeFileSync(pdf,'%PDF-1.4\nManual fixture\n%%EOF');
   fs.copyFileSync(path.join(__dirname,'../docs/images/slotforge-brand.png'),png);

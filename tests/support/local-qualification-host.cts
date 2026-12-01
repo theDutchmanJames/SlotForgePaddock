@@ -15,7 +15,7 @@ const send=(value: unknown)=>{if(process.connected)process.send!(value);};
 (async()=>{
  store=await Store.open(path.join(root,'database.sqlite'));service=new LocalLibrary({store,profile:root,folder:path.join(root,'discovery')});await service.start();if(service.error)throw Error(service.error);send({ready:true,file:service.file});
  process.on('message',async message=>{const {id,op,p={}}=message as Control;try{let value: unknown;
-  if(op==='history-review')value=await (require('../../src/domain-tasks.cjs') as import('../../src/domain-tasks.cjs').DomainTasksApi).run(store,{kind:'history-import',action:'review',input:p});
+  if(op==='history-review')value=await (require('../../src/domain-tasks.cjs')).run(store,{kind:'history-import',action:'review',input:p});
   else if(op==='review')value=await store.mutateAsync('submission.review',p,{snapshot:false,commandId:(message as Control).commandId});
   else if(op==='save')value=await store.mutateAsync('car.save',p,{snapshot:false});
   else if(op==='hold'){if(release)throw Error('Already held');store.pendingWrite=new Promise(r=>{release=r;});value=true;}

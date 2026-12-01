@@ -18,7 +18,7 @@ type Notice = Progress | null;
 function fixture(t: import('node:test').TestContext, overrides: Record<string, unknown> = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-auto-backup-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const store = new Store(path.join(dir, 'live.sqlite')) as import('../types/any-tests-a.js').Store & { file: string } /* opened from a file */;
+  const store = new Store(path.join(dir, 'live.sqlite'));
   store.mutate('car.save', { data: { name: 'Auto backup car', picture: photo } });
   const profile = path.join(dir, 'profile');
   fs.mkdirSync(profile);
@@ -204,7 +204,7 @@ test('gives way to the user: yield() cancels a running backup without leaving fi
   assert.equal(s.lastError, null, 'an interruption is not shown as a problem');
   assert.equal(s.nextDue, f.clock.now + A.RETRY_AFTER, 'tries again after a quiet spell');
   const car = f.store.data.cars[0];
-  f.store.mutate('car.save', { id: car.id, revision: car.revision, data: { name: 'Edited' } } as import('../types/mutate.js').MutatePayload<'car.save'> /* src type lacks revision */);
+  f.store.mutate('car.save', { id: car.id, revision: car.revision, data: { name: 'Edited' } });
 });
 
 test('"Back up now" during an automatic run shares it and is no longer interrupted', async (t) => {

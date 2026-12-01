@@ -73,7 +73,7 @@ module.exports=async({win,store,js,qa}: import('../types/any-tests-a.js').SmokeC
   }
  }
  // An empty collection: every page should still render.
- store.replace((require('../src/store.cjs') as import('../src/store.cjs').StoreApi).initial());await js(`(async()=>{acceptSnapshot((await api('read')).data);render()})()`);await idle();
+ store.replace((require('../src/store.cjs')).initial());await js(`(async()=>{acceptSnapshot((await api('read')).data);render()})()`);await idle();
  for(const p of pages){current='empty:'+p;try{await goto(p);await shot('empty-'+p);}catch(e){findings.push({where:current,kind:'navigate',message:(e as Error).message.slice(0,300)});}}
  win.webContents.removeListener('console-message',onConsole);
  Object.assign(dialog,{showOpenDialog:restore.open,showSaveDialog:restore.save,showMessageBox:restore.box});Object.assign(shell,{openExternal:restore.ext,openPath:restore.path,showItemInFolder:restore.show});

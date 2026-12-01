@@ -100,7 +100,7 @@ module.exports=async(win: import('electron').BrowserWindow,store: import('../typ
   await click('[data-action="preferences"]');await fill({name:'QA collection',theme:'dark'});await submit();
   const qa=path.join(__dirname,'..','.qa');
   fs.mkdirSync(qa,{recursive:true});
-  const member=new Store();const memberCar=member.mutate('car.save',{data:{name:'Submitted Porsche',privateNotes:'Do not share',price:'99',technical:{motor:'Test motor'}}}).result as string;
+  const member=new Store();const memberCar=member.mutate('car.save',{data:{name:'Submitted Porsche',privateNotes:'Do not share',price:'99',technical:{motor:'Test motor'}}}).result;
   const importPath=path.join(qa,'test-package.json');fs.writeFileSync(importPath,JSON.stringify(makePackage(member.data,[memberCar])));
   dialog.showOpenDialog=async()=>({canceled:false,filePaths:[importPath]});
   await click('[data-action="nav"][data-id="Import & Export"]');await click('[data-action="import"]');await wait(`document.body.textContent.includes('Submitted Porsche')`);assert.equal(store.data.cars.length,1);

@@ -8,7 +8,7 @@ const act=<T = string,>(s: import('../types/any-tests-a.js').Store,a: import('..
 const png='data:image/png;base64,AAAA',other='data:image/png;base64,BBBB';
 const pdf=()=>{const b=Buffer.from('%PDF-1.4\n%%EOF');return {name:'manual.pdf',mime:'application/pdf',size:b.length,data:b.toString('base64')};};
 function fixture(t: import('node:test').TestContext){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-car-detail-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const s=new Store(path.join(dir,'db.sqlite')) as import('../types/any-tests-a.js').Store&{file: string};
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-car-detail-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const s=new Store(path.join(dir,'db.sqlite'));
  const car=act(s,'car.save',{data:{name:'Target',picture:png,photos:[{id:'detail',name:'Detail',data:other}],technical:{weight:'80'}}});
  const part=act(s,'part.save',{data:{name:'Motor',quantity:3,tracking:'quantity'}});act(s,'part.install',{carId:car,partId:part,quantity:1,field:'motor'});
  act(s,'setup.save',{carId:car,name:'Original'});const setup=s.data.setups[0].id,job=act(s,'job.start',{kind:'general',carId:car,name:'Service'});
@@ -94,7 +94,7 @@ test('document capacity counts include omitted records and failed moves leave bo
 test('stale concurrent writes, disk failure and durable retries preserve car and media data',async (t)=>{
  const f=fixture(t),before=f.read(),broken=f.open();broken.persist=()=>{throw Error('disk full');};assert.throws(()=>act(broken,'car.save',{id:f.car,revision:revision(broken,f.car),data:{picture:other}}),/disk full/);assert.deepEqual(f.read(),before);
  const left=f.open(),right=f.open(),rev=revision(left,f.car);const settled=await Promise.allSettled([left.mutateAsync('car.save',{id:f.car,revision:rev,data:{technical:{weight:'82'}}},{snapshot:false}),right.mutateAsync('car.save',{id:f.car,revision:rev,data:{technical:{weight:'83'}}},{snapshot:false})]);assert.equal(settled.filter(r=>r.status==='fulfilled').length,1);assert.equal(settled.filter(r=>r.status==='rejected').length,1);
- const receipts: import('../src/command-receipts.cjs').CommandReceiptsApi=require('../src/command-receipts.cjs'),d=f.open(),command={id:'manual-once',databaseId:d.data.id,epoch:d.deferredState.token.epoch!/* saved collection has one */,action:'test.add',payload:{revision:d.data.revision,carId:f.car,track:'Only once'}};receipts.execute(d,command);receipts.execute(f.open(),command);const after=f.read();assert.equal(after.tests.length,1);validateDatabase(after);assert.equal(after.cars[0].picture,before.cars[0].picture);
+ const receipts: import('../src/command-receipts.cjs').CommandReceiptsApi=require('../src/command-receipts.cjs'),d=f.open(),command={id:'manual-once',databaseId:d.data.id,epoch:d.deferredState.token.epoch,action:'test.add',payload:{revision:d.data.revision,carId:f.car,track:'Only once'}};receipts.execute(d,command);receipts.execute(f.open(),command);const after=f.read();assert.equal(after.tests.length,1);validateDatabase(after);assert.equal(after.cars[0].picture,before.cars[0].picture);
 });
 
 test('Dealership photo approval commits sparse framing and the review receipt together',async (t)=>{
@@ -102,8 +102,8 @@ test('Dealership photo approval commits sparse framing and the review receipt to
  for(const id of ['car-0',f.car,'car-1'])act(f.s,'planning.focus',{carId:id,photoKey:'main',x:10,y:20});const before=f.read();
  const d=f.open();net=new Network(d);club=new Club(d,net,dir);
  try{
-  const queued=await club.propose('car.save',{id:f.car,revision:revision(d,f.car),data:{picture:other}},{snapshot:false});assert.equal((queued as {queued: boolean}).queued,true);
-  const proposal=d.data.club!/* club enabled above */.proposals[0],preview=club.preview(proposal.id);assert.equal(preview.error,'');await club.reviewAsync({id:proposal.id,token:preview.token as string,decision:'accept'});
+  const queued=await club.propose('car.save',{id:f.car,revision:revision(d,f.car),data:{picture:other}},{snapshot:false});assert.equal((queued).queued,true);
+  const proposal=d.data.club!/* club enabled above */.proposals[0],preview=club.preview(proposal.id);assert.equal(preview.error,'');await club.reviewAsync({id:proposal.id,token:preview.token,decision:'accept'});
   const after=f.read();validateDatabase(after);assert.equal(after.cars[0].picture,other);assert.deepEqual(after.planning.focus,before.planning.focus.filter((v: {carId: string})=>v.carId!==f.car));assert.deepEqual(after.cars.slice(1),before.cars.slice(1));assert.equal(after.club!/* club enabled above */.proposals[0].status,'accepted');
  }finally{club.close();await club.idle();net.close();}
 });

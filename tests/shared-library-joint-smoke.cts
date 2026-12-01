@@ -40,7 +40,7 @@ module.exports=async(win: import('electron').BrowserWindow,store: import('../typ
   publish('finish.json',{carId:car.id,name:'Paddock native joint edit'});assert.equal((await receive('result.json')).passed,true);checks.push('Paddock normal editor save refreshes Timing normal Slotcars automatically');assert.equal(store.pendingClubReviews(),0);assert.deepEqual(errors,[]);
  }
  if(config.restore){
-  const peer=await (require('../packages/shared-library/index.cjs') as import('../packages/shared-library/index.cjs').SharedLibraryApi).open({application:'Timing QA',installationId:'native-joint-restore',sharedRoot:path.join(root,'shared')});
+  const peer=await (require('../packages/shared-library/index.cjs')).open({application:'Timing QA',installationId:'native-joint-restore',sharedRoot:path.join(root,'shared')});
   try{
    const status=await peer.status(),car=cars[0],destination=path.join(root,'before-peer-restore.sfpbackup');
    await peer.backup({databaseId:status.databaseId,recoveryId:status.recoveryId,revision:status.revision,destination});

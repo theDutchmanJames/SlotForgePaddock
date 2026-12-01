@@ -123,7 +123,7 @@ test('leaving a club keeps a backup of the copy and forgets the pairing', async 
   assert.equal(c.club.device.pair, null);
   assert.match(path.basename(c.club.backupPath!/* leaving writes one */), /^leaving-club-\d+-[0-9a-f-]{36}\.sfpbackup$/);
   const staged = path.join(root, 'restored.sqlite');
-  (require('../src/portable-backup.cjs') as import('../src/portable-backup.cjs').PortableBackupApi).stageBackup(c.club.backupPath!/* leaving writes one */, staged);
+  (require('../src/portable-backup.cjs')).stageBackup(c.club.backupPath!/* leaving writes one */, staged);
   assert.equal(new Store(staged).data.revision, copyRevision, 'the backup holds the copy as it was');
   assert.equal(c.store.data.cars[0].name, 'member', 'the computer’s own collection is untouched');
 });
@@ -133,7 +133,7 @@ test('a finished spreadsheet import can be removed from the list; others stay', 
     dir = tmp(t);
   const store = new Store(path.join(dir, 'cars.sqlite'));
   store.persist(store.data);
-  const service = new SpreadsheetImports({ profile: path.join(dir, 'profile'), getStore: () => store } as ConstructorParameters<typeof SpreadsheetImports>[0]/* no Dealership: club is unused */);
+  const service = new SpreadsheetImports({ profile: path.join(dir, 'profile'), getStore: () => store });
   t.after(() => service.close());
   const pick = (name: string, text: string) => {
     const file = path.join(dir, name);

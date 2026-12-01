@@ -47,7 +47,7 @@ test('a car page carries its Timing results, counts and next service reminder', 
   assert.equal(view('car-a', 'History').services, 1);
 
   // Another car with nothing recorded.
-  const other = act(s, 'car.save', { data: { name: 'Empty car' } }) as string; // car.save returns the new id
+  const other = act(s, 'car.save', { data: { name: 'Empty car' } }); // car.save returns the new id
   const empty = view(other, 'Overview');
   assert.deepEqual(
     { timing: empty.timing, setups: empty.setups, services: empty.services, service: empty.service },

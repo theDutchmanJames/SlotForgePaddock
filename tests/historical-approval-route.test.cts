@@ -7,7 +7,7 @@ const {host,request,until}: typeof import('./support/local-recovery-qualificatio
 const preload=path.join(__dirname,'support/historical-approval-preload.cjs');
 const ok=(r: Awaited<ReturnType<typeof request>>)=>{assert.equal(r.status,200,JSON.stringify(r.value));return r.value;};
 async function fixture(t: import('node:test').TestContext,enabled=true,rich=false){
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'sf-local-qualify-approval-')),file=path.join(root,'database.sqlite');new Store(file).replace((require('./support/timing-fixtures.cjs') as typeof import('./support/timing-fixtures.cjs')).fixtures().store.snapshot());
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'sf-local-qualify-approval-')),file=path.join(root,'database.sqlite');new Store(file).replace((require('./support/timing-fixtures.cjs')).fixtures().store.snapshot());
  const preloads=[...(enabled?[preload]:[]),...(rich?[path.join(__dirname,'support/rich-delivery-preload.cjs')]:[])];let h=await host(root,{preloads});
  t.after(async()=>{await h.kill();assert.equal(path.dirname(root),os.tmpdir());assert(path.basename(root).startsWith('sf-local-qualify-approval-'));fs.rmSync(root,{recursive:true,force:true});});
  const state=ok(await request(h,BASE+'/status')),batch=structuredClone((require('./fixtures/contracts/shared-racing-history-v1/fixtures/historical-import.json') as typeof import('./fixtures/contracts/shared-racing-history-v1/fixtures/historical-import.json')));batch.recoveryId=state.recoveryId;
@@ -59,7 +59,7 @@ test('competing cancellation and owner approval yield one durable decision',asyn
 
 test('approval crashes before and after commit recover without partial decisions or duplicate contributions',{timeout:60000},async (t)=>{
  const f=await fixture(t);ok(await f.submit());await f.crash('before-commit',()=>f.review(f.input()));assert.equal(ok(await f.lookup()).items[0].status,'pending');assert.equal((await f.stats()).acceptedSessions,0);
- await f.crash('after-commit',()=>f.review(f.input()));assert.equal(ok(await f.lookup()).items[0].status,'approved');assert.equal((await f.review(f.input())).duplicate,true);assert.equal((await f.stats()).historicalSessions,1);assert.equal((new Store(f.file).data.timing as HistoryTiming).audit!.length,1);
+ await f.crash('after-commit',()=>f.review(f.input()));assert.equal(ok(await f.lookup()).items[0].status,'approved');assert.equal((await f.review(f.input())).duplicate,true);assert.equal((await f.stats()).historicalSessions,1);assert.equal((new Store(f.file).data.timing).audit!.length,1);
 });
 
 test('restore blocks old and rewritten approval guards while retaining inspectable evidence',async (t)=>{
@@ -75,7 +75,7 @@ test('approval rechecks missing cars and never silently remaps a participant',as
 });
 
 test('approval rejects a late conflicting session instead of overwriting accepted history',async (t)=>{
- const f=await fixture(t);ok(await f.submit());const legacy=(require('./support/timing-fixtures.cjs') as typeof import('./support/timing-fixtures.cjs')).fixtures().normal;legacy.sessionId=f.batch.items[0].sessionId;legacy.source.id=f.batch.items[0].sourceId;
+ const f=await fixture(t);ok(await f.submit());const legacy=(require('./support/timing-fixtures.cjs')).fixtures().normal;legacy.sessionId=f.batch.items[0].sessionId;legacy.source.id=f.batch.items[0].sourceId;
  ok(await request(f.h,BASE+'/operations',{version:1,databaseId:f.batch.databaseId,recoveryId:f.batch.recoveryId,operationId:'competing-race',editor:f.batch.editor,sourceId:legacy.source.id,sessionId:legacy.sessionId,action:'create',expected:null,reason:'Measured session',bundle:{format:'timing-v1',payload:legacy}}));
  await assert.rejects(f.review(f.input()),(e: {code: string})=>['REVISION_CONFLICT','RESULT_REQUIRES_SHARED_HISTORY','UNSUPPORTED_COVERAGE'].includes(e.code));assert.equal(ok(await f.lookup()).items[0].status,'pending');assert.equal((await f.stats()).historicalSessions,0);
 });
@@ -93,14 +93,14 @@ test('historical approval receipt stays immutable after guarded withdrawal and r
 test('a rejected SQL commit leaves approval, session, audit and feed unchanged',async (t)=>{
  const f=await fixture(t);ok(await f.submit());const {DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite'),db=new DatabaseSync(f.file);db.exec("CREATE TRIGGER fail_approval BEFORE INSERT ON command_receipts BEGIN SELECT RAISE(ABORT,'injected approval failure'); END");db.close();
  const cursor=ok(await f.get('/status')).cursor;await assert.rejects(f.review(f.input()));assert.equal(ok(await f.lookup()).items[0].status,'pending');assert.equal((await f.stats()).acceptedSessions,0);assert.equal(ok(await f.get('/status')).cursor,cursor);
- const clean=new DatabaseSync(f.file);clean.exec('DROP TRIGGER fail_approval');clean.close();await f.review(f.input());assert.equal((new Store(f.file).data.timing as HistoryTiming).audit!.length,1);
+ const clean=new DatabaseSync(f.file);clean.exec('DROP TRIGGER fail_approval');clean.close();await f.review(f.input());assert.equal((new Store(f.file).data.timing).audit!.length,1);
 });
 
 test('handoff receipts and hashes match production per-item decisions',async (t)=>{
  const f=await fixture(t),folder=path.join(__dirname,'./fixtures/contracts/shared-racing-history-v1/historical-approval'),load=(name: string)=>JSON.parse(fs.readFileSync(path.join(folder,name+'.json'))),S: import('../src/history-import-schema.cjs').HistoryImportSchemaApi=require('../src/history-import-schema.cjs');
  const original=load('request'),manifest=load('manifest');S.validate(original,S.request);assert.equal(T.digest(original),manifest.requestHash);assert.equal(T.digest(original.items[0].bundle),manifest.approvedBundleHash);
  for(const name of ['pending','mixed-decisions','after-cancellation'])S.validate(load(name),S.receipt);
- (require('../src/shared-history-schema.cjs') as import('../src/shared-history-schema.cjs').SharedHistorySchemaApi).validate(load('withdrawal-operation'),(require('../src/shared-history-schema.cjs') as import('../src/shared-history-schema.cjs').SharedHistorySchemaApi).operation);
+ (require('../src/shared-history-schema.cjs')).validate(load('withdrawal-operation'),(require('../src/shared-history-schema.cjs')).operation);
  Object.assign(f.batch,original,{recoveryId:f.state.recoveryId});
  const expected=(name: string)=>({...load(name),recoveryId:f.batch.recoveryId,requestHash:T.digest(f.batch)});
  assert.deepEqual(ok(await f.submit()),expected('pending'));await f.review(f.input());await f.review({...f.input(2),action:'reject',note:'Original evidence insufficient'});
@@ -112,5 +112,5 @@ if(process.env.SLOTFORGE_TIMING_SOURCE)test('current Timing verifies pending and
  const request=load('request');assert.deepEqual(client.receipt(load('pending'),request),load('pending'));
  assert.deepEqual(client.receipt(load('mixed-decisions'),request),load('mixed-decisions'));
  const bad=load('mixed-decisions');bad.items.find((i: {status: string})=>i.status==='approved').accepted.contentHash='f'.repeat(64);assert.throws(()=>client.receipt(bad,request),code('RECEIPT_MISMATCH'));
- assert.equal((require('../src/historical-approval-gate.cjs') as typeof import('../src/historical-approval-gate.cjs')).enabled(),false);
+ assert.equal((require('../src/historical-approval-gate.cjs')).enabled(),false);
 });

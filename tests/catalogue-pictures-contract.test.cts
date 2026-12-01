@@ -127,8 +127,8 @@ test('removal has no asset or provenance and cannot mutate unrelated fields', ()
 });
 test('original-byte and storage-asset digests must be distinguished', () => {
   const bytes = Buffer.from([255,216,255,224]);
-  const original = (require('../src/photo-import.cjs') as import('../src/photo-import.cjs').PhotoImport).originalPhoto(bytes);
-  assert.notEqual(crypto.createHash('sha256').update(bytes).digest('hex'), (require('../src/lazy-assets.cjs') as import('../src/lazy-assets.cjs').LazyAssetsApi).digest(original));
+  const original = (require('../src/photo-import.cjs')).originalPhoto(bytes);
+  assert.notEqual(crypto.createHash('sha256').update(bytes).digest('hex'), (require('../src/lazy-assets.cjs')).digest(original));
 });
 test('source byte budget respects existing encoded-photo limit including the MIME prefix', () => {
   const {originalPhoto}: import('../src/photo-import.cjs').PhotoImport = require('../src/photo-import.cjs');

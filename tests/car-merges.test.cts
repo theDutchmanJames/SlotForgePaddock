@@ -21,7 +21,7 @@ type WithLibrary=import('../types/domain.js').Collection & Partial<Pick<MergeDb,
 type Fixtures=Omit<ReturnType<typeof fixtures>, TimingCase | 'store'> & Record<TimingCase, import('../types/any-src-services.js').TimingPayload> & {store: import('../types/any-tests-a.js').Store & {data: WithLibrary}};
 const act=<A extends import('../types/mutate.js').MutateAction,R = unknown>(s: import('../types/any-tests-a.js').Store,a: A,p: Record<string, unknown>={}): R=>s.mutate(a,{revision:s.data.revision,...p} as import('../types/mutate.js').MutatePayload<A>,{snapshot:false}).result as R;
 function fixture(t: TestContext,edit: (f: Fixtures) => unknown=()=>{}){
- const f=fixtures() as Fixtures;edit(f);const dir=fs.mkdtempSync(path.join(os.tmpdir(),'slotforge-merge-qualification-')),repo=Storage.openQualification(dir);repo.initialize(f.store.data as unknown as MergeDb/* initialize adds the merge collections */);
+ const f=fixtures() as Fixtures;edit(f);const dir=fs.mkdtempSync(path.join(os.tmpdir(),'slotforge-merge-qualification-')),repo=Storage.openQualification(dir);repo.initialize(f.store.data);
  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));let sequence=0;
  const command=(action: string,payload: Record<string, unknown>={},operationId='op-'+(++sequence))=>({databaseId:repo.read().id,recoveryId:repo.state().recoveryId,sourceId:'review-pc',operationId,action,payload});
  const send=<R = Proposal,>(action: string,payload?: Record<string, unknown>,options?: CommandOptions): R=>repo.command(command(action,payload),options).result;
@@ -35,7 +35,7 @@ const archive=(db: MergeDb,side: MergeArchive['side'])=>{const a=db.mergeArchive
 function settingsOriginal(db: WithLibrary,carId: string,sourceId: string,originalId: string,values: Record<string, unknown>){
  db.libraryOrigins??=[];db.libraryExtras??=[];
  db.libraryOrigins.push({id:'origin-'+T.digest([sourceId,'car',originalId]),entity:'car',carId,sourceId,originalId,sourceHash:T.digest(values)});
- db.libraryExtras.push({id:'extra-'+T.digest(['timing.carExtras',sourceId,originalId]),namespace:'timing.carExtras',sourceId,originalId,revision:1,...(require('../src/shared-library-evidence.cjs') as import('../src/shared-library-evidence.cjs').SharedLibraryEvidenceApi).encode(values)});
+ db.libraryExtras.push({id:'extra-'+T.digest(['timing.carExtras',sourceId,originalId]),namespace:'timing.carExtras',sourceId,originalId,revision:1,...(require('../src/shared-library-evidence.cjs')).encode(values)});
 }
 
 test('Timing settings merge per field and installation, preserving originals, explicit clears and zero',(t: TestContext)=>{
@@ -48,7 +48,7 @@ test('Timing settings merge per field and installation, preserving originals, ex
   c.settings['["laptop","damageFactor"]']='["incoming","origin:old"]';c.settings['["laptop","failureFactor"]']='["incoming","origin:old"]';
  });f.approve(p);const db=f.repo.read(),values=db.mergeCompanions.find((r)=>r.sourceId==='laptop')!;
  assert.deepEqual(values.fields,{tyreCompound:'M',damageFactor:0,failureFactor:null,serviceInterval:1000});assert.equal(values.localCarId,'main');
- assert.equal((require('../src/car-merge-settings.cjs') as import('../src/car-merge-settings.cjs').CarMergeSettingsApi).effective(values.fields).failureFactor,1);
+ assert.equal((require('../src/car-merge-settings.cjs')).effective(values.fields).failureFactor,1);
  assert.equal(db.mergeCompanions.find((r)=>r.sourceId==='club')!.fields.damageFactor,4);
  assert.deepEqual(db.libraryExtras,before.libraryExtras);assert.deepEqual(db.libraryOrigins,before.libraryOrigins);
  assert.deepEqual(archive(db,'retired').extras,before.libraryExtras!/* seeded above */.filter((e)=>['old','old-club'].includes(e.originalId)));
@@ -74,7 +74,7 @@ test('chained settings merges use selected effective values and archive the prio
  let p=f.save(f.create(),(c)=>{c.settings['["laptop","damageFactor"]']='["incoming","origin:old"]';});f.approve(p);
  const oldBinding=f.repo.read().mergeCompanions[0];p=f.save(f.create('car-c','car-b'),(c)=>{c.settings['["laptop","damageFactor"]']=JSON.stringify(['incoming','overlay:'+oldBinding.id]);});const result=f.approve(p),db=f.repo.read();
  assert.equal(db.mergeCompanions.find((c)=>c.carId==='car-c')!.fields.damageFactor,0);assert.deepEqual(db.mergeCompanions.find((c)=>c.carId==='car-b'),oldBinding);
- const snap=A.thaw(db.mergeArchives.find((a)=>a.id===result.archives.retired)!/* the approval wrote it */,db.mergeChunks) as Archived;assert.deepEqual(snap.companions,[oldBinding]);
+ const snap=A.thaw(db.mergeArchives.find((a)=>a.id===result.archives.retired)!/* the approval wrote it */,db.mergeChunks);assert.deepEqual(snap.companions,[oldBinding]);
 });
 
 test('both full and deferred production open reject private qualification files regardless of activation',(t: TestContext)=>{
@@ -145,19 +145,19 @@ test('returning a real spare preserves total owned quantity and transfer uses an
 });
 test('selected historical contribution follows correction without rewriting payload or configuration',(t: TestContext)=>{
  const f=fixture(t,(f)=>T.receive(f.store,f.normal));f.approve(f.create());let db=f.repo.read();assert.deepEqual(db.timing.sessions,f.store.data.timing.sessions);assert.equal(M.disposition(db,M.contributions(db)[0],'car-b'),'included');
- const temp=new Store();temp.data={...db,schema:11} as unknown as import('../types/domain.js').Collection/* MergeDb.club is not a Collection club (cross-session) */;T.receive(temp,f.correction);f.repo.change((d: MergeDb)=>{d.timing=temp.data.timing;});db=f.repo.read();assert.equal(M.disposition(db,M.contributions(db)[0],'car-b'),'included');assert.equal(archive(db,'retired').sessions[0].payload.revision,1);
+ const temp=new Store();temp.data={...db,schema:11};T.receive(temp,f.correction);f.repo.change((d: MergeDb)=>{d.timing=temp.data.timing;});db=f.repo.read();assert.equal(M.disposition(db,M.contributions(db)[0],'car-b'),'included');assert.equal(archive(db,'retired').sessions[0].payload.revision,1);
 });
 test('excluded history remains excluded through correction and through a chained merge',(t: TestContext)=>{
  const f=fixture(t,(f)=>{T.receive(f.store,f.normal);act(f.store,'car.save',{data:{name:'Third'}});});let p=f.save(f.create(),(c)=>{for(const key of Object.keys(c.history))c.history[key]=false;});f.approve(p);
  const third=f.repo.read().cars[2].id;p=f.create(third,'car-b');assert.equal(Object.keys(p.choices.history).length,0);f.approve(p);const db=f.repo.read();assert.equal(M.disposition(db,M.contributions(db)[0],third),'excluded');assert.equal(M.resolve(db,'car-a',f.repo.state().recoveryId).mergeIds.length,2);
 });
 test('late old-car evidence is a single pending review, and acceptance differs from inclusion',(t: TestContext)=>{
- const f=fixture(t);f.approve(f.create());const temp=new Store();temp.data={...f.repo.read(),schema:11} as unknown as import('../types/domain.js').Collection/* MergeDb.club is not a Collection club (cross-session) */;T.receive(temp,f.normal);f.repo.change((d: MergeDb)=>{d.timing=temp.data.timing;});
+ const f=fixture(t);f.approve(f.create());const temp=new Store();temp.data={...f.repo.read(),schema:11};T.receive(temp,f.normal);f.repo.change((d: MergeDb)=>{d.timing=temp.data.timing;});
  f.send('reconcileHistory');let db=f.repo.read(),item=db.mergeInclusions[0];assert.equal(item.status,'pending');assert.equal(M.disposition(db,M.contributions(db)[0],'car-b'),'pending');f.send('reconcileHistory');assert.equal(f.repo.read().mergeInclusions.length,1);
  f.send('includeHistory',{id:item.id,expectedRevision:item.revision,include:true});db=f.repo.read();assert.equal(M.disposition(db,M.contributions(db)[0],'car-b'),'included');assert.equal(archive(db,'retired').sessions.length,0);
 });
 test('late evidence rejection retains original, corrections invalidate pending review revisions',(t: TestContext)=>{
- const f=fixture(t);f.approve(f.create());const temp=new Store();temp.data={...f.repo.read(),schema:11} as unknown as import('../types/domain.js').Collection/* MergeDb.club is not a Collection club (cross-session) */;T.receive(temp,f.normal);f.repo.change((d: MergeDb)=>{d.timing=temp.data.timing;});f.send('reconcileHistory');const first=f.repo.read().mergeInclusions[0];
+ const f=fixture(t);f.approve(f.create());const temp=new Store();temp.data={...f.repo.read(),schema:11};T.receive(temp,f.normal);f.repo.change((d: MergeDb)=>{d.timing=temp.data.timing;});f.send('reconcileHistory');const first=f.repo.read().mergeInclusions[0];
  T.receive(temp,f.correction);f.repo.change((d: MergeDb)=>{d.timing=temp.data.timing;});assert.throws(()=>f.send('includeHistory',{id:first.id,expectedRevision:first.revision,include:true}),{code:'MERGE_REVIEW_STALE'});
  f.send('reconcileHistory');const revised=f.repo.read().mergeInclusions[0];f.send('includeHistory',{id:revised.id,expectedRevision:revised.revision,include:false});const db=f.repo.read();assert.equal(M.disposition(db,M.contributions(db)[0],'car-b'),'excluded');assert.equal(db.timing.sessions.length,1);
 });
@@ -169,7 +169,7 @@ test('archives and retired identities cannot be mutated; missing and cyclic reso
  const db=f.repo.read();db.mergeMappings.push({id:'cycle',retiredCarId:'car-b',mainCarId:'car-a'} as import('../types/any-src-services.js').MergeMapping/* only the edge matters */);assert.throws(()=>M.resolve(db,'car-a','epoch'),{code:'MERGE_LINEAGE_CONFLICT'});
 });
 test('large archives split at JSON boundaries and preserve scalar and array types',()=>{
- const value={rows:Array.from({length:3500},(_,id)=>({id,text:'x'.repeat(400)})),config:{empty:null,zero:0,no:false}},frozen=A.freeze(value,'archive-fixture'),meta={id:'archive-fixture',tree:frozen.tree,digest:frozen.digest};assert.ok(frozen.chunks.length>1);assert.deepEqual(A.thaw(meta as MergeArchive/* thaw reads id, tree and digest only */,frozen.chunks),value);assert.notEqual(A.digest('data:image/png;base64,AAAA'),A.digest({asset:(require('../src/lazy-assets.cjs') as import('../src/lazy-assets.cjs').LazyAssetsApi).digest('data:image/png;base64,AAAA')}));
+ const value={rows:Array.from({length:3500},(_,id)=>({id,text:'x'.repeat(400)})),config:{empty:null,zero:0,no:false}},frozen=A.freeze(value,'archive-fixture'),meta={id:'archive-fixture',tree:frozen.tree,digest:frozen.digest};assert.ok(frozen.chunks.length>1);assert.deepEqual(A.thaw(meta,frozen.chunks),value);assert.notEqual(A.digest('data:image/png;base64,AAAA'),A.digest({asset:(require('../src/lazy-assets.cjs')).digest('data:image/png;base64,AAAA')}));
 });
 
 test('pending proposal can be refreshed after recovery, but cannot approve under its old generation',(t: TestContext)=>{
@@ -190,8 +190,8 @@ test('proposal creation itself is idempotent after restart and wrong database wr
 });
 test('mapping pages are bounded and reject stale recovery or mapping snapshots',(t: TestContext)=>{
  const f=fixture(t,(f)=>{act(f.store,'car.save',{data:{name:'Third'}});});f.approve(f.create());const third=f.repo.read().cars[2].id;f.approve(f.create(third,'car-b'));
- const data=f.repo.read(),epoch=f.repo.state().recoveryId,first=M.mappingPage(data,epoch,{limit:1});assert.equal(first.rows.length,1);const second=M.mappingPage(data,epoch,{limit:1,cursor:first.nextCursor!/* a second page exists */});assert.equal(second.rows.length,1);assert.equal(second.nextCursor,null);assert.notEqual(first.rows[0].id,second.rows[0].id);
- assert.throws(()=>M.mappingPage(data,'restored',{cursor:first.nextCursor!/* a second page exists */}),{code:'SNAPSHOT_CHANGED'});assert.throws(()=>M.mappingPage(data,epoch,{limit:101}),{code:'INVALID_QUERY'});assert.throws(()=>M.mappingPage(data,epoch,{cursor:'garbage'}),{code:'INVALID_QUERY'});
+ const data=f.repo.read(),epoch=f.repo.state().recoveryId,first=M.mappingPage(data,epoch,{limit:1});assert.equal(first.rows.length,1);const second=M.mappingPage(data,epoch,{limit:1,cursor:first.nextCursor});assert.equal(second.rows.length,1);assert.equal(second.nextCursor,null);assert.notEqual(first.rows[0].id,second.rows[0].id);
+ assert.throws(()=>M.mappingPage(data,'restored',{cursor:first.nextCursor}),{code:'SNAPSHOT_CHANGED'});assert.throws(()=>M.mappingPage(data,epoch,{limit:101}),{code:'INVALID_QUERY'});assert.throws(()=>M.mappingPage(data,epoch,{cursor:'garbage'}),{code:'INVALID_QUERY'});
 });
 test('changing the participant car identity cannot bypass an excluded contribution',(t: TestContext)=>{
  const f=fixture(t,(f)=>T.receive(f.store,f.normal));f.approve(f.save(f.create(),(c)=>{for(const key of Object.keys(c.history))c.history[key]=false;}));
@@ -199,7 +199,7 @@ test('changing the participant car identity cannot bypass an excluded contributi
 });
 test('late history arriving across chained merges needs a decision at each boundary',(t: TestContext)=>{
  const f=fixture(t,(f)=>act(f.store,'car.save',{data:{name:'Third'}}));f.approve(f.create());const third=f.repo.read().cars[2].id;f.approve(f.create(third,'car-b'));
- const temp=new Store();temp.data={...f.repo.read(),schema:11} as unknown as import('../types/domain.js').Collection/* MergeDb.club is not a Collection club (cross-session) */;T.receive(temp,f.normal);f.repo.change((d: MergeDb)=>{d.timing=temp.data.timing;});f.send('reconcileHistory');let db=f.repo.read();assert.equal(db.mergeInclusions.length,1);let item=db.mergeInclusions[0];f.send('includeHistory',{id:item.id,expectedRevision:item.revision,include:true});db=f.repo.read();assert.equal(db.mergeInclusions.length,2);assert.equal(M.disposition(db,M.contributions(db)[0],third),'pending');item=db.mergeInclusions.find((i)=>i.status==='pending')!;f.send('includeHistory',{id:item.id,expectedRevision:item.revision,include:false});db=f.repo.read();assert.equal(M.disposition(db,M.contributions(db)[0],third),'excluded');
+ const temp=new Store();temp.data={...f.repo.read(),schema:11};T.receive(temp,f.normal);f.repo.change((d: MergeDb)=>{d.timing=temp.data.timing;});f.send('reconcileHistory');let db=f.repo.read();assert.equal(db.mergeInclusions.length,1);let item=db.mergeInclusions[0];f.send('includeHistory',{id:item.id,expectedRevision:item.revision,include:true});db=f.repo.read();assert.equal(db.mergeInclusions.length,2);assert.equal(M.disposition(db,M.contributions(db)[0],third),'pending');item=db.mergeInclusions.find((i)=>i.status==='pending')!;f.send('includeHistory',{id:item.id,expectedRevision:item.revision,include:false});db=f.repo.read();assert.equal(M.disposition(db,M.contributions(db)[0],third),'excluded');
 });
 test('service counters retain main baseline while observations rebase to included laps',(t: TestContext)=>{
  const f=fixture(t,(f)=>{T.receive(f.store,f.normal);f.store.data.cars[1].service={revision:1,lifetimeBaseline:100,observedLifetime:0,sinceBaseline:20,observedSince:0,lastServicedAt:null,servicesDone:3};});f.approve(f.create());const db=f.repo.read(),s=db.cars[1].service as {lifetimeBaseline: number; observedLifetime: number; sinceBaseline: number; observedSince: number; servicesDone: number};assert.equal(s.lifetimeBaseline,100);assert.equal(s.observedLifetime,3);assert.equal(s.sinceBaseline,20);assert.equal(s.observedSince,3);assert.equal(s.servicesDone,3);assert.equal(M.serviceCounts(db,'car-b'),3);
@@ -216,7 +216,7 @@ test('active jobs must transfer with their plans; completed records may remain a
 });
 test('rebuild ancestry blocks merging, independent pending incoming changes also block',(t: TestContext)=>{
  const f=fixture(t,(f)=>act(f.store,'rebuild.start',{carId:'car-a',revision:f.store.data.revision}));assert.throws(()=>f.create(),{code:'MERGE_LINEAGE_CONFLICT'});
- const g=fixture(t),p=g.create();g.repo.change((d: MergeDb)=>{const pack=(require('../src/store.cjs') as import('../src/store.cjs').StoreApi).makePackage(d as unknown as import('../types/domain.js').Collection/* MergeDb.club is not a Collection club (cross-session) */,['car-a']);d.submissions.push({id:'pending-car',package:pack,status:'pending',received:new Date().toISOString(),outcomes:{}});});const refreshed=g.send('refresh',{id:p.id,expectedRevision:p.revision});assert.throws(()=>g.approve(refreshed),/Resolve pending incoming changes/);
+ const g=fixture(t),p=g.create();g.repo.change((d: MergeDb)=>{const pack=(require('../src/store.cjs')).makePackage(d,['car-a']);d.submissions.push({id:'pending-car',package:pack,status:'pending',received:new Date().toISOString(),outcomes:{}});});const refreshed=g.send('refresh',{id:p.id,expectedRevision:p.revision});assert.throws(()=>g.approve(refreshed),/Resolve pending incoming changes/);
 });
 test('malformed selection paths, missing checkboxes and invented command fields are refused',(t: TestContext)=>{
  const f=fixture(t),p=f.create();assert.throws(()=>f.save(p,(c)=>{c.fields['["__proto__","polluted"]']='take';}),/Refresh the fields/);assert.throws(()=>f.save(p,(c)=>{delete c.fields['["name"]'];}),/Refresh the fields/);assert.equal(({} as Record<string, unknown>).polluted,undefined);
@@ -224,7 +224,7 @@ test('malformed selection paths, missing checkboxes and invented command fields 
 });
 test('PDF assets have a stable archive hash before and after lazy SQLite storage',(t: TestContext)=>{
  const f=fixture(t),pdf=Buffer.from('%PDF-1.4\n'+'0'.repeat(1200)).toString('base64');const frozen=A.freeze({document:{data:pdf}},'pdf-archive'),meta={id:'pdf-archive',tree:frozen.tree,digest:frozen.digest};
- const file=path.join(f.dir,'assets.sqlite'),data={id:'asset-test',revision:0,schema:11,mergeChunks:frozen.chunks};S.write(file,S.pack(data),null);const loaded=S.read(file,false,true);assert.deepEqual(A.thaw(meta as MergeArchive/* thaw reads id, tree and digest only */,loaded.mergeChunks),{document:{data:pdf}});
+ const file=path.join(f.dir,'assets.sqlite'),data={id:'asset-test',revision:0,schema:11,mergeChunks:frozen.chunks};S.write(file,S.pack(data),null);const loaded=S.read(file,false,true);assert.deepEqual(A.thaw(meta,loaded.mergeChunks),{document:{data:pdf}});
 });
 
 test('transferring an assembly preserves dedicated stock, original snapshots and reservations',(t: TestContext)=>{
@@ -243,10 +243,10 @@ test('an unrelated writer racing the final commit causes atomic failure and can 
 });
 test('large mixed evidence chunks keep media lazy and independently owned',(t: TestContext)=>{
  const f=fixture(t),lazy: import('../src/lazy-assets.cjs').LazyAssetsApi=require('../src/lazy-assets.cjs'),file=path.join(f.dir,'mixed.sqlite'),picture='data:image/png;base64,'+'AAAA'.repeat(10000),pdf=Buffer.from('%PDF-1.4\n'+'0'.repeat(1200)).toString('base64');
- const value={id:'item',notes:'x'.repeat(1100000),picture,document:{data:pdf}},data={...f.store.data,evidence:[value]};S.write(file,S.pack(data),null);const loaded=S.read(file,false,true),reads=lazy.stats().reads,frozen=A.freeze({evidence:loaded.evidence},'mixed-archive'),meta={id:'mixed-archive',tree:frozen.tree,digest:frozen.digest};const recovered=A.thaw(meta as MergeArchive/* thaw reads id, tree and digest only */,frozen.chunks);assert.equal(lazy.stats().reads,reads);assert.equal(A.digest(recovered),A.digest({evidence:loaded.evidence}));assert.ok(S.pack({id:'mixed',revision:1,mergeChunks:frozen.chunks}).externalAssets.length>=2);
+ const value={id:'item',notes:'x'.repeat(1100000),picture,document:{data:pdf}},data={...f.store.data,evidence:[value]};S.write(file,S.pack(data),null);const loaded=S.read(file,false,true),reads=lazy.stats().reads,frozen=A.freeze({evidence:loaded.evidence},'mixed-archive'),meta={id:'mixed-archive',tree:frozen.tree,digest:frozen.digest};const recovered=A.thaw(meta,frozen.chunks);assert.equal(lazy.stats().reads,reads);assert.equal(A.digest(recovered),A.digest({evidence:loaded.evidence}));assert.ok(S.pack({id:'mixed',revision:1,mergeChunks:frozen.chunks}).externalAssets.length>=2);
 });
 test('selected setups preserve their snapshots and archived Timing origins',(t: TestContext)=>{
- const f=fixture(t,(f)=>{act(f.store,'setup.save',{carId:'car-a',name:'Historic setup'});f.store.data.libraryOrigins=[{id:'original-car',entity:'car',sourceId:'timing-demo',originalId:'timing-original-a',carId:'car-a'} as import('../types/any-src-services.js').LibraryOrigin/* minimal fixture record */];f.store.data.libraryExtras=[{id:'car-extra',namespace:'timing.carExtras',sourceId:'timing-demo',originalId:'timing-original-a',...(require('../src/shared-library-evidence.cjs') as import('../src/shared-library-evidence.cjs').SharedLibraryEvidenceApi).encode({tyreCompound:'soft',damageFactor:2})} as import('../types/any-src-services.js').EvidenceRow/* minimal fixture record */];});const before=f.repo.read();f.approve(f.create());const db=f.repo.read();assert.deepEqual(db.libraryOrigins,before.libraryOrigins);assert.deepEqual(db.libraryExtras,before.libraryExtras);assert.deepEqual(archive(db,'retired').origins,before.libraryOrigins);assert.equal(db.setups[0].carId,'car-b');assert.deepEqual(db.setups[0].technical,before.setups[0].technical);
+ const f=fixture(t,(f)=>{act(f.store,'setup.save',{carId:'car-a',name:'Historic setup'});f.store.data.libraryOrigins=[{id:'original-car',entity:'car',sourceId:'timing-demo',originalId:'timing-original-a',carId:'car-a'} as import('../types/any-src-services.js').LibraryOrigin/* minimal fixture record */];f.store.data.libraryExtras=[{id:'car-extra',namespace:'timing.carExtras',sourceId:'timing-demo',originalId:'timing-original-a',...(require('../src/shared-library-evidence.cjs')).encode({tyreCompound:'soft',damageFactor:2})} as import('../types/any-src-services.js').EvidenceRow/* minimal fixture record */];});const before=f.repo.read();f.approve(f.create());const db=f.repo.read();assert.deepEqual(db.libraryOrigins,before.libraryOrigins);assert.deepEqual(db.libraryExtras,before.libraryExtras);assert.deepEqual(archive(db,'retired').origins,before.libraryOrigins);assert.equal(db.setups[0].carId,'car-b');assert.deepEqual(db.setups[0].technical,before.setups[0].technical);
 });
 test('a separate process commits then loses its acknowledgement; restart replays without duplicate effects',(t: TestContext)=>{
  const f=fixture(t),p=f.create(),cmd=f.command('approve',{id:p.id,expectedRevision:p.revision},'crash-ack'),{spawnSync}: typeof import('node:child_process')=require('node:child_process'),helper=path.join(__dirname,'support/car-merge-child.cts');
@@ -258,7 +258,7 @@ test('setup jobs and tests cannot be split from their setup; target ownership re
  const all=f.save(split,(c)=>{c.records.setups[setup]=true;});f.approve(all);const db=f.repo.read();assert.equal(db.jobs.find((j)=>j.id===job)!.target!/* a setup job */.carId,'car-b');assert.deepEqual(db.jobs.find((j)=>j.id===job)!.target!/* a setup job */.technical,before.setups[0].technical);assert.deepEqual(archive(db,'retired').jobs,before.jobs);
 });
 test('withdrawal removes the live contribution while the immutable pre-merge snapshot remains',(t: TestContext)=>{
- const f=fixture(t,(f)=>T.receive(f.store,f.normal));f.approve(f.create());const temp=new Store();temp.data={...f.repo.read(),schema:11} as unknown as import('../types/domain.js').Collection/* MergeDb.club is not a Collection club (cross-session) */;T.receive(temp,f.withdrawal);f.repo.change((d: MergeDb)=>{d.timing=temp.data.timing;});const db=f.repo.read();assert.equal(M.serviceCounts(db,'car-b'),0);assert.equal(M.contributions(db).length,0);assert.equal(archive(db,'retired').sessions[0].payload.state,'active');assert.equal(db.mergeInclusions[0].status,'included');
+ const f=fixture(t,(f)=>T.receive(f.store,f.normal));f.approve(f.create());const temp=new Store();temp.data={...f.repo.read(),schema:11};T.receive(temp,f.withdrawal);f.repo.change((d: MergeDb)=>{d.timing=temp.data.timing;});const db=f.repo.read();assert.equal(M.serviceCounts(db,'car-b'),0);assert.equal(M.contributions(db).length,0);assert.equal(archive(db,'retired').sessions[0].payload.state,'active');assert.equal(db.mergeInclusions[0].status,'included');
 });
 test('a 500-car collection preserves all unrelated records and archives only the affected graph',(t: TestContext)=>{
  const f=fixture(t,(f)=>{const base=f.store.data.cars[1];for(let i=2;i<500;i++)f.store.data.cars.push({...structuredClone(base),id:'fixture-car-'+i,name:'Other '+i,privateNotes:'Unrelated private information '+i});});const before=f.repo.read().cars.slice(2);f.approve(f.create());const db=f.repo.read();assert.deepEqual(db.cars.slice(2),before);assert.equal(db.cars.filter((c)=>!c.archived).length,499);assert.equal(archive(db,'retired').car.id,'car-a');assert.equal(JSON.stringify(archive(db,'retired')).includes('Unrelated private information'),false);

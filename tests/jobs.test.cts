@@ -7,8 +7,8 @@ const {Store,migrate,validateDatabase,makePackage}: import('../src/store.cjs').S
 const {available}: import('../src/workshop.cjs').WorkshopApi=require('../src/workshop.cjs');
 type Store=import('../types/any-tests-a.js').Store;
 const act=(s: Store,a: import('../types/mutate.js').MutateAction,p={})=>s.mutate(a,{...p,revision:s.data.revision}).result as string;
-const car=(s: Store,name='Car')=>s.mutate('car.save',{data:{name,technical:{weight:'80'}}}).result as string;
-const part=(s: Store,name='Motor',quantity=1,tracking='individual')=>s.mutate('part.save',{data:{name,quantity,tracking,category:'Component',condition:'New'}}).result as string;
+const car=(s: Store,name='Car')=>s.mutate('car.save',{data:{name,technical:{weight:'80'}}}).result;
+const part=(s: Store,name='Motor',quantity=1,tracking='individual')=>s.mutate('part.save',{data:{name,quantity,tracking,category:'Component',condition:'New'}}).result;
 const install=(s: Store,c: string,p: string,field='motor',quantity=1)=>s.mutate('part.install',{carId:c,partId:p,quantity,field,position:field});
 const save=(s: Store,c: string)=>{s.mutate('setup.save',{carId:c,name:'Club target'});return s.data.setups[0].id;};
 const start=(s: Store,id: string)=>act(s,'job.start',{setupId:id});

@@ -2,7 +2,7 @@
 const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),{dialog,net,nativeImage}: typeof import('electron')=require('electron');
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
  const png: import('./support/thumbnail-images.cjs').Png=require('./support/thumbnail-images.cjs'),original=png(1000,600,150),replacement=png(400,800,80),file=path.join(qa,'assembly-original.png');fs.writeFileSync(file,Buffer.from(original.split(',')[1],'base64'));
- const part=store.mutate('part.save',{data:{name:'QA axle',quantity:2,tracking:'quantity',category:'Axles & bearings'}}).result as string;
+ const part=store.mutate('part.save',{data:{name:'QA axle',quantity:2,tracking:'quantity',category:'Axles & bearings'}}).result;
  const open=dialog.showOpenDialog;dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});
  const refresh=()=>js(`(async()=>{acceptSnapshot((await api('read',{queryView:{page:'Parts',partsTab:'Assemblies'}})).data);page='Parts';partsTab='Assemblies';render()})()`);
  try{

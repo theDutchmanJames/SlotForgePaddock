@@ -5,7 +5,7 @@ const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:
 module.exports=async({win,store,js,wait,click,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
  const capture=async (name: string)=>{win.webContents.invalidate();await new Promise(r=>setTimeout(r,500));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
  const shoot=async (name: string)=>{{const [w,h]=win.getSize();win.setSize(w,h+1);await new Promise(r=>setTimeout(r,300));win.setSize(w,h);}const was=await js('db.settings.theme');await js("db.settings.theme='light';applyTheme()");await capture(name+'-light.png');await js(`db.settings.theme=${JSON.stringify(was)};applyTheme()`);await capture(name+'.png');};
- const image=(require('./support/thumbnail-images.cjs') as import('./support/thumbnail-images.cjs').Png)(64,48,100);
+ const image=(require('./support/thumbnail-images.cjs'))(64,48,100);
  const part=(data: Partial<import('../types/domain.js').Part>)=>store.mutate('part.save',{revision:store.data.revision,data:{quantity:0,tracking:'quantity',category:'Motors & motor parts',partType:'Motor',...data}}).result;
  for(let i=1;i<=5;i++)part({name:'PQ Velox motor '+i,maker:'PQ Velox',reference:'PV-'+i});
  part({name:'PQ Velox motor with a picture',maker:'PQ Velox',reference:'PV-P',picture:image});

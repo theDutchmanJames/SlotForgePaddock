@@ -9,7 +9,7 @@ const data=(parts: ReturnType<typeof row>[])=>({...Model.blank(),name:'Scratch c
 
 test('one part creates a normal car, installed inventory, history and optional initial setup',()=>{
   const s=new Store(),p=part(s),d=data([row(p)]);d.usage=['Club racing'];d.notes='Private build instructions';
-  const before=s.snapshot(),preview=s.plan('build.preview',{data:d}) as import('../src/build.cjs').BuildPlan;assert.deepEqual(s.snapshot(),before);assert.equal(preview.pieces,1);
+  const before=s.snapshot(),preview=s.plan('build.preview',{data:d});assert.deepEqual(s.snapshot(),before);assert.equal(preview.pieces,1);
   const id=act(s,'build.create',{data:d,confirmed:true});const c=s.data.cars.find((c: import('../types/domain.js').Car)=>c.id===id)!; // fixture has it
   assert.equal(c.name,'Scratch car');assert.equal(c.technical.motor,'Motor');assert.equal(c.technical.chassis,undefined);
   assert.equal(s.data.parts[0].quantity,2);assert.equal(w.available(s.data,s.data.parts[0]),1);assert.equal(s.data.installations[0].carId,id);
@@ -37,7 +37,7 @@ test('repeated stock assignments are aggregated and overlapping technical positi
   act(s,'build.create',{data:data([row(p,'frontTyres',1),row(p,'rearTyres',2,'other')]),confirmed:true});assert.equal(w.available(s.data,s.data.parts[0]),0);
 });
 test('stock changes and stale reviews cannot create a partial car or consume a draft',()=>{
-  const s=new Store(),p=part(s,'Motor',1),d=data([row(p)]),draftId=act(s,'build.draft.save',{data:d}),preview=s.plan('build.preview',{data:d,draftId}) as import('../src/build.cjs').BuildPlan;
+  const s=new Store(),p=part(s,'Motor',1),d=data([row(p)]),draftId=act(s,'build.draft.save',{data:d}),preview=s.plan('build.preview',{data:d,draftId});
   act(s,'part.save',{id:p,data:{name:'Motor',quantity:0,tracking:'quantity'}});
   const before=s.snapshot();assert.throws(()=>s.mutate('build.create',{revision:preview.revision,data:d,draftId,confirmed:true}),/changed/);
   assert.throws(()=>act(s,'build.create',{data:d,draftId,confirmed:true}),/stock/);assert.deepEqual(s.snapshot(),before);

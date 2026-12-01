@@ -25,11 +25,11 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: impor
         }
       ]
     }
-  }).result as string /* the new record's id */;
+  }).result;
   const b = store.mutate('car.save', {
     data: { name: 'Showroom Mini <b>literal</b>', maker: 'Scalextric', usage: ['Home racing'] }
-  }).result as string /* the new record's id */;
-  const c = store.mutate('car.save', { data: { name: 'Showroom Archived', archived: true } }).result as string /* the new car's id */;
+  }).result;
+  const c = store.mutate('car.save', { data: { name: 'Showroom Archived', archived: true } }).result;
   const group = store.mutate('planning.shelf.save', {
     revision: store.data.revision,
     name: 'Club racers',

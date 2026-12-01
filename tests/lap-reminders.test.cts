@@ -29,7 +29,7 @@ function setup(t: import('node:test').TestContext) {
 }
 
 const record = (s: Store, extra: Record<string, unknown>) => act(s, 'work.add', { carId: 'car-a', type: 'maintenance', title: 'New braids', task: 'Braids', ...extra });
-const timingLaps = (s: Store, from: string | null) => Q.read(s, null, (r: Reader) => (require('../src/shared-library-timing-read.cjs') as import('../src/shared-library-timing-read.cjs').SharedLibraryTimingReadApi).serviceCount(r, 'car-a', from)).value;
+const timingLaps = (s: Store, from: string | null) => Q.read(s, null, (r: Reader) => (require('../src/shared-library-timing-read.cjs')).serviceCount(r, 'car-a', from)).value;
 
 test('a lap interval is validated and saved with the maintenance record', (t) => {
   const { s } = setup(t);
@@ -210,7 +210,7 @@ test('Workshop and Review get the same lap progress from one count per read', (t
   const { s } = setup(t);
   record(s, { nextDueLaps: 50 });
   act(s, 'test.add', { carId: 'car-a', track: 'Home', laps: '60' });
-  const workshop = (require('../src/view-query.cjs') as import('../src/view-query.cjs').ViewQueryApi).view(s, { page: 'Workshop' });
+  const workshop = (require('../src/view-query.cjs')).view(s, { page: 'Workshop' });
   const e = workshop._view.maintenance!.find((x: CarEvent) => x.carId === 'car-a')!; // fixture has it
   assert.deepEqual(e.lapStatus, { driven: 60, interval: 50, reached: true });
   assert.equal(domain.reminderDue(e), true);

@@ -62,7 +62,7 @@ module.exports = async ({ win, store, js, wait, click, fill, qa }: import('../ty
         history: 'Hans Holnburger’s No. 2 BMW M1 Turbo in Holnburger Wurst colours during the 1988 season.'
       }
     }
-  ].map(data => store.mutate('car.save', { data }).result as string);
+  ].map(data => store.mutate('car.save', { data }).result);
   win.setSize(1600, 1000);
   // The Overview's latest car in the same look (the BMW was saved last).
   await js("(async()=>{page='Overview';carId=null;await loadView();render()})()");
