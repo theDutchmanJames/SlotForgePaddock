@@ -1,7 +1,6 @@
 'use strict';
-import type { TestContext, Store, FileStore, CodedError } from '../types/any-tests-b.js';
+import type { TestContext, Store, CodedError } from '../types/any-tests-b.js';
 import type { TimingActive, TimingWithdrawal, TimingRecord, TimingConfiguration } from '../types/any-src-services.js';
-import type { MutatePayloads } from '../types/mutate.js';
 // Collection.timing.sessions is typed Record<string, unknown>[]; it holds TimingRecords
 type Sessions=TimingRecord[];
 type ActiveRecord=TimingRecord&{payload: TimingActive};
@@ -21,7 +20,7 @@ type SQLInputValue=import('node:sqlite').SQLInputValue;
 type StatementMethods=Record<string|symbol,(...args: SQLInputValue[])=>{length: number}>;
 type Lane={id: string};
 type ApiError=CodedError&{httpStatus?: number};
-function fixture(t: TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-performance-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const f=fixtures(),s=new Store(path.join(dir,'db.sqlite')) as FileStore;s.replace(f.store.snapshot());return {...f,s};}
+function fixture(t: TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-performance-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const f=fixtures(),s=new Store(path.join(dir,'db.sqlite'));s.replace(f.store.snapshot());return {...f,s};}
 function page(s: Store,id='car-a'){return Q.read(s,null,(r: Reader)=>QT.page(r,id)).value;}
 function compare(s: Store){for(const id of ['car-a','car-b','missing']){const actual=page(s,id);assert.deepEqual(actual.aggregate,R.aggregate(s.data.timing.sessions as unknown as Sessions,id));assert.deepEqual(actual.lanes.sort((a: Lane,b: Lane)=>a.id.localeCompare(b.id)),P.laneRecords(s.data,id).sort((a: Lane,b: Lane)=>a.id.localeCompare(b.id)));assert.equal(actual.total,(s.data.timing.sessions as unknown as Sessions).filter((r)=>r.carIds.includes(id)).length);}}
 function trace(reader: Reader){
@@ -64,8 +63,8 @@ test('lap SQL returns only requested bodies with ordered indexes and no temporar
 test('car edits leave raced configurations and stored performance untouched; only affected cars are rebuilt',(t)=>{
  const f=fixture(t),p=structuredClone(f.multi);T.receive(f.s,p);const before=page(f.s),receipt=Q.read(f.s,null,(r: Reader)=>QT.receipt(r,p.source.id,p.sessionId)).value;
  const db=new DatabaseSync(f.s.file);db.exec("CREATE TRIGGER forbid_other_car_summary BEFORE UPDATE ON query_performance WHEN NEW.car_id='car-b' BEGIN SELECT RAISE(ABORT,'Unrelated car rebuilt'); END");db.close();
- f.s.mutate('car.save',{id:'car-a',revision:f.s.data.cars[0].revision,data:{name:'Renamed',technical:{motor:'Different motor',pinion:'13'}}} as MutatePayloads['car.save']);f.s.mutate('car.archive',{id:'car-a',revision:f.s.data.cars[0].revision} as MutatePayloads['car.archive']);
- assert.deepEqual(page(f.s),before);assert.deepEqual(Q.read(f.s,null,(r: Reader)=>QT.receipt(r,p.source.id,p.sessionId)).value,receipt);assert.equal(((page(f.s).records[0].payload as TimingActive).participants![0].configuration as TimingConfiguration).technical.pinion,'9');
+ f.s.mutate('car.save',{id:'car-a',revision:f.s.data.cars[0].revision,data:{name:'Renamed',technical:{motor:'Different motor',pinion:'13'}}});f.s.mutate('car.archive',{id:'car-a',revision:f.s.data.cars[0].revision});
+ assert.deepEqual(page(f.s),before);assert.deepEqual(Q.read(f.s,null,(r: Reader)=>QT.receipt(r,p.source.id,p.sessionId)).value,receipt);assert.equal(((page(f.s).records[0].payload as TimingActive).participants[0].configuration as TimingConfiguration).technical.pinion,'9');
  T.receive(f.s,f.normal);compare(f.s);const check=new DatabaseSync(f.s.file);assert.equal(check.prepare('SELECT count(*) n FROM query_performance_dirty').get()!.n,0);check.close();
 });
 test('correction, withdrawal, missing distances, car reassignment, deletion and restore preserve totals',(t)=>{

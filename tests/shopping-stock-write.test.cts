@@ -60,7 +60,7 @@ test('target quantity, assembly ownership, supply and free-text safeguards roll 
 });
 test('durable retries, competing writes and persistence failure cannot double-add or lose stock',(t)=>{
  const {s,open,read}=fixture(t),id=part(s),line=buy(s,id),d=open();
- const command={id:'receipt-command',action:'planning.checklist.done',payload:{revision:d.data.revision,id:line,done:true,addStock:true,quantity:2,confirmed:true},databaseId:d.data.id,epoch:d.deferredState!.token.epoch!};
+ const command={id:'receipt-command',action:'planning.checklist.done',payload:{revision:d.data.revision,id:line,done:true,addStock:true,quantity:2,confirmed:true},databaseId:d.data.id,epoch:d.deferredState!.token.epoch};
  const before=read(),failed=open();failed.persist=()=>{throw Error('Disk full');};assert.throws(()=>receipts.execute(failed,command),/Disk full/);assert.deepEqual(read(),before);
  const rival=open();receipts.execute(d,command);assert.equal(receipts.execute(open(),command).duplicate,true);assert.throws(()=>receipts.execute(rival,{...command,id:'competing'}),/changed|stale/i);assert.equal(read().parts[0].quantity,2);
  assert.throws(()=>done(open(),line),/already|Reopen/);assert.equal(read().planning.shopping[0].purchase!.receipts.length,1);

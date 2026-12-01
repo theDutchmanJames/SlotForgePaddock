@@ -20,9 +20,9 @@ test('real process death leaves historical approval wholly pending or wholly com
    fs.writeFileSync(path.join(root,'crash-arm.json'),JSON.stringify({mode,staging:false}));const done=launch(),deadline=Date.now()+20000;
    while(!fs.existsSync(path.join(root,'crash-reached.json'))){if(child!.exitCode!==null)throw Error(JSON.stringify(await done));if(Date.now()>deadline)throw Error('Crash marker timeout');await pause(20);}
    child!.kill();await done;child=null;fs.unlinkSync(path.join(root,'crash-reached.json'));
-   const verified=new Store(file),committed=mode==='after-commit';assert.equal((verified.data.timing as HistoryTiming).imports![0].status,committed?'approved':'pending');assert.equal(verified.data.timing.sessions.length,committed?1:0);assert.equal((verified.data.timing as HistoryTiming).audit?.length||0,committed?1:0);
+   const verified=new Store(file),committed=mode==='after-commit';assert.equal((verified.data.timing as HistoryTiming).imports![0].status,committed?'approved':'pending');assert.equal(verified.data.timing.sessions.length,committed?1:0);assert.equal((verified.data.timing).audit?.length||0,committed?1:0);
   }
   const retry=await launch();assert.equal(retry.code,0,retry.err);assert.equal(JSON.parse(retry.out).duplicate,true);child=null;
-  const verified=new Store(file);assert.equal(verified.data.timing.sessions.length,1);assert.equal((verified.data.timing as HistoryTiming).audit!.length,1);
+  const verified=new Store(file);assert.equal(verified.data.timing.sessions.length,1);assert.equal((verified.data.timing).audit!.length,1);
  }finally{if(child&&child.exitCode===null){child.kill();await new Promise<unknown>(resolve=>child!.once('exit',resolve));}assert.equal(path.dirname(root),os.tmpdir());assert.ok(path.basename(root).startsWith('sf-local-qualify-rich-'));fs.rmSync(root,{recursive:true,force:true});}
 });

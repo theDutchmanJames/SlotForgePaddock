@@ -1,9 +1,5 @@
 'use strict';
-import type { TestContext, CodedError, Loose, TempDir, FileStore } from '../types/any-tests-b.js';
-import type { MutatePayload } from '../types/mutate.js';
-/** a save with its revision guard (MutatePayloads does not list `revision` for this action yet) */
-type CarSave = MutatePayload<'car.save'>;
-type CarArchive = MutatePayload<'car.archive'>;
+import type { TestContext, CodedError, Loose, TempDir } from '../types/any-tests-b.js';
 import type { Car, Photo } from '../types/domain.js';
 const test: typeof import('node:test') = require('node:test'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict'),
@@ -20,7 +16,7 @@ type Fixture = Awaited<ReturnType<typeof fixture>>;
 type Reply = { status: number; value: any }; // any: wire data
 async function fixture(t: TestContext) {
   const root = (require('./support/temp-dir.cjs') as TempDir)('portal-'),
-    store = new Store(path.join(root, 'collection.sqlite')) as FileStore;
+    store = new Store(path.join(root, 'collection.sqlite'));
   (store.persist)(store.data);
   let available = true,
     changes = 0;
@@ -369,7 +365,7 @@ const appendInput = (c: Car, extra: Loose = {}) => ({
 async function existing(f: Fixture, data: Loose = {}): Promise<Car> {
   const r = await f.call('/api/cars', f.car());
   assert.equal(r.status, 200, JSON.stringify(r.value));
-  if (Object.keys(data).length) f.store.mutate('car.save', { id: r.value.carId, revision: 1, data } as CarSave);
+  if (Object.keys(data).length) f.store.mutate('car.save', { id: r.value.carId, revision: 1, data });
   return f.store.data.cars.find((c: Car) => c.id === r.value.carId)!;
 }
 test('existing-car list is paged, searchable only by public identification, and omits private fields and full photos', async (t) => {
@@ -423,7 +419,7 @@ test('gallery batch is atomic, preserves main and existing photos, and receipts 
   assert.equal(new Set<string>(saved.photos.map((p: Photo) => p.id)).size, 3);
   assert.equal(saved.revision, c.revision + 1);
   assert.equal(f.store.data.submissions.length, 0);
-  f.store.mutate('car.save', { id: saved.id, revision: saved.revision, data: { name: 'Renamed afterwards' } } as CarSave);
+  f.store.mutate('car.save', { id: saved.id, revision: saved.revision, data: { name: 'Renamed afterwards' } });
   await f.restart();
   await f.auth();
   const retry = await f.call('/api/photos', input);
@@ -455,13 +451,13 @@ test('gallery validation, capacity and stale car rejection never partially save'
     id: c.id,
     revision: c.revision,
     data: { photos: Array.from({ length: 39 }, (_, i) => ({ id: 'existing-' + i, name: 'Photo', data: picture })) }
-  } as CarSave);
+  });
   const full = f.store.data.cars[0];
   assert.equal((await f.call('/api/photos', appendInput(full))).value.code, 'PHOTO_CAPACITY');
   assert.equal(f.store.data.cars[0].photos.length, 39);
   assert.equal((await f.call('/api/photos', appendInput(c))).value.code, 'CAR_CHANGED');
   assert.equal((await f.call('/api/photos', appendInput(full, { carId: 'missing-car' }))).value.code, 'CAR_NOT_FOUND');
-  f.store.mutate('car.archive', { id: full.id, revision: full.revision } as CarArchive);
+  f.store.mutate('car.archive', { id: full.id, revision: full.revision });
   assert.equal((await f.call('/api/photos', appendInput(full))).value.code, 'CAR_ARCHIVED');
   assert.equal((await f.call('/api/car-list', {})).value.total, 0);
 });
@@ -494,7 +490,7 @@ test('competing desktop edits are retained and stop a stale pending gallery uplo
     upload = f.call('/api/photos', input);
   await ready;
   const other = await Store.open(f.store.file);
-  other.mutate('car.save', { id: c.id, revision: c.revision, data: { reference: 'Changed on desktop' } } as CarSave);
+  other.mutate('car.save', { id: c.id, revision: c.revision, data: { reference: 'Changed on desktop' } });
   release!();
   const result = await upload;
   assert.equal(result.value.code, 'CAR_CHANGED');

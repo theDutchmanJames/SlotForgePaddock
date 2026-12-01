@@ -1,5 +1,5 @@
 'use strict';
-import type { TestContext, Store, FileStore, Loose } from '../types/any-tests-b.js';
+import type { TestContext, Store, Loose } from '../types/any-tests-b.js';
 import type { MutateAction } from '../types/mutate.js';
 import type { Collection, Part, Supply, Job, Installation } from '../types/domain.js';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
@@ -10,7 +10,7 @@ type PageViewFn=(...a: Parameters<import('../src/view-query.cjs').ViewQueryApi['
 type Reader=InstanceType<import('../src/sqlite-query.cjs').SqliteQueryApi['Reader']>;
 const act=<R=string,>(s: Store,a: MutateAction,p: Loose={})=>s.mutate(a,{revision:s.data.revision,...p},{snapshot:false}).result as R;
 function fixture(t: TestContext){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-page-perf-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const s=new Store(path.join(dir,'db.sqlite')) as FileStore;
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-page-perf-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const s=new Store(path.join(dir,'db.sqlite'));
  const car=act(s,'car.save',{data:{name:'Car',picture:'data:image/png;base64,AAAA',privateNotes:'Private'}});
  const part=act(s,'part.save',{data:{name:'Motor',maker:'NSR',reference:'6530',category:'Motors & motor parts',partType:'Motor',quantity:6,tracking:'quantity'}});
  act(s,'supply.save',{data:{name:'Oil',category:'Cleaning & lubrication',kind:'Consumable',quantity:1,remaining:1,minimum:2,unit:'ml'}});

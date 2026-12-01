@@ -6,7 +6,7 @@ const P=require('../renderer/performance-model.js'),B=require('../renderer/build
 const {Store,makePackage,migrate}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 const example=()=>({...P.blank(),pinion:'9',gear:'27',ratedRpm:'21500',ratedVoltage:'12',motorTorque:'285',torqueVoltage:'12',torqueType:'Stall',motorType:'Brushed DC',rearDiameter:'20'});
 const close=(actual: number,expected: number)=>assert.ok(Math.abs(actual-expected)<1e-9,`${actual} != ${expected}`);
-const act=<R = string,>(s: Store,a: MutateAction,p: Loose)=>s.mutate(a,{revision:s.data.revision,...p}).result as R;
+const act=(s: Store,a: MutateAction,p: Loose)=>s.mutate(a,{revision:s.data.revision,...p}).result;
 function buildFixture(){const s=new Store(),part=act(s,'part.save',{data:{name:'Motor',tracking:'quantity',quantity:2}});return {s,data:{...B.blank(),name:'Performance build',parts:[{key:'motor',partId:part,name:'Motor',quantity:1,slot:'motor',position:'Motor'}],gearing:{pinion:'9',gear:'27'},performance:P.clean(example()),performanceBaseline:P.baseline(example())}};}
 
 test('285 gf·cm example uses correct torque, force, rollout, speed and mechanical power units',()=>{

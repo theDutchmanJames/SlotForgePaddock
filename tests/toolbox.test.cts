@@ -6,7 +6,7 @@ import type { Store as StoreInstance, Loose } from '../types/any-tests-b.js';
 import type { Collection, SupplyCounts } from '../types/domain.js';
 import type { MutateAction } from '../types/mutate.js';
 const photo='data:image/png;base64,iVBORw0KGgo=';
-const act=<R = string,>(s: StoreInstance,action: MutateAction,p: Loose={})=>s.mutate(action,{revision:s.data.revision,...p}).result as R;
+const act=(s: StoreInstance,action: MutateAction,p: Loose={})=>s.mutate(action,{revision:s.data.revision,...p}).result;
 const part=(s: StoreInstance,quantity=4)=>act(s,'part.save',{data:{name:'Rear tyre',category:'Tyres',quantity,tracking:'quantity',picture:photo,material:'Rubber',dimensions:'20 × 10 mm'}});
 const supply=(s: StoreInstance,data: Loose={})=>act(s,'supply.save',{data:{name:'Bearing oil',category:'Cleaning & lubrication',kind:'Consumable',quantity:2,remaining:'30.5',minimum:10,unit:'ml',picture:photo,...data}});
 test('schema 4 migration preserves identities and custom categories, and leaves input untouched',()=>{

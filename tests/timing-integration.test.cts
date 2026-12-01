@@ -1,6 +1,5 @@
 import type { TestContext, CodedError } from '../types/any-tests-b.js';
 import type { Collection } from '../types/domain.js';
-import type { MutatePayloads } from '../types/mutate.js';
 type FixturesModule=typeof import('./support/timing-fixtures.cjs');
 // the fixtures' sessions as Timing payloads (timing-fixtures.cjs infers loose string fields)
 type TimingFixtures=Omit<ReturnType<FixturesModule['fixtures']>,'normal'|'multi'|'endurance'|'correction'|'withdrawal'>&{normal: import('../types/any-src-services.js').TimingActive; multi: import('../types/any-src-services.js').TimingActive; endurance: import('../types/any-src-services.js').TimingActive; correction: import('../types/any-src-services.js').TimingActive; withdrawal: import('../types/any-src-services.js').TimingWithdrawal};
@@ -51,8 +50,8 @@ test('changing the shared Dealership password rejects an already started Timing 
 });
 test('profile excludes private fields, preserves identity across renames, and captures historical configuration',async (t)=>{
   const h=await host(t),r=await h.request('/v1/timing/cars/car-a');assert.equal(r.status,200);contract.validate(r.body,contract.schema.$defs.profile);const serialized=JSON.stringify(r.body);assert.ok(!serialized.includes('private'));assert.equal(r.body.configuration.technical.technicalNotes,undefined);assert.equal(r.body.car.owner,undefined);
-  const before=r.body.configuration;let car=h.store.data.cars[0];h.store.mutate('car.save',{id:car.id,revision:car.revision,data:{name:'Renamed'}} as MutatePayloads['car.save']);let next=(await h.request('/v1/timing/cars/car-a')).body;assert.equal(next.configuration.configurationId,before.configurationId);assert.equal(next.car.name,'Renamed');
-  car=h.store.data.cars[0];h.store.mutate('car.save',{id:car.id,revision:car.revision,data:{technical:{gear:'30'}}} as MutatePayloads['car.save']);next=(await h.request('/v1/timing/cars/car-a')).body;assert.notEqual(next.configuration.configurationId,before.configurationId);
+  const before=r.body.configuration;let car=h.store.data.cars[0];h.store.mutate('car.save',{id:car.id,revision:car.revision,data:{name:'Renamed'}});let next=(await h.request('/v1/timing/cars/car-a')).body;assert.equal(next.configuration.configurationId,before.configurationId);assert.equal(next.car.name,'Renamed');
+  car=h.store.data.cars[0];h.store.mutate('car.save',{id:car.id,revision:car.revision,data:{technical:{gear:'30'}}});next=(await h.request('/v1/timing/cars/car-a')).body;assert.notEqual(next.configuration.configurationId,before.configurationId);
   h.normal.participants[0].configuration=before;assert.equal((await send(h,h.normal)).status,200);assert.equal((h.store.data.timing.sessions as unknown as ActiveRecord[])[0].payload.participants[0].configuration!.technical.gear,'27');
 });
 test('database identity, media type, units, malformed JSON, version and unknown fields are explicit errors',async (t)=>{
@@ -94,7 +93,7 @@ test('classification adjustments do not rewrite measured laps or record eligibil
   const f=fixtures();f.normal.standings[0].classifiedLaps=100;f.normal.standings[0].classifiedElapsedMs=99999;f.normal.adjustments.push({participantId:'entry-1',kind:'time',amount:5000,reason:'Penalty already applied'});const s=integration.receive(f.store,f.normal).summaries[0].statistics;assert.equal(s.validLaps,2);assert.equal(s.measuredTimeMs,21000);assert.equal(s.bestLapMs,10000);assert.equal(s.wins,1);
 });
 test('missing cars reject atomically, archived cars accept explicitly and signatures cannot be changed',async (t)=>{
-  const h=await host(t),car=h.store.data.cars[0];h.store.mutate('car.archive',{id:car.id,revision:car.revision} as MutatePayloads['car.archive']);let r=await send(h,h.normal);assert.deepEqual(r.body.warnings,[{code:'CAR_ARCHIVED',carId:'car-a'}]);assert.equal((await h.request('/v1/timing/cars/car-a')).body.car.archived,true);
+  const h=await host(t),car=h.store.data.cars[0];h.store.mutate('car.archive',{id:car.id,revision:car.revision});let r=await send(h,h.normal);assert.deepEqual(r.body.warnings,[{code:'CAR_ARCHIVED',carId:'car-a'}]);assert.equal((await h.request('/v1/timing/cars/car-a')).body.car.archived,true);
   const p=clone(h.multi);p.participants[1].carId='missing';assert.equal((await send(h,p)).body.code,'CAR_NOT_FOUND');assert.equal(h.store.data.timing.sessions.length,1);
   for(const change of [(p: Malformed)=>p.participants[0].configuration.technical.gear='99',(p: Malformed)=>p.participants[0].configuration.carId='car-b',(p: Malformed)=>p.participants[0].configuration.signature='0'.repeat(64)]){const p=clone(h.correction);change(p);assert.equal((await send(h,p)).status,409);}
 });

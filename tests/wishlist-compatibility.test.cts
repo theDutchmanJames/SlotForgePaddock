@@ -39,7 +39,7 @@ test('shared worker pages exclude wishes; purchase invalidates snapshots and res
 });
 
 test('historical intake remains pending; approval and direct adoption reject Wishlist until purchased',async (t)=>{
- const root=temp(t);let s=new Store(path.join(root,'db.sqlite'));s.persist(s.data);s=await Store.open(s.file!);
+ const root=temp(t);let s=new Store(path.join(root,'db.sqlite'));s.persist(s.data);s=await Store.open(s.file);
  const wish=s.mutate('car.save',{data:{name:'Wish',collectionStatus:'wishlist'}},{snapshot:false}).result;
  const H: import('../src/shared-history.cjs').SharedHistoryApi=require('../src/shared-history.cjs'),I: import('../src/history-imports.cjs').HistoryImportsApi=require('../src/history-imports.cjs'),R: import('../src/rich-history.cjs').RichHistoryApi=require('../src/rich-history.cjs');
  const state=H.status(s),batch=fixture('historical-import');batch.databaseId=s.data.id;batch.recoveryId=state.recoveryId;
@@ -80,7 +80,7 @@ test('local Timing client reads and prepares purchased cars with the candidate b
 test('local Telemetry client syncs unchanged history, corrections and withdrawals beside Wishlist',{skip:!telemetryRoot},async (t)=>{
  const root=temp(t),f=(require('./support/timing-fixtures.cjs') as TimingFixtures).fixtures(),host=new((require('../src/network.cjs') as import('../src/network.cjs').NetworkApi).Network)(f.store),Client=require(path.join(telemetryRoot!,'src/paddock-client.cjs')).PaddockClient;
  const client=new Client(path.join(root,'telemetry-cache.json'));t.after(async()=>{client.disconnect();await host.stop();});
- T.receive(f.store,f.normal);await (host.start as (token?: unknown)=>ReturnType<typeof host.start>)();await client.connect({address:'http://127.0.0.1:'+host.port,password:host.timingCode});await client.sync();
+ T.receive(f.store,f.normal);await (host.start)();await client.connect({address:'http://127.0.0.1:'+host.port,password:host.timingCode});await client.sync();
  const before=structuredClone(client.data.hosts[0].results),wish=f.store.mutate('car.save',{data:{name:'Not a race car yet',collectionStatus:'wishlist'}}).result;
  f.store.mutate('car.purchase',{id:wish,revision:1,confirmed:true});await client.sync();assert.deepEqual(client.data.hosts[0].results,before);
  T.receive(f.store,f.correction);await client.sync();assert.equal(client.data.hosts[0].results[0].payload.revision,2);

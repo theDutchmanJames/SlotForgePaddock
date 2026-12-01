@@ -10,7 +10,7 @@ type List=import('../types/domain.js').ShoppingList;
 type Line=import('../types/domain.js').ShoppingLine;
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
 const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),receipts: import('../src/command-receipts.cjs').CommandReceiptsApi=require('../src/command-receipts.cjs'),{view}=require('../src/view-query.cjs') as {view: PageViewFn};
-const act=<R=string,>(s: OpenStore,a: MutateAction,p: Loose={})=>s.mutate(a,{revision:s.data.revision,...p},{snapshot:false}).result as R;
+const act=(s: OpenStore,a: MutateAction,p: Loose={})=>s.mutate(a,{revision:s.data.revision,...p},{snapshot:false}).result;
 function fixture(t: TestContext){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-shopping-write-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const s=new Store(path.join(dir,'db.sqlite'));
  const car=act(s,'car.save',{data:{name:'Keep this car',picture:'data:image/png;base64,AAAA'}}),part=act(s,'part.save',{data:{name:'Motor',maker:'NSR',reference:'King',tracking:'quantity',quantity:2}}),job=act(s,'job.start',{kind:'general',carId:car,name:'Service'});
@@ -20,7 +20,7 @@ function fixture(t: TestContext){
  return {s,part,job,line,open:()=>new Store(s.file,{deferred:true})};
 }
 function save(s: OpenStore,action: string,p: Loose={},id=(require('node:crypto') as typeof import('node:crypto')).randomUUID()){
- const command={id,action,payload:{revision:s.data.revision,...p},databaseId:s.data.id,epoch:s.deferredState!.token.epoch!};return {command,response:receipts.execute(s,command)};
+ const command={id,action,payload:{revision:s.data.revision,...p},databaseId:s.data.id,epoch:s.deferredState!.token.epoch};return {command,response:receipts.execute(s,command)};
 }
 test('checklist-only commits read no catalogue/stock groups and preserve unrelated planning, cars and history',(t)=>{
  const {s,part,line,open}=fixture(t),before=s.snapshot(),d=open(),state=d.deferredState!;

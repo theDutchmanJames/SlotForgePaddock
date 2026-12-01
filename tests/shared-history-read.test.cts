@@ -8,10 +8,6 @@ import type { TimingActive, TimingWithdrawal } from '../types/any-src-services.j
 type Sessions = Omit<ReturnType<typeof import('./support/timing-fixtures.cjs').fixtures>, 'normal' | 'multi' | 'endurance' | 'correction' | 'withdrawal'> & { normal: TimingActive; multi: TimingActive; endurance: TimingActive; correction: TimingActive; withdrawal: TimingWithdrawal };
 /** the body read() returns for a shared-history route; each test knows which route it read */
 type Read = any; // any: wire data (the body of whichever route was read; read() returns the union of all routes)
-import type { MutatePayload } from '../types/mutate.js';
-/** a save with its revision guard (MutatePayloads does not list `revision` for this action yet) */
-type CarSave = MutatePayload<'car.save'>;
-type CarArchive = MutatePayload<'car.archive'>;
 /** a local API reply: the status and the parsed JSON body */
 type Reply = { status: number; value: any }; // any: wire data
 /** what a lookup needs from a sent operation */
@@ -36,12 +32,12 @@ test('chronological pages are filtered, signed and snapshot bound',async (t)=>{
  for(const suffix of ['?page='+first.nextPage,'?limit=1&page='+first.nextPage.replace(/.$/,'z'),'?trackId=track-1','?state=bad','?limit=0','?q=a&q=b','?from=2026-02-30T10:00:00Z','?from=2027-01-01T00:00:00Z&to=2026-01-01T00:00:00Z'])assert.equal((await f.request(READ+suffix)).status,400,suffix);
  assert.equal(ok(await f.request(READ+'?q=TWO%20CARS')).entries.length,1);assert.equal(ok(await f.request(READ+'?q=%25')).entries.length,0);
  assert.equal(ok(await f.request(READ+'?carId=car-b')).entries.length,1);assert.equal(ok(await f.request(READ+'?sourceId=timing-demo&trackId=track-1&from=2026-10-31T10:01:00Z&to=2026-10-31T10:02:00Z')).entries.length,3);
- const old=f.store.data.cars[0];f.store.mutate('car.save',{id:old.id,revision:old.revision,data:{name:'Renamed'}} as CarSave);assert.equal((await f.request(READ+'?limit=1&page='+first.nextPage)).value.code,'SNAPSHOT_CHANGED');
+ const old=f.store.data.cars[0];f.store.mutate('car.save',{id:old.id,revision:old.revision,data:{name:'Renamed'}});assert.equal((await f.request(READ+'?limit=1&page='+first.nextPage)).value.code,'SNAPSHOT_CHANGED');
 });
 test('head and laps reconstruct exactly and reject mixed revisions',async (t)=>{
  const f=await fixture(t),first=ok(await f.post(f.input())),head=conforms(ok(await f.request(HEAD)),'head');
  const laps=conforms(ok(await f.request(HEAD+'/laps/entry-1?token='+head.resultToken)),'laps');head.body.payload.participants[0].laps=laps.laps;assert.deepEqual(head.body.payload,f.data.normal);assert.equal(laps.nextOffset,null);
- const old=f.store.data.cars[0];f.store.mutate('car.archive',{id:old.id,revision:old.revision} as CarArchive);assert.equal(ok(await f.request(HEAD)).resultToken,head.resultToken);
+ const old=f.store.data.cars[0];f.store.mutate('car.archive',{id:old.id,revision:old.revision});assert.equal(ok(await f.request(HEAD)).resultToken,head.resultToken);
  assert.equal((await f.request(HEAD+'/laps/entry-1')).value.code,'TOKEN_REQUIRED');assert.equal((await f.request(HEAD+'/laps/entry-1?token='+head.resultToken+'&offset=4')).value.code,'INVALID_PAGE');
  ok(await f.post(f.input(f.data.correction,{operationId:'edit',action:'replace',expected:first.accepted})));assert.equal((await f.request(HEAD+'/laps/entry-1?token='+head.resultToken)).value.code,'RESULT_CHANGED');assert.equal((await f.request(READ+'/timing-demo/missing')).value.code,'SESSION_NOT_FOUND');
 });
@@ -72,7 +68,7 @@ test('virtual, unlinked and quarantined laps never contribute; manual records re
  const f=await fixture(t),race={...structuredClone(f.data.multi),sessionId:'session-normal'};
  for(const [id,kind]of [['virtual','virtual'],['unlinked','physical']] as const){const p=structuredClone(race.participants[0]);p.id=id;p.kind=kind;p.carId=null;(p).configuration=null;p.laps.forEach((l)=>l.id=id+'-'+l.id);race.participants.push(p);}
  ok(await f.post(f.input(race)));assert.equal(ok(await f.request(STATS)).measuredLaps,4);
- const snap=f.store.snapshot(),r=snap.timing.sessions[0];(r.payload as TimingActive).heats[1].startedAtMs=0;(r.payload as TimingActive).participants[0].laps.at(-1)!.durationMs=50000;r.contentHash=T.digest(r.payload);delete r.guard;delete (snap.timing as Loose).audit;f.store.replace(snap);
+ const snap=f.store.snapshot(),r=snap.timing.sessions[0];(r.payload as TimingActive).heats[1].startedAtMs=0;(r.payload as TimingActive).participants[0].laps.at(-1)!.durationMs=50000;r.contentHash=T.digest(r.payload);delete r.guard;delete (snap.timing).audit;f.store.replace(snap);
  const stats=ok(await f.request(STATS));assert.equal(stats.quarantinedSessions,1);assert.equal(stats.acceptedSessions,0);assert.equal(stats.measuredLaps,0);assert.equal(stats.overallWins,0);assert.equal(stats.manualIncluded,false);
  assert.equal(ok(await f.request(READ)).entries.length,1);const head=ok(await f.request(HEAD));assert.equal(ok(await f.request(HEAD+'/laps/entry-1?token='+head.resultToken)).laps.at(-1).durationMs,50000);
 });

@@ -82,7 +82,7 @@ async function measure(file: string) {
     const p = store.data.club!.proposals[0],
       preview = club.preview(p.id),
       start = performance.now();
-    await club.reviewAsync({ id: p.id, token: preview.token as string, decision: 'accept' });
+    await club.reviewAsync({ id: p.id, token: preview.token, decision: 'accept' });
     const approvalMs = ms(start),
       settings = view(store, { page: 'Settings' })._view.storage;
     console.log(

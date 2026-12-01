@@ -6,14 +6,14 @@ import type { CarEvent, Installation, Part } from '../types/domain.js';
 /** a store with the car the submissions are for */
 type Fix = { s: OpenStore; car: string };
 function fixture(tracking='quantity'): Fix & { part: string }{
- const s=new Store(),car=s.mutate('car.save',{data:{name:'Aston Martin',technical:{pinion:'9',gear:'27',frontTyres:'Original fronts'},privateNotes:'Private'}}).result as string;
- const part=s.mutate('part.save',{data:{name:'Original rear tyres',category:'Tyres',quantity:tracking==='individual'?1:8,tracking,condition:'New'}}).result as string;
+ const s=new Store(),car=s.mutate('car.save',{data:{name:'Aston Martin',technical:{pinion:'9',gear:'27',frontTyres:'Original fronts'},privateNotes:'Private'}}).result;
+ const part=s.mutate('part.save',{data:{name:'Original rear tyres',category:'Tyres',quantity:tracking==='individual'?1:8,tracking,condition:'New'}}).result;
  s.mutate('part.install',{carId:car,partId:part,quantity:tracking==='individual'?1:2,field:'rearTyres'});
  return {s,car,part};
 }
 function submit(f: Fix,technical: Record<string, string>={rearTyres:'New tyres',pinion:'13',gear:'31'}): string{
  const pack=makePackage(f.s.data,[f.car]);pack.cars[0].technical=technical;
- return f.s.mutate('submission.add',{package:pack}).result as string;
+ return f.s.mutate('submission.add',{package:pack}).result;
 }
 function accept(f: Fix,id: string,extra={}){return f.s.mutate('submission.review',{id,carId:f.car,revision:f.s.data.cars[0].revision,decision:'accept',...extra});}
 test('incoming technical fields can be selected independently without changing installed stock',()=>{
@@ -49,8 +49,8 @@ test('accepting an unchanged fitted name does not return stock, and rejecting ne
  const next=submit(f);f.s.mutate('submission.review',{id:next,carId:f.car,decision:'reject',fields:['technical.rearTyres'],stockOverrides:['rearTyres']});assert.deepEqual(f.s.data.installations,before);
 });
 test('assembly overrides release one component while the other components remain fitted',()=>{
- const s=new Store(),car=s.mutate('car.save',{data:{name:'Assembly car'}}).result as string;
- const part=(name: string,quantity: number): string=>s.mutate('part.save',{data:{name,quantity,tracking:'quantity',category:'Other'}}).result as string;
+ const s=new Store(),car=s.mutate('car.save',{data:{name:'Assembly car'}}).result;
+ const part=(name: string,quantity: number): string=>s.mutate('part.save',{data:{name,quantity,tracking:'quantity',category:'Other'}}).result;
  const tyres=part('Tyres',4),axle=part('Axle',2),assembly=s.mutate('assembly.create',{revision:s.data.revision,name:'Rear assembly',components:[{partId:tyres,quantity:2,field:'rearTyres'},{partId:axle,quantity:1,field:'rearAxle'}]}).result;
  s.mutate('assembly.install',{id:assembly,carId:car,revision:s.data.revision});const f: Fix={s,car},id=submit(f),axleInstallation=structuredClone(s.data.installations.find((i: Installation)=>i.field==='rearAxle'));
  accept(f,id,{fields:['technical.rearTyres'],stockOverrides:['rearTyres']});

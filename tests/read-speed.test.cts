@@ -1,6 +1,6 @@
 'use strict';
 // Guards for speed fixes that must not weaken integrity checks.
-import type { TestContext, FileStore, Store as StoreInstance } from '../types/any-tests-b.js';
+import type { TestContext, Store as StoreInstance } from '../types/any-tests-b.js';
 type QueryReader = InstanceType<import('../src/sqlite-query.cjs').SqliteQueryApi['Reader']>;
 const test: typeof import('node:test') = require('node:test');
 const assert: typeof import('node:assert/strict') = require('node:assert/strict');
@@ -18,7 +18,7 @@ const SLOW = 'length(value) size FROM assets';
 function setup(t: TestContext) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-speed-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const s = new Store(path.join(dir, 'db.sqlite')) as FileStore;
+  const s = new Store(path.join(dir, 'db.sqlite'));
   s.mutate('car.save', { data: { name: 'With photo', picture: photo } });
   const key = JSON.stringify(['cars', 'id:' + s.data.cars[0].id]);
   lazy.clearCache();
@@ -41,7 +41,7 @@ const countSlow = (t: TestContext) => countSlowText(t, SLOW);
 
 const readCar = (file: string, key: string) => {
   // Reader's second argument (the expected identity) is optional in practice.
-  const r = new (Q.Reader as new (file: string) => QueryReader)(file);
+  const r = new (Q.Reader)(file);
   try {
     return r.record(key, { assetHandle: true });
   } finally {

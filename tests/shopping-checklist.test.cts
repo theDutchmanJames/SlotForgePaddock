@@ -1,8 +1,7 @@
 'use strict';
-import type { TestContext, Store as OpenStore, FileStore, Loose } from '../types/any-tests-b.js';
+import type { TestContext, Store as OpenStore, Loose } from '../types/any-tests-b.js';
 import type { MutateAction } from '../types/mutate.js';
 import type { Collection, Assembly } from '../types/domain.js';
-import type { MutatePayloads } from '../types/mutate.js';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
 const {Store,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),C: import('../src/shopping-checklist.cjs').ShoppingChecklistApi=require('../src/shopping-checklist.cjs'),R: import('../src/shopping-requirements.cjs').ShoppingRequirementsApi=require('../src/shopping-requirements.cjs'),M=require('../renderer/build-model.js'),{view}=require('../src/view-query.cjs') as {view: PageViewFn};
 // view() as these tests read it: only the _view parts the requested page fills in are read
@@ -12,7 +11,7 @@ type PageViewFn=(...a: Parameters<import('../src/view-query.cjs').ViewQueryApi['
 type Line={id: string; buildId?: string};
 type PortableBackupApi=import('../src/portable-backup.cjs').PortableBackupApi;
 const act=<R=string,>(s: OpenStore,a: MutateAction,p: Loose={})=>s.mutate(a,{revision:s.data.revision,...p},{snapshot:false}).result as R;
-function fixture(t: TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-checklist-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const s=new Store(path.join(dir,'db.sqlite')) as FileStore;const part=act(s,'part.save',{data:{name:'King motor',maker:'NSR',reference:'M1',quantity:0,tracking:'quantity'}}),line=act(s,'planning.shopping.add',{partId:part,quantity:3});return {s,part,line};}
+function fixture(t: TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-checklist-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const s=new Store(path.join(dir,'db.sqlite'));const part=act(s,'part.save',{data:{name:'King motor',maker:'NSR',reference:'M1',quantity:0,tracking:'quantity'}}),line=act(s,'planning.shopping.add',{partId:part,quantity:3});return {s,part,line};}
 test('Done is independent of stock; explicit stock addition is atomic and reopening never reverses or duplicates it',(t)=>{
  const {s,line}=fixture(t);act(s,'planning.checklist.done',{id:line,done:true});assert.equal(s.data.parts[0].quantity,0);assert.equal(C.done(s.data.planning.shopping[0]),true);
  act(s,'planning.checklist.done',{id:line,done:false});act(s,'planning.checklist.done',{id:line,done:true,addStock:true,quantity:3,confirmed:true});assert.equal(s.data.parts[0].quantity,3);
@@ -31,7 +30,7 @@ test('free text must link explicitly; supply completion changes containers witho
  act(s,'planning.shopping.edit',{id:free,item:{kind:'supply',id:supply}});act(s,'planning.checklist.done',{id:free,done:true,addStock:true,confirmed:true,quantity:2});assert.equal(s.data.supplies[0].quantity,2);assert.equal(s.data.supplies[0].remaining,10);assert.equal(s.data.planning.shopping.find((l: Line)=>l.id===free)!.purchase!.originalItem!.name,'Oil');
 });
 test('lost acknowledgements and simultaneous completions cannot add stock twice',async (t)=>{
- const {s,line}=fixture(t),receipts: import('../src/command-receipts.cjs').CommandReceiptsApi=require('../src/command-receipts.cjs'),sql: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs'),payload={revision:s.data.revision,id:line,done:true,addStock:true,quantity:3,confirmed:true},command={id:'complete-once',databaseId:s.data.id,epoch:sql.syncState(s.file).epoch!,action:'planning.checklist.done',payload};
+ const {s,line}=fixture(t),receipts: import('../src/command-receipts.cjs').CommandReceiptsApi=require('../src/command-receipts.cjs'),sql: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs'),payload={revision:s.data.revision,id:line,done:true,addStock:true,quantity:3,confirmed:true},command={id:'complete-once',databaseId:s.data.id,epoch:sql.syncState(s.file).epoch,action:'planning.checklist.done',payload};
  receipts.execute(new Store(s.file,{deferred:true}),command);assert.equal(receipts.execute(new Store(s.file,{deferred:true}),command).duplicate,true);assert.equal(new Store(s.file).data.parts[0].quantity,3);
  assert.throws(()=>receipts.execute(new Store(s.file,{deferred:true}),{...command,id:'competing'}),/changed/);
 });
@@ -58,7 +57,7 @@ test('finder is bounded, matches references, retains all-list visibility and nev
  for(const f of [[],{query:{}},{kind:'unknown'}])assert.throws(()=>view(d,{page:'Shopping List',shoppingFinder:f}),{code:'INVALID_QUERY'});
 });
 test('backup and unrelated car writes preserve checklist data while public car packages exclude it',(t)=>{
- const {s,line}=fixture(t),car=act(s,'car.save',{data:{name:'Car'}});act(s,'planning.checklist.done',{id:line,done:true});const planning=structuredClone(s.data.planning),deferred=new Store(s.file,{deferred:true});deferred.mutate('car.save',{id:car,revision:s.data.cars[0].revision,data:{technical:{motor:'Different'}}} as MutatePayloads['car.save'],{snapshot:false});assert.deepEqual(new Store(s.file).data.planning,planning);
+ const {s,line}=fixture(t),car=act(s,'car.save',{data:{name:'Car'}});act(s,'planning.checklist.done',{id:line,done:true});const planning=structuredClone(s.data.planning),deferred=new Store(s.file,{deferred:true});deferred.mutate('car.save',{id:car,revision:s.data.cars[0].revision,data:{technical:{motor:'Different'}}},{snapshot:false});assert.deepEqual(new Store(s.file).data.planning,planning);
  const backup=path.join(path.dirname(s.file),'copy.sfpbackup');(require('../src/portable-backup.cjs') as PortableBackupApi).exportBackup(s.file,backup);const target=path.join(path.dirname(s.file),'restored.sqlite');(require('../src/portable-backup.cjs') as PortableBackupApi).stageBackup(backup,target);assert.deepEqual(new Store(target).data.planning,planning);assert.ok(!JSON.stringify(makePackage(s.data,[car])).includes('checklist'));
 });
 

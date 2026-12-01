@@ -53,7 +53,7 @@ test('setup and build previews use stock dependencies, are read only and reject 
  act(f.open(),'settings.save',{name:'Later'});assert.throws(()=>f.run('setup.apply',{...p,revision:before.revision,confirmed:true}),/changed/);
 });
 test('supply deletion protects purchasing history and removes only unlinked supplies',(t)=>{
- let linked!: string,loose!: string;const f=fixture(t,(s)=>{const data={name:'Oil',category:'Cleaning & lubrication',kind:'Consumable',quantity:2,remaining:5,minimum:1,unit:'ml'};linked=act(s,'supply.save',{data});loose=act(s,'supply.save',{data:{...data,name:'Spare'}});act(s,'planning.shopping.add',{item:{kind:'supply',id:linked},quantity:1});});
+ let linked: string,loose!: string;const f=fixture(t,(s)=>{const data={name:'Oil',category:'Cleaning & lubrication',kind:'Consumable',quantity:2,remaining:5,minimum:1,unit:'ml'};linked=act(s,'supply.save',{data});loose=act(s,'supply.save',{data:{...data,name:'Spare'}});act(s,'planning.shopping.add',{item:{kind:'supply',id:linked},quantity:1});});
  const before=f.read();assert.throws(()=>f.run('supply.delete',{id:linked}),/purchasing/);assert.deepEqual(f.read(),before);f.run('supply.delete',{id:loose});assert.deepEqual(f.read().supplies,[before.supplies[0]]);
 });
 test('deletion catches every historical reference family and batch reason ordering matches',(t)=>{
@@ -131,7 +131,7 @@ test('surviving index-keyed plans remain editable after deletion and restart',(t
 test('catalogue and bulk durable retries after restart never repeat changes',(t)=>{
  const f=fixture(t),receipts: import('../src/command-receipts.cjs').CommandReceiptsApi=require('../src/command-receipts.cjs');
  for(const [action,payload]of [['catalogue.apply',{input:input(),selections:[{index:0,create:true}],confirmed:true}],['car.bulk',{ids:[f.car],updates:{location:'Shelf'},confirmed:true}]] as [string, Loose][]){
-  const s=f.open(),command={id:(action).replace('.','-'),action,databaseId:s.data.id,epoch:s.deferredState!.token.epoch!,payload:{revision:s.data.revision,...(payload)}};
+  const s=f.open(),command={id:(action).replace('.','-'),action,databaseId:s.data.id,epoch:s.deferredState!.token.epoch,payload:{revision:s.data.revision,...(payload)}};
   const first=receipts.execute(s,command),saved=f.read(),retry=receipts.execute(f.open(),command);
   assert.equal(retry.duplicate,true);assert.deepEqual(retry.result,first.result);assert.deepEqual(f.read(),saved);
   assert.throws(()=>receipts.execute(f.open(),{...command,payload:{...command.payload,confirmed:false}}),/different content/);

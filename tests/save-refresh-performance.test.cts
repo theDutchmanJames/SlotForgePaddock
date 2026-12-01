@@ -1,4 +1,3 @@
-import type { MutatePayloads } from '../types/mutate.js';
 // an encode() result that carries a patch instead of the whole collection (encode()'s inferred
 // return type is only its input type, without the patched form)
 type Patched={dataPatch: {changes: unknown}};
@@ -39,7 +38,7 @@ test('small edits transfer only changes and reconstruct exact snapshots without 
  const s=new Store(),t=new SnapshotTransfer(),path='personal',photo='data:image/jpeg;base64,'+'A'.repeat(1024*1024);
  s.mutate('car.save',{data:{name:'Before',picture:photo}});const before=s.snapshot(),known={databaseId:before.id,revision:before.revision,dataPath:path};
  assert.deepEqual(t.encode({data:before},undefined,path),{data:before});
- s.mutate('car.save',{id:s.data.cars[0].id,revision:1,data:{name:'After'}} as MutatePayloads['car.save']);
+ s.mutate('car.save',{id:s.data.cars[0].id,revision:1,data:{name:'After'}});
  const result=t.encode({data:s.snapshot(),result:'saved'},known,path);
  assert.equal(result.data,null);assert.ok(Buffer.byteLength(JSON.stringify(result))<3000);assert.equal(result.result,'saved');
  const restored=apply(before,(result as unknown as Patched).dataPatch.changes);assert.deepEqual(restored,s.data);assert.equal(before.cars[0].name,'Before');assert.equal(restored.cars[0].picture,photo);

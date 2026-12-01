@@ -2,21 +2,19 @@
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path'),{DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite');
 const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),{fixtures}: typeof import('./support/timing-fixtures.cjs')=require('./support/timing-fixtures.cjs');
 import type { TestContext, Store as OpenStore, CodedError, Loose, FileStore } from '../types/any-tests-b.js';
-import type { MutatePayload, MutateAction } from '../types/mutate.js';
+import type { MutateAction } from '../types/mutate.js';
 import type { TimingActive, TimingPayload, TimingWithdrawal } from '../types/any-src-services.js';
 /** the timing fixtures with their sessions typed as Timing sends them (the support file widens `state` to string) */
 type Sessions = Omit<ReturnType<typeof fixtures>, 'normal' | 'multi' | 'endurance' | 'correction' | 'withdrawal'> & { normal: TimingActive; multi: TimingActive; endurance: TimingActive; correction: TimingActive; withdrawal: TimingWithdrawal };
 /** a collection with fields a later Paddock version added */
 type Future = Collection & Loose;
-/** a save with its revision guard (MutatePayloads does not list `revision` for this action yet) */
-type CarSave = MutatePayload<'car.save'>;
 import type { Car, Collection, Installation, Part } from '../types/domain.js';
 type Focus = { carId: string };
 function fixture(t: TestContext){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-scoped-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
- const f=fixtures() as Sessions,s=new Store(path.join(dir,'db.sqlite')) as FileStore;s.replace(f.store.snapshot());T.receive(s,f.normal);
+ const f=fixtures() as Sessions,s=new Store(path.join(dir,'db.sqlite'));s.replace(f.store.snapshot());T.receive(s,f.normal);
  s.mutate('part.save',{data:{name:'Stock motor',quantity:3,tracking:'quantity'}});
- return {dir,s,f,open:()=>new Store(s.file,{deferred:true}) as FileStore};
+ return {dir,s,f,open:()=>new Store(s.file,{deferred:true})};
 }
 const saved=(s: OpenStore)=>new Store(s.file).snapshot();
 test('a first car edit reads only its car and common definitions, preserving all other records and undo',async (t)=>{
@@ -44,7 +42,7 @@ test('scoped stock saves enforce usage across cars and preserve history and unre
 });
 test('scoped photo replacement prunes only the affected focus and keeps original media',async (t)=>{
  const {s,open}=fixture(t),picture='data:image/png;base64,AAAA';
- for(const id of ['car-a','car-b']){s.mutate('car.save',{id,revision:s.data.cars.find((c: Car)=>c.id===id)!.revision,data:{picture}} as CarSave);s.mutate('planning.focus',{revision:s.data.revision,carId:id,photoKey:'main',x:10,y:20});}
+ for(const id of ['car-a','car-b']){s.mutate('car.save',{id,revision:s.data.cars.find((c: Car)=>c.id===id)!.revision,data:{picture}});s.mutate('planning.focus',{revision:s.data.revision,carId:id,photoKey:'main',x:10,y:20});}
  const before=s.snapshot(),d=open();await d.mutateAsync('car.save',{id:'car-a',revision:before.cars[0].revision,data:{picture:'data:image/png;base64,AQID'}},{snapshot:false});
  const after=saved(d);assert.deepEqual(after.planning.focus,before.planning.focus.filter((f: Focus)=>f.carId==='car-b'));assert.equal(after.cars[1].picture,picture);assert.deepEqual(d.previousSnapshot(),before);
 });
@@ -64,10 +62,10 @@ test('Dealership proposals and approvals remain scoped and commit car and receip
  const {s,dir}=fixture(t),{Club}: import('../src/club.cjs').ClubApi=require('../src/club.cjs'),{Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs');
  let net=new Network(s),club=new Club(s,net,dir);club.enable('Host','race',false);club.close();net.close();
  const d=new Store(s.file,{deferred:true});net=new Network(d);club=new Club(d,net,dir);t.after(()=>{club.close();net.close();});const state=d.deferredState;
- const queued=await club.propose('car.save',{id:'car-a',revision:s.data.cars[0].revision,data:{name:'Reviewed name',livery:'Club colours'}},{snapshot:false});assert.equal((queued as { queued?: boolean }).queued,true);
+ const queued=await club.propose('car.save',{id:'car-a',revision:s.data.cars[0].revision,data:{name:'Reviewed name',livery:'Club colours'}},{snapshot:false});assert.equal((queued).queued,true);
  assert.ok(d.deferredState);assert.ok(!state!.stats.loadedSections.includes('timing.sessions'));assert.ok(!state!.stats.loadedSections.includes('cars'));assert.notEqual(saved(d).cars[0].name,'Reviewed name');
  const q=d.data.club!.proposals[0],preview=club.preview(q.id);assert.equal(preview.error,'');
- await club.reviewAsync({id:q.id,token:preview.token as string,decision:'accept',fields:['name']});
+ await club.reviewAsync({id:q.id,token:preview.token,decision:'accept',fields:['name']});
  assert.ok(d.deferredState);const after=saved(d);assert.equal(after.cars[0].name,'Reviewed name');assert.notEqual(after.cars[0].livery,'Club colours');assert.equal(after.club!.proposals[0].status,'accepted');assert.equal(after.cars.length,2);assert.equal(after.timing.sessions.length,1);
 });
 test('metadata limits are checked against the whole stored collection inside the transaction',(t)=>{

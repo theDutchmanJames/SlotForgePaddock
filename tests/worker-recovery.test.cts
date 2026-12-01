@@ -12,7 +12,7 @@ test('worker queue is bounded and preserves explicit domain error codes',async()
  const next=writer.write('file',{},null);fake.emit('message',{id:fake.job.id,value:'ok'});assert.equal(await next,'ok');
 });
 test('timed-out work is uncertain and recovery waits until the old worker has stopped',async()=>{
- const first=new Fake(),second=new Fake();let finish!: ()=>void,created=0;first.terminate=()=>new Promise<void>(resolve=>{finish=resolve;});
+ const first=new Fake(),second=new Fake();let finish: ()=>void,created=0;first.terminate=()=>new Promise<void>(resolve=>{finish=resolve;});
  const writer=new Writer(()=>(++created===1?first:second) as unknown as Worker,{timeoutMs:20});
  await assert.rejects(writer.write('file',{},null),(e: WriterError)=>e.code==='WRITE_UNCERTAIN');
  const recovery=writer.write('file',{},null);assert.equal(created,1);finish!();await writer.stopping;assert.equal(created,2);

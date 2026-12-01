@@ -13,7 +13,7 @@ type Lane={id: string};
 // Collection.timing.sessions is typed Record<string, unknown>[]; it holds TimingRecords
 type Sessions=TimingRecord[];
 type ActiveRecord=TimingRecord&{payload: TimingActive};
-function fixture(t: TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-selective-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const f=fixtures(),s=new Store(path.join(dir,'db.sqlite')) as FileStore;s.replace(f.store.snapshot());T.receive(s,f.multi);
+function fixture(t: TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-selective-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const f=fixtures(),s=new Store(path.join(dir,'db.sqlite'));s.replace(f.store.snapshot());T.receive(s,f.multi);
  const db=new DatabaseSync(s.file);db.exec('CREATE TABLE projection_audit(kind TEXT,id TEXT,position INTEGER)');
  for(const op of ['INSERT','UPDATE','DELETE']){const row=op==='DELETE'?'OLD':'NEW';db.exec(`CREATE TRIGGER audit_lap_${op} AFTER ${op} ON query_laps BEGIN INSERT INTO projection_audit VALUES('lap-${op}',${row}.participant,${row}.position); END; CREATE TRIGGER audit_car_${op} AFTER ${op} ON query_car_results BEGIN INSERT INTO projection_audit VALUES('car-${op}',${row}.car_id,NULL); END;`);}
  db.close();return {...f,s};
@@ -24,7 +24,7 @@ function compare(s: OpenStore){for(const id of ['car-a','car-b']){const actual=Q
 function counters(t: TestContext){const seen={overlaps:[] as string[],summaries:[] as string[],cached:[] as string[][]},overlap=R.participantRequiresCorrection,summary=R.participantSummary,runs=P.sessionRuns;
  t.mock.method(R,'participantRequiresCorrection',(p: {id: string})=>{seen.overlaps.push(p.id);return overlap(p);});t.mock.method(R,'participantSummary',(s: unknown,p: {id: string},safe: unknown)=>{seen.summaries.push(p.id);return summary(s,p,safe);});t.mock.method(P,'sessionRuns',(...args: unknown[])=>{seen.cached.push([...((args[4] as Map<string, unknown>|undefined)?.keys()||[])]);return runs(...args);});return seen;}
 test('session labels refresh while laps and numerical calculations are reused, including after restart',(t)=>{
- const f=fixture(t),s=new Store(f.s.file) as FileStore,seen=counters(t),p=structuredClone(f.multi);p.revision=2;p.name='Renamed event';p.track.name='Renamed circuit';p.heats[0].name='New heat label';p.participants[0].drivers[0].name='Corrected driver';
+ const f=fixture(t),s=new Store(f.s.file),seen=counters(t),p=structuredClone(f.multi);p.revision=2;p.name='Renamed event';p.track.name='Renamed circuit';p.heats[0].name='New heat label';p.participants[0].drivers[0].name='Corrected driver';
  T.receive(s,p);assert.deepEqual(seen.overlaps,[]);assert.deepEqual(seen.summaries,[]);assert.deepEqual(seen.cached,[['entry-1','entry-2']]);assert.equal(audit(s).filter((r)=>r.kind.startsWith('lap-')).length,0);compare(s);
  const runs=Q.read(s,null,(r: Reader)=>QT.page(r,'car-a')).value.records[0]._query!.runs;assert.equal(runs[0].session,p.name);assert.equal(runs[0].track,p.track.name);assert.equal(runs[0].driver,'Corrected driver');
 });

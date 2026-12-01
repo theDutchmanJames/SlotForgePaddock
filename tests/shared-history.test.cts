@@ -66,7 +66,7 @@ test('guarded input validates identities, captures, expected revision, Unicode a
  const number=structuredClone(base);number.bundle.payload.revision=9;assert.equal((await f.post(number)).value.code,'INVALID_PAYLOAD');
  const raw=JSON.stringify(base);for(const malformed of [raw.replace('"version":1','"version":1,"version":1'),raw.replace('"version":1','"version":1,"vers\\u0069on":1'),raw.replace('Reviewed result','\\ud800'),raw.replace('"version":1','"version":1e999')])assert.equal((await f.post(malformed)).value.code,'INVALID_PAYLOAD');
  assert.equal((await f.post(raw+' '.repeat(8388608))).status,413);assert.equal(f.store.data.timing.sessions.length,0);
- const archived=f.store.data.cars.find((c: Car)=>c.id==='car-a');f.store.mutate('car.archive',{id:archived!.id,revision:archived!.revision} as import('../types/mutate.js').MutatePayloads['car.archive']);ok(await f.post(base));
+ const archived=f.store.data.cars.find((c: Car)=>c.id==='car-a');f.store.mutate('car.archive',{id:archived!.id,revision:archived!.revision});ok(await f.post(base));
 });
 test('capabilities are opt-in, disabled features stay unavailable and trusted-local protection is unchanged',async (t)=>{
  const f=await fixture(t),status=ok(await f.request('/v1/status'));assert.equal(status.capabilities.sharedHistory,undefined);

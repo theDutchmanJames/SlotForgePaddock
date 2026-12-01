@@ -1,5 +1,5 @@
 'use strict';
-import type { TestContext, Store as StoreInstance, FileStore, Loose } from '../types/any-tests-b.js';
+import type { TestContext, Store as StoreInstance, Loose } from '../types/any-tests-b.js';
 import type { Collection } from '../types/domain.js';
 import type { MutateAction } from '../types/mutate.js';
 type Line={id: string; buildId?: string; received?: number; supplier?: string};
@@ -13,7 +13,7 @@ function fixture(){const s=new Store(),part=act(s,'part.save',{data:{name:'Tyres
 const row=(s: StoreInstance,id: string)=>s.data.planning.shopping.find((l: Line)=>l.id===id)!;
 const batch=(s: StoreInstance,action: string,entries: unknown[][])=>act(s,('planning.'+action) as MutateAction,{entries:entries.map(([id,quantity])=>({id,quantity})),confirmed:true});
 const correct=(s: StoreInstance,id: string,receiptId: string,quantity: number,restoreOrdered=true)=>act(s,'planning.receipt.correct',{id,receiptId,quantity,restoreOrdered,reason:'Wrong intake quantity',confirmed:true});
-function disk(t: TestContext,s: StoreInstance){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-orders-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const file=path.join(dir,'db.sqlite');new Store(file).replace(s.snapshot());return new Store(file,{deferred:true}) as FileStore;}
+function disk(t: TestContext,s: StoreInstance){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-orders-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const file=path.join(dir,'db.sqlite');new Store(file).replace(s.snapshot());return new Store(file,{deferred:true});}
 
 test('bulk partial deliveries retain each source, capture prices and never reserve stock',()=>{
  const {s,part,a,b}=fixture();batch(s,'order.place',[[a,5],[b,4]]);assert.equal(s.data.parts[0].quantity,0);batch(s,'delivery.receive',[[a,2],[b,3]]);
@@ -61,14 +61,14 @@ test('legacy aggregate receipts remain intact and old ordered balances seed a tr
 });
 test('SQLite deferred writes and receipt retries survive restart without double receiving',(t)=>{
  const f=fixture(),s=disk(t,f.s),R: import('../src/command-receipts.cjs').CommandReceiptsApi=require('../src/command-receipts.cjs'),sql: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs');batch(s,'order.place',[[f.a,4],[f.b,3]]);
- const input={id:'delivery',databaseId:s.data.id,epoch:sql.syncState(s.file).epoch!,action:'planning.delivery.receive',payload:{revision:s.data.revision,confirmed:true,entries:[{id:f.a,quantity:2},{id:f.b,quantity:1}]}};
- R.execute(s,input);const reopened=new Store(s.file,{deferred:true});assert.equal(R.execute(reopened,input).duplicate,true);const saved=new Store(s.file);assert.equal(saved.data.parts[0].quantity,3);assert.equal(row(saved,f.a)!.purchase!.receipts.length,1);
- correct(reopened,f.a,row(saved,f.a)!.purchase!.receipts[0].id,1);assert.equal(new Store(s.file).data.parts[0].quantity,2);assert.ok(!reopened.deferredState!.stats.loadedSections.includes('timing.sessions'));
+ const input={id:'delivery',databaseId:s.data.id,epoch:sql.syncState(s.file).epoch,action:'planning.delivery.receive',payload:{revision:s.data.revision,confirmed:true,entries:[{id:f.a,quantity:2},{id:f.b,quantity:1}]}};
+ R.execute(s,input);const reopened=new Store(s.file,{deferred:true});assert.equal(R.execute(reopened,input).duplicate,true);const saved=new Store(s.file);assert.equal(saved.data.parts[0].quantity,3);assert.equal(row(saved,f.a).purchase!.receipts.length,1);
+ correct(reopened,f.a,row(saved,f.a).purchase!.receipts[0].id,1);assert.equal(new Store(s.file).data.parts[0].quantity,2);assert.ok(!reopened.deferredState!.stats.loadedSections.includes('timing.sessions'));
 });
 test('receipt storage failure rolls back the entire allocated delivery and sync cursor',(t)=>{
  const f=fixture(),s=disk(t,f.s),R: import('../src/command-receipts.cjs').CommandReceiptsApi=require('../src/command-receipts.cjs'),sql: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs'),cursor=sql.syncState(s.file),before=new Store(s.file).snapshot(),db=new(require('node:sqlite').DatabaseSync)(s.file);
  try{R.ensure(db);db.exec("CREATE TRIGGER fail_order_receipt BEFORE INSERT ON command_receipts BEGIN SELECT RAISE(ABORT,'receipt failed'); END;");}finally{db.close();}
- const command={id:'failing-delivery',databaseId:s.data.id,epoch:cursor.epoch!,action:'planning.delivery.receive',payload:{revision:s.data.revision,confirmed:true,entries:[{id:f.a,quantity:2},{id:f.b,quantity:2}]}};
+ const command={id:'failing-delivery',databaseId:s.data.id,epoch:cursor.epoch,action:'planning.delivery.receive',payload:{revision:s.data.revision,confirmed:true,entries:[{id:f.a,quantity:2},{id:f.b,quantity:2}]}};
  assert.throws(()=>R.execute(s,command),/receipt failed/);assert.deepEqual(new Store(s.file).snapshot(),before);assert.deepEqual(sql.syncState(s.file),cursor);
 });
 test('grouped query totals span pages and bulk editor loads only selected purchase context',(t)=>{
@@ -89,8 +89,8 @@ test('correction protects stored assembly components and invalid individual bulk
 
 test('correction recovery fences and competing orders reject uncertain writes without changing receipts',async (t)=>{
  const f=fixture(),s=disk(t,f.s),sql: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs'),R: import('../src/command-receipts.cjs').CommandReceiptsApi=require('../src/command-receipts.cjs');batch(s,'delivery.receive',[[f.a,2]]);
- const input={id:'correction',databaseId:s.data.id,epoch:sql.syncState(s.file).epoch!,action:'planning.receipt.correct',payload:{revision:s.data.revision,id:f.a,receiptId:row(s,f.a).purchase!.receipts[0].id,quantity:1,restoreOrdered:false,reason:'Count corrected',confirmed:true}};
+ const input={id:'correction',databaseId:s.data.id,epoch:sql.syncState(s.file).epoch,action:'planning.receipt.correct',payload:{revision:s.data.revision,id:f.a,receiptId:row(s,f.a).purchase!.receipts[0].id,quantity:1,restoreOrdered:false,reason:'Count corrected',confirmed:true}};
  R.execute(s,input);assert.equal(R.execute(new Store(s.file,{deferred:true}),input).duplicate,true);assert.throws(()=>R.execute(new Store(s.file,{deferred:true}),{...input,payload:{...input.payload,quantity:2}}),/different content/);
  assert.throws(()=>R.execute(new Store(s.file,{deferred:true}),{...input,id:'old-epoch',epoch:'old-generation'}),/replaced/);
- const current=new Store(s.file),payload={revision:current.data.revision,confirmed:true,entries:[{id:f.b,quantity:4}]};const results=await Promise.allSettled(['a','b'].map(commandId=>new Store(s.file,{deferred:true}).mutateAsync('planning.order.place',payload,{snapshot:false,commandId})));assert.equal(results.filter(r=>r.status==='fulfilled').length,1);assert.equal(new Store(s.file).data.parts[0].quantity,1);assert.equal(row(new Store(s.file),f.b)!.purchase!.ordered,4);
+ const current=new Store(s.file),payload={revision:current.data.revision,confirmed:true,entries:[{id:f.b,quantity:4}]};const results=await Promise.allSettled(['a','b'].map(commandId=>new Store(s.file,{deferred:true}).mutateAsync('planning.order.place',payload,{snapshot:false,commandId})));assert.equal(results.filter(r=>r.status==='fulfilled').length,1);assert.equal(new Store(s.file).data.parts[0].quantity,1);assert.equal(row(new Store(s.file),f.b).purchase!.ordered,4);
 });

@@ -1,6 +1,4 @@
 import type { Loose } from '../types/any-tests-b.js';
-/** a car save with the stale-check revision the store reads (not in MutatePayloads['car.save'] yet) */
-type CarSave=import('../types/mutate.js').MutatePayloads['car.save']&{revision?: number};
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 const {timingPackage,timingCarId}: import('../src/timing-import.cjs').TimingImportApi=require('../src/timing-import.cjs');
 const {Store,migrate}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
@@ -20,7 +18,7 @@ test('Timing cars map identity, units, class and pictures including rear tyres w
 test('Timing imports enter review, repeated files are idempotent, changed exports update the same car',()=>{
   const s=new Store(),input=fixture(),pack=timingPackage(input),received=s.mutate('submission.add',{package:pack});assert.equal(s.data.cars.length,0);
   s.mutate('submission.review',{id:received.result,carId:pack.cars[0].id,revision:0,decision:'accept'});const car=s.data.cars[0];
-  s.mutate('car.save',{id:car.id,revision:car.revision,data:{owner:'Private owner',technical:{guide:'Local guide'}}} as CarSave);
+  s.mutate('car.save',{id:car.id,revision:car.revision,data:{owner:'Private owner',technical:{guide:'Local guide'}}});
   assert.equal(s.mutate('submission.add',{package:timingPackage(input)}).result,'duplicate');
   input.items.slotcars[0].motor='New motor';input.exported='2026-10-31T00:00:00Z';const next=timingPackage(input);assert.equal(next.cars[0].id,car.id);assert.notEqual(next.packageId,pack.packageId);
   const second=s.mutate('submission.add',{package:next});s.mutate('submission.review',{id:second.result,carId:car.id,revision:s.data.cars[0].revision,decision:'accept'});

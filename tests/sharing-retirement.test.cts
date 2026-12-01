@@ -14,7 +14,7 @@ function fixture(t: TestContext){const root=fs.mkdtempSync(path.join(os.tmpdir()
 const address=(n: NetworkInstance)=>'127.0.0.1:'+n.port;
 const input=(h: Party)=>({confirmed:true,databaseId:h.store.data.id,name:'Host PC',password:'new dealership password'});
 const get=(n: NetworkInstance,code: string,route='/v1/status')=>fetch('http://'+address(n)+route,{headers:{Authorization:'Bearer '+code,'X-SlotForge-Database':n.store.data.id}});
-function preserve(n: NetworkInstance){const bytes=R.encode(n.pending!);n.recoveryProof=R.fingerprint(n.pending!);n.recoveryPending=n.pending;return bytes;}
+function preserve(n: NetworkInstance){const bytes=R.encode(n.pending!);n.recoveryProof=R.fingerprint(n.pending);n.recoveryPending=n.pending;return bytes;}
 
 test('unconfirmed migration and failed backup preserve the original listener, credentials and permissions',async (t)=>{
  const h=fixture(t)('host');await h.net.start();h.net.controls({allowSubmissions:false});const port=h.net.port,code=h.net.code;
@@ -65,7 +65,7 @@ test('recovery after lost acknowledgement/restart retries the same original pack
  const make=fixture(t),h=make('host'),c=make('client'),fresh=make('restarted');await h.net.start();await c.net.connect(address(h.net),h.net.code);
  const request=c.net.request.bind(c.net);c.net.request=async(...args: Parameters<typeof request>)=>{const r=await request(...args);if(args[2]==='/v1/submissions')throw Error('lost response');return r;};
  await assert.rejects(c.net.submit(c.store.data.cars.map((c: Car)=>c.id),{}),/retained/);assert.equal(h.store.data.submissions.length,1);const packageId=c.net.pending!.bundle.packageId;
- const bytes=preserve(c.net);c.store.mutate('car.save',{id:c.store.data.cars[0].id,revision:c.store.data.cars[0].revision,data:{name:'Changed later'}} as import('../types/mutate.js').MutatePayloads['car.save']);
+ const bytes=preserve(c.net);c.store.mutate('car.save',{id:c.store.data.cars[0].id,revision:c.store.data.cars[0].revision,data:{name:'Changed later'}});
  R.restore(fresh.net,JSON.parse(bytes));assert.equal(fresh.net.remote,null);assert.equal(fresh.net.pending!.bundle.packageId,packageId);assert.notEqual(fresh.net.pending!.bundle.cars[0].name,'Changed later');
  await fresh.net.connect(address(h.net),h.net.code);assert.equal((await fresh.net.retrySubmission()).duplicate,true);assert.equal(h.store.data.submissions.length,1);assert.equal(fresh.net.pending,null);assert.equal(fresh.net.recoveryPending,null);assert.equal(fresh.net.recoveryProof,null);
 });

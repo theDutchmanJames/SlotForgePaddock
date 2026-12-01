@@ -9,7 +9,7 @@ const Q: import('../src/query-timing.cjs').QueryTimingApi=require('../src/query-
 type TimingSessionRecord=import('../src/query-timing.cjs').TimingSessionRecord;
 type CarResultRow={json: string; lanes: string};
 function database(t: TestContext){const db=new DatabaseSync(':memory:');t.after(()=>db.close());db.exec("CREATE TABLE records(key TEXT PRIMARY KEY); INSERT INTO records VALUES('session')");Q.schema(db);return db;}
-function record(payload: TimingActive|TimingWithdrawal,carIds?: string[]): TimingSessionRecord{return {payload,carIds:carIds||((payload as Partial<TimingActive>).participants?.map((p)=>p.carId).filter(Boolean) as string[]|undefined)||['car-a'],contentHash:'test',receivedAt:'2026-11-03T10:00:00Z',warnings:[],history:[]} as unknown as TimingSessionRecord;}
+function record(payload: TimingActive|TimingWithdrawal,carIds?: string[]): TimingSessionRecord{return {payload,carIds:carIds||((payload as Partial<TimingActive>).participants?.map((p)=>p.carId).filter(Boolean))||['car-a'],contentHash:'test',receivedAt:'2026-11-03T10:00:00Z',warnings:[],history:[]} as unknown as TimingSessionRecord;}
 function compare(db: import('node:sqlite').DatabaseSync,r: ReturnType<typeof record>){
  Q.update(db,'session','["timing","sessions"]',r);
  const saved=JSON.parse((db.prepare('SELECT json FROM query_sessions').get() as {json: string}).json);

@@ -1,9 +1,5 @@
 'use strict';
-import type { CodedError, FileStore, Loose, Store as OpenStore, TestContext } from '../types/any-tests-b.js';
-/** a car save with the stale-check revision the store reads (not in MutatePayloads['car.save'] yet) */
-/** a car archive with the stale-check revision the store reads (not in MutatePayloads['car.archive'] yet) */
-type CarArchive=import('../types/mutate.js').MutatePayloads['car.archive']&{revision?: number};
-type CarSave=import('../types/mutate.js').MutatePayloads['car.save']&{revision?: number};
+import type { CodedError, Loose, Store as OpenStore, TestContext } from '../types/any-tests-b.js';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
 const {Store,migrate,publicCatalogue,makePackage,validatePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 const Q: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs'),V: import('../src/view-query.cjs').ViewQueryApi=require('../src/view-query.cjs'),M: import('../src/car-membership.cjs').CarMembership=require('../src/car-membership.cjs');
@@ -11,8 +7,8 @@ const T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('.
 type Car=import('../types/domain.js').Car;
 type Reader=InstanceType<import('../src/sqlite-query.cjs').SqliteQueryApi['Reader']>;
 type SharedLibraryEngineApi=import('../src/shared-library-engine.cjs').SharedLibraryEngineApi;
-function fixture(t: TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-wishlist-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const s=new Store(path.join(dir,'db.json'));s.persist(s.data);return s as FileStore;}
-const add=(s: OpenStore,data: Loose)=>s.mutate('car.save',{data:{name:'Car',...data}}).result as string;
+function fixture(t: TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-wishlist-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const s=new Store(path.join(dir,'db.json'));s.persist(s.data);return s;}
+const add=(s: OpenStore,data: Loose)=>s.mutate('car.save',{data:{name:'Car',...data}}).result;
 const car=(s: OpenStore,id: string)=>Q.read(s,null,(r: Reader)=>r.one('cars',id)).value;
 /** a Scalable API answer as the tests read it (API.handle returns the union of every route's answer) */
 const api=<T = {cars: {id: string}[]},>(s: OpenStore,route: string)=>API.handle(s,'GET',new URL('http://localhost/v1/scalable/'+route),{browse:true,timingResults:true},s.data.id) as T;
@@ -27,8 +23,8 @@ test('legacy ownership text and usage labels do not migrate cars to Wishlist',(t
 test('Wishlist metadata, pictures and identity survive edits, restart, backup and Dealership snapshots',async (t)=>{
  let s=fixture(t);const id=add(s,{name:'Desired GT',collectionStatus:'wishlist',maker:'NSR',price:'59.95',currency:'EUR',picture:'data:image/png;base64,AAAA',photos:[{id:'photo',name:'Other view',data:'data:image/png;base64,BBBB'}],technical:{motor:'King'},privateNotes:'Keep this',usage:['Vintage']});
  const before=car(s,id);assert.equal(before.ownership,'Wanted');
- s=await Store.open(s.file) as FileStore;assert.ok(s.deferredState);assert.deepEqual(car(s,id),before);
- s.mutate('car.save',{id,revision:1,data:{model:'GT',ownership:'Ordered'}} as CarSave,{snapshot:false});assert.ok(s.deferredState);
+ s=await Store.open(s.file);assert.ok(s.deferredState);assert.deepEqual(car(s,id),before);
+ s.mutate('car.save',{id,revision:1,data:{model:'GT',ownership:'Ordered'}},{snapshot:false});assert.ok(s.deferredState);
  const updated=car(s,id);assert.equal(updated.collectionStatus,'wishlist');assert.equal(updated.picture,before.picture);assert.deepEqual(updated.photos,before.photos);
  const backup=s.snapshot(),copy=(require('../src/club-model.cjs') as import('../src/club-model.cjs').ClubModelApi).shared(backup);assert.deepEqual(copy.cars,backup.cars);
  const restored=new Store();restored.restore(backup,0);assert.deepEqual(restored.data.cars,backup.cars);
@@ -39,8 +35,8 @@ test('membership validates strictly and ordinary edits cannot promote or demote 
  let s=fixture(t);const owned=add(s,{name:'Owned'}),wish=add(s,{name:'Wish',collectionStatus:'wishlist'});
  for(const value of [null,'',false,{},'Wishlist','wanted'])assert.throws(()=>add(s,{collectionStatus:value}),/collection status/);
  for(const deferred of [false,true]){
-  if(deferred)s=await Store.open(s.file) as FileStore;
-  for(const [id,status] of [[owned,'wishlist'],[wish,'collection']]){const before=s.snapshot();assert.throws(()=>s.mutate('car.save',{id,revision:car(s,id).revision,data:{collectionStatus:status,name:'Must not save'}} as CarSave),/membership cannot/);assert.deepEqual(s.snapshot(),before);}
+  if(deferred)s=await Store.open(s.file);
+  for(const [id,status] of [[owned,'wishlist'],[wish,'collection']]){const before=s.snapshot();assert.throws(()=>s.mutate('car.save',{id,revision:car(s,id).revision,data:{collectionStatus:status,name:'Must not save'}}),/membership cannot/);assert.deepEqual(s.snapshot(),before);}
  }
  const before=s.snapshot();before.cars[0].collectionStatus='invalid';assert.throws(()=>migrate(before),/collection status/);
 });
@@ -59,9 +55,9 @@ test('SQL filtering precedes pagination and selection; overview and Showroom exc
 
 test('Wishlist edits do not advance the public catalogue revision, even archive and duplicate',(t)=>{
  const s=fixture(t);add(s,{name:'Owned'});const revision=s.data.catalogueRevision,id=add(s,{name:'Wish',collectionStatus:'wishlist'});
- s.mutate('car.save',{id,revision:1,data:{name:'Changed wish'}} as CarSave);assert.equal(s.data.catalogueRevision,revision);
- s.mutate('car.archive',{id,revision:2} as CarArchive);s.mutate('car.archive',{id,revision:3} as CarArchive);assert.equal(s.data.catalogueRevision,revision);
- const duplicate=s.mutate('car.duplicate',{id}).result as string;assert.equal(car(s,duplicate).collectionStatus,'wishlist');assert.equal(car(s,duplicate).ownership,'Wanted');assert.equal(s.data.catalogueRevision,revision);
+ s.mutate('car.save',{id,revision:1,data:{name:'Changed wish'}});assert.equal(s.data.catalogueRevision,revision);
+ s.mutate('car.archive',{id,revision:2});s.mutate('car.archive',{id,revision:3});assert.equal(s.data.catalogueRevision,revision);
+ const duplicate=s.mutate('car.duplicate',{id}).result;assert.equal(car(s,duplicate).collectionStatus,'wishlist');assert.equal(car(s,duplicate).ownership,'Wanted');assert.equal(s.data.catalogueRevision,revision);
 });
 
 test('public exports, Timing captures and shared-car editors cannot expose Wishlist as owned',async (t)=>{
@@ -90,7 +86,7 @@ test('physical workflows reject Wishlist cars atomically in eager and deferred s
  const assembly=s.mutate('assembly.create',{revision:s.data.revision,name:'Rear axle',components:[{partId:part,quantity:2,field:'rearTyres',position:'Rear'}]}).result;
  s.mutate('setup.save',{carId:wish,name:'Planned specification'});const setup=s.data.setups[0].id;
  for(const deferred of [false,true]){
-  if(deferred)s=await Store.open(s.file) as FileStore;
+  if(deferred)s=await Store.open(s.file);
   const actions: [import('../types/mutate.js').MutateAction,Loose][]=[['part.install',{carId:wish,partId:part,quantity:1}],['assembly.install',{id:assembly,carId:wish}],['work.add',{carId:wish,type:'maintenance',title:'Oil'}],['test.add',{carId:wish}],['job.start',{carId:wish,kind:'general',name:'Service'}],['rebuild.start',{carId:wish}],['planning.shelf.save',{name:'Group',carIds:[wish]}],['settings.save',{showroomFeaturedId:wish}]];
   actions.push(['setup.apply',{id:setup}]);
   for(const [action,payload]of actions){const before=s.snapshot();assert.throws(()=>s.mutate(action,{...payload,revision:s.data.revision}),/Wishlist|active car|active collection/);assert.deepEqual(s.snapshot(),before,action+' must not partially commit');}

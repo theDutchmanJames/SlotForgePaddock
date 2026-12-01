@@ -71,7 +71,7 @@ test('Dealership shared password reads Telemetry; all endpoints enforce identity
 test('stable snapshot survives unrelated edits, detects corrections and preserves captured configurations',async (t)=>{
  const h=await setup(t);timing.receive(h.store,h.normal);const first=(await h.get(route)).body;
  contract.validate(first,contract.schema.$defs.telemetryIndex);assert.equal(first.entries[0].track.sourceId,'timing-demo');assert.deepEqual(first.entries[0].carIds,['car-a']);
- h.store.mutate('car.save',{id:'car-a',revision:h.store.data.cars[0].revision,data:{name:'Renamed',technical:{gear:'30'},privateNotes:'Do not disclose'}} as import('../types/mutate.js').MutatePayloads['car.save']);
+ h.store.mutate('car.save',{id:'car-a',revision:h.store.data.cars[0].revision,data:{name:'Renamed',technical:{gear:'30'},privateNotes:'Do not disclose'}});
  assert.equal((await h.get('/v1/telemetry/status')).body.snapshot,first.snapshot);
  assert.equal((await h.get(itemRoute+'?revision='+first.databaseRevision)).body.code,'SNAPSHOT_CHANGED');
  const fetched=(await h.get(itemRoute+'?snapshot='+first.snapshot)).body;contract.validate(fetched,contract.schema.$defs.telemetryResult);assert.equal(fetched.payload.participants[0].configuration.technical.gear,'27');assert.equal(JSON.stringify(fetched).includes('Do not disclose'),false);
@@ -158,7 +158,7 @@ test('multi-heat, endurance, invalid/pit laps and virtual entries retain exact m
   assert.equal(JSON.stringify(response).includes(h.store.data.timing.key!),false);
   if(payload===virtual){assert.equal(response.receipt.summaries[1].included,false);assert.equal(response.receipt.summaries[0].statistics.recordEligibleLaps,2);}
  }
- const before=h.store.snapshot();h.store.mutate('car.archive',{id:'car-a',revision:h.store.data.cars[0].revision} as import('../types/mutate.js').MutatePayloads['car.archive']);assert.equal((await h.get(route)).body.snapshot,index.snapshot);
+ const before=h.store.snapshot();h.store.mutate('car.archive',{id:'car-a',revision:h.store.data.cars[0].revision});assert.equal((await h.get(route)).body.snapshot,index.snapshot);
  const result=(await h.get(route+'/timing-demo/session-multi?snapshot='+index.snapshot)).body;assert.deepEqual(result.payload,before.timing.sessions[0].payload);
 });
 

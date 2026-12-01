@@ -74,7 +74,7 @@ test('global draft limits, missing stock, competing jobs and stale writes remain
 });
 test('failed persistence and durable retry preserve atomic stock and rebuild writes',(t)=>{
  const f=fixture(t),before=f.read(),broken=f.open();broken.persist=()=>{throw Error('Disk full');};assert.throws(()=>act(broken,'setup.apply',{id:f.setup,selections:{0:'p:'+f.spare},confirmed:true}),/Disk full/);assert.deepEqual(f.read(),before);
- const R: import('../src/command-receipts.cjs').CommandReceiptsApi=require('../src/command-receipts.cjs'),d=f.open(),command={id:'fit-once',databaseId:d.data.id,epoch:d.deferredState!.token.epoch!,action:'part.install',payload:{revision:d.data.revision,carId:f.car,partId:f.spare,quantity:1,field:'rearTyres'}};R.execute(d,command);R.execute(f.open(),command);assert.equal(f.read().installations.filter((i: Installation)=>i.partId===f.spare).length,1);
+ const R: import('../src/command-receipts.cjs').CommandReceiptsApi=require('../src/command-receipts.cjs'),d=f.open(),command={id:'fit-once',databaseId:d.data.id,epoch:d.deferredState!.token.epoch,action:'part.install',payload:{revision:d.data.revision,carId:f.car,partId:f.spare,quantity:1,field:'rearTyres'}};R.execute(d,command);R.execute(f.open(),command);assert.equal(f.read().installations.filter((i: Installation)=>i.partId===f.spare).length,1);
 });
 test('sparse saves preserve legacy active installations and reject historical tracking changes',(t)=>{
  const f=fixture(t),full=new Store(f.file);full.transact((db: Collection)=>{db.installations[0].removed='';});

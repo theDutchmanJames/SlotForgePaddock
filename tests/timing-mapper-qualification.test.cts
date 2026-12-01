@@ -1,9 +1,8 @@
 'use strict';
-import type { CodedError, FileStore, Loose, Store as OpenStore, TestContext } from '../types/any-tests-b.js';
+import type { CodedError, Loose, Store as OpenStore, TestContext } from '../types/any-tests-b.js';
 /** a car save with the stale-check revision the store reads (not in MutatePayloads['car.save'] yet) */
 /** a car archive with the stale-check revision the store reads (not in MutatePayloads['car.archive'] yet) */
 type CarArchive=import('../types/mutate.js').MutatePayloads['car.archive']&{revision?: number};
-type CarSave=import('../types/mutate.js').MutatePayloads['car.save']&{revision?: number};
 /** tests/support/timing-fixtures.cjs, with its payloads typed as the Timing payloads they are */
 /** a shared-history route's answer as these tests read it (SharedHistoryRead.read returns the union of every route's answer) */
 type HistoryAnswer={laps: unknown[]; nextOffset: number|null; resultToken: string; accepted: import('../types/any-src-services.js').HistoryAccepted; body: {race: {participants: {id: string; carId?: string|null; laps: unknown[]}[]; startedAt: string|null; [key: string]: unknown}; [key: string]: unknown}; [key: string]: unknown};
@@ -20,9 +19,6 @@ const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),R
 const root=path.join(__dirname,'fixtures/timing-production-mapper'),manifest: typeof import('./fixtures/timing-production-mapper/manifest.json')=require('./fixtures/timing-production-mapper/manifest.json');
 /** the parts of a rich-history bundle that the malformed-variant test changes */
 type Bundle={context: {scoringSnapshot?: unknown; classification: {countedHeatIds?: string[]; effects: unknown[]}[]}; race: {participants: {configuration: {technical: Loose}; laps: Loose[]}[]}};
-/** Timing's QA fixture generator and production mapper (Timing source files, without types) */
-type TimingGenerator={generated(): {name: string; historical?: boolean; bundle: {context: {notes: string}}}[]};
-type TimingMapper={measured(session: unknown,laps: unknown,databaseId: string): {sourceSessionId: string; bundle: import('../types/any-src-services.js').HistoryBundle}};
 const fixture=(name: string)=>JSON.parse(fs.readFileSync(path.join(root,name+'.json')));
 const read=(store: OpenStore,route: string)=>(require('../src/shared-history-read.cjs') as import('../src/shared-history-read.cjs').SharedHistoryReadApi).read(store,'http://localhost/v1/shared-history/'+route) as unknown as HistoryAnswer;
 const stats=(store: OpenStore)=>read(store,'cars/car-a/statistics');
@@ -33,7 +29,7 @@ const validators=Object.fromEntries(['head','laps','list','statistics','receipt'
 function conforms(name: string,value: unknown){assert.ok(validators[name](value),name+': '+JSON.stringify(validators[name].errors));}
 function setup(t: TestContext,name='race'){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-mapper-qualification-')),file=path.join(dir,'db.sqlite'),seed=(require('./support/timing-fixtures.cjs') as TimingFixtures).fixtures();
- new Store(file,{deferred:true}).replace(seed.store.snapshot());let store=new Store(file,{deferred:true}) as FileStore;
+ new Store(file,{deferred:true}).replace(seed.store.snapshot());let store=new Store(file,{deferred:true});
  t.after(()=>{assert.equal(path.dirname(dir),os.tmpdir());assert.ok(path.basename(dir).startsWith('sf-mapper-qualification-'));fs.rmSync(dir,{recursive:true,force:true});});
  const f=fixture(name),op={version:1,databaseId:'paddock-demo',recoveryId:H.status(store).recoveryId!,operationId:'mapper-create',editor:{installationId:'timing-mapper',application:'SlotForge Timing',name:'Qualification'},sourceId:'timing-mapper',sessionId:f.evidence.session.id,action:'create' as const,expected:null,reason:'Synthetic production evidence',bundle:f.bundle};
  return {store,file,seed,f,op,view:(input: {operation: string; [key: string]: unknown})=>V.read(store,{databaseId:op.databaseId,recoveryId:H.status(store).recoveryId,...input})};
@@ -49,7 +45,7 @@ for(const name of ['race','qualifying','endurance','classes','heats-finals','pen
  test(name+': production evidence survives storage, reads, history views and Compare pace',(t)=>{
   const {store,file,op,view}=setup(t,name),original=structuredClone(op),cars=structuredClone(store.data.cars),saved=R.receiveQualified(store,op);
   assert.deepEqual(op,original);assert.equal(saved.accepted.contentHash,T.digest(op.bundle));assert.deepEqual(store.data.cars,cars);
-  const reopened=new Store(file,{deferred:true});assert.equal(R.receiveQualified(reopened,op).duplicate,true);assert.equal((reopened.data.timing as HistoryTiming).audit!.length,1);
+  const reopened=new Store(file,{deferred:true});assert.equal(R.receiveQualified(reopened,op).duplicate,true);assert.equal((reopened.data.timing).audit!.length,1);
   conforms('receipt',saved);conforms('head',read(store,'sessions/'+op.sourceId+'/'+op.sessionId));conforms('list',read(store,'sessions'));conforms('statistics',stats(store));
   const head=view({operation:'session',sourceId:op.sourceId,sessionId:op.sessionId,carId:'car-a'}),full=structuredClone(head.body);
   for(const p of full.race.participants){const page=read(store,'sessions/'+op.sourceId+'/'+op.sessionId+'/laps/'+p.id+'?token='+head.resultToken);conforms('laps',page);p.laps=page.laps;assert.equal(page.nextOffset,null);}
@@ -85,7 +81,7 @@ for(const name of ['race','qualifying','endurance','classes','heats-finals','pen
   assert.equal(R.receiveQualified(new Store(file,{deferred:true}),op).duplicate,true,'An old acknowledgement never restores withdrawn results');assert.equal(stats(store).distanceM,0);
   assert.equal(H.lookup(store,op.editor.installationId,op.operationId,op.recoveryId).current.state,'withdrawn');
   await store.restoreAsync(backup,store.data.revision);rejected(()=>R.receiveQualified(store,withdrawal),'RECOVERY_CHANGED');rejected(()=>R.receiveQualified(store,op),'RECOVERY_CHANGED');
-  assert.equal((new Store(file,{deferred:true}).data.timing as HistoryTiming).audit!.length,1);
+  assert.equal((new Store(file,{deferred:true}).data.timing).audit!.length,1);
  });
 }
 
@@ -105,7 +101,7 @@ test('unlinked historical production evidence stays pending, unknown and out of 
 
 test('production configurations remain historical after car edits, and archived or missing owners are explicit',(t)=>{
  const {store,op,view}=setup(t);const car=store.data.cars.find((c: import('../types/domain.js').Car)=>c.id==='car-a')!;
- store.mutate('car.save',{id:car.id,revision:car.revision,data:{...car,name:'Renamed now',technical:{...car.technical,motor:'New motor'}}} as CarSave,{snapshot:false});
+ store.mutate('car.save',{id:car.id,revision:car.revision,data:{...car,name:'Renamed now',technical:{...car.technical,motor:'New motor'}}},{snapshot:false});
  const updated=store.data.cars.find((c: import('../types/domain.js').Car)=>c.id===car.id)!;store.mutate('car.archive',{id:car.id,revision:updated.revision,value:true} as CarArchive,{snapshot:false});
  R.receiveQualified(store,op);assert.deepEqual(compare(view,op).left.configuration,op.bundle.race.participants[0].configuration);assert.equal(compare(view,op).left.car.name,'Renamed now');assert.equal(compare(view,op).left.car.archived,1);
  const bad=structuredClone(op);bad.operationId='missing';bad.sessionId='missing';bad.bundle.race.participants[0].carId='absent';bad.bundle.race.participants[0].configuration=null;bad.bundle.provenance.kind='historical';for(const l of bad.bundle.race.participants[0].laps){l.personalRecordEligible=false;l.trackRecordEligible=false;}
@@ -123,7 +119,7 @@ test('rich production fixtures cannot escape public gates or corrupt existing Ti
 });
 
 if(process.env.SLOTFORGE_TIMING_SOURCE)test('current Timing production mapper reproduces pinned fixtures and corrections',(t)=>{
- const timing=path.resolve(process.env.SLOTFORGE_TIMING_SOURCE!),generator=require(path.join(timing,'tools/qa/rich-mapper-fixtures.cjs')) as TimingGenerator,mapper=require(path.join(timing,'paddock-rich-mapper.js')) as TimingMapper;
+ const timing=path.resolve(process.env.SLOTFORGE_TIMING_SOURCE!),generator=require(path.join(timing,'tools/qa/rich-mapper-fixtures.cjs')),mapper=require(path.join(timing,'paddock-rich-mapper.js'));
  for(const f of generator.generated()){
   const expected=fixture(f.name);
   // Timing corrected this editorial label: historical provenance does not mean
