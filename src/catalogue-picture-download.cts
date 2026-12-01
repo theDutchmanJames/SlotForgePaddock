@@ -1,20 +1,33 @@
 'use strict';
-const http = require('node:http'),
-  https = require('node:https'),
-  dns = require('node:dns').promises,
-  net = require('node:net');
-const { limits, link } = require('./catalogue-pictures-contract.cjs');
-const fault = (code: any, message: any) => Object.assign(Error(message), { code });
+const http: typeof import('node:http') = require('node:http'),
+  https: typeof import('node:https') = require('node:https'),
+  dns: typeof import('node:dns').promises = require('node:dns').promises,
+  net: typeof import('node:net') = require('node:net');
+const { limits, link }: import('./catalogue-pictures-contract.cjs').CataloguePicturesContractApi = require('./catalogue-pictures-contract.cjs');
+type IncomingMessage = import('node:http').IncomingMessage;
+interface DownloadOptions {
+  signal?: AbortSignal;
+  lookup?: typeof dns.lookup;
+  request?: typeof https.request;
+  attemptMs?: number;
+  totalMs?: number;
+}
+/** A finished attempt: a redirect, or the image bytes. */
+interface Reply {
+  redirect?: string;
+  bytes?: Buffer;
+}
+const fault = (code: string, message: string) => Object.assign(Error(message), { code });
 // Reuse the existing public-address policy, additionally excluding deprecated
 // 6to4 relay space. IPv4-mapped IPv6 and translation prefixes are not global-v6.
 const relay = new net.BlockList();
 relay.addSubnet('192.88.99.0', 24, 'ipv4');
-function publicAddress(address: any) {
+function publicAddress(address: string) {
   return (
     require('./history-web.cjs').publicAddress(address) && !(net.isIP(address) === 4 && relay.check(address, 'ipv4'))
   );
 }
-function url(value: any) {
+function url(value: string) {
   link(value);
   if (!value) throw fault('INVALID_URL', 'Enter a direct image URL.');
   return new URL(value);
@@ -22,35 +35,35 @@ function url(value: any) {
 function stopped() {
   return fault('DOWNLOAD_CANCELLED', 'Download stopped. Retry when ready.');
 }
-function wait(promise: any, ms: any, signal: any) {
-  return new Promise<any>((resolve, reject) => {
+function wait<T>(promise: Promise<T>, ms: number, signal: AbortSignal | undefined) {
+  return new Promise<T>((resolve, reject) => {
     let finished = false;
-    const done = (error: any, value?: any) => {
+    const done = (error: unknown, value?: T) => {
         if (finished) return;
         finished = true;
         clearTimeout(timer);
         signal?.removeEventListener('abort', abort);
-        error ? reject(error) : resolve(value);
+        error ? reject(error) : resolve(value as T);
       },
       abort = () => done(stopped()),
       timer = setTimeout(() => done(fault('DOWNLOAD_TIMEOUT', 'Image request timed out.')), Math.max(1, ms));
     signal?.addEventListener('abort', abort, { once: true });
     if (signal?.aborted) abort();
     promise.then(
-      (value: any) => done(null, value),
-      (error: any) => done(error)
+      (value) => done(null, value),
+      (error: unknown) => done(error)
     );
   });
 }
 async function download(
-  value: any,
+  value: string,
   {
     signal,
     lookup = dns.lookup,
     request,
     attemptMs = limits.attemptTimeoutMs,
     totalMs = limits.itemTimeoutMs
-  }: Record<string, any> = {}
+  }: DownloadOptions = {}
 ) {
   let target = url(value);
   const deadline = Date.now() + Math.min(totalMs, limits.itemTimeoutMs);
@@ -77,11 +90,11 @@ async function download(
       );
     const address = addresses[0];
     if (Date.now() >= attemptDeadline) throw fault('DOWNLOAD_TIMEOUT', 'Image request timed out.');
-    const result = await new Promise<any>((resolve, reject) => {
-      let req: any,
-        res: any,
+    const result = await new Promise<Reply>((resolve, reject) => {
+      let req: import('node:http').ClientRequest | undefined,
+        res: IncomingMessage | undefined,
         finished = false;
-      const done = (error: any, value?: any) => {
+      const done = (error: unknown, value?: Reply) => {
           if (finished) return;
           finished = true;
           clearTimeout(timer);
@@ -90,7 +103,7 @@ async function download(
             res?.destroy();
             req?.destroy();
             reject(error);
-          } else resolve(value);
+          } else resolve(value as Reply);
         },
         abort = () => done(stopped()),
         timer = setTimeout(
@@ -115,14 +128,15 @@ async function download(
               'Accept': 'image/png,image/jpeg,image/webp',
               'Accept-Encoding': 'identity'
             },
-            lookup: (_host: any, options: any, callback: any) =>
+            // The callback's arguments depend on options.all, which Node's LookupFunction type cannot express.
+            lookup: (_host: string, options: import('node:dns').LookupOptions, callback: any) => // any: third-party typings
               callback(null, ...(options?.all ? [[address]] : [address.address, address.family]))
           },
-          (response: any) => {
+          (response: IncomingMessage) => {
             res = response;
             res.on('error', () => done(fault('DOWNLOAD_INTERRUPTED', 'The image transfer was interrupted.')));
             res.on('aborted', () => done(fault('DOWNLOAD_INTERRUPTED', 'The image transfer was interrupted.')));
-            if ([301, 302, 303, 307, 308].includes(res.statusCode)) {
+            if ([301, 302, 303, 307, 308].includes(res.statusCode as number)) {
               const redirect = res.headers.location;
               done(null, { redirect });
               res.destroy();
@@ -141,8 +155,8 @@ async function download(
             )
               return done(fault('IMAGE_TOO_LARGE', 'The image exceeds the original-photo size limit.'));
             let size = 0;
-            const chunks: any[] = [];
-            res.on('data', (chunk: any) => {
+            const chunks: Buffer[] = [];
+            res.on('data', (chunk: Buffer) => {
               if (finished) return;
               size += chunk.length;
               if (size > limits.sourcePhotoBytes)
