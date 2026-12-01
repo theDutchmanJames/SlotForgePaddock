@@ -1,14 +1,14 @@
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Explicit opt-in disposable transport benchmark. validate:false tests only
 // the archive/storage layer. Use qualify-large-active.cjs for domain acceptance.
-const fs = require('node:fs'),
-  path = require('node:path'),
-  crypto = require('node:crypto'),
-  { spawnSync } = require('node:child_process'),
-  { DatabaseSync } = require('node:sqlite');
-const B = require('../src/portable-backup.cjs'),
-  { Store } = require('../src/store.cjs');
-const hash = (x: any) => crypto.createHash('sha256').update(x).digest('hex');
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  crypto: typeof import('node:crypto') = require('node:crypto'),
+  { spawnSync }: typeof import('node:child_process') = require('node:child_process'),
+  { DatabaseSync }: typeof import('node:sqlite') = require('node:sqlite');
+const B: import('../src/portable-backup.cjs').PortableBackupApi = require('../src/portable-backup.cjs'),
+  { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs');
+const hash = (x: string) => crypto.createHash('sha256').update(x).digest('hex');
 if (process.argv[2] === '--child') {
   const [action, source, destination] = process.argv.slice(3);
   const start = performance.now();
@@ -37,15 +37,15 @@ if (process.argv[2] === '--child') {
   B.exportBackup(seed.file, archive);
   const db = new DatabaseSync(archive);
   db.exec('BEGIN');
-  const meta = Object.fromEntries(
+  const meta: Record<string, string> = Object.fromEntries(
       db
         .prepare('SELECT name,value FROM metadata')
         .all()
-        .map((x: any) => [x.name, x.value])
+        .map((x) => [x.name, x.value])
     ),
-    manifest = JSON.parse(meta.manifest),
-    cars = manifest.object.find((x: any) => x[0] === 'cars')[1].array,
-    template = JSON.parse(db.prepare('SELECT json FROM records WHERE key=?').get(cars[0].record).json).value;
+    manifest: { object: [string, { array: { record: string }[] }][] } = JSON.parse(meta.manifest),
+    cars = manifest.object.find((x) => x[0] === 'cars')![1].array,
+    template = JSON.parse((db.prepare('SELECT json FROM records WHERE key=?').get(cars[0].record) as { json: string }).json).value;
   const png = fs.readFileSync(path.join(__dirname, '../assets/icon.png')),
     padding = Buffer.alloc(6 * 1024 * 1024 - png.length - 4);
   let assetsBytes = 0;
@@ -65,7 +65,7 @@ if (process.argv[2] === '--child') {
     assetsBytes += Buffer.byteLength(asset);
   }
   meta.manifest = JSON.stringify(manifest);
-  meta.recordCount = String(db.prepare('SELECT count(*) n FROM records').get().n);
+  meta.recordCount = String((db.prepare('SELECT count(*) n FROM records').get() as { n: number }).n);
   meta.assetCount = String(count);
   const digest = crypto.createHash('sha256');
   digest.update(JSON.stringify([2, meta.created, meta.identity, meta.manifest]));
@@ -95,9 +95,9 @@ if (process.argv[2] === '--child') {
   // Both archives must represent identical record envelopes and exact originals.
   const a = new DatabaseSync(archive),
     b = new DatabaseSync(output),
-    list = (d: any) => d.prepare('SELECT key,digest FROM records ORDER BY key').all();
-  require('node:assert/strict').deepEqual(list(a), list(b));
-  require('node:assert/strict').deepEqual(
+    list = (d: InstanceType<typeof DatabaseSync>) => d.prepare('SELECT key,digest FROM records ORDER BY key').all();
+  (require('node:assert/strict') as { deepEqual: (actual: unknown, expected: unknown) => void }).deepEqual(list(a), list(b));
+  (require('node:assert/strict') as { deepEqual: (actual: unknown, expected: unknown) => void }).deepEqual(
     a.prepare('SELECT hash,length(value) size FROM assets ORDER BY hash').all(),
     b.prepare('SELECT hash,length(value) size FROM assets ORDER BY hash').all()
   );
@@ -107,8 +107,8 @@ if (process.argv[2] === '--child') {
   try {
     new Store(stage);
   } catch (e) {
-    if (!/200 M(?:i)?B/.test((e as any).message)) throw e;
-    activeLimit = (e as any).message;
+    if (!/200 M(?:i)?B/.test((e as Error).message)) throw e;
+    activeLimit = (e as Error).message;
   }
   const result = {
     attachments: count,

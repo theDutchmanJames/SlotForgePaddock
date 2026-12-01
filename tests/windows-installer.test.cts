@@ -1,6 +1,6 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const config=require('../package.json'),script=fs.readFileSync(path.resolve(__dirname,'..',config.build.nsis.include),'utf8');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
+const config: typeof import('../package.json')=require('../package.json'),script=fs.readFileSync(path.resolve(__dirname,'..',config.build.nsis.include),'utf8');
 test('Windows builds publish distinct installer/portable artifacts with stable data identity',()=>{
  assert.deepEqual(config.build.win.target,['nsis','portable']);assert.equal(config.scripts.dist,'node scripts/build-app.cts && electron-builder --win');
  assert.equal(config.build.appId,'nl.slotforge.database');assert.equal(config.name,'slotforge-database');assert.equal(config.build.productName,'SlotForge Paddock');

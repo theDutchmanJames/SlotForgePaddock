@@ -1,12 +1,12 @@
 'use strict';
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Exercise the ordinary compiled activation gate, not a smoke flag or gate override.
-const fs = require('node:fs'),
-  path = require('node:path'),
-  assert = require('node:assert/strict'),
-  { spawnSync } = require('node:child_process');
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  { spawnSync }: typeof import('node:child_process') = require('node:child_process');
 const base = path.resolve(__dirname, '..');
-assert.equal(require('../src/shared-library-activation.json').enabled, true, 'Qualify only an enabled candidate');
+assert.equal((require('../src/shared-library-activation.json') as typeof import('../src/shared-library-activation.json')).enabled, true, 'Qualify only an enabled candidate');
 for (const first of ['timing', 'paddock']) {
   const root = fs.mkdtempSync(path.join(base, '.qa/shared-ordinary-')),
     profiles = path.join(root, 'profiles'),
@@ -31,13 +31,13 @@ for (const first of ['timing', 'paddock']) {
     });
     fs.writeFileSync(source, bytes);
   } else {
-    const store = new (require('../src/store.cjs').Store)(path.join(paddock, 'database.sqlite'));
+    const store = new ((require('../src/store.cjs') as import('../src/store.cjs').StoreApi).Store)(path.join(paddock, 'database.sqlite'));
     store.mutate('car.save', { data: { name: 'Ordinary Paddock car' } });
   }
   fs.writeFileSync(path.join(root, 'permission.json'), JSON.stringify({ disposable: true, first }));
-  const env: Record<string, any> = { ...process.env, SF_PADDOCK_ORDINARY_QA: root };
+  const env: NodeJS.ProcessEnv = { ...process.env, SF_PADDOCK_ORDINARY_QA: root };
   delete env.ELECTRON_RUN_AS_NODE;
-  const run = spawnSync(require('electron'), [path.join(base, 'tests/support/shared-ordinary-electron.cts')], {
+  const run = spawnSync(require('electron') as string, [path.join(base, 'tests/support/shared-ordinary-electron.cts')], {
     cwd: base,
     env,
     windowsHide: true,

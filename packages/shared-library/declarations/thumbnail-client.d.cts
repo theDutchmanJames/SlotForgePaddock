@@ -4,7 +4,7 @@
 
 declare namespace thumbnailClient {
   /** asks the library's worker (the handle's invoke: a method name and its input) */
-  type Invoke = (method: string, input?: unknown) => Promise<any>;
+  type Invoke = (method: string, input?: unknown) => Promise<any>; // any: wire data
   /** makes a thumbnail of a picture (runs in the host app's own worker, never in the library's) */
   type Encoder = (source: unknown) => unknown;
   /** the client's options */
@@ -15,7 +15,7 @@ declare namespace thumbnailClient {
   /** the thumbnail client */
   interface Client {
     /** the thumbnail for this input ({ carId } and the like), made and stored first when the library has none */
-    get(input: unknown): Promise<any>;
+    get(input: unknown): Promise<any>; // any: wire data
     /** starts making a car's thumbnail in the background, when an encoder is there and the queue is short */
     warm(carId: string): void;
     /** stops: waiting and running encodings are cancelled; settles when the queue is empty (its value means nothing) */

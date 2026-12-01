@@ -1,8 +1,8 @@
 // Render the approved Collection SVG consistently for desktop packaging.
 // Run with: npm run build:app-icon
-const fs = require('node:fs');
-const path = require('node:path');
-const { app, BrowserWindow } = require('electron');
+const fs: typeof import('node:fs') = require('node:fs');
+const path: typeof import('node:path') = require('node:path');
+const { app, BrowserWindow }: typeof import('electron') = require('electron');
 const root = path.join(__dirname, '..');
 const assets = path.join(root, 'assets');
 const svg = fs.readFileSync(path.join(assets, 'icon.svg'), 'utf8');
@@ -16,7 +16,7 @@ async function build() {
   });
   await win.loadURL('data:text/html,<html><body></body></html>');
   const sizes = [16, 24, 32, 48, 64, 128, 256, 512, 1024];
-  const images = await win.webContents.executeJavaScript(`(async () => {
+  const images: string[] = await win.webContents.executeJavaScript(`(async () => {
     const image = new Image();
     image.src = ${JSON.stringify('data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64'))};
     await image.decode();
@@ -27,14 +27,14 @@ async function build() {
       return canvas.toDataURL('image/png').split(',')[1];
     });
   })()`);
-  const pngs = images.map((value: any) => Buffer.from(value, 'base64'));
-  fs.writeFileSync(path.join(assets, 'icon.png'), pngs.at(-1));
+  const pngs = images.map((value) => Buffer.from(value, 'base64'));
+  fs.writeFileSync(path.join(assets, 'icon.png'), pngs.at(-1)!);
   const icoPngs = pngs.slice(0, 7);
   const header = Buffer.alloc(6 + icoPngs.length * 16);
   header.writeUInt16LE(1, 2);
   header.writeUInt16LE(icoPngs.length, 4);
   let offset = header.length;
-  icoPngs.forEach((png: any, i: any) => {
+  icoPngs.forEach((png, i) => {
     const entry = 6 + i * 16;
     header[entry] = header[entry + 1] = sizes[i] === 256 ? 0 : sizes[i];
     header.writeUInt16LE(1, entry + 4);

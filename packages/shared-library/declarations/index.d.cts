@@ -22,7 +22,7 @@ export interface OpenOptions {
   onProgress?: (progress: unknown) => void;
 }
 
-type Call = (input?: any) => Promise<any>;
+type Call = (input?: any) => Promise<any>; // any: wire data; any: wire data
 
 /** the open library: every method asks the library's worker and answers with what it gives */
 export interface Handle {
@@ -60,9 +60,9 @@ export interface Handle {
   /** the thumbnail of a car's picture */
   thumbnail: Call;
   /** one car, by id */
-  car(id: string, options?: Record<string, unknown>): Promise<any>;
+  car(id: string, options?: Record<string, unknown>): Promise<any>; // any: wire data
   /** what the library said when it opened */
-  bootstrapInfo(): Promise<any>;
+  bootstrapInfo(): Promise<any>; // any: wire data
   /** closes the library (a second call waits for the first) */
   close(): Promise<void>;
 }

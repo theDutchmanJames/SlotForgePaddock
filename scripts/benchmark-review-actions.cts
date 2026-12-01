@@ -1,19 +1,22 @@
 'use strict';
+import type { Collection } from '../types/domain.js';
+import type { MutateAction, PlanAction } from '../types/mutate.js';
+import type { Store } from '../types/any-tests-b.js';
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Disposable synthetic database; never opens an installed profile.
-const fs = require('node:fs'),
-  os = require('node:os'),
-  path = require('node:path');
-const { Store } = require('../src/store.cjs'),
-  catalogue = require('../src/catalogue-import.cjs'),
-  collection = require('../src/collection.cjs'),
-  inventory = require('../src/inventory.cjs'),
-  workshop = require('../src/workshop.cjs');
+const fs: typeof import('node:fs') = require('node:fs'),
+  os: typeof import('node:os') = require('node:os'),
+  path: typeof import('node:path') = require('node:path');
+const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs'),
+  catalogue: import('../src/catalogue-import.cjs').CatalogueImportApi = require('../src/catalogue-import.cjs'),
+  collection: import('../src/collection.cjs').CollectionApi = require('../src/collection.cjs'),
+  inventory: import('../src/inventory.cjs').InventoryApi = require('../src/inventory.cjs'),
+  workshop: import('../src/workshop.cjs').WorkshopApi = require('../src/workshop.cjs');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-review-bench-'));
 try {
   const file = path.join(dir, 'db.sqlite'),
     s = new Store(file),
-    act = (a: any, p = {}) => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result;
+    act = (a: MutateAction, p: Record<string, unknown> = {}) => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result;
   const car = act('car.save', { data: { name: 'Benchmark car', maker: 'Old maker' } }),
     part = act('part.save', {
       data: { name: 'Motor', maker: 'Example', reference: 'M1', quantity: 5, tracking: 'quantity' }
@@ -21,7 +24,7 @@ try {
   act('part.install', { carId: car, partId: part, quantity: 1, field: 'motor' });
   act('setup.save', { carId: car, name: 'Setup' });
   const setup = s.data.setups[0].id;
-  s.transact((d: any) => {
+  s.transact((d: Collection) => {
     for (let i = 1; i < 500; i++) d.cars.push({ ...d.cars[0], id: 'car-' + i, maker: 'Other' });
     for (let i = 1; i < 3000; i++)
       d.parts.push({ ...d.parts[0], id: 'part-' + i, reference: 'M' + (i + 1), notes: 'Description '.repeat(80) });
@@ -49,39 +52,39 @@ try {
     ]
   };
   const context = {
-    textFields: require('../src/store.cjs').TEXT_FIELDS,
-    techFields: require('../src/store.cjs').TECH_FIELDS
+    textFields: (require('../src/store.cjs') as import('../src/store.cjs').StoreApi).TEXT_FIELDS,
+    techFields: (require('../src/store.cjs') as import('../src/store.cjs').StoreApi).TECH_FIELDS
   };
-  const cases = [
+  const cases: [string, PlanAction, Record<string, unknown>, (store: Store, p: Record<string, unknown>) => unknown][] = [
     [
       'Bulk preview',
       'bulk.preview',
       { ids: [car], updates: { location: 'Shelf' } },
-      (store: any, p: any) => collection.applyBulk(store.snapshot(), p, true)
+      (store, p) => collection.applyBulk(store.snapshot(), p, true)
     ],
     [
       'Choice preview',
       'choice.preview',
       { field: 'maker', from: 'Old maker', to: 'Correct maker', updateCars: true },
-      (store: any, p: any) => collection.renameChoice(store.snapshot(), p, context, true)
+      (store, p) => collection.renameChoice(store.snapshot(), p, context, true)
     ],
     [
       'Setup preview',
       'setup.preview',
       { id: setup, selections: { 0: 'p:' + part } },
-      (store: any, p: any) => workshop.applySetup(store.snapshot(), p, true)
+      (store, p) => workshop.applySetup(store.snapshot(), p, true)
     ],
-    ['Part deletion preview', 'part.delete', { id: part }, (store: any, p: any) => inventory.deletion(store.data, p.id)],
-    ['Catalogue preview', 'catalogue.preview', { input }, (store: any, p: any) => catalogue.preview(store.data, p.input)]
+    ['Part deletion preview', 'part.delete', { id: part }, (store, p) => inventory.deletion(store.data, p.id)],
+    ['Catalogue preview', 'catalogue.preview', { input }, (store, p) => catalogue.preview(store.data, p.input)]
   ];
   const reports = [];
-  for (const [name, action, input, old] of cases as any[])
+  for (const [name, action, input, old] of cases)
     for (const broad of [true, false]) {
       const samples = [];
       for (let i = 0; i < 3; i++) {
         const store = new Store(file, { deferred: true }),
           state = store.deferredState,
-          p = { revision: store.data.revision, ...(input as any) },
+          p = { revision: store.data.revision, ...input },
           start = performance.now();
         if (broad) old(store, p);
         else store.plan(action, p);

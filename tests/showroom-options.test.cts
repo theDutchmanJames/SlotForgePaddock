@@ -1,7 +1,7 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),model=require('../renderer/showroom-domain.js');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),model=require('../renderer/showroom-domain.js');
 const all=[{id:'a',name:'A',usage:['Race'],hasPhoto:true},{id:'b',name:'B',usage:['Display'],favourite:true,hasPhoto:false},{id:'c',name:'C',usage:['Race','Display'],hasPhoto:true},{id:'d',name:'D',archived:true,hasPhoto:true}];
-const groups=[{id:'g',carIds:['c','d','missing','a']}],ids=(list: any)=>list.map((c: any)=>c.id);
+const groups=[{id:'g',carIds:['c','d','missing','a']}],ids=(list: {id: string}[])=>list.map((c)=>c.id);
 test('presentation sources intersect photo filtering and exclude archives without mutating groups',()=>{
  const before=structuredClone({all,groups});
  assert.deepEqual(ids(model.candidates(all,groups,{source:'group',groupId:'g'})),['c','a']);
@@ -28,7 +28,7 @@ test('cover choices are deterministic per visit, avoid last shown and recover fr
 });
 test('shuffle has no repeats, is stable across reads and varies by seed',()=>{
  const list=Array.from({length:100},(_,i)=>({id:String(i)}));
- const first=ids(model.ordered(list,true,123));assert.equal(new Set<any>(first).size,100);
+ const first=ids(model.ordered(list,true,123));assert.equal(new Set<string>(first).size,100);
  assert.deepEqual(first,ids(model.ordered(list,true,123)));assert.notDeepEqual(first,ids(model.ordered(list,true,321)));
  assert.deepEqual(model.ordered(list,false,123),list);assert.deepEqual(model.ordered([],true),[]);
 });

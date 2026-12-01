@@ -1,8 +1,8 @@
-const test=require('node:test');
-const assert=require('node:assert/strict');
-const {spawnSync}=require('node:child_process');
+const test: typeof import('node:test')=require('node:test');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {spawnSync}: typeof import('node:child_process')=require('node:child_process');
 const {reminders,componentFields}=require('../renderer/domain.js');
-const {COMPONENT_FIELDS}=require('../src/store.cjs');
+const {COMPONENT_FIELDS}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 test('backdated work does not replace a more recent service reminder',()=>{
   const events=[{carId:'car',type:'maintenance',title:'Braids',task:' BRAIDS ',date:'2026-10-30T12:00:00Z',performedDate:'2026-09-01',nextDue:'2026-09-20'},{carId:'car',type:'maintenance',title:'Braids',task:'Braids',date:'2026-10-29T12:00:00Z',performedDate:'2026-10-29',nextDue:'2026-11-29'}];assert.deepEqual(reminders(events),[events[1]]);
   events.unshift({...events[1],date:'2026-10-31T12:00:00Z',performedDate:'2026-10-31',nextDue:''});assert.deepEqual(reminders(events),[]);

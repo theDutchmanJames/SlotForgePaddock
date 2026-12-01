@@ -1,11 +1,11 @@
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
-const fs = require('fs'),
-  path = require('path'),
-  { performance } = require('perf_hooks');
-const { Store } = require('../src/store.cjs'),
-  { Club } = require('../src/club.cjs'),
-  { Network } = require('../src/network.cjs'),
-  M = require('../src/club-model.cjs');
+const fs: typeof import('fs') = require('fs'),
+  path: typeof import('path') = require('path'),
+  { performance }: typeof import('perf_hooks') = require('perf_hooks');
+const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs'),
+  { Club }: import('../src/club.cjs').ClubApi = require('../src/club.cjs'),
+  { Network }: import('../src/network.cjs').NetworkApi = require('../src/network.cjs'),
+  M: import('../src/club-model.cjs').ClubModelApi = require('../src/club-model.cjs');
 async function main() {
   const count = Number(process.env.PERF_CARS ?? 28),
     size = Number(process.env.PERF_KIB ?? 3072);
@@ -22,7 +22,7 @@ async function main() {
   const qa = path.resolve(__dirname, '../.qa');
   fs.mkdirSync(qa, { recursive: true });
   const dir = fs.mkdtempSync(path.join(qa, 'review-perf-')),
-    report: Record<string, any> = {};
+    report: Record<string, number | { ms: number; calls: number }> = {};
   let net, club, heartbeat;
   try {
     const s = new Store(path.join(dir, 'database.json'));
@@ -43,21 +43,21 @@ async function main() {
     club = new Club(s, net, dir);
     club.enable('Benchmark', 'test-password');
     report.databaseMiB = Math.round(fs.statSync(s.file).size / 1024 / 1024);
-    function wrap(object: any, key: any) {
+    function wrap<K extends string>(object: Record<K, (...args: never[]) => unknown>, key: K) {
       const fn = object[key];
-      object[key] = function (...args: any[]) {
+      object[key] = function (this: unknown, ...args: never[]) {
         const start = performance.now();
         try {
           return fn.apply(this, args);
         } finally {
-          const slot = (report[key] ??= { ms: 0, calls: 0 });
+          const slot = (report[key] ??= { ms: 0, calls: 0 }) as { ms: number; calls: number };
           slot.ms += performance.now() - start;
           slot.calls++;
         }
       };
     }
-    for (const k of ['simulation', 'changed']) wrap(club, k);
-    for (const k of ['digest', 'hash', 'summary', 'delta', 'shared']) wrap(M, k);
+    for (const k of ['simulation', 'changed'] as const) wrap(club, k);
+    for (const k of ['digest', 'hash', 'summary', 'delta', 'shared'] as const) wrap(M, k);
     let ticks = 0,
       lag = 0,
       last = performance.now();
@@ -74,7 +74,7 @@ async function main() {
       data: { realHistory: { classification: 'Fantasy Livery' } }
     });
     report.totalMs = Math.round(performance.now() - start);
-    await new Promise<any>(r => setTimeout(r, 20));
+    await new Promise<void>(r => setTimeout(r, 20));
     clearInterval(heartbeat);
     report.eventLoopMaxDelayMs = Math.round(lag);
     report.heartbeatTicks = ticks;

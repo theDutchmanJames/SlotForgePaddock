@@ -2,16 +2,16 @@
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Compare the former full-load write boundary with scoped writes, using copies
 // of a synthetic qualification collection. Never modifies the supplied file.
-const fs = require('node:fs'),
-  path = require('node:path'),
-  os = require('node:os'),
-  { spawnSync } = require('node:child_process');
-const { Store } = require('../src/store.cjs'),
-  queries = require('../src/sqlite-query.cjs');
-async function measure(file: any, mode: any) {
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  os: typeof import('node:os') = require('node:os'),
+  { spawnSync }: typeof import('node:child_process') = require('node:child_process');
+const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs'),
+  queries: import('../src/sqlite-query.cjs').SqliteQueryApi = require('../src/sqlite-query.cjs');
+async function measure(file: string, mode: string) {
   const s = new Store(file, { deferred: true }),
     state = s.deferredState,
-    car = queries.read(s, null, (r: any) => r.one('cars', 'car-a')).value;
+    car = queries.read(s, null, (r: InstanceType<typeof queries.Reader>) => r.one('cars', 'car-a')).value;
   const start = performance.now();
   if (mode === 'full') await s.ensureLoadedAsync();
   await s.mutateAsync(

@@ -1,10 +1,13 @@
-const test=require('node:test'),assert=require('node:assert/strict');
-const {RendererMedia}=require('../src/renderer-media.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
+type Media = InstanceType<import('../src/renderer-media.cjs').RendererMediaApi['RendererMedia']>;
+/** the media registry with project/expand's key optional, as the renderer calls them (src declares it required) */
+type Projector = Omit<Media, 'project' | 'expand'> & { project(value: unknown, key?: unknown, literal?: boolean): ReturnType<Media['project']>; expand(value: unknown, key?: unknown, literal?: boolean): ReturnType<Media['expand']> };
+const {RendererMedia}: { RendererMedia: new () => Projector }=require('../src/renderer-media.cjs');
 const photo='data:image/png;base64,AAAA';
 test('renderer receives stable lightweight references while edits expand to exact original photos',()=>{
  const media=new RendererMedia(),original={cars:[{id:'c',picture:photo,photos:[{data:photo}]}],privateNotes:'unchanged'},copy=media.project(original);
  assert.match(copy.cars[0].picture,/^paddock-media:\/\/image\//);assert.equal(copy.cars[0].photos[0].data,copy.cars[0].picture);assert.deepEqual(media.expand(copy),original);assert.equal(original.cars[0].picture,photo);
- assert.equal(media.project(photo),copy.cars[0].picture);assert.equal(media.response(copy.cars[0].picture).mime,'image/png');assert.deepEqual(media.response(copy.cars[0].picture).bytes,Buffer.from('AAAA','base64'));assert.equal(media.response(copy.cars[0].picture+'?thumbnail=1').thumbnail,true);
+ assert.equal(media.project(photo),copy.cars[0].picture);assert.equal(media.response(copy.cars[0].picture)!.mime,'image/png');assert.deepEqual(media.response(copy.cars[0].picture)!.bytes,Buffer.from('AAAA','base64'));assert.equal(media.response(copy.cars[0].picture+'?thumbnail=1')!.thumbnail,true);
 });
 test('opaque image URLs cannot read paths, stale references or unknown resources',()=>{
  const media=new RendererMedia(),url=media.project(photo);for(const u of ['file:///etc/passwd','paddock-media://image/../../secret',url+'?path=secret',url+'#fragment'])assert.equal(media.response(u),null);

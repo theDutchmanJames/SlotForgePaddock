@@ -1,11 +1,11 @@
 'use strict';
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Deterministic documentation/fixture export. Never opens a user library.
-const fs = require('node:fs'),
-  path = require('node:path');
-const C = require('../src/catalogue-pictures-contract.cjs');
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path');
+const C: import('../src/catalogue-pictures-contract.cjs').CataloguePicturesContractApi = require('../src/catalogue-pictures-contract.cjs');
 const root = path.resolve(__dirname, '..');
-function json(relative: any, value: any) {
+function json(relative: string, value: unknown) {
   const file = path.join(root, relative);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
@@ -14,7 +14,7 @@ const folder = 'tests/fixtures/contracts/catalogue-pictures-v1/';
 json('docs/contracts/catalogue-pictures-v1/schema.json', C.schema);
 json('docs/contracts/catalogue-pictures-v1/limits.json', C.limits);
 fs.writeFileSync(path.join(root, 'docs/contracts/catalogue-pictures-v1/AI-INSTRUCTIONS.txt'), C.instructions + '\n');
-const product = (itemId: any, kind: any, name: any, reference: any, category: any, partType: any) => ({
+const product = (itemId: string, kind: string, name: string, reference: string, category: string, partType: string) => ({
   itemId,
   kind,
   name,
@@ -54,7 +54,7 @@ const journal = {
   }))
 };
 const response = structuredClone(request);
-delete response.instructions;
+delete (response as Partial<typeof request>).instructions;
 for (let i = 0; i < 3; i++) {
   response.items[i].imageUrl = 'https://images.example.invalid/' + (i < 2 ? 'M-01.png' : 'OIL-01.webp');
   response.items[i].imagePageUrl = 'https://example.invalid/products/' + response.items[i].reference;

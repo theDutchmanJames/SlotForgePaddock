@@ -1,15 +1,17 @@
-const test=require('node:test');
-const assert=require('node:assert/strict');
-const fs=require('node:fs');
-const os=require('node:os');
-const path=require('node:path');
-const {Store,makePackage}=require('../src/store.cjs');
-const addCar=(s: any,name='Corvette'): any=>s.mutate('car.save',{data:{name,maker:'NSR',usage:['Home racing'],technical:{motor:'King Evo',weight:'80.5'},privateNotes:'secret',price:'100',location:'Private shelf'}}).result;
-const addPart=(s: any,quantity=2,tracking='quantity'): any=>s.mutate('part.save',{data:{name:'Rear tyres',quantity,tracking,category:'Tyres',location:'Drawer',condition:'New'}}).result;
+import type { Store as StoreInstance } from '../types/any-tests-b.js';
+import type { Car, CarEvent, Part, Installation } from '../types/domain.js';
+const test: typeof import('node:test')=require('node:test');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const fs: typeof import('node:fs')=require('node:fs');
+const os: typeof import('node:os')=require('node:os');
+const path: typeof import('node:path')=require('node:path');
+const {Store,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
+const addCar=(s: StoreInstance,name='Corvette')=>s.mutate('car.save',{data:{name,maker:'NSR',usage:['Home racing'],technical:{motor:'King Evo',weight:'80.5'},privateNotes:'secret',price:'100',location:'Private shelf'}}).result;
+const addPart=(s: StoreInstance,quantity=2,tracking='quantity')=>s.mutate('part.save',{data:{name:'Rear tyres',quantity,tracking,category:'Tyres',location:'Drawer',condition:'New'}}).result;
 test('starts empty; creates a stable identity and rejects stale edits',()=>{const s=new Store();assert.equal(s.data.cars.length,0);const id=addCar(s);s.mutate('car.save',{id,revision:1,data:{name:'Renamed'}});assert.equal(s.data.cars[0].id,id);assert.throws(()=>s.mutate('car.save',{id,revision:1,data:{name:'Stale'}}),/changed/);assert.equal(s.data.cars[0].name,'Renamed');assert.deepEqual(s.data.choices.maker,['NSR']);});
-test('duplicate is a new physical car without private data or history',()=>{const s=new Store();const id=addCar(s),other=s.mutate('car.duplicate',{id}).result;assert.notEqual(id,other);const c=s.data.cars.find((c: any)=>c.id===other);assert.equal(c.privateNotes,undefined);assert.equal(c.price,undefined);assert.equal(c.number,'');assert.equal(s.data.events.filter((e: any)=>e.carId===other).length,1);});
+test('duplicate is a new physical car without private data or history',()=>{const s=new Store();const id=addCar(s),other=s.mutate('car.duplicate',{id}).result;assert.notEqual(id,other);const c=s.data.cars.find((c: Car)=>c.id===other);assert.equal(c.privateNotes,undefined);assert.equal(c.price,undefined);assert.equal(c.number,'');assert.equal(s.data.events.filter((e: CarEvent)=>e.carId===other).length,1);});
 test('stock cannot be overinstalled and failed transaction rolls back',()=>{const s=new Store(),id=addCar(s),p=addPart(s);s.mutate('part.install',{carId:id,partId:p,quantity:2,field:'rearTyres'});const before=s.snapshot();assert.throws(()=>s.mutate('part.install',{carId:id,partId:p,quantity:1}),/exceeds/);assert.deepEqual(s.snapshot(),before);});
-test('removed quantity stock returns to a separate used lot',()=>{const s=new Store(),id=addCar(s),p=addPart(s,4);s.mutate('part.install',{carId:id,partId:p,quantity:2,field:'rearTyres'});s.mutate('part.remove',{id:s.data.installations[0].id,destination:'spares',location:'Used drawer'});assert.equal(s.data.parts.find((x: any)=>x.id===p).quantity,2);const used=s.data.parts.find((x: any)=>x.id!==p);assert.equal(used.condition,'Used');assert.equal(used.quantity,2);assert.equal(used.location,'Used drawer');assert.equal(s.data.cars[0].technical.rearTyres,'');});
+test('removed quantity stock returns to a separate used lot',()=>{const s=new Store(),id=addCar(s),p=addPart(s,4);s.mutate('part.install',{carId:id,partId:p,quantity:2,field:'rearTyres'});s.mutate('part.remove',{id:s.data.installations[0].id,destination:'spares',location:'Used drawer'});assert.equal(s.data.parts.find((x: Part)=>x.id===p).quantity,2);const used=s.data.parts.find((x: Part)=>x.id!==p);assert.equal(used.condition,'Used');assert.equal(used.quantity,2);assert.equal(used.location,'Used drawer');assert.equal(s.data.cars[0].technical.rearTyres,'');});
 test('individual component cannot be installed on two cars',()=>{const s=new Store(),a=addCar(s),b=addCar(s,'Other'),p=addPart(s,1,'individual');s.mutate('part.install',{carId:a,partId:p,quantity:1});assert.throws(()=>s.mutate('part.install',{carId:b,partId:p,quantity:1}),/exceeds/);});
 test('setup snapshots survive later edits and applying them requires confirmation of inventory changes',()=>{
   const s=new Store(),id=addCar(s);s.mutate('setup.save',{carId:id,name:'Baseline'});
@@ -23,7 +25,7 @@ test('setup snapshots survive later edits and applying them requires confirmatio
   assert.ok(s.plan('setup.preview',payload).changes.length>0);
   assert.throws(()=>s.mutate('setup.apply',payload),/confirm/i);assert.deepEqual(s.snapshot(),before);
   s.mutate('setup.apply',{...payload,confirmed:true});
-  assert.equal(s.data.installations.filter((i: any)=>!i.removed).length,0);
+  assert.equal(s.data.installations.filter((i: Installation)=>!i.removed).length,0);
   assert.equal(s.data.setups[0].technical.weight,'80.5');
 });
 test('car exports exclude private and local fields',()=>{const s=new Store(),id=addCar(s),bundle=makePackage(s.data,[id]);assert.equal(bundle.cars[0].privateNotes,undefined);assert.equal(bundle.cars[0].location,undefined);assert.equal(bundle.cars[0].price,undefined);assert.equal(bundle.cars[0].name,'Corvette');});

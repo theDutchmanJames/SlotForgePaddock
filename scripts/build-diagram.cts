@@ -1,6 +1,6 @@
 // Keep the inline, theme-aware diagram in sync with its editable SVG source.
-const fs = require('node:fs'),
-  path = require('node:path');
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path');
 const root = path.join(__dirname, '..', 'renderer');
 const svg = fs.readFileSync(path.join(root, 'build-diagram.svg'), 'utf8');
 const inner = svg.replace(/^[\s\S]*?<svg\b[^>]*>/, '').replace(/<\/svg>\s*$/, '');

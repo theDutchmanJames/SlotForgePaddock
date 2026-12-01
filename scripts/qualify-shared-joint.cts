@@ -2,9 +2,9 @@
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Read the retained synthetic Timing app fixture into an isolated copy. Never
 // open a user's profile or mutate the peer's retained evidence.
-const fs = require('node:fs'),
-  path = require('node:path'),
-  { spawnSync, spawn } = require('node:child_process');
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  { spawnSync, spawn }: typeof import('node:child_process') = require('node:child_process');
 const base = path.resolve(__dirname, '..'),
   source = path.resolve(process.argv[2] || '');
 if (
@@ -19,7 +19,7 @@ const root = fs.mkdtempSync(path.join(base, '.qa/shared-joint-')),
 fs.mkdirSync(shared);
 fs.mkdirSync(path.join(root, 'profiles'));
 fs.mkdirSync(path.join(root, 'paddock-profile'));
-const backup = require('../src/portable-backup.cjs'),
+const backup: import('../src/portable-backup.cjs').PortableBackupApi = require('../src/portable-backup.cjs'),
   archive = path.join(root, 'original.sfpbackup'),
   file = path.join(shared, 'library.sqlite');
 backup.exportBackup(original.file, archive);
@@ -40,7 +40,7 @@ fs.writeFileSync(
 );
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
-let peer, peerLog: any;
+let peer, peerLog: number | undefined;
 if (live) {
   const timing = path.resolve(
     process.env.SF_TIMING_QA_SOURCE || path.join(base, '../SlotForge Timing - Analog/SlotForgeTiming')
@@ -62,12 +62,12 @@ if (live) {
       stdio: ['ignore', peerLog, peerLog]
     }
   );
-  peer.on('error', (error: any) => {
+  peer.on('error', (error) => {
     console.error(error);
     process.exitCode = 1;
   });
 }
-const result = spawnSync(require('electron'), ['.', '--shared-folder-smoke=' + root], {
+const result = spawnSync(require('electron') as string, ['.', '--shared-folder-smoke=' + root], {
   cwd: base,
   env,
   windowsHide: true,
@@ -92,8 +92,8 @@ if (result.status !== 0) {
   process.exitCode = 1;
 }
 if (peer)
-  peer.on('exit', (code: any) => {
-    fs.closeSync(peerLog);
+  peer.on('exit', (code) => {
+    fs.closeSync(peerLog!);
     const file = path.join(exchange, 'result.json');
     if (code !== 0 || !fs.existsSync(file) || !JSON.parse(fs.readFileSync(file)).passed) {
       console.error('Timing joint peer failed:', code);

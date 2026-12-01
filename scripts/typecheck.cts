@@ -6,10 +6,10 @@
 // 2. Types: `tsc -p` for each project (a tsconfig.json per folder). JavaScript files without
 //    `// @ts-check` are only parsed; files with it, and TypeScript files, are fully checked.
 // Exit code 1 on any error.
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-const { spawnSync } = require('node:child_process');
+const fs: typeof import('node:fs') = require('node:fs');
+const path: typeof import('node:path') = require('node:path');
+const vm: typeof import('node:vm') = require('node:vm');
+const { spawnSync }: typeof import('node:child_process') = require('node:child_process');
 
 const root = path.resolve(__dirname, '..');
 const FOLDERS = ['src', 'renderer', 'packages', 'assets', 'tests', 'scripts'];
@@ -23,9 +23,9 @@ const PROJECTS = [
   'tsconfig.tools.json'
 ];
 // Scripts a browser page loads directly (not CommonJS modules).
-const browserScript = (rel: any) => /^(renderer|assets)\//.test(rel);
+const browserScript = (rel: string) => /^(renderer|assets)\//.test(rel);
 
-function javascript(dir: any, out: any[] = []) {
+function javascript(dir: string, out: string[] = []) {
   for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
     const rel = path.posix.join(dir, entry.name);
     if (entry.isDirectory() && entry.name !== 'node_modules') javascript(rel, out);
@@ -43,7 +43,7 @@ function syntax() {
       if (browserScript(rel)) new vm.Script(code, { filename: rel });
       else vm.compileFunction(code, ['exports', 'require', 'module', '__filename', '__dirname'], { filename: rel });
     } catch (error) {
-      errors.push(`${rel}: ${(error as any).message}`);
+      errors.push(`${rel}: ${(error as Error).message}`);
     }
   }
   for (const error of errors) console.log(error);

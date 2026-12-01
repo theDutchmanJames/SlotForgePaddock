@@ -1,10 +1,10 @@
 'use strict';
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Both release defaults, full suite, synthetic profiles. No production edits.
-const fs = require('node:fs'),
-  path = require('node:path'),
-  assert = require('node:assert/strict'),
-  { spawn } = require('node:child_process');
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  { spawn }: typeof import('node:child_process') = require('node:child_process');
 const project = path.resolve(__dirname, '..'),
   base = path.join(project, '.qa/history-gate-states');
 fs.mkdirSync(base, { recursive: true });
@@ -13,11 +13,11 @@ const gates = ['src/rich-history-gate.cjs', 'src/historical-approval-gate.cjs'].
   originals = gates.map(f => fs.readFileSync(f));
 const tests = fs
   .readdirSync(path.join(project, 'tests'))
-  .filter((f: any) => f.endsWith('.test.cjs'))
+  .filter((f) => f.endsWith('.test.cjs'))
   .sort()
-  .map((f: any) => path.join(project, 'tests', f));
-const results: any[] = [];
-async function run(state: any) {
+  .map((f) => path.join(project, 'tests', f));
+const results: Record<string, unknown>[] = [];
+async function run(state: string) {
   const preload = path.join(
       project,
       'tests/support',
@@ -42,19 +42,19 @@ async function run(state: any) {
         child.kill();
         reject(Error(state + ' qualification timed out'));
       }, 300000);
-      child.stdout.on('data', (b: any) => {
+      child.stdout.on('data', (b) => {
         text += b;
         stream.write(b);
       });
-      child.stderr.on('data', (b: any) => {
+      child.stderr.on('data', (b) => {
         error += b;
         stream.write(b);
       });
-      child.on('error', (e: any) => {
+      child.on('error', (e) => {
         clearTimeout(timer);
         reject(e);
       });
-      child.on('close', (code: any, signal: any) => {
+      child.on('close', (code, signal) => {
         clearTimeout(timer);
         code === 0 && !signal
           ? resolve()
@@ -62,9 +62,9 @@ async function run(state: any) {
       });
     });
   } finally {
-    await new Promise<any>(resolve => stream.end(resolve));
+    await new Promise<void>(resolve => stream.end(resolve));
   }
-  const counts = require('../tests/support/test-totals.cjs')(text);
+  const counts = (require('../tests/support/test-totals.cjs') as import('../types/any-tests-b.js').TestTotals)(text);
   results.push({ state, ...counts, logfile });
   console.log(state + ': ' + counts.pass + ' passed, zero skips.');
 }

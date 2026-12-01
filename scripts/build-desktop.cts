@@ -1,14 +1,14 @@
 // Native installer builder. Never reads or changes collection data.
-const fs = require('node:fs');
-const path = require('node:path');
-const crypto = require('node:crypto');
-const { spawnSync } = require('node:child_process');
+const fs: typeof import('node:fs') = require('node:fs');
+const path: typeof import('node:path') = require('node:path');
+const crypto: typeof import('node:crypto') = require('node:crypto');
+const { spawnSync }: typeof import('node:child_process') = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 
-function options(args: any) {
-  const platform = args.shift();
+function options(args: string[]) {
+  const platform = args.shift()!;
   if (!['linux', 'mac'].includes(platform)) throw Error('Choose linux or mac.');
-  const result: Record<string, any> = {
+  const result: { platform: string; quick: boolean; pause: boolean; help: boolean; arch: string } = {
     platform,
     quick: false,
     pause: true,
@@ -20,7 +20,7 @@ function options(args: any) {
     if (arg === '--quick') result.quick = true;
     else if (arg === '--no-pause') result.pause = false;
     else if (arg === '--help' || arg === '-h') result.help = true;
-    else if (arg === '--arch') result.arch = args.shift();
+    else if (arg === '--arch') result.arch = args.shift()!;
     else throw Error(`Unknown option: ${arg}. Use --help for instructions.`);
   }
   if (!result.help && !(platform === 'mac' ? ['universal', 'x64', 'arm64'] : ['x64', 'arm64']).includes(result.arch)) {
@@ -29,7 +29,7 @@ function options(args: any) {
   return result;
 }
 
-function run(command: any, args: any) {
+function run(command: string, args: string[]) {
   const result = spawnSync(command, args, { cwd: root, stdio: 'inherit', env: process.env });
   if (result.error) throw Error(`Could not start ${command}: ${result.error.message}`);
   if (result.status !== 0)
@@ -38,7 +38,7 @@ function run(command: any, args: any) {
     );
 }
 
-function build(config: any) {
+function build(config: ReturnType<typeof options>) {
   const { platform, arch, quick } = config;
   if (config.help) {
     console.log(`SlotForge Paddock ${platform === 'mac' ? 'macOS' : 'Linux'} builder
@@ -98,13 +98,13 @@ Files are written to dist/v<version>/. Nothing is installed automatically.`);
     ext =>
       `SlotForgePaddock-${pkg.version}-${platform}-${platform === 'linux' && arch === 'x64' ? (ext === 'deb' ? 'amd64' : 'x86_64') : arch}.${ext}`
   );
-  const signature = (stat: any) => [stat.dev, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs].join('/');
-  const previous = new Map<any, any>(
+  const signature = (stat: import('node:fs').Stats) => [stat.dev, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs].join('/');
+  const previous = new Map<string, string | null>(
     files.map(file => {
       try {
         return [file, signature(fs.statSync(path.join(output, file)))];
       } catch (error) {
-        if ((error as any).code !== 'ENOENT') throw error;
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
         return [file, null];
       }
     })
@@ -143,11 +143,11 @@ if (require.main === module) {
     config = options(process.argv.slice(2));
     build(config);
   } catch (error) {
-    console.error(`\nBuild stopped: ${(error as any).message}`);
+    console.error(`\nBuild stopped: ${(error as Error).message}`);
     process.exitCode = 1;
   }
   if (!process.argv.includes('--no-pause') && !config?.help && process.stdin.isTTY && process.stdout.isTTY) {
-    const readline = require('node:readline').createInterface({ input: process.stdin, output: process.stdout });
+    const readline = (require('node:readline') as typeof import('node:readline')).createInterface({ input: process.stdin, output: process.stdout });
     readline.question('\nPress Enter to close. ', () => readline.close());
   }
 }

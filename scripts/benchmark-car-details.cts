@@ -1,16 +1,18 @@
 'use strict';
+import type { Collection } from '../types/domain.js';
+import type { MutateAction, MutatePayload } from '../types/mutate.js';
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Synthetic temporary data only; preparation and commit are measured separately.
-const fs = require('node:fs'),
-  os = require('node:os'),
-  path = require('node:path');
-const { Store } = require('../src/store.cjs'),
-  scoped = require('../src/scoped-write.cjs');
+const fs: typeof import('node:fs') = require('node:fs'),
+  os: typeof import('node:os') = require('node:os'),
+  path: typeof import('node:path') = require('node:path');
+const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs'),
+  scoped: import('../src/scoped-write.cjs').ScopedWriteApi = require('../src/scoped-write.cjs');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-car-detail-bench-'));
 try {
   const file = path.join(dir, 'db.sqlite'),
     s = new Store(file),
-    act = (a: any, p = {}) => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result;
+    act = (a: MutateAction, p: Record<string, unknown> = {}) => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result;
   const car = act('car.save', {
     data: { name: 'Benchmark car', picture: 'data:image/png;base64,AAAA', technical: { weight: '80' } }
   });
@@ -18,12 +20,12 @@ try {
   act('part.install', { carId: car, partId: part, quantity: 1, field: 'motor' });
   act('setup.save', { carId: car, name: 'Original' });
   act('test.add', { carId: car, track: 'Circuit', lane: '1', best: '6' });
-  s.transact((d: any) => {
+  s.transact((d: Collection) => {
     for (let i = 1; i < 500; i++) d.cars.push({ ...d.cars[0], id: 'car-' + i });
     for (let i = 1; i < 3000; i++) d.parts.push({ ...d.parts[0], id: 'part-' + i, notes: 'Description '.repeat(80) });
     for (let i = 1; i < 2000; i++) d.tests.push({ ...d.tests[0], id: 'test-' + i, carId: 'car-' + (1 + (i % 499)) });
   });
-  const cases = [
+  const cases: [string, MutateAction, Record<string, unknown>][] = [
     [
       'Technical edit',
       'car.save',
@@ -57,7 +59,7 @@ try {
     }
   const store = new Store(file, { deferred: true }),
     start = performance.now();
-  store.mutate('car.save', cases[0][2], { snapshot: false });
+  store.mutate('car.save', cases[0][2] as MutatePayload<'car.save'>, { snapshot: false });
   console.log(
     JSON.stringify(
       {

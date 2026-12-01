@@ -1,5 +1,5 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),reports=require('../src/reports.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),reports: import('../src/reports.cjs').ReportsApi=require('../src/reports.cjs');
 // The printed reports in Timing's print style: fonts and logo travel inside the PDF, pages are numbered,
 // and money only appears when purchase details are explicitly included.
 const db={id:'db1',revision:3,settings:{name:'Test collection'},setups:[],installations:[],parts:[],cars:[{id:'a',name:'Audi <R8>',maker:'Scaleauto',scale:'1:32',number:'7',location:'Shelf 1',price:'49',currency:'EUR',seller:'Swap meet',acquired:'2025-01-14',technical:{motor:'King',pinion:'12',gear:'34',weight:'82',guide:'Long'}},{id:'b',name:'BMW Z4',maker:'NSR',scale:'1:32',price:'61',currency:'EUR',technical:{}}]};

@@ -1,13 +1,13 @@
 'use strict';
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Synthetic local benchmark: never opens a user collection or a network port.
-const fs = require('node:fs'),
-  os = require('node:os'),
-  path = require('node:path'),
-  { performance } = require('node:perf_hooks');
-const { Store } = require('../src/store.cjs'),
-  T = require('../src/timing-integration.cjs'),
-  { fixtures } = require('../tests/support/timing-fixtures.cjs');
+const fs: typeof import('node:fs') = require('node:fs'),
+  os: typeof import('node:os') = require('node:os'),
+  path: typeof import('node:path') = require('node:path'),
+  { performance }: typeof import('node:perf_hooks') = require('node:perf_hooks');
+const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs'),
+  T: import('../src/timing-integration.cjs').TimingIntegrationApi = require('../src/timing-integration.cjs'),
+  { fixtures }: typeof import('../tests/support/timing-fixtures.cjs') = require('../tests/support/timing-fixtures.cjs');
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-result-worker-')),
     results = [];
@@ -34,7 +34,7 @@ const { Store } = require('../src/store.cjs'),
         p.standings[0].classifiedLaps = count;
         p.standings[0].classifiedElapsedMs = duration;
         const input = Buffer.from(JSON.stringify(p));
-        let firstTick: any,
+        let firstTick: number | undefined,
           maxGap = 0,
           last = performance.now(),
           ticks = 0;
@@ -49,13 +49,13 @@ const { Store } = require('../src/store.cjs'),
         try {
           const result = mode === 'background' ? await T.receiveAsync(s, input) : T.receive(s, p),
             elapsed = performance.now() - started;
-          await new Promise<any>(r => setTimeout(r, 10));
+          await new Promise<void>(r => setTimeout(r, 10));
           results.push({
             laps: count,
             mode,
             bytes: input.length,
             elapsedMs: Math.round(elapsed),
-            firstTimerMs: Math.round(firstTick),
+            firstTimerMs: Math.round(firstTick!),
             maxTimerGapMs: Math.round(maxGap),
             timerTicks: ticks,
             accepted: result.ok,

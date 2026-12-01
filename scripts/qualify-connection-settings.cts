@@ -1,7 +1,7 @@
 'use strict';
-const fs = require('node:fs'),
-  path = require('node:path'),
-  { spawnSync } = require('node:child_process');
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  { spawnSync }: typeof import('node:child_process') = require('node:child_process');
 const base = path.resolve(__dirname, '..'),
   root = fs.mkdtempSync(path.join(base, '.qa/connection-settings-ui-'));
 fs.mkdirSync(path.join(root, 'profiles'));
@@ -11,7 +11,7 @@ fs.writeFileSync(
 );
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
-const result = spawnSync(require('electron'), ['.', `--shared-folder-smoke=${root}`], {
+const result = spawnSync(require('electron') as string, ['.', `--shared-folder-smoke=${root}`], {
   cwd: base,
   env,
   windowsHide: true,

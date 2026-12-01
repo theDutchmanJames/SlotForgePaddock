@@ -1,16 +1,17 @@
 'use strict';
+import type { Collection } from '../types/domain.js';
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
-const fs = require('node:fs'),
-  path = require('node:path'),
-  { spawnSync } = require('node:child_process');
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  { spawnSync }: typeof import('node:child_process') = require('node:child_process');
 const base = path.resolve(__dirname, '..'),
   root = fs.mkdtempSync(path.join(base, '.qa/dealership-off-native-')),
   profile = path.join(root, 'paddock-profile');
 fs.mkdirSync(profile);
 fs.mkdirSync(path.join(root, 'profiles'));
-const store = new (require('../src/store.cjs').Store)(path.join(profile, 'database.sqlite'));
+const store = new ((require('../src/store.cjs') as import('../src/store.cjs').StoreApi).Store)(path.join(profile, 'database.sqlite'));
 store.mutate('car.save', { data: { name: 'Preserved car' } });
-store.scopedTransact('@club', (db: any) => {
+store.scopedTransact('@club', (db: Collection) => {
   db.club = { id: 'offline-dealership', proposals: [] };
 });
 fs.writeFileSync(
@@ -27,7 +28,7 @@ fs.writeFileSync(
 fs.writeFileSync(path.join(root, 'disable-dealership.json'), '{}');
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
-const result = spawnSync(require('electron'), ['.', '--shared-folder-smoke=' + root], {
+const result = spawnSync(require('electron') as string, ['.', '--shared-folder-smoke=' + root], {
   cwd: base,
   env,
   windowsHide: true,

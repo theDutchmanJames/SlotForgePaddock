@@ -1,19 +1,19 @@
 'use strict';
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
-const fs = require('node:fs'),
-  path = require('node:path'),
-  assert = require('node:assert/strict'),
-  { spawnSync } = require('node:child_process');
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  { spawnSync }: typeof import('node:child_process') = require('node:child_process');
 (async () => {
   const source = process.env.SF_TIMING_SOURCE;
   if (!source) throw Error('Set SF_TIMING_SOURCE to the local Timing checkout.');
   const base = path.resolve(__dirname, '..'),
     root = fs.mkdtempSync(path.join(base, '.qa/thumbnail-joint-'));
   fs.mkdirSync(path.join(root, 'profiles'));
-  const png = require('../tests/support/thumbnail-images.cjs'),
+  const png: import('../types/any-tests-b.js').Png = require('../tests/support/thumbnail-images.cjs'),
     original = png(1600, 1000, 72),
     replacement = png(1600, 1000, 147),
-    engine = require('../packages/shared-library/index.cjs'),
+    engine: import('../packages/shared-library/index.cjs').SharedLibraryApi = require('../packages/shared-library/index.cjs'),
     h = await engine.open({
       application: 'Joint seed',
       installationId: 'joint-seed',
@@ -40,9 +40,9 @@ const fs = require('node:fs'),
     JSON.stringify({ carId: car.carId, original, replacement })
   );
   console.log(root);
-  const env: Record<string, any> = { ...process.env, SF_THUMBNAIL_JOINT_ROOT: root };
+  const env: NodeJS.ProcessEnv = { ...process.env, SF_THUMBNAIL_JOINT_ROOT: root };
   delete env.ELECTRON_RUN_AS_NODE;
-  const run = (name: any, exe: any, args: any, extra = {}) => {
+  const run = (name: string, exe: string, args: string[], extra = {}) => {
     const result = spawnSync(exe, args, {
       cwd: base,
       env: { ...env, ...extra },
@@ -56,11 +56,11 @@ const fs = require('node:fs'),
     assert.equal(record.passed, true, JSON.stringify(record));
     return record;
   };
-  const timingElectron = require(path.join(source, 'node_modules/electron')),
+  const timingElectron: string = require(path.join(source, 'node_modules/electron')),
     cold = run('timing-cold', timingElectron, [path.join(base, 'tests/support/timing-thumbnail-joint.cts')], {
       SF_THUMBNAIL_STAGE: 'cold'
     }),
-    paddock = run('paddock-joint', require('electron'), ['.', `--shared-folder-smoke=${root}`]),
+    paddock = run('paddock-joint', require('electron') as string, ['.', `--shared-folder-smoke=${root}`]),
     reopen = run('timing-reopen', timingElectron, [path.join(base, 'tests/support/timing-thumbnail-joint.cts')], {
       SF_THUMBNAIL_STAGE: 'reopen'
     });

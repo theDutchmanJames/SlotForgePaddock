@@ -3,7 +3,7 @@ type T = typeof import('./declarations/thumbnail-client.d.cts');
 type Invoke = Parameters<T>[0]; type Encoder = NonNullable<Parameters<T>[1]>; type Options = NonNullable<Parameters<T>[2]>; type Client = ReturnType<T>;
 // Shared by host apps. Encoding runs in their browser worker, never SQLite's worker.
 module.exports=function(invoke: Invoke,encode?: Encoder,{timeout=20000}: Options={}): Client{
- const flights=new Map<string,Promise<any>>(),cancellations=new Set<()=>void>();let tail: Promise<unknown>=Promise.resolve(),closed=false;
+ const flights=new Map<string,Promise<any>>(),cancellations=new Set<()=>void>();let tail: Promise<unknown>=Promise.resolve(),closed=false; // any: wire data
  const fault=(code: string,message: string)=>Object.assign(Error(message),{code});
  function encoding(source: unknown){
   return new Promise<unknown>((resolve,reject)=>{

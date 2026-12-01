@@ -1,11 +1,11 @@
 'use strict';
 // Render the same branding as the live startup window into NSIS's 24-bit BMP.
 // Regenerate after changing opening.html/CSS: npm run build:splash
-const fs = require('node:fs'),
-  path = require('node:path');
-const { app, BrowserWindow } = require('electron');
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path');
+const { app, BrowserWindow }: typeof import('electron') = require('electron');
 const root = path.resolve(__dirname, '..');
-const profile = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'paddock-splash-build-'));
+const profile = fs.mkdtempSync(path.join((require('node:os') as typeof import('node:os')).tmpdir(), 'paddock-splash-build-'));
 app.setPath('userData', profile);
 app.disableHardwareAcceleration();
 app.commandLine.appendSwitch('force-device-scale-factor', '1');
