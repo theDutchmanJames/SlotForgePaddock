@@ -1,5 +1,5 @@
 'use strict';
-const taxonomy = require('../renderer/catalogue.js');
+const taxonomy: Taxonomy = require('../renderer/catalogue.js');
 const base = {
   'Body & interior': [
     'Compatible car and exact model/reference',
@@ -312,14 +312,14 @@ Object.assign(extra, {
 function coverage(options: { category: string }[]) {
   return [...new Set(options.map(o => o.category))].map(category => ({
     category,
-    research: (coverageByGroup as any)[category]
+    research: (coverageByGroup as Record<string, string>)[category]
   }));
 }
 function groups() {
-  const result: any[] = [];
+  const result: ResearchGroup[] = [];
   for (const [kind, categories] of Object.entries({ part: taxonomy.parts, supply: taxonomy.supplies }))
     for (const [category, types] of Object.entries(categories) as [string, string[]][]) {
-      const add = (label: any, partTypes: any) =>
+      const add = (label: string, partTypes: string[]) =>
         result.push({
           id:
             kind +
@@ -343,8 +343,8 @@ function groups() {
     }
   return result;
 }
-function checklists(options: any) {
-  return options.map((o: any) => ({ ...o, check: [...new Set([...((base as any)[o.category] || []), ...((extra as any)[o.partType] || [])])] }));
+function checklists(options: ClassificationOption[]) {
+  return options.map(o => ({ ...o, check: [...new Set([...((base as Record<string, string[]>)[o.category] || []), ...((extra as Record<string, string[]>)[o.partType] || [])])] }));
 }
 const instructions = `DETAILED RESEARCH: Follow reference.groupCoverage to check for easily missed product ranges and kits, then reference.researchChecklists for each supported part type. These are research questions, not required facts: omit unreported specifications rather than guessing. Store published facts in the existing specifications array with explicit units. Distinguish manufacturer claims from retailer descriptions, and explain conflicts in English reviewNotes.
 VARIANT COVERAGE: Work through every actual product variant in the selected scope, not just one representative of a range. Enumerate tyre compounds first, then every published size within each compound. Record each distinct product/reference, including front/rear variants and pack variants where sold separately. Include compound and size in tyre names so variants are distinguishable. Check motor speed variants, gear tooth counts, axle lengths, wheel sizes and other published variants too. Never generate a Cartesian product of sizes and compounds: only list combinations actually offered. Do not invent SKU suffixes. If distinct variants share one reference, describe the published options and uncertainty in one product rather than inventing separate identities.
@@ -353,3 +353,13 @@ COMPLETENESS: Check the source's variant selectors, tables, pagination and produ
 const api = { groups, checklists, coverage, instructions };
 module.exports = api;
 export type CatalogueResearch = typeof api;
+/** renderer/catalogue.js, a script shared with the interface: the categories and their part / item types. */
+export type Taxonomy = {
+  parts: Record<string, string[]>;
+  supplies: Record<string, string[]>;
+  classify(category: string, type?: string): { category: string; partType: string };
+};
+/** One kind, category and part / item type a catalogue product can have. */
+export type ClassificationOption = { kind: string; category: string; partType: string };
+/** A catalogue research file's scope: one category (wheels and tyres are split in two). */
+export type ResearchGroup = { id: string; label: string; kind: string; category: string; partTypes: string[] };

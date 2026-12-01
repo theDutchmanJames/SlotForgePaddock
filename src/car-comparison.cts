@@ -1,15 +1,27 @@
 'use strict';
-const Pace = require('../renderer/pace-model.js'),
-  lazy = require('./lazy-assets.cjs');
-function compare(store: any, ids: any) {
+import type { DatabaseSync } from 'node:sqlite';
+import type { Store } from '../types/any-src-core.js';
+/** A run on the pace chart; renderer/pace-model.js has the other fields. */
+type PaceRun = { carId: string; date: string; [key: string]: unknown };
+/** renderer/pace-model.js, a script shared with the interface (its types are written out here). */
+type PaceModel = { runs(db: object): PaceRun[] };
+/** The parts of a collection reader (src/sqlite-query.cjs) the comparison uses. */
+interface Reader {
+  db: DatabaseSync;
+  one(bucket: string, id: string): Record<string, unknown> | null;
+  list(bucket: string, options: Record<string, unknown>): { rows: unknown[]; nextOffset: number | null };
+}
+const Pace: PaceModel = require('../renderer/pace-model.js'),
+  lazy: import('./lazy-assets.cjs').LazyAssetsApi = require('./lazy-assets.cjs');
+function compare(store: Store, ids: string[]) {
   if (!Array.isArray(ids) || ids.length !== 2 || ids.some(id => typeof id !== 'string') || ids[0] === ids[1])
     throw Error('Choose two different cars.');
   const db = store.data,
-    choose = (read?: any) => {
+    choose = (read?: Reader) => {
       const cars = ids.map(id => {
-        const c = read ? read.one('cars', id) : db.cars.find((c: any) => c.id === id);
+        const c = read ? read.one('cars', id) : db.cars.find(c => c.id === id);
         if (!c) throw Error('A selected car no longer exists. Choose again.');
-        const out = {};
+        const out: Record<string, unknown> = {};
         for (const k of [
           'id',
           'name',
@@ -25,13 +37,13 @@ function compare(store: any, ids: any) {
           'technical',
           'custom'
         ])
-          if (Object.hasOwn(c, k)) (out as any)[k] = c[k];
+          if (Object.hasOwn(c, k)) out[k] = c[k];
         lazy.copyProperty(out, 'picture', c);
         return out;
       });
       const tests = read
         ? ids.flatMap(id => {
-            const rows = [];
+            const rows: unknown[] = [];
             let offset = 0;
             for (;;) {
               const page = read.list('tests', { carId: id, offset, limit: 200 });
@@ -41,22 +53,22 @@ function compare(store: any, ids: any) {
             }
             return rows;
           })
-        : db.tests.filter((t: any) => ids.includes(t.carId));
+        : db.tests.filter(t => ids.includes(t.carId!));
       const timing = read
         ? read.db
             .prepare(
               "SELECT value FROM (SELECT DISTINCT key FROM query_car_results WHERE car_id IN (?,?)) selected JOIN query_sessions s ON s.key=selected.key, json_each(json_extract(s.json,'$._query.runs')) WHERE json_extract(value,'$.carId') IN (?,?)"
             )
             .all(...ids, ...ids)
-            .map((r: any) => JSON.parse(r.value))
-        : Pace.runs({ ...db, tests: [] }).filter((r: any) => ids.includes(r.carId));
+            .map(r => JSON.parse(r.value as string) as PaceRun)
+        : Pace.runs({ ...db, tests: [] }).filter(r => ids.includes(r.carId));
       const runs = [...timing, ...Pace.runs({ cars, tests, timing: { sessions: [] } })].sort((a, b) =>
         b.date.localeCompare(a.date)
       );
       return { databaseId: db.id, revision: db.revision, cars, runs, customFields: db.customFields };
     };
   return store.file && store.expectedIdentity !== null
-    ? require('./sqlite-query.cjs').read(store, null, choose).value
+    ? (require('./sqlite-query.cjs') as import('./sqlite-query.cjs').SqliteQueryApi).read(store, null, choose).value
     : choose();
 }
 const api = { compare };
