@@ -150,7 +150,7 @@ function prepare(store: LibraryStore, options: { installationId: string }, input
     provenance,
     ...(stored?.mergeId ? { mergeId: stored.mergeId } : {})
   };
-  const before: import('../types/domain.js').Collection & { mergeCompanions?: MergeCompanion[] } = S.context(
+  const before: import('../types/domain.js').Collection = S.context(
     store,
     '@history-import'
   ).data;

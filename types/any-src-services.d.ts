@@ -598,15 +598,9 @@ export interface LibraryOrigin {
   accepted?: { revision: number; contentHash: string; state: string };
   [key: string]: unknown;
 }
-/** A slice of the collection before or after a scoped write: its buckets, plus the library's own (libraryOrigins, libraryExtras…). */
-export type CollectionScope = import('./domain.js').Collection & {
-  libraryOrigins?: LibraryOrigin[];
-  libraryExtras?: EvidenceRow[];
-  /** the restore marker src/shared-library-restore.cjs saves with a restored collection */
-  libraryRestore?: unknown;
-  /** Timing's effective car settings (src/car-merge-settings-store.cjs) */
-  mergeCompanions?: unknown[];
-};
+/** A slice of the collection before or after a scoped write: its buckets, plus the library's own (libraryOrigins,
+ * libraryExtras, libraryRestore, mergeCompanions), which domain.d.ts's Collection now declares itself. */
+export type CollectionScope = import('./domain.js').Collection;
 /** What a prepared shared-library write answers (the car it saved, and the like). */
 export interface PreparedResult {
   car?: { id: string; [key: string]: unknown } | null;
