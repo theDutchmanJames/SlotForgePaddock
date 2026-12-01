@@ -1,5 +1,5 @@
 'use strict';
-import type { TestContext, CodedError, TempDir } from '../types/any-tests-b.js';
+import type { TestContext, CodedError, TempDir, TimingFixturesApi } from '../types/any-tests-b.js';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 const {open}: import('../packages/shared-library/index.cjs').SharedLibraryApi=require('../packages/shared-library/index.cjs');
 async function fixture(t: TestContext){const root=(require('./support/temp-dir.cjs') as TempDir)('timing-read-'),h=await open({application:'Timing',installationId:'Timing',sharedRoot:root});t.after(async()=>{await h.close();fs.rmSync(root,{recursive:true,force:true});});const s=await h.status(),identity={databaseId:s.databaseId,recoveryId:s.recoveryId},car=(await h.carWrite({...identity,operationId:'car',action:'create',set:{name:'Current car'}})).car;
@@ -35,7 +35,7 @@ test('canonical class labels paginate and reject ignored filters',async (t)=>{
 });
 
 test('legacy timing-v1 joins driver stints and agrees with established statistics alongside rich history',async (t)=>{
- const {h,identity,car,operation}=await fixture(t),payload=(require('./support/timing-fixtures.cjs') as typeof import('./support/timing-fixtures.cjs')).fixtures().normal;
+ const {h,identity,car,operation}=await fixture(t),payload=(require('./support/timing-fixtures.cjs') as TimingFixturesApi).fixtures().normal;
  payload.databaseId=identity.databaseId;payload.participants[0].carId=car.id;payload.participants[0].configuration=(await h.profile({carId:car.id})).configuration;
  await h.historyWrite({...operation,operationId:'legacy',sourceId:payload.source.id,sessionId:payload.sessionId,bundle:{format:'timing-v1',payload}});
  const actual=(await h.timingRead({kind:'home',carId:car.id})).summary,expected=await h.historyRead({kind:'statistics',carId:car.id});

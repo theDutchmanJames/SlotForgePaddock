@@ -1,11 +1,9 @@
 'use strict';
-import type { Store as OpenStore, TestContext } from '../types/any-tests-b.js';
-/** tests/support/timing-fixtures.cjs, with its payloads typed as the Timing payloads they are */
-type TimingFixtures={fixtures(store?: OpenStore): {store: OpenStore; profiles: ReturnType<import('../src/timing-integration.cjs').TimingIntegrationApi['profile']>[]; normal: TimingActive; multi: TimingActive; endurance: TimingActive; correction: TimingActive; withdrawal: TimingWithdrawal}};
+import type { TestContext, TimingFixturesApi } from '../types/any-tests-b.js';
 type TimingActive=import('../types/any-src-services.js').TimingActive;
 type TimingWithdrawal=import('../types/any-src-services.js').TimingWithdrawal;
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),{DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite');
-const Q: import('../src/query-timing.cjs').QueryTimingApi=require('../src/query-timing.cjs'),R=require('../renderer/timing-results-model.js'),P=require('../renderer/pace-model.js'),{fixtures}: TimingFixtures=require('./support/timing-fixtures.cjs');
+const Q: import('../src/query-timing.cjs').QueryTimingApi=require('../src/query-timing.cjs'),R=require('../renderer/timing-results-model.js'),P=require('../renderer/pace-model.js'),{fixtures}: TimingFixturesApi=require('./support/timing-fixtures.cjs');
 type TimingSessionRecord=import('../src/query-timing.cjs').TimingSessionRecord;
 type CarResultRow={json: string; lanes: string};
 function database(t: TestContext){const db=new DatabaseSync(':memory:');t.after(()=>db.close());db.exec("CREATE TABLE records(key TEXT PRIMARY KEY); INSERT INTO records VALUES('session')");Q.schema(db);return db;}

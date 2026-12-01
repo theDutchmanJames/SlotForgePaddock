@@ -3,9 +3,11 @@ const test: typeof import('node:test')=require('node:test'),assert: typeof impor
 const {Store,publicCatalogue,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),Q: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs'),V: import('../src/view-query.cjs').ViewQueryApi=require('../src/view-query.cjs');
 import type { TestContext, Store as OpenStore } from '../types/any-tests-b.js';
 import type { LibraryOptions } from '../types/any-src-services.js';
-/** the JSON body a scalable route replies with; each test knows which route it asked */
-type Reply = any; // any: wire data (the body of whichever route was asked; handle() returns the union of all routes)
-import type { Car, CarEvent } from '../types/domain.js';
+/** each scalable route's reply; a test names the route it asked for */
+type Replies = import('../src/scalable-api.cjs').ScalableReplies;
+/** whatever handle() answers: one of the route replies */
+type Reply = import('../src/scalable-api.cjs').ScalableReply;
+import type { Car } from '../types/domain.js';
 type ClubSyncApi = import('../src/club-sync.cjs').ClubSyncApi;
 /** a Dealership with the network it serves on */
 type Instance = { club: InstanceType<import('../src/club.cjs').ClubApi['Club']>; net: InstanceType<import('../src/network.cjs').NetworkApi['Network']> };
@@ -46,21 +48,21 @@ test('durable purchase command retries after restart do not duplicate history',a
 });
 test('purchase invalidates public car caches and backup restore rejects uncertain old retries',async (t)=>{
  const s=fixture(t),id=add(s),backup=s.snapshot(),API: import('../src/scalable-api.cjs').ScalableApiApi=require('../src/scalable-api.cjs');
- const read=(route: string): Reply=>API.handle(s,'GET',new URL('http://localhost/v1/scalable/'+route),{browse:true,timingResults:true},s.data.id);
- const cursor=read('status').cursor,epoch=(require('../src/club-sync.cjs') as ClubSyncApi).cursor(s).epoch,p={id,revision:1,confirmed:true},options={snapshot:false,commandId:'restore-purchase',databaseId:s.data.id,epoch};
- assert.equal(read('cars').cars.length,0);await s.mutateAsync('car.purchase',p,options);
- assert.deepEqual(read('changes?kind=cars&cursor='+encodeURIComponent(cursor)).entries,[{carId:id,operation:'invalidate'}]);assert.equal(read('cars').cars[0].id,id);
+ const read=<R extends Reply = Reply,>(route: string)=>API.handle(s,'GET',new URL('http://localhost/v1/scalable/'+route),{browse:true,timingResults:true},s.data.id) as R;
+ const cursor=read<Replies['status']>('status').cursor,epoch=(require('../src/club-sync.cjs') as ClubSyncApi).cursor(s).epoch,p={id,revision:1,confirmed:true},options={snapshot:false,commandId:'restore-purchase',databaseId:s.data.id,epoch};
+ assert.equal(read<Replies['cars']>('cars').cars.length,0);await s.mutateAsync('car.purchase',p,options);
+ assert.deepEqual(read<Replies['changes']>('changes?kind=cars&cursor='+encodeURIComponent(cursor)).entries,[{carId:id,operation:'invalidate'}]);assert.equal(read<Replies['cars']>('cars').cars[0].id,id);
  await s.restoreAsync(backup,s.data.revision);assert.notEqual((require('../src/club-sync.cjs') as ClubSyncApi).cursor(s).epoch,epoch);const restored=s.snapshot();
- await assert.rejects(s.mutateAsync('car.purchase',p,options));assert.deepEqual(s.snapshot(),restored);assert.equal(get(s,id).collectionStatus,'wishlist');assert.equal(read('cars').cars.length,0);
+ await assert.rejects(s.mutateAsync('car.purchase',p,options));assert.deepEqual(s.snapshot(),restored);assert.equal(get(s,id).collectionStatus,'wishlist');assert.equal(read<Replies['cars']>('cars').cars.length,0);
 });
 
 test('legacy JSON upgrade preserves ownership labels and purchases only the selected wish after reopening',async (t)=>{
  const seed=fixture(t),old=seed.mutate('car.save',{data:{name:'Existing wanted label',ownership:'Wanted',usage:['Wishlist'],price:'30'}}).result;
  const wish=add(seed),original=seed.snapshot(),file=path.join(path.dirname(seed.file),'legacy.json');fs.writeFileSync(file,JSON.stringify(original));
- let s=await Store.open(file);assert.deepEqual(get(s,old),original.cars.find((c: Car)=>c.id===old));assert.equal(get(s,old).collectionStatus,undefined);assert.deepEqual(get(s,wish),original.cars.find((c: Car)=>c.id===wish));
+ let s=await Store.open(file);assert.deepEqual(get(s,old),original.cars.find((c)=>c.id===old));assert.equal(get(s,old).collectionStatus,undefined);assert.deepEqual(get(s,wish),original.cars.find((c)=>c.id===wish));
  await s.mutateAsync('car.purchase',{id:wish,revision:1,confirmed:true},{snapshot:false});s=await Store.open(file);
- assert.deepEqual(get(s,old),original.cars.find((c: Car)=>c.id===old));assert.equal(get(s,wish).collectionStatus,'collection');assert.equal(get(s,wish).picture,original.cars.find((c: Car)=>c.id===wish)!.picture);
- assert.equal(s.snapshot().events.filter((e: CarEvent)=>e.carId===wish&&e.type==='purchase').length,1);assert.equal(V.view(s,{page:'Cars'})._view.list!.total,2);
+ assert.deepEqual(get(s,old),original.cars.find((c)=>c.id===old));assert.equal(get(s,wish).collectionStatus,'collection');assert.equal(get(s,wish).picture,original.cars.find((c)=>c.id===wish)!.picture);
+ assert.equal(s.snapshot().events.filter((e)=>e.carId===wish&&e.type==='purchase').length,1);assert.equal(V.view(s,{page:'Cars'})._view.list!.total,2);
 });
 
 test('independent SQLite writers cannot purchase over a concurrent car edit or create two purchases',async (t)=>{
@@ -71,7 +73,7 @@ test('independent SQLite writers cannot purchase over a concurrent car edit or c
  second=await Store.open(seed.file);const revision=get(first,id).revision;
  const outcomes=await Promise.allSettled([first,second].map(s=>s.mutateAsync('car.purchase',{id,revision,confirmed:true},{snapshot:false})));
  assert.equal(outcomes.filter(x=>x.status==='fulfilled').length,1);assert.equal(outcomes.filter(x=>x.status==='rejected').length,1);
- const reopened=await Store.open(seed.file);assert.equal(get(reopened,id).price,'81');assert.equal(get(reopened,id).privateNotes,'Concurrent change');assert.equal(reopened.snapshot().events.filter((e: CarEvent)=>e.carId===id&&e.type==='purchase').length,1);
+ const reopened=await Store.open(seed.file);assert.equal(get(reopened,id).price,'81');assert.equal(get(reopened,id).privateNotes,'Concurrent change');assert.equal(reopened.snapshot().events.filter((e)=>e.carId===id&&e.type==='purchase').length,1);
 });
 
 test('pending Dealership purchases survive restart and backup restore without replaying an approval',async (t)=>{
@@ -83,8 +85,8 @@ test('pending Dealership purchases survive restart and backup restore without re
  const reopened=await Store.open(seed.file);club=open(reopened);assert.equal(club.coordinator,true);assert.equal(V.view(reopened,{page:'Cars',carId:id})._view.wishlistPurchasePending,true);
  let preview=club.preview(proposal.id);club.review({id:proposal.id,token:preview.token,decision:'accept',confirmConflict:true});assert.equal(get(reopened,id).collectionStatus,'collection');
  assert.throws(()=>club.review({id:proposal.id,token:preview.token,decision:'accept',confirmConflict:true}),/already been reviewed/);
- await reopened.restoreAsync(pending,reopened.data.revision);assert.equal(get(reopened,id).collectionStatus,'wishlist');assert.equal(get(reopened,id).price,'70');assert.equal(reopened.snapshot().events.filter((e: CarEvent)=>e.type==='purchase').length,0);
+ await reopened.restoreAsync(pending,reopened.data.revision);assert.equal(get(reopened,id).collectionStatus,'wishlist');assert.equal(get(reopened,id).price,'70');assert.equal(reopened.snapshot().events.filter((e)=>e.type==='purchase').length,0);
  assert.throws(()=>club.review({id:proposal.id,token:preview.token,decision:'accept',confirmConflict:true}),/changed again/);
  preview=club.preview(proposal.id);assert.equal(preview.error,'');club.review({id:proposal.id,token:preview.token,decision:'accept',confirmConflict:true});
- const final=await Store.open(seed.file);assert.equal(get(final,id).price,'55');assert.equal(final.snapshot().events.filter((e: CarEvent)=>e.carId===id&&e.type==='purchase').length,1);assert.equal(final.data.club!.proposals[0].status,'accepted');
+ const final=await Store.open(seed.file);assert.equal(get(final,id).price,'55');assert.equal(final.snapshot().events.filter((e)=>e.carId===id&&e.type==='purchase').length,1);assert.equal(final.data.club!.proposals[0].status,'accepted');
 });

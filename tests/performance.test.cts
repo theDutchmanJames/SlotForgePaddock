@@ -1,5 +1,5 @@
 import type { Store, Loose } from '../types/any-tests-b.js';
-import type { Car, CarEvent, Specifications } from '../types/domain.js';
+import type { Specifications } from '../types/domain.js';
 import type { MutateAction } from '../types/mutate.js';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 const P=require('../renderer/performance-model.js'),B=require('../renderer/build-model.js');
@@ -44,8 +44,8 @@ test('performance and comparison survive drafts/backups; car, setup, history and
   const {s,data}=buildFixture(),draft=act(s,'build.draft.save',{data});const restored=new Store();restored.restore(s.snapshot(),0);
   assert.deepEqual(restored.data.buildDrafts[0].data.performanceBaseline,data.performanceBaseline);
   const id=act(s,'build.create',{data:s.data.buildDrafts[0].data,draftId:draft,confirmed:true});
-  const c=s.data.cars.find((c: Car)=>c.id===id),pack=makePackage(s.data,[id],{setups:true});
-  for(const tech of [c!.technical,s.data.setups[0].technical,pack.cars[0].technical,pack.cars[0].sharedSetups![0].technical,...s.data.events.filter((e: CarEvent)=>e.carId===id).map((e: CarEvent)=>e.technical as Specifications)])for(const key of P.keys)assert.equal(tech![key],data.performance[key]);
+  const c=s.data.cars.find((c)=>c.id===id),pack=makePackage(s.data,[id],{setups:true});
+  for(const tech of [c!.technical,s.data.setups[0].technical,pack.cars[0].technical,pack.cars[0].sharedSetups![0].technical,...s.data.events.filter((e)=>e.carId===id).map((e)=>e.technical as Specifications)])for(const key of P.keys)assert.equal(tech![key],data.performance[key]);
   assert.equal(JSON.stringify(pack).includes('performanceBaseline'),false);
   act(s,'car.save',{id,revision:c!.revision,data:{technical:{motorTorque:'430'}}});assert.equal(s.data.setups[0].technical.motorTorque,'285');
   const setup=s.data.setups[0];assert.equal(P.calculate({...setup.technical}).peakPowerW,P.calculate(example()).peakPowerW);

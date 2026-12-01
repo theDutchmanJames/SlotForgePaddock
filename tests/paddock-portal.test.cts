@@ -1,6 +1,6 @@
 'use strict';
 import type { TestContext, CodedError, Loose, TempDir } from '../types/any-tests-b.js';
-import type { Car, Photo } from '../types/domain.js';
+import type { Car } from '../types/domain.js';
 const test: typeof import('node:test') = require('node:test'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict'),
   fs: typeof import('node:fs') = require('node:fs'),
@@ -415,8 +415,8 @@ test('gallery batch is atomic, preserves main and existing photos, and receipts 
   assert.equal(saved.picture, picture);
   assert.equal(saved.owner, 'Private owner');
   assert.equal(saved.technical.motor, 'Original motor');
-  assert.ok(saved.photos.every((p: Photo) => p.data === picture));
-  assert.equal(new Set<string>(saved.photos.map((p: Photo) => p.id)).size, 3);
+  assert.ok(saved.photos.every((p) => p.data === picture));
+  assert.equal(new Set<string>(saved.photos.map((p) => p.id)).size, 3);
   assert.equal(saved.revision, c.revision + 1);
   assert.equal(f.store.data.submissions.length, 0);
   f.store.mutate('car.save', { id: saved.id, revision: saved.revision, data: { name: 'Renamed afterwards' } });

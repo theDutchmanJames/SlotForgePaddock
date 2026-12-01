@@ -7,7 +7,7 @@ const fs: typeof import('node:fs') = require('node:fs'),
   { performance }: typeof import('node:perf_hooks') = require('node:perf_hooks');
 const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs'),
   T: import('../src/timing-integration.cjs').TimingIntegrationApi = require('../src/timing-integration.cjs'),
-  { fixtures }: typeof import('../tests/support/timing-fixtures.cjs') = require('../tests/support/timing-fixtures.cjs');
+  { fixtures }: import('../types/any-tests-b.js').TimingFixturesApi = require('../tests/support/timing-fixtures.cjs');
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-result-worker-')),
     results = [];
@@ -47,7 +47,7 @@ const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs
           ticks++;
         }, 5);
         try {
-          const result = mode === 'background' ? await T.receiveAsync(s, input) : T.receive(s, p as Parameters<typeof T.receive>[1]),
+          const result = mode === 'background' ? await T.receiveAsync(s, input) : T.receive(s, p),
             elapsed = performance.now() - started;
           await new Promise<void>(r => setTimeout(r, 10));
           results.push({

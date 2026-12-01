@@ -1,13 +1,6 @@
-import type { CodedError, Loose, Store as OpenStore, TestContext } from '../types/any-tests-b.js';
-/** a car save with the stale-check revision the store reads (not in MutatePayloads['car.save'] yet) */
+import type { CodedError, Loose, TestContext, TimingFixturesApi } from '../types/any-tests-b.js';
 /** a stored session (Collection types timing.sessions as plain records) */
 type SessionRecord=import('../types/any-src-services.js').TimingRecord;
-/** what the Telemetry index reads of a collection (telemetry-export's TelemetrySource, not exported) */
-type TelemetrySource=Parameters<import('../src/telemetry-export.cjs').TelemetryExportApi['handle']>[0];
-/** tests/support/timing-fixtures.cjs, with its payloads typed as the Timing payloads they are */
-type TimingFixtures={fixtures(store?: OpenStore): {store: OpenStore; profiles: ReturnType<import('../src/timing-integration.cjs').TimingIntegrationApi['profile']>[]; normal: TimingActive; multi: TimingActive; endurance: TimingActive; correction: TimingActive; withdrawal: TimingWithdrawal}};
-type TimingActive=import('../types/any-src-services.js').TimingActive;
-type TimingWithdrawal=import('../types/any-src-services.js').TimingWithdrawal;
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path'),{spawnSync}: typeof import('node:child_process')=require('node:child_process');
 const {DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite');
 const {Store,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),storage: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs'),M: import('../src/club-model.cjs').ClubModelApi=require('../src/club-model.cjs');
@@ -148,12 +141,12 @@ test('missing asset references are detected before subsequent garbage collection
 });
 
 test('migration preserves signed Timing results, Telemetry snapshots and pending Dealership reviews across restart',async (t)=>{
- const {file,dir}=fixture(t),f=(require('./support/timing-fixtures.cjs') as TimingFixtures).fixtures(),timing: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),telemetry: import('../src/telemetry-export.cjs').TelemetryExportApi=require('../src/telemetry-export.cjs'),{Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs'),{Club}: import('../src/club.cjs').ClubApi=require('../src/club.cjs');
+ const {file,dir}=fixture(t),f=(require('./support/timing-fixtures.cjs') as TimingFixturesApi).fixtures(),timing: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),telemetry: import('../src/telemetry-export.cjs').TelemetryExportApi=require('../src/telemetry-export.cjs'),{Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs'),{Club}: import('../src/club.cjs').ClubApi=require('../src/club.cjs');
  for(const payload of [f.normal,f.multi,f.endurance])timing.receive(f.store,payload);
  let net=new Network(f.store),club=new Club(f.store,net,dir);club.enable('Test dealership','Test password');
  await club.propose('car.save',{id:'car-a',revision:f.store.data.cars[0].revision,data:{livery:'Pending livery'}});
- const original=f.store.snapshot(),manifest=telemetry.manifest(original as unknown as TelemetrySource),digest=M.digest(original);club.close();net.close();
- fs.writeFileSync(file,JSON.stringify(original));const s=new Store(file);assert.deepEqual(s.data,original);assert.deepEqual(telemetry.manifest(s.data as unknown as TelemetrySource),manifest);assert.equal(M.digest(s.data),digest);assert.equal(timing.receive(s,f.normal).duplicate,true);
+ const original=f.store.snapshot(),manifest=telemetry.manifest(original),digest=M.digest(original);club.close();net.close();
+ fs.writeFileSync(file,JSON.stringify(original));const s=new Store(file);assert.deepEqual(s.data,original);assert.deepEqual(telemetry.manifest(s.data),manifest);assert.equal(M.digest(s.data),digest);assert.equal(timing.receive(s,f.normal).duplicate,true);
  net=new Network(s);club=new Club(s,net,dir);t.after(()=>{club.close();net.close();});assert.equal(club.status().password,'Test password');
  const proposal=club.preview(s.data.club!.proposals[0].id);club.review({id:proposal.id,token:proposal.token,decision:'accept'});
  assert.equal(new Store(file).data.cars[0].livery,'Pending livery');

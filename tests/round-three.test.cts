@@ -1,11 +1,7 @@
 'use strict';
-import type { Loose, Store as OpenStore, TestContext } from '../types/any-tests-b.js';
-/** tests/support/timing-fixtures.cjs, with its payloads typed as the Timing payloads they are */
-type TimingFixtures={fixtures(store?: OpenStore): {store: OpenStore; profiles: ReturnType<import('../src/timing-integration.cjs').TimingIntegrationApi['profile']>[]; normal: TimingActive; multi: TimingActive; endurance: TimingActive; correction: TimingActive; withdrawal: TimingWithdrawal}};
-type TimingActive=import('../types/any-src-services.js').TimingActive;
-type TimingWithdrawal=import('../types/any-src-services.js').TimingWithdrawal;
+import type { Loose, Store as OpenStore, TestContext, TimingFixturesApi } from '../types/any-tests-b.js';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
-const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),timing: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),{fixtures}: TimingFixtures=require('./support/timing-fixtures.cjs'),backup: import('../src/portable-backup.cjs').PortableBackupApi=require('../src/portable-backup.cjs');
+const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),timing: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),{fixtures}: TimingFixturesApi=require('./support/timing-fixtures.cjs'),backup: import('../src/portable-backup.cjs').PortableBackupApi=require('../src/portable-backup.cjs');
 type Car=import('../types/domain.js').Car;
 type Part=import('../types/domain.js').Part;
 const act=<R = string,>(s: OpenStore,a: import('../types/mutate.js').MutateAction,p: Loose={})=>s.mutate(a,{revision:s.data.revision,...p}).result as R;
@@ -29,7 +25,7 @@ test('deleting a car preserves multi-car Timing evidence and receipts; fresh res
 test('pair comparison uses current specs and recorded snapshots without loading original photos or lap records',(t)=>{
  const s=fileStore(t),f=fixtures();s.replace(f.store.snapshot());timing.receive(s,f.normal);const id='car-a',c=s.data.cars.find((c: Car)=>c.id===id)!;s.mutate('car.save',{id,revision:c.revision,data:{technical:{motor:'New motor'}}});const data=s.plan('car.compare',{ids:['car-a','car-b']}) as ComparePlan;assert.equal(data.cars[0].technical.motor,'New motor');assert.ok(data.runs.some((r: {carId: string; technical: import('../types/domain.js').Specifications})=>r.carId===id&&r.technical.motor==='21.5k'));assert.equal(data.cars[0].privateNotes,undefined);assert.equal(data.runs[0].laps,undefined);assert.throws(()=>s.plan('car.compare',{ids:[id,id]}),/different/);assert.throws(()=>s.plan('car.compare',{ids:[id,'missing']}),/no longer/);
 });
-/** what Store.plan('car.compare') returns, as read here (Store.plan is typed as unknown) */
+/** Store.plan('car.compare') as read here, including privateNotes, which the test checks is absent (ComparedCar has no such field) */
 type ComparePlan={cars: {technical: Record<string, string>; privateNotes?: string}[]; runs: {carId: string; technical: Record<string, string>; laps?: unknown}[]};
 /** collection-reset's reset(), given this file's stand-in club, network and backup jobs */
 type ResetWithFakes=(ctx: ReturnType<typeof resetContext>,p: Parameters<import('../src/collection-reset.cjs').CollectionReset['reset']>[1])=>ReturnType<import('../src/collection-reset.cjs').CollectionReset['reset']>;

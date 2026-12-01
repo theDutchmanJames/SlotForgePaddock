@@ -7,8 +7,6 @@ type Car=import('../types/domain.js').Car;
 type Part=import('../types/domain.js').Part;
 type CarEvent=import('../types/domain.js').CarEvent;
 type ShoppingLine=import('../types/domain.js').ShoppingLine;
-/** a dealership proposal's review view as these tests read it (Club.preview returns Record<string, unknown>) */
-type ClubPreview={token: string; error: string};
 type Instance={store: OpenStore; net: InstanceType<import('../src/network.cjs').NetworkApi['Network']>; club: InstanceType<import('../src/club.cjs').ClubApi['Club']>};
 async function fixture(t: TestContext){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'sf-routine-dealership-')),instances: Instance[]=[];
@@ -76,7 +74,7 @@ test('Wishlist purchases stay pending until atomic approval and replicate the sa
 
 test('rejected and stale Wishlist purchases leave the car untouched, including after restart',async (t)=>{
  const {h,c}=await fixture(t),id=(await c.club.mutate('car.save',{data:{name:'Wanted GT',collectionStatus:'wishlist',price:'50'}})).result;
- await h.club.mutate('car.purchase',{id,revision:1,confirmed:true,details:{price:'45'}});let p=h.store.data.club!.proposals[0],preview=h.club.preview(p.id) as ClubPreview;
+ await h.club.mutate('car.purchase',{id,revision:1,confirmed:true,details:{price:'45'}});let p=h.store.data.club!.proposals[0],preview=h.club.preview(p.id);
  h.club.review({id:p.id,token:preview.token,decision:'reject'});assert.equal(h.store.data.cars.find((x: Car)=>x.id===id)!.price,'50');assert.equal(h.store.data.cars.find((x: Car)=>x.id===id)!.collectionStatus,'wishlist');
  await h.club.mutate('car.purchase',{id,revision:1,confirmed:true});p=h.store.data.club!.proposals[0];await h.club.mutate('car.save',{id,revision:1,data:{price:'60'}});
  preview=h.club.preview(p.id);assert.match(preview.error,/car changed/);const before=h.store.snapshot();assert.throws(()=>h.club.review({id:p.id,token:preview.token,decision:'accept',confirmConflict:true}),/car changed/);assert.deepEqual(h.store.snapshot(),before);
@@ -124,8 +122,8 @@ test('routine owner preferences, car fields, inventory and jobs save without a p
 test('member saves shared fields directly and receives generated rebuild draft IDs',async (t)=>{
  const {h,c}=await fixture(t),s=c.club.store,car=s.data.cars[0];
  const saved=await c.club.mutate('car.save',{id:car.id,revision:car.revision,data:{raceClass:'Touring'}});assert.equal((saved).queued,false);assert.equal(h.store.data.cars[0].raceClass,'Touring');assert.equal(c.club.store.data.cars[0].raceClass,'Touring');
- const r=await c.club.mutate('rebuild.start',{revision:s.data.revision,carId:car.id});assert.equal(typeof r.result,'string');assert.equal((c.club.store.plan('rebuild.draft',{carId:car.id}) as {id: string}).id,r.result);
- const revision=h.store.data.revision;for(let i=0;i<3;i++)assert.equal((c.club.store.plan('rebuild.draft',{carId:car.id}) as {id: string}).id,r.result);
+ const r=await c.club.mutate('rebuild.start',{revision:s.data.revision,carId:car.id});assert.equal(typeof r.result,'string');assert.equal(c.club.store.plan('rebuild.draft',{carId:car.id})!.id,r.result);
+ const revision=h.store.data.revision;for(let i=0;i<3;i++)assert.equal(c.club.store.plan('rebuild.draft',{carId:car.id})!.id,r.result);
  assert.equal(h.store.data.revision,revision);assert.equal(h.store.data.club!.proposals.length,0);assert.equal(h.store.data.buildDrafts.length,1);
 });
 test('completed work categories replicate with reminders without changing car or inventory',async (t)=>{

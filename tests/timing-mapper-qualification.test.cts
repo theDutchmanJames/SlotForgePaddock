@@ -1,16 +1,11 @@
 'use strict';
-import type { CodedError, Loose, Store as OpenStore, TestContext } from '../types/any-tests-b.js';
-/** a car save with the stale-check revision the store reads (not in MutatePayloads['car.save'] yet) */
-/** a car archive with the stale-check revision the store reads (not in MutatePayloads['car.archive'] yet) */
-type CarArchive=import('../types/mutate.js').MutatePayloads['car.archive']&{revision?: number};
-/** tests/support/timing-fixtures.cjs, with its payloads typed as the Timing payloads they are */
+import type { CodedError, Loose, Store as OpenStore, TestContext, TimingFixturesApi } from '../types/any-tests-b.js';
+/** a car archive as this test sends it: with a `value` flag that MutatePayloads['car.archive'] does not list */
+type CarArchive=import('../types/mutate.js').MutatePayloads['car.archive']&{value?: boolean};
 /** a shared-history route's answer as these tests read it (SharedHistoryRead.read returns the union of every route's answer) */
 type HistoryAnswer={laps: unknown[]; nextOffset: number|null; resultToken: string; accepted: import('../types/any-src-services.js').HistoryAccepted; body: {race: {participants: {id: string; carId?: string|null; laps: unknown[]}[]; startedAt: string|null; [key: string]: unknown}; [key: string]: unknown}; [key: string]: unknown};
-/** the collection's timing, with the history parts that src/domain types do not list yet */
+/** the collection's timing, with its audit and import rows typed (Collection types them as object[]) */
 type HistoryTiming=import('../types/domain.js').Collection['timing']&{audit?: import('../types/any-src-services.js').HistoryAuditRow[]; imports?: import('../types/any-src-services.js').HistoryImportRow[]};
-type TimingFixtures={fixtures(store?: OpenStore): {store: OpenStore; profiles: ReturnType<import('../src/timing-integration.cjs').TimingIntegrationApi['profile']>[]; normal: TimingActive; multi: TimingActive; endurance: TimingActive; correction: TimingActive; withdrawal: TimingWithdrawal}};
-type TimingActive=import('../types/any-src-services.js').TimingActive;
-type TimingWithdrawal=import('../types/any-src-services.js').TimingWithdrawal;
 require('./support/history-closed-preload.cts');
 // Frozen production evidence runs in every Paddock suite. Set SLOTFORGE_TIMING_SOURCE
 // to additionally execute the current Timing mapper, without writing its checkout.
@@ -28,7 +23,7 @@ ajv.addFormat('date-time',(s)=>Number.isFinite(Date.parse(s)));ajv.addSchema(sch
 const validators=Object.fromEntries(['head','laps','list','statistics','receipt'].map(name=>[name,ajv.compile({$ref:schema.$id+'#/$defs/'+name})]));
 function conforms(name: string,value: unknown){assert.ok(validators[name](value),name+': '+JSON.stringify(validators[name].errors));}
 function setup(t: TestContext,name='race'){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-mapper-qualification-')),file=path.join(dir,'db.sqlite'),seed=(require('./support/timing-fixtures.cjs') as TimingFixtures).fixtures();
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-mapper-qualification-')),file=path.join(dir,'db.sqlite'),seed=(require('./support/timing-fixtures.cjs') as TimingFixturesApi).fixtures();
  new Store(file,{deferred:true}).replace(seed.store.snapshot());let store=new Store(file,{deferred:true});
  t.after(()=>{assert.equal(path.dirname(dir),os.tmpdir());assert.ok(path.basename(dir).startsWith('sf-mapper-qualification-'));fs.rmSync(dir,{recursive:true,force:true});});
  const f=fixture(name),op={version:1,databaseId:'paddock-demo',recoveryId:H.status(store).recoveryId!,operationId:'mapper-create',editor:{installationId:'timing-mapper',application:'SlotForge Timing',name:'Qualification'},sourceId:'timing-mapper',sessionId:f.evidence.session.id,action:'create' as const,expected:null,reason:'Synthetic production evidence',bundle:f.bundle};

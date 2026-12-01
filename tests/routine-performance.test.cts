@@ -5,7 +5,7 @@ import type { TestContext, Store as OpenStore, Loose } from '../types/any-tests-
 import type { Collection } from '../types/domain.js';
 import type { MutateAction } from '../types/mutate.js';
 /** what a deferred store reports about the records it loaded */
-type Stats = { recordReads: number; loadedSections: string[] };
+type Stats = NonNullable<OpenStore['deferredState']>['stats'];
 /** planning with an option a later Paddock version added */
 type FuturePlanning = Collection['planning'] & { futureOption?: unknown };
 const act=(s: OpenStore,a: MutateAction,p: Loose={}): string=>s.mutate(a,{revision:s.data.revision,...p},{snapshot:false}).result as string;
@@ -20,7 +20,7 @@ function fixture(t: TestContext){
  const supply=act(s,'supply.save',{data:{name:'Oil',category:'Cleaning & lubrication',kind:'Consumable',quantity:2,remaining:10,minimum:1,unit:'ml'}});
  const line=act(s,'planning.shopping.add',{partId:part,quantity:1,jobId:job});
  const list=act(s,'planning.list.save',{name:'My list'});
- s.transact((d: Collection)=>{for(let i=0;i<100;i++){d.cars.push({...d.cars[0],id:'car-'+i,name:'Other car '+i});d.parts.push({...d.parts[0],id:'part-'+i,name:'Other part '+i,maker:'Other maker',material:'Other material'});d.supplies.push({...d.supplies[0],id:'supply-'+i});d.jobs.push({...JSON.parse(JSON.stringify(d.jobs[0])),id:'job-'+i,carId:'car-'+i});d.planning.jobs.unshift({...JSON.parse(JSON.stringify(d.planning.jobs.at(-1))),jobId:'job-'+i});}(d.planning as FuturePlanning).futureOption={keep:true};});
+ s.transact((d)=>{for(let i=0;i<100;i++){d.cars.push({...d.cars[0],id:'car-'+i,name:'Other car '+i});d.parts.push({...d.parts[0],id:'part-'+i,name:'Other part '+i,maker:'Other maker',material:'Other material'});d.supplies.push({...d.supplies[0],id:'supply-'+i});d.jobs.push({...JSON.parse(JSON.stringify(d.jobs[0])),id:'job-'+i,carId:'car-'+i});d.planning.jobs.unshift({...JSON.parse(JSON.stringify(d.planning.jobs.at(-1))),jobId:'job-'+i});}(d.planning as FuturePlanning).futureOption={keep:true};});
  return {s,car,part,job,supply,line,list,open:()=>new Store(s.file,{deferred:true})};
 }
 function save(d: OpenStore,action: MutateAction,p: Loose): { result: unknown; stats: Stats; ms: number }{const state=d.deferredState,start=performance.now(),result=act(d,action,p);return {result,stats:state!.stats,ms:performance.now()-start};}

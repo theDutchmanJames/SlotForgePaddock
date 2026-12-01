@@ -1,7 +1,6 @@
 'use strict';
 import type { Car } from '../types/domain.js';
-// What Timing sends; the fixtures' inferred types are wider (state: string), so they are cast to it.
-type Payload = Parameters<import('../src/timing-integration.cjs').TimingIntegrationApi['receive']>[1];
+import type { TimingFixturesApi } from '../types/any-tests-b.js';
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Opt-in active collection qualification. Synthetic QA files only.
 const fs: typeof import('node:fs') = require('node:fs'),
@@ -19,7 +18,7 @@ async function active(file: string) {
     V: import('../src/view-query.cjs').ViewQueryApi = require('../src/view-query.cjs'),
     { Network }: import('../src/network.cjs').NetworkApi = require('../src/network.cjs'),
     { Club }: import('../src/club.cjs').ClubApi = require('../src/club.cjs'),
-    f = (require('../tests/support/timing-fixtures.cjs') as typeof import('../tests/support/timing-fixtures.cjs')).fixtures();
+    f = (require('../tests/support/timing-fixtures.cjs') as TimingFixturesApi).fixtures();
   const started = performance.now(),
     s = new Store(file),
     openMs = performance.now() - started;
@@ -47,10 +46,10 @@ async function active(file: string) {
   s.mutate('part.install', { carId: 'car-a', partId: part, quantity: 1, field: 'motor' });
   s.mutate('work.add', { carId: 'car-a', type: 'maintenance', title: 'Large collection service' });
   assert.ok(s.lastWrite!.submittedRecords < 10);
-  T.receive(s, f.normal as Payload);
-  assert.equal(T.receive(s, f.normal as Payload).duplicate, true);
-  T.receive(s, f.correction as Payload);
-  T.receive(s, f.withdrawal as Payload);
+  T.receive(s, f.normal);
+  assert.equal(T.receive(s, f.normal).duplicate, true);
+  T.receive(s, f.correction);
+  T.receive(s, f.withdrawal);
   assert.equal(V.view(s, { page: 'Cars', carId: 'car-a', section: 'Performance' }).cars[0].id, 'car-a');
   assert.equal(lazy.stats().reads, 0);
   const net = new Network(s),
@@ -100,7 +99,7 @@ async function active(file: string) {
     assert.equal(lazy.stats().reads, 0);
     const reopened = new Store(file);
     assert.equal(reopened.data.cars.find((c: Car) => c.id === selected.id)!.livery, 'After sync');
-    assert.equal(T.receive(reopened, f.withdrawal as Payload).duplicate, true);
+    assert.equal(T.receive(reopened, f.withdrawal).duplicate, true);
     const asset = lazy.property(
       reopened.data.cars.find((c: Car) => c.id === 'large-0'),
       'picture'

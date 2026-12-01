@@ -7,7 +7,6 @@ import type { MutateAction } from '../types/mutate.js';
 type Fixture = ReturnType<typeof fixture>;
 /** a planning field written with a deliberately invalid value */
 type Invalid = { purchasingVersion?: unknown; ordered?: unknown };
-type Receipt = { quantity: number; fromOrdered: number };
 const act=(s: OpenStore,a: MutateAction,p: Loose={}): string=>s.mutate(a,{revision:s.data.revision,...p}).result as string;
 function fixture(){const s=new Store(),carId=act(s,'car.save',{data:{name:'Project car',privateNotes:'Keep private'}}),partId=act(s,'part.save',{data:{name:'Motor',tracking:'quantity',quantity:0}}),jobId=act(s,'job.start',{kind:'general',carId,name:'Motor service'});return {s,carId,partId,jobId};}
 function legacy(x: Fixture): Fixture{const row=(id: string,extra: Loose={})=>({id,partId:x.partId,jobId:'',quantity:5,received:2,notes:'Original note',supplier:'Shop',date:'2026-12-01',created:'legacy-created',updated:'legacy-updated',...extra});x.s.transact((db: Collection)=>{db.parts[0].quantity=6;db.planning.shopping=[row('general-line'),row('job-line',{jobId:x.jobId}),row('build-line',{buildId:'old-build',buildName:'Old build',buildCarId:x.carId})];delete db.planning.purchasingVersion;delete db.planning.shoppingLists;});return x;}
@@ -34,11 +33,11 @@ test('ordered quantities are separate from stock and partial receipts consume or
  const x=fixture(),id=act(x.s,'planning.shopping.add',{partId:x.partId,quantity:6});x.s.transact((db: Collection)=>{db.planning.shopping[0].purchase!.ordered=4;});
  assert.equal(x.s.data.parts[0].quantity,0);assert.deepEqual(P.counts(x.s.data.planning.shopping[0]),{toBuy:2,ordered:4,received:0});
  act(x.s,'planning.receive',{partId:x.partId,shoppingId:id,quantity:2,confirmed:true});assert.deepEqual(P.counts(x.s.data.planning.shopping[0]),{toBuy:2,ordered:2,received:2});
- act(x.s,'planning.receive',{partId:x.partId,shoppingId:id,quantity:3,confirmed:true});const line=x.s.data.planning.shopping[0];assert.deepEqual(P.counts(line),{toBuy:1,ordered:0,received:5});assert.deepEqual(line.purchase!.receipts.map((r: Receipt)=>[r.quantity,r.fromOrdered]),[[2,2],[3,2]]);assert.equal(x.s.data.installations.length,0);
+ act(x.s,'planning.receive',{partId:x.partId,shoppingId:id,quantity:3,confirmed:true});const line=x.s.data.planning.shopping[0];assert.deepEqual(P.counts(line),{toBuy:1,ordered:0,received:5});assert.deepEqual(line.purchase!.receipts.map((r)=>[r.quantity,r.fromOrdered]),[[2,2],[3,2]]);assert.equal(x.s.data.installations.length,0);
 });
 test('future item descriptors distinguish catalogue parts, supplies and free text without fake stock IDs',()=>{
  for(const item of [{kind:'part',id:'part'},{kind:'supply',id:'supply'},{kind:'free',name:'Tyre gauge',maker:'',reference:''}] as const)assert.doesNotThrow(()=>P.validateItem(item));
- for(const item of [null,{},[],{kind:'free',name:'',maker:'',reference:''},{kind:'free',name:'Gauge',maker:'',reference:'',id:'invented'},{kind:'part',id:'constructor'},{kind:'supply',id:'../stock'},{kind:'unknown',id:'stock'}])assert.throws(()=>P.validateItem(item as unknown as PurchaseItem)); // deliberately invalid input
+ for(const item of [null,{},[],{kind:'free',name:'',maker:'',reference:''},{kind:'free',name:'Gauge',maker:'',reference:'',id:'invented'},{kind:'part',id:'constructor'},{kind:'supply',id:'../stock'},{kind:'unknown',id:'stock'}])assert.throws(()=>P.validateItem(item as PurchaseItem)); // deliberately invalid input
  const x=fixture();act(x.s,'planning.shopping.add',{partId:x.partId,quantity:1});const bad=x.s.snapshot();bad.planning.shopping[0].purchase!.item={kind:'supply',id:x.partId};assert.throws(()=>validateDatabase(bad),/identity does not match/);
 });
 test('malformed metadata, totals, lists, receipts and future versions fail without mutation',()=>{

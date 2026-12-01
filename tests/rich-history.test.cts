@@ -1,23 +1,19 @@
 'use strict';
 require('./support/history-closed-preload.cts');
-import type { TestContext, Store as StoreInstance, CodedError, RendererSource, Loose } from '../types/any-tests-b.js';
-import type { TimingActive, TimingWithdrawal, TimingRecord } from '../types/any-src-services.js';
+import type { TestContext, Store as StoreInstance, CodedError, RendererSource, Loose, TimingFixturesApi } from '../types/any-tests-b.js';
+import type { TimingRecord } from '../types/any-src-services.js';
 import type { HistoryListing, HistorySessionHead, HistoryLapPage, HistoryCarStatistics } from '../src/shared-history-read.cjs';
-type FixturesModule=typeof import('./support/timing-fixtures.cjs');
-/** the support fixtures with their Timing payloads typed as the integration reads them */
-type TimingFixtures=Omit<ReturnType<FixturesModule['fixtures']>,'normal'|'multi'|'endurance'|'correction'|'withdrawal'>&{normal: TimingActive; multi: TimingActive; endurance: TimingActive; correction: TimingActive; withdrawal: TimingWithdrawal};
-type FixturesApi={fixtures: (...a: Parameters<FixturesModule['fixtures']>)=>TimingFixtures};
-/** the history parts of Collection.timing (types/domain.d.ts does not list them) */
-type TimingHistory={audit: import('../types/any-src-services.js').TimingAuditRow[]; imports: import('../types/any-src-services.js').HistoryImportRow[]};
+/** the stored lists of Collection.timing (domain.d.ts types them as plain records) */
+type ImportRows=import('../types/any-src-services.js').HistoryImportRow[];
 type QueryReader=InstanceType<import('../src/sqlite-query.cjs').SqliteQueryApi['Reader']>;
 type Lap={pit?: boolean; driverId?: string; durationMs?: number; endedAtMs?: number};
 /** the parts of a qualified history operation (parsed fixture JSON) that the tests break on purpose */
 type Operation={bundle: {race: {participants: {laps: Lap[]; configuration: unknown}[]}; context: {classification: unknown[]; scoringSnapshot: unknown}}};
-type TelemetryList=Extract<ReturnType<import('../src/telemetry-export.cjs').TelemetryExportApi['handleStore']>,{entries: unknown}>;
+type TelemetryList=import('../src/telemetry-export.cjs').TelemetryReplies['index'];
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),os: typeof import('node:os')=require('node:os');
 const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),H: import('../src/shared-history.cjs').SharedHistoryApi=require('../src/shared-history.cjs'),R: import('../src/rich-history.cjs').RichHistoryApi=require('../src/rich-history.cjs'),I: import('../src/history-imports.cjs').HistoryImportsApi=require('../src/history-imports.cjs'),Q: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs');
 const fixture=(name: string)=>JSON.parse(fs.readFileSync(path.join(__dirname,'./fixtures/contracts/shared-racing-history-v1/fixtures/'+name+'.json')));
-function setup(t: TestContext){const root=fs.mkdtempSync(path.join(os.tmpdir(),'sf-rich-history-')),file=path.join(root,'db.sqlite'),data=(require('./support/timing-fixtures.cjs') as FixturesApi).fixtures(),seed=new Store(file,{deferred:true});seed.replace(data.store.snapshot());const store=new Store(file,{deferred:true});t.after(()=>fs.rmSync(root,{recursive:true,force:true}));const op=fixture('classes-and-eligibility');op.recoveryId=H.status(store).recoveryId;op.bundle.context.scoringSnapshot=null;return {store,file,data,op};}
+function setup(t: TestContext){const root=fs.mkdtempSync(path.join(os.tmpdir(),'sf-rich-history-')),file=path.join(root,'db.sqlite'),data=(require('./support/timing-fixtures.cjs') as TimingFixturesApi).fixtures(),seed=new Store(file,{deferred:true});seed.replace(data.store.snapshot());const store=new Store(file,{deferred:true});t.after(()=>fs.rmSync(root,{recursive:true,force:true}));const op=fixture('classes-and-eligibility');op.recoveryId=H.status(store).recoveryId;op.bundle.context.scoringSnapshot=null;return {store,file,data,op};}
 /** a shared-history read; R is the reply type of the route asked for */
 const read=<R,>(s: StoreInstance,route: string)=>(require('../src/shared-history-read.cjs') as import('../src/shared-history-read.cjs').SharedHistoryReadApi).read(s,'http://localhost/v1/shared-history/'+route) as R;
 const stats=(s: StoreInstance)=>read<HistoryCarStatistics>(s,'cars/car-a/statistics');
@@ -46,7 +42,7 @@ test('qualified rich history persists losslessly in the existing store, with exa
  const list=read<HistoryListing>(store,'sessions'),head=read<HistorySessionHead>(store,'sessions/'+op.sourceId+'/'+op.sessionId);assert.equal(list.entries[0].format,'history-v1');assert.equal(head.body.race.participants[0].laps,undefined);
  for(const p of op.bundle.race.participants){const page=read<HistoryLapPage>(store,'sessions/'+op.sourceId+'/'+op.sessionId+'/laps/'+p.id+'?token='+head.resultToken);assert.deepEqual(page.laps,p.laps);assert.equal(page.format,'history-v1');}
  const s=stats(store);assert.equal(s.acceptedSessions,1);assert.equal(s.overallWins,1);assert.equal(s.classWins,1);assert.equal(s.personalRecordLaps,3);assert.equal(s.trackRecordLaps,2);assert.equal(s.validLaps,3);assert.equal(s.distanceM,80);
- const reopened=new Store(file,{deferred:true});assert.deepEqual(reopened.data.timing.sessions[0].bundle,op.bundle);assert.deepEqual(R.receiveQualified(reopened,op).accepted,saved.accepted);assert.equal((reopened.data.timing as unknown as TimingHistory).audit.length,1);
+ const reopened=new Store(file,{deferred:true});assert.deepEqual(reopened.data.timing.sessions[0].bundle,op.bundle);assert.deepEqual(R.receiveQualified(reopened,op).accepted,saved.accepted);assert.equal(reopened.data.timing.audit!.length,1);
  assert.equal(H.capability.formats.includes('history-v1'),false);expect(()=>H.receive(reopened,op),'INVALID_PAYLOAD');
 });
 test('correction, withdrawal, reactivation and restore keep atomic contributions and original receipts',async (t)=>{
@@ -57,17 +53,17 @@ test('correction, withdrawal, reactivation and restore keep atomic contributions
  const withdrawal={...edit,operationId:'withdraw',action:'withdraw',expected:corrected.accepted,withdrawalReason:'Withdrawn'};delete withdrawal.bundle;
  const withdrawn=R.receiveQualified(store,withdrawal);assert.equal(stats(store).distanceM,0);assert.equal(read<HistoryListing>(store,'sessions').entries[0].accepted.state,'withdrawn');assert.equal(read<HistorySessionHead>(store,'sessions/'+op.sourceId+'/'+op.sessionId).body,null);
  assert.deepEqual(R.receiveQualified(store,op).accepted,initial.accepted);assert.deepEqual(H.lookup(store,op.editor.installationId,op.operationId,op.recoveryId).current,withdrawn.accepted);
- const reactivated=R.receiveQualified(store,{...op,operationId:'restore-session',action:'replace',expected:withdrawn.accepted,reason:'Deliberately restore'});assert.equal(reactivated.accepted.revision,4);assert.equal(stats(store).distanceM,80);assert.equal((store.data.timing as unknown as TimingHistory).audit.length,4);
- await store.restoreAsync(backup,store.data.revision);expect(()=>R.receiveQualified(store,op),'RECOVERY_CHANGED');assert.equal((new Store(file,{deferred:true}).data.timing as unknown as TimingHistory).audit.length,1);
+ const reactivated=R.receiveQualified(store,{...op,operationId:'restore-session',action:'replace',expected:withdrawn.accepted,reason:'Deliberately restore'});assert.equal(reactivated.accepted.revision,4);assert.equal(stats(store).distanceM,80);assert.equal(store.data.timing.audit!.length,4);
+ await store.restoreAsync(backup,store.data.revision);expect(()=>R.receiveQualified(store,op),'RECOVERY_CHANGED');assert.equal(new Store(file,{deferred:true}).data.timing.audit!.length,1);
 });
 test('historical approval commits evidence decision, session, audit, receipt and feed together',(t)=>{
  const {store,file,op}=setup(t),batch=fixture('historical-import');batch.recoveryId=op.recoveryId;I.receive(store,batch);
- const row=(store.data.timing as unknown as TimingHistory).imports[0],request={databaseId:store.data.id,recoveryId:op.recoveryId,id:row.id,requestHash:row.requestHash,action:'approve',note:'Original evidence checked'};
+ const row=(store.data.timing.imports as ImportRows)[0],request={databaseId:store.data.id,recoveryId:op.recoveryId,id:row.id,requestHash:row.requestHash,action:'approve',note:'Original evidence checked'};
  expect(()=>I.review(store,request),'UNSUPPORTED_COVERAGE');assert.equal(stats(store).distanceM,0);
  const {DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite'),db=new DatabaseSync(file);db.exec("CREATE TRIGGER fail_rich BEFORE INSERT ON command_receipts BEGIN SELECT RAISE(ABORT,'injected'); END");db.close();
  const before=JSON.parse(JSON.stringify(store.data)),cursor=H.status(store).cursor;assert.throws(()=>R.approveQualified(store,request));assert.deepEqual(JSON.parse(JSON.stringify(store.data)),before);assert.equal(H.status(store).cursor,cursor);
  const clean=new DatabaseSync(file);clean.exec('DROP TRIGGER fail_rich');clean.close();const approved=R.approveQualified(store,request);
- assert.equal((store.data.timing as unknown as TimingHistory).imports[0].status,'approved');assert.deepEqual((store.data.timing as unknown as TimingHistory).imports[0].accepted,approved.accepted);assert.equal((store.data.timing as unknown as TimingHistory).audit.length,1);assert.equal(stats(store).historicalSessions,1);assert.equal(stats(store).personalRecordLaps,0);assert.equal(stats(store).distanceComplete,false);
+ assert.equal((store.data.timing.imports as ImportRows)[0].status,'approved');assert.deepEqual((store.data.timing.imports as ImportRows)[0].accepted,approved.accepted);assert.equal(store.data.timing.audit!.length,1);assert.equal(stats(store).historicalSessions,1);assert.equal(stats(store).personalRecordLaps,0);assert.equal(stats(store).distanceComplete,false);
  assert.equal(R.approveQualified(new Store(file,{deferred:true}),request).duplicate,true);expect(()=>R.approveQualified(store,{...request,note:'Different'}),'OPERATION_CONFLICT');
  const cancelled=I.cancel(store,batch.editor.installationId,batch.operationId,{version:1,databaseId:store.data.id,recoveryId:op.recoveryId,operationId:batch.operationId,itemIds:[row.itemId]});assert.equal(cancelled.items[0].status,'approved');
  assert.equal(new Store(file,{deferred:true}).data.timing.sessions.length,1);
@@ -95,7 +91,7 @@ test('unknown historical timing stays unknown and lane/driver filters never inve
  assert.equal(read<HistoryCarStatistics>(store,'cars/car-a/statistics?from=2026-01-01T00:00:00.000Z').historicalSessions,0);
  const w={...input,action:'withdraw',operationId:'unknown-withdraw',expected:tupleOf(store),withdrawalReason:'Withdraw evidence'};delete w.bundle;R.receiveQualified(store,w);assert.equal(read<HistoryListing>(store,'sessions').entries[0].provenance,'historical');
 });
-function tupleOf(store: StoreInstance){const r=(store.data.timing.sessions as unknown as TimingRecord[]).at(-1);return {revision:r!.payload.revision,contentHash:r!.contentHash,state:r!.payload.state};}
+function tupleOf(store: StoreInstance){const r=(store.data.timing.sessions as TimingRecord[]).at(-1);return {revision:r!.payload.revision,contentHash:r!.contentHash,state:r!.payload.state};}
 test('large lap pages are exact, old tokens fail after restore, and archived cars retain original history',async (t)=>{
  const {store,file,op}=setup(t),b=fixture('historical-import').items[0].bundle,p=b.race.participants[0];p.laps=Array.from({length:501},(_,i)=>({...p.laps[0],id:'lap-'+i,number:i+1}));
  const input={...op,bundle:b},beforeCars=JSON.parse(JSON.stringify(store.data.cars));store.mutate('car.archive',{id:'car-a',revision:store.data.cars[0].revision,value:true} as import('../types/mutate.js').MutatePayloads['car.archive'],{snapshot:false});R.receiveQualified(store,input);
@@ -111,8 +107,8 @@ test('endurance driver statistics and class awards are independent of adjusted c
  const first=read<HistoryCarStatistics>(store,'cars/car-a/statistics?sourceId='+op.sourceId+'&sessionId='+op.sessionId+'&participantId=entry-1&driverId=driver-1'),second=read<HistoryCarStatistics>(store,'cars/car-a/statistics?sourceId='+op.sourceId+'&sessionId='+op.sessionId+'&participantId=entry-1&driverId=driver-2');assert.equal(first.distanceM,60);assert.equal(second.distanceM,20);assert.equal(first.overallWins,0);assert.equal(second.classWins,0);
 });
 test('cancelled, stale and colliding historical approvals never add history',async (t)=>{
- const {store,op}=setup(t),b=fixture('historical-import');b.recoveryId=op.recoveryId;I.receive(store,b);const row=(store.data.timing as unknown as TimingHistory).imports[0],request={databaseId:store.data.id,recoveryId:op.recoveryId,id:row.id,requestHash:row.requestHash,action:'approve',note:''};
- const collision={...op,sourceId:row.sourceId,sessionId:row.sessionId};R.receiveQualified(store,collision);expect(()=>R.approveQualified(store,request),'REVISION_CONFLICT');assert.equal((store.data.timing as unknown as TimingHistory).imports[0].status,'pending');
+ const {store,op}=setup(t),b=fixture('historical-import');b.recoveryId=op.recoveryId;I.receive(store,b);const row=(store.data.timing.imports as ImportRows)[0],request={databaseId:store.data.id,recoveryId:op.recoveryId,id:row.id,requestHash:row.requestHash,action:'approve',note:''};
+ const collision={...op,sourceId:row.sourceId,sessionId:row.sessionId};R.receiveQualified(store,collision);expect(()=>R.approveQualified(store,request),'REVISION_CONFLICT');assert.equal((store.data.timing.imports as ImportRows)[0].status,'pending');
  I.cancel(store,b.editor.installationId,b.operationId,{version:1,databaseId:store.data.id,recoveryId:op.recoveryId,operationId:b.operationId,itemIds:[row.itemId]});expect(()=>R.approveQualified(store,request),'REVISION_CONFLICT');
  const copy=JSON.parse(JSON.stringify(store.data));await store.restoreAsync(copy,store.data.revision);expect(()=>R.approveQualified(store,{...request,recoveryId:H.status(store).recoveryId!}),'RECOVERY_CHANGED');
 });

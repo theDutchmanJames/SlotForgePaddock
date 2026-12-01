@@ -3,7 +3,7 @@ import type { TestContext, CodedError } from '../types/any-tests-b.js';
 type PageView=Omit<import('../src/view-query.cjs').ViewCollection,'_view'>&{_view: Required<import('../src/view-query.cjs').ViewInfo>};
 type PageViewFn=(...a: Parameters<import('../src/view-query.cjs').ViewQueryApi['view']>)=>PageView;
 import type { Collection } from '../types/domain.js';
-type Reader=InstanceType<import('../src/sqlite-query.cjs').SqliteQueryApi['Reader']>;
+type Reader=import('../src/sqlite-query.cjs').Reader;
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path'),{DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite');
 const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),query: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs'),{view}=require('../src/view-query.cjs') as {view: PageViewFn},lazy: import('../src/lazy-assets.cjs').LazyAssetsApi=require('../src/lazy-assets.cjs');
 function fixture(t: TestContext,count=120){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-query-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const s=new Store(path.join(dir,'db.json'));s.mutate('car.save',{data:{name:'Seed',picture:'data:image/png;base64,AAAA'}});s.transact((db: Collection)=>{const first=db.cars[0];db.events=[];db.cars=Array.from({length:count},(_,i)=>({...first,id:'car-'+i,name:'Car '+String(i).padStart(4,'0'),usage:i%2?['Home racing']:[],technical:{motor:'King '+i}}));});return s;}

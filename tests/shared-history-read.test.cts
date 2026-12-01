@@ -2,18 +2,15 @@
 require('./support/history-closed-preload.cts');
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),os: typeof import('node:os')=require('node:os');
 const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),{LocalLibrary}: import('../src/local-library.cjs').LocalLibraryApi=require('../src/local-library.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs');
-import type { TestContext, Loose } from '../types/any-tests-b.js';
-import type { TimingActive, TimingWithdrawal } from '../types/any-src-services.js';
-/** the timing fixtures with their sessions typed as Timing sends them (the support file widens `state` to string) */
-type Sessions = Omit<ReturnType<typeof import('./support/timing-fixtures.cjs').fixtures>, 'normal' | 'multi' | 'endurance' | 'correction' | 'withdrawal'> & { normal: TimingActive; multi: TimingActive; endurance: TimingActive; correction: TimingActive; withdrawal: TimingWithdrawal };
-/** the body read() returns for a shared-history route; each test knows which route it read */
-type Read = any; // any: wire data (the body of whichever route was read; read() returns the union of all routes)
+import type { TestContext, Loose, TimingFixturesApi } from '../types/any-tests-b.js';
+import type { TimingActive } from '../types/any-src-services.js';
+import type { HistoryCarStatistics, HistoryLapPage, HistoryListing, HistoryReply as Read, HistorySessionHead } from '../src/shared-history-read.cjs';
 /** a local API reply: the status and the parsed JSON body */
 type Reply = { status: number; value: any }; // any: wire data
 /** what a lookup needs from a sent operation */
 type Sent = { editor: { installationId: string }; operationId: string; recoveryId: string };
 async function fixture(t: TestContext){
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'sf-history-write-')),file=path.join(root,'db.sqlite'),data=(require('./support/timing-fixtures.cjs') as typeof import('./support/timing-fixtures.cjs')).fixtures() as Sessions;let store=new Store(file),host: InstanceType<import('../src/local-library.cjs').LocalLibraryApi['LocalLibrary']>;store.replace(data.store.snapshot());
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'sf-history-write-')),file=path.join(root,'db.sqlite'),data=(require('./support/timing-fixtures.cjs') as TimingFixturesApi).fixtures();let store=new Store(file),host: InstanceType<import('../src/local-library.cjs').LocalLibraryApi['LocalLibrary']>;store.replace(data.store.snapshot());
  const start=async(): Promise<void>=>{host=new LocalLibrary({store,profile:root,folder:path.join(root,'discovery')});await host.start();assert.equal(host.error,'');};await start();
  const stop=async(): Promise<void>=>{host.quiesce();await host.idle();host.close();};t.after(async()=>{await stop();fs.rmSync(root,{recursive:true,force:true});});
  const request=async(route: string,body?: unknown,headers: Record<string, string>={}): Promise<Reply>=>{const r=await fetch('http://127.0.0.1:'+host.network.port+route,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+host.token,'Content-Type':'application/json','X-SlotForge-Instance':host.instanceId,'X-SlotForge-Database':store.data.id,...headers},body:body===undefined?undefined:typeof body==='string'?body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});return {status:r.status,value:await r.json()};};
@@ -59,9 +56,9 @@ test('statistics separate physical distance, valid pace, scoped drivers and clas
 });
 test('reads avoid full model loads, lap pages preserve order and restore invalidates tokens',async (t)=>{
  const f=await fixture(t),p=structuredClone(f.data.normal);p.endedAt='2026-10-31T11:01:00.000Z';p.heats[0].endedAtMs=3600000;p.participants[0].stints[0].endedAtMs=3600000;p.participants[0].laps=Array.from({length:501},(_,i)=>({...p.participants[0].laps[0],id:'lap-'+i,number:i+1,durationMs:1000,endedAtMs:(i+1)*1000}));ok(await f.post(f.input(p)));
- const store=new Store(f.file,{deferred:true});store.ensureLoaded=()=>{throw Error('Unexpected collection load');};const read=(route: string): Read=>(require('../src/shared-history-read.cjs') as import('../src/shared-history-read.cjs').SharedHistoryReadApi).read(store,'http://localhost'+route);
- const head=read(HEAD),a=read(HEAD+'/laps/entry-1?token='+head.resultToken),b=read(HEAD+'/laps/entry-1?token='+head.resultToken+'&offset='+a.nextOffset),c=read(HEAD+'/laps/entry-1?token='+head.resultToken+'&offset='+b.nextOffset);
- assert.deepEqual([...a.laps,...b.laps,...c.laps],p.participants[0].laps);assert.equal(c.nextOffset,null);assert.equal(read(STATS).measuredLaps,501);assert.equal(read(READ).entries.length,1);
+ const store=new Store(f.file,{deferred:true});store.ensureLoaded=()=>{throw Error('Unexpected collection load');};const read=<R extends Read = Read,>(route: string)=>(require('../src/shared-history-read.cjs') as import('../src/shared-history-read.cjs').SharedHistoryReadApi).read(store,'http://localhost'+route) as R;
+ const head=read<HistorySessionHead>(HEAD),a=read<HistoryLapPage>(HEAD+'/laps/entry-1?token='+head.resultToken),b=read<HistoryLapPage>(HEAD+'/laps/entry-1?token='+head.resultToken+'&offset='+a.nextOffset),c=read<HistoryLapPage>(HEAD+'/laps/entry-1?token='+head.resultToken+'&offset='+b.nextOffset);
+ assert.deepEqual([...a.laps,...b.laps,...c.laps],p.participants[0].laps);assert.equal(c.nextOffset,null);assert.equal(read<HistoryCarStatistics>(STATS).measuredLaps,501);assert.equal(read<HistoryListing>(READ).entries.length,1);
  const saved=f.store.snapshot();await f.store.restoreAsync(saved,f.store.data.revision);assert.equal((await f.request(HEAD+'/laps/entry-1?token='+head.resultToken)).value.code,'RESULT_CHANGED');
 });
 test('virtual, unlinked and quarantined laps never contribute; manual records remain independent',async (t)=>{
@@ -75,11 +72,11 @@ test('virtual, unlinked and quarantined laps never contribute; manual records re
 test('many sessions use bounded pages in date order, preserve source-scoped tracks and do not hydrate',async (t)=>{
  const f=await fixture(t),sample=new Store();sample.replace(f.data.store.snapshot());
  for(let i=0;i<120;i++){const p=structuredClone(f.data.normal);p.sessionId='s-'+String(i).padStart(3,'0');p.source.id=i%2?'source-a':'source-b';p.startedAt=new Date(Date.UTC(2026,10,1+i,10)).toISOString();p.endedAt=new Date(Date.parse(p.startedAt)+60000).toISOString();T.receive(sample,p);}
- f.store.replace(sample.snapshot());const store=new Store(f.file,{deferred:true});store.ensureLoaded=()=>{throw Error('Unexpected complete model');};const read=(route: string): Read=>(require('../src/shared-history-read.cjs') as import('../src/shared-history-read.cjs').SharedHistoryReadApi).read(store,'http://localhost'+route);
- const seen=[];let page=null;do{const result: ReturnType<typeof read>=conforms(read(READ+'?limit=50'+(page?'&page='+page:'')),'list');assert.ok(result.entries.length<=50);seen.push(...result.entries);page=result.nextPage;}while(page);
- assert.equal(seen.length,120);assert.equal(new Set<string>(seen.map(s=>s.sessionId)).size,120);assert.equal(seen[0].sessionId,'s-119');assert.equal(seen.at(-1).sessionId,'s-000');
- const stats=read(STATS+'?sourceId=source-a&trackId=track-1');assert.equal(stats.acceptedSessions,60);assert.equal(stats.measuredLaps,180);assert.equal(stats.distanceM,3600);assert.equal(stats.overallWins,60);
- assert.equal(read(STATS+'?sourceId=other&trackId=track-1').acceptedSessions,0);
+ f.store.replace(sample.snapshot());const store=new Store(f.file,{deferred:true});store.ensureLoaded=()=>{throw Error('Unexpected complete model');};const read=<R extends Read = Read,>(route: string)=>(require('../src/shared-history-read.cjs') as import('../src/shared-history-read.cjs').SharedHistoryReadApi).read(store,'http://localhost'+route) as R;
+ const seen=[];let page=null;do{const result: HistoryListing=conforms(read<HistoryListing>(READ+'?limit=50'+(page?'&page='+page:'')),'list');assert.ok(result.entries.length<=50);seen.push(...result.entries);page=result.nextPage;}while(page);
+ assert.equal(seen.length,120);assert.equal(new Set<string>(seen.map(s=>s.sessionId)).size,120);assert.equal(seen[0].sessionId,'s-119');assert.equal(seen.at(-1)!.sessionId,'s-000');
+ const stats=read<HistoryCarStatistics>(STATS+'?sourceId=source-a&trackId=track-1');assert.equal(stats.acceptedSessions,60);assert.equal(stats.measuredLaps,180);assert.equal(stats.distanceM,3600);assert.equal(stats.overallWins,60);
+ assert.equal(read<HistoryCarStatistics>(STATS+'?sourceId=other&trackId=track-1').acceptedSessions,0);
 });
 test('list snapshots work for aggregates and incompatible history stays disabled',async (t)=>{
  const f=await fixture(t),first=ok(await f.post(f.input())),list=ok(await f.request(READ)),stats=ok(await f.request(STATS+'?snapshot='+list.snapshot));assert.equal(stats.snapshot,list.snapshot);

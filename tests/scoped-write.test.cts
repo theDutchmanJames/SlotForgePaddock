@@ -1,18 +1,15 @@
 'use strict';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path'),{DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite');
-const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),{fixtures}: typeof import('./support/timing-fixtures.cjs')=require('./support/timing-fixtures.cjs');
-import type { TestContext, Store as OpenStore, CodedError, Loose, FileStore } from '../types/any-tests-b.js';
+const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),{fixtures}: TimingFixturesApi=require('./support/timing-fixtures.cjs');
+import type { TestContext, Store as OpenStore, CodedError, Loose, FileStore, TimingFixturesApi } from '../types/any-tests-b.js';
 import type { MutateAction } from '../types/mutate.js';
-import type { TimingActive, TimingPayload, TimingWithdrawal } from '../types/any-src-services.js';
-/** the timing fixtures with their sessions typed as Timing sends them (the support file widens `state` to string) */
-type Sessions = Omit<ReturnType<typeof fixtures>, 'normal' | 'multi' | 'endurance' | 'correction' | 'withdrawal'> & { normal: TimingActive; multi: TimingActive; endurance: TimingActive; correction: TimingActive; withdrawal: TimingWithdrawal };
+import type { TimingPayload } from '../types/any-src-services.js';
 /** a collection with fields a later Paddock version added */
 type Future = Collection & Loose;
-import type { Car, Collection, Installation, Part } from '../types/domain.js';
-type Focus = { carId: string };
+import type { Collection } from '../types/domain.js';
 function fixture(t: TestContext){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-scoped-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
- const f=fixtures() as Sessions,s=new Store(path.join(dir,'db.sqlite'));s.replace(f.store.snapshot());T.receive(s,f.normal);
+ const f=fixtures(),s=new Store(path.join(dir,'db.sqlite'));s.replace(f.store.snapshot());T.receive(s,f.normal);
  s.mutate('part.save',{data:{name:'Stock motor',quantity:3,tracking:'quantity'}});
  return {dir,s,f,open:()=>new Store(s.file,{deferred:true})};
 }
@@ -42,9 +39,9 @@ test('scoped stock saves enforce usage across cars and preserve history and unre
 });
 test('scoped photo replacement prunes only the affected focus and keeps original media',async (t)=>{
  const {s,open}=fixture(t),picture='data:image/png;base64,AAAA';
- for(const id of ['car-a','car-b']){s.mutate('car.save',{id,revision:s.data.cars.find((c: Car)=>c.id===id)!.revision,data:{picture}});s.mutate('planning.focus',{revision:s.data.revision,carId:id,photoKey:'main',x:10,y:20});}
+ for(const id of ['car-a','car-b']){s.mutate('car.save',{id,revision:s.data.cars.find((c)=>c.id===id)!.revision,data:{picture}});s.mutate('planning.focus',{revision:s.data.revision,carId:id,photoKey:'main',x:10,y:20});}
  const before=s.snapshot(),d=open();await d.mutateAsync('car.save',{id:'car-a',revision:before.cars[0].revision,data:{picture:'data:image/png;base64,AQID'}},{snapshot:false});
- const after=saved(d);assert.deepEqual(after.planning.focus,before.planning.focus.filter((f: Focus)=>f.carId==='car-b'));assert.equal(after.cars[1].picture,picture);assert.deepEqual(d.previousSnapshot(),before);
+ const after=saved(d);assert.deepEqual(after.planning.focus,before.planning.focus.filter((f)=>f.carId==='car-b'));assert.equal(after.cars[1].picture,picture);assert.deepEqual(d.previousSnapshot(),before);
 });
 test('Timing retries, corrections and withdrawals read only the addressed session',(t)=>{
  const {s,f,open}=fixture(t),second=structuredClone(f.normal);second.sessionId='another';T.receive(s,second);
@@ -55,7 +52,7 @@ test('Timing retries, corrections and withdrawals read only the addressed sessio
  assert.throws(()=>T.receive(d,f.normal),(e: CodedError)=>e.apiCode==='STALE_REVISION');
 });
 test('first configuration capture persists its key without loading cars or inventory into the model',(t)=>{
- const {s,open}=fixture(t);s.transact((d: Collection)=>{d.timing={key:null,sessions:[]};});const d=open(),state=d.deferredState,profile=T.profile(d,'car-a');
+ const {s,open}=fixture(t);s.transact((d)=>{d.timing={key:null,sessions:[]};});const d=open(),state=d.deferredState,profile=T.profile(d,'car-a');
  assert.ok(profile.configuration.signature);assert.ok(d.deferredState);assert.ok(!state!.stats.loadedSections.includes('cars'));assert.ok(!state!.stats.loadedSections.includes('parts'));assert.ok(saved(d).timing.key);
 });
 test('Dealership proposals and approvals remain scoped and commit car and receipt together',async (t)=>{
@@ -69,7 +66,7 @@ test('Dealership proposals and approvals remain scoped and commit car and receip
  assert.ok(d.deferredState);const after=saved(d);assert.equal(after.cars[0].name,'Reviewed name');assert.notEqual(after.cars[0].livery,'Club colours');assert.equal(after.club!.proposals[0].status,'accepted');assert.equal(after.cars.length,2);assert.equal(after.timing.sessions.length,1);
 });
 test('metadata limits are checked against the whole stored collection inside the transaction',(t)=>{
- const {s,open}=fixture(t);s.transact((d: Collection)=>{d.parts[0].notes='x'.repeat(20000);d.cars[1].privateNotes='y'.repeat(20000);});const d=open(),before=fs.readFileSync(s.file),resources: import('../src/storage-resources.cjs').StorageResources=require('../src/storage-resources.cjs'),check=resources.checkCollectionSize;
+ const {s,open}=fixture(t);s.transact((d)=>{d.parts[0].notes='x'.repeat(20000);d.cars[1].privateNotes='y'.repeat(20000);});const d=open(),before=fs.readFileSync(s.file),resources: import('../src/storage-resources.cjs').StorageResources=require('../src/storage-resources.cjs'),check=resources.checkCollectionSize;
  resources.checkCollectionSize=(bytes)=>{if(bytes>40000)throw Error('synthetic metadata limit');return check(bytes);};
  try{assert.throws(()=>d.mutate('settings.save',{name:'Must not commit'},{snapshot:false}),/synthetic metadata limit/);}finally{resources.checkCollectionSize=check;}
  assert.deepEqual(fs.readFileSync(s.file),before);assert.equal(d.data.revision,s.data.revision);assert.ok(d.deferredState);
@@ -80,7 +77,7 @@ test('unrelated corruption is preserved, and fails when its record is actually n
  await assert.rejects(d.mutateAsync('part.install',{carId:'car-a',partId:s.data.parts[0].id,quantity:1,field:'motor'},{snapshot:false}),/integrity/);
 });
 test('unknown future fields survive scoped writes including original image accessors',async (t)=>{
- const {s,open}=fixture(t);s.transact((d: Collection)=>{(d as Future).future={nested:[1,'two']};(d as Future).futurePhoto='data:image/png;base64,AAAA';});const d=open();
+ const {s,open}=fixture(t);s.transact((d)=>{(d as Future).future={nested:[1,'two']};(d as Future).futurePhoto='data:image/png;base64,AAAA';});const d=open();
  await d.mutateAsync('work.add',{carId:'car-a',type:'modification',title:'Test history'},{snapshot:false});const after=saved(d);assert.deepEqual((after as Future).future,{nested:[1,'two']});assert.equal((after as Future).futurePhoto,'data:image/png;base64,AAAA');
 });
 test('a queued scoped save remains valid if the preceding caller requests a full snapshot',async (t)=>{
@@ -108,7 +105,7 @@ test('incoming selected stock overrides return fitted parts while retaining othe
  const pack=(require('../src/store.cjs') as import('../src/store.cjs').StoreApi).makePackage(s.data,['car-a']);pack.cars[0].technical={motor:'Incoming motor',gear:'99'};
  const d=open(),id=(await d.mutateAsync('submission.add',{package:pack},{snapshot:false})).result;
  await d.mutateAsync('submission.review',{id,carId:'car-a',decision:'accept',revision:s.data.cars[0].revision,fields:['technical.motor'],stockOverrides:['motor']},{snapshot:false});
- const after=saved(d);assert.equal(after.cars[0].technical.motor,'Incoming motor');assert.equal(after.cars[0].technical.gear,'27');assert.equal(after.installations.filter((i: Installation)=>!i.removed).length,0);assert.equal(after.parts.find((p: Part)=>p.sourcePartId===partId)!.quantity,1);assert.equal(after.submissions[0].status,'reviewed');assert.ok(d.deferredState);
+ const after=saved(d);assert.equal(after.cars[0].technical.motor,'Incoming motor');assert.equal(after.cars[0].technical.gear,'27');assert.equal(after.installations.filter((i)=>!i.removed).length,0);assert.equal(after.parts.find((p)=>p.sourcePartId===partId)!.quantity,1);assert.equal(after.submissions[0].status,'reviewed');assert.ok(d.deferredState);
 });
 test('SQL size counters stay exact through media, Unicode, deletion, correction and replacement',async (t)=>{
  const {s,f,open}=fixture(t),encoding: import('../src/json-encoding.cjs').JsonEncodingApi=require('../src/json-encoding.cjs');

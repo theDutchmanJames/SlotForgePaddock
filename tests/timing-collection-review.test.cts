@@ -1,17 +1,14 @@
 'use strict';
 (require('./support/history-gates.cjs') as typeof import('./support/history-gates.cjs')).install({rich:true,historical:true});
 import type { TestContext, Store as StoreInstance, Loose, CodedError } from '../types/any-tests-b.js';
-import type { Car } from '../types/domain.js';
 type QueryReader=InstanceType<import('../src/sqlite-query.cjs').SqliteQueryApi['Reader']>;
 /** a car in a Timing export */
 type TimingCar={id: string; name: string; manufacturer?: string};
-/** a request to link a Timing car to an existing Paddock car */
 /** a pending Timing-first row as the inbox lists it (its SQL columns) */
 type InboxRow={id: string; name: string; sourceId: string; sessionId: string; laps: number; kind: string; recoveryChanged: boolean; [key: string]: unknown};
 type Inbox=Omit<ReturnType<import('../src/timing-collection-review.cjs').TimingCollectionReviewApi['inbox']>,'rows'>&{rows: InboxRow[]};
 type SharedRead=import('../src/shared-history-read.cjs').SharedHistoryReadApi;
-/** the history parts of Collection.timing (types/domain.d.ts does not list them) */
-type TimingHistory={audit: import('../types/any-src-services.js').TimingAuditRow[]};
+/** a request to link a Timing car to an existing Paddock car */
 type Target={timingCarId: string; paddockCarId: string; expectedRevision: number};
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
 const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),L: import('../src/local-library-api.cjs').LocalLibraryApiApi=require('../src/local-library-api.cjs'),M: import('../src/timing-collection-review.cjs').TimingCollectionReviewApi=require('../src/timing-collection-review.cjs'),H: import('../src/history-imports.cjs').HistoryImportsApi=require('../src/history-imports.cjs'),Q: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs');
@@ -39,10 +36,10 @@ test('approved physical identity receives old laps with no invented configuratio
  const stats=read<import('../src/shared-history-read.cjs').HistoryCarStatistics>('cars/'+carId+'/statistics');assert.equal(stats.historicalSessions,1);assert.equal(stats.personalRecordLaps,0);assert.equal(stats.trackRecordLaps,0);
  const sessions=read<import('../src/shared-history-read.cjs').HistoryListing>('sessions?carId='+carId);assert.equal(sessions.entries.length,1);
  const head=read<import('../src/shared-history-read.cjs').HistorySessionHead>('sessions/'+b.items[0].sourceId+'/'+b.items[0].sessionId);assert.equal(head.body.race.participants[0].carId,carId);assert.equal(head.body.race.participants[0].configuration,null);
- const laps=read<import('../src/shared-history-read.cjs').HistoryLapPage>('sessions/'+b.items[0].sourceId+'/'+b.items[0].sessionId+'/laps/'+p.id+'?token='+head.resultToken);assert.deepEqual(laps.laps,p.laps);assert.equal((s.data.timing as unknown as TimingHistory).audit.length,1);
+ const laps=read<import('../src/shared-history-read.cjs').HistoryLapPage>('sessions/'+b.items[0].sourceId+'/'+b.items[0].sessionId+'/laps/'+p.id+'?token='+head.resultToken);assert.deepEqual(laps.laps,p.laps);assert.equal(s.data.timing.audit!.length,1);
 });
 test('explicit links preserve existing fields; decisions cannot spill into new arrivals or other sources',async (t)=>{
- const s=setup(t);const existing=s.mutate('car.save',{data:{name:'Paddock original',reference:'KEEP'}},{snapshot:false}).result,car=s.data.cars.find((c: Car)=>c.id===existing);
+ const s=setup(t);const existing=s.mutate('car.save',{data:{name:'Paddock original',reference:'KEEP'}},{snapshot:false}).result,car=s.data.cars.find((c)=>c.id===existing);
  transfer(s,'link',[{id:'old-car',name:'Different Timing name'}],[{timingCarId:'old-car',paddockCarId:car!.id,expectedRevision:car!.revision}]);
  const frozen=request(s);transfer(s,'later',[{id:'later',name:'Not selected'}]);
  const bad=structuredClone(frozen);bad.items[0].sourceId='another-installation';assert.equal((await decide(s,bad)).results[0].status,'error');

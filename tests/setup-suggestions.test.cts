@@ -4,12 +4,13 @@ import type { MutateAction } from '../types/mutate.js';
 import type { Collection, Car, Part, Setup } from '../types/domain.js';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
 const {Store,validateDatabase}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),S: import('../src/setup-suggestions.cjs').SetupSuggestionsApi=require('../src/setup-suggestions.cjs');
-// what Store.plan('setup.suggest') returns (Store.plan() returns unknown for every action)
-type Suggestion=ReturnType<import('../src/setup-suggestions.cjs').SetupSuggestionsApi['plan']>;
+// what Store.plan('setup.suggest') returns
+type Suggestion=import('../src/store.cjs').PlanResults['setup.suggest'];
 type SuggestRow=Suggestion['rows'][number];
 type Candidate=SuggestRow['candidates'][number];
-// what Store.plan('job.view') returns, as far as the test reads it
-type JobView={remaining: number; rows: {partId: string; selected?: boolean}[]};
+// Store.plan('job.view') answers a general or a setup job; this one is a setup job, and the row
+// checked is a part row (src's JobRow is a part or assembly requirement)
+type JobView={remaining: number; rows: {partId: string; selected?: string}[]};
 // S.model() is given minimal cars (no technical specifications), which its SuggestCar type requires
 type ModelCar=Parameters<import('../src/setup-suggestions.cjs').SetupSuggestionsApi['model']>[0];
 function fixture(t: TestContext){
@@ -32,7 +33,7 @@ for(const deferred of [false,true])test(`Factory and Current suggestions save pl
  validateDatabase(after);
  if(deferred)for(const key of ['cars','parts','installations','setups'])assert.ok(!s.deferredState!.stats.loadedSections.includes(key),key);
  const job=(await s.mutateAsync('job.start',{setupId:id,revision:s.data.revision},{snapshot:false})).result;
- assert.ok(job);const view=s.plan('job.view',{id:job}) as JobView;assert.ok(view.remaining>0);assert.ok(view.rows.some((r: {partId: string; selected?: boolean})=>r.partId===f.motor&&!r.selected));
+ assert.ok(job);const view=s.plan('job.view',{id:job}) as JobView;assert.ok(view.remaining>0);assert.ok(view.rows.some((r)=>r.partId===f.motor&&!r.selected));
  assert.deepEqual(new Store(s.file).snapshot().installations,before.installations);
 });
 test('blank Factory never silently falls back to Current; specification-only plans are allowed',(t)=>{

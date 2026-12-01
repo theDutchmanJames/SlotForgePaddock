@@ -7,7 +7,7 @@ const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),{
 // view() as these tests read it: only the _view parts the requested page fills in are read
 type PageView=Omit<import('../src/view-query.cjs').ViewCollection,'_view'>&{_view: Required<import('../src/view-query.cjs').ViewInfo>};
 type PageViewFn=(...a: Parameters<import('../src/view-query.cjs').ViewQueryApi['view']>)=>PageView;
-type Reader=InstanceType<import('../src/sqlite-query.cjs').SqliteQueryApi['Reader']>;
+type Reader=import('../src/sqlite-query.cjs').Reader;
 const act=<R=string,>(s: Store,a: MutateAction,p: Loose={})=>s.mutate(a,{revision:s.data.revision,...p},{snapshot:false}).result as R;
 function fixture(t: TestContext){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-page-perf-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const s=new Store(path.join(dir,'db.sqlite'));

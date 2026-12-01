@@ -1,11 +1,7 @@
 'use strict';
-import type { Store as OpenStore, TestContext } from '../types/any-tests-b.js';
-/** tests/support/timing-fixtures.cjs, with its payloads typed as the Timing payloads they are */
-type TimingFixtures={fixtures(store?: OpenStore): {store: OpenStore; profiles: ReturnType<import('../src/timing-integration.cjs').TimingIntegrationApi['profile']>[]; normal: TimingActive; multi: TimingActive; endurance: TimingActive; correction: TimingActive; withdrawal: TimingWithdrawal}};
-type TimingActive=import('../types/any-src-services.js').TimingActive;
-type TimingWithdrawal=import('../types/any-src-services.js').TimingWithdrawal;
+import type { Store as OpenStore, TestContext, TimingFixturesApi } from '../types/any-tests-b.js';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
-const {ResultInbox}: import('../src/result-inbox.cjs').ResultInboxApi=require('../src/result-inbox.cjs'),{Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),Q: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),{fixtures}: TimingFixtures=require('./support/timing-fixtures.cjs');
+const {ResultInbox}: import('../src/result-inbox.cjs').ResultInboxApi=require('../src/result-inbox.cjs'),{Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),Q: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),{fixtures}: TimingFixturesApi=require('./support/timing-fixtures.cjs');
 type InboxStore=OpenStore&{resultInbox?: InstanceType<import('../src/result-inbox.cjs').ResultInboxApi['ResultInbox']>};
 /** a page of race-result notices, as read with an offset (ResultInbox.read returns a union of page shapes) */
 type InboxPage={total: number; error?: string; rows: {name: string; revision: number; state: string; [column: string]: unknown}[]};

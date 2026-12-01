@@ -2,11 +2,9 @@ const test: typeof import('node:test')=require('node:test'),assert: typeof impor
 const {Store,migrate}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 const {Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs');
 const timing: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),contract: import('../src/timing-schema.cjs').TimingSchemaApi=require('../src/timing-schema.cjs');
-import type { CodedError } from '../types/any-tests-b.js';
-import type { TimingActive, TimingRecord, TimingWithdrawal } from '../types/any-src-services.js';
-/** the timing fixtures with their sessions typed as Timing sends them (the support file widens `state` to string) */
-type Sessions = Omit<ReturnType<typeof import('./support/timing-fixtures.cjs').fixtures>, 'normal' | 'multi' | 'endurance' | 'correction' | 'withdrawal'> & { normal: TimingActive; multi: TimingActive; endurance: TimingActive; correction: TimingActive; withdrawal: TimingWithdrawal };
-const {fixtures}: { fixtures: () => Sessions }=require('./support/timing-fixtures.cjs');
+import type { CodedError, TimingFixturesApi } from '../types/any-tests-b.js';
+import type { TimingActive, TimingRecord } from '../types/any-src-services.js';
+const {fixtures}: TimingFixturesApi=require('./support/timing-fixtures.cjs');
 const Performance=require('../renderer/performance-model.js');
 const Results=require('../renderer/timing-results-model.js');
 

@@ -1,12 +1,9 @@
-import type { Store } from '../types/any-tests-b.js';
+import type { Store, TimingFixturesApi } from '../types/any-tests-b.js';
 import type { Car, Test } from '../types/domain.js';
-type FixturesModule=typeof import('./support/timing-fixtures.cjs');
-// the fixtures' sessions as Timing payloads (timing-fixtures.cjs infers loose string fields)
-type TimingFixtures=Omit<ReturnType<FixturesModule['fixtures']>,'normal'|'multi'|'endurance'|'correction'|'withdrawal'>&{normal: import('../types/any-src-services.js').TimingActive; multi: import('../types/any-src-services.js').TimingActive; endurance: import('../types/any-src-services.js').TimingActive; correction: import('../types/any-src-services.js').TimingActive; withdrawal: import('../types/any-src-services.js').TimingWithdrawal};
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 const {Store,migrate,makePackage,validatePackage,publicCar}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 const history: import('../src/real-history.cjs').RealHistoryApi=require('../src/real-history.cjs'),pace=require('../renderer/pace-model.js');
-const timing: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),{fixtures}=require('./support/timing-fixtures.cjs') as {fixtures: (...a: Parameters<FixturesModule['fixtures']>)=>TimingFixtures};
+const timing: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),{fixtures}: TimingFixturesApi=require('./support/timing-fixtures.cjs');
 // what the pace model (renderer/pace-model.js, untyped) returns for a run and a comparison row
 type Run={driver: string; lane: string; direction: string; voltage: string; magnetStatus: string; technical: Record<string, string>};
 type Row={car: {id: string}};
