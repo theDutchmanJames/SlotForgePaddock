@@ -6,13 +6,13 @@ import type { CarFigures } from '../types/view.js';
 /** The parts of a collection reader (src/sqlite-query.cjs) these figures use. */
 interface Reader {
   count(bucket: string, options?: Record<string, unknown>): number;
-  reminders(): { carId: string; key: string; due?: string; laps?: number | null }[];
-  record(key: string, options?: { assetHandle?: boolean }): Record<string, any> | null;
+  reminders(): { carId: string; key: string; due?: string; laps?: import('./lap-reminders.cjs').LapProgress | null }[];
+  record(key: string, options?: { assetHandle?: boolean }): Record<string, unknown> | null;
 }
 
 function timing(r: Reader, carId: string): CarFigures['timing'] {
   try {
-    const s = require('./shared-history-read.cjs').statistics(
+    const s = (require('./shared-history-read.cjs') as import('./shared-history-read.cjs').SharedHistoryReadApi).statistics(
       r,
       new URL('http://paddock.local/v1/history/cars/x/statistics'),
       carId

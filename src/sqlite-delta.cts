@@ -1,9 +1,15 @@
 'use strict';
-const { isDeepStrictEqual } = require('node:util');
-const { cloneJSON } = require('./json-data.cjs');
+const { isDeepStrictEqual }: typeof import('node:util') = require('node:util');
+const { cloneJSON }: import('./json-data.cjs').JsonData = require('./json-data.cjs');
+/** One change between two manifests: a spliced array range, or a replaced value. */
+interface ManifestDelta {
+  path: (string | number)[];
+  splice?: { start: number; remove: number; items: unknown[] };
+  value?: unknown;
+}
 // Internal manifest deltas. A history insertion stores one splice, not the IDs
 // of every existing event. Public protocols must negotiate their own schema.
-function delta(before: any, after: any, path: any[] = [], out: any[] = []) {
+function delta(before: unknown, after: unknown, path: (string | number)[] = [], out: ManifestDelta[] = []): ManifestDelta[] {
   if (isDeepStrictEqual(before, after)) return out;
   if (Array.isArray(before) && Array.isArray(after)) {
     if (before.length === after.length) {
@@ -34,7 +40,8 @@ function delta(before: any, after: any, path: any[] = [], out: any[] = []) {
     !Array.isArray(after) &&
     isDeepStrictEqual(Object.keys(before), Object.keys(after))
   ) {
-    for (const key of Object.keys(after)) delta(before[key], after[key], [...path, key], out);
+    for (const key of Object.keys(after))
+      delta((before as Record<string, unknown>)[key], (after as Record<string, unknown>)[key], [...path, key], out);
     return out;
   }
   out.push({ path, value: cloneJSON(after) });
@@ -43,3 +50,4 @@ function delta(before: any, after: any, path: any[] = [], out: any[] = []) {
 const api = { delta };
 module.exports = api;
 export type SqliteDelta = typeof api;
+export type { ManifestDelta };

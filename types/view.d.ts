@@ -8,12 +8,21 @@ export interface ViewToken {
 
 /** Numbers for one car (src/car-figures.cjs figures()). */
 export interface CarFigures {
-  timing: Record<string, any> | null;
+  /** Timing results for the car (src/shared-history-read.cjs statistics), or null without accepted sessions. */
+  timing: {
+    races: number;
+    bestLapMs: number | null;
+    averageLapMs: number | null;
+    validLaps: number;
+    laps: number;
+    distanceM: number | null;
+  } | null;
   setups: number;
   documents: number;
   events: number;
   services: number;
-  service: Record<string, any> | null;
+  /** The most pressing service reminder; task and done come from the stored event (src/lap-reminders.cjs). */
+  service: { task: unknown; done: unknown; due: string; laps: unknown } | null;
 }
 
 export interface View {
@@ -25,33 +34,36 @@ export interface View {
   /** Set when the collection is shown without the page query (older data or a remote library). */
   compatibility?: boolean;
 
-  list?: any[];
-  stats?: Record<string, any>;
-  groups?: any[];
-  activeCars?: any[];
-  carCounts?: Record<string, number>;
-  timing?: any;
-  viewerTiming?: any;
-  history?: any;
-  review?: any;
-  resultInbox?: any;
-  historyImports?: any;
-  timingCollection?: any;
-  usage?: any;
-  showroomChoices?: any;
-  rebuild?: any;
-  lanes?: any;
-  carMerges?: any;
-  shopping?: any;
-  shoppingFinder?: any;
-  shoppingRequirements?: any;
-  info?: { carFigures?: CarFigures; [key: string]: any };
-  /** Other page-specific parts, typed as their pages are converted. */
-  [key: string]: any;
+  // The precise types of these parts are src/view-query.cjs ViewInfo (this file cannot import the main
+  // process sources: the interface's projects read types/ without Node types).
+  list?: unknown;
+  stats?: Record<string, unknown>;
+  groups?: unknown[];
+  activeCars?: number;
+  carCounts?: { collection: number; wishlist: number };
+  timing?: unknown;
+  viewerTiming?: unknown;
+  history?: unknown;
+  review?: { incoming: number; jobs: number; due: number; maintenance: number; club: number };
+  resultInbox?: unknown;
+  historyImports?: unknown;
+  timingCollection?: unknown;
+  usage?: string[];
+  showroomChoices?: unknown;
+  rebuild?: unknown;
+  lanes?: unknown[];
+  carMerges?: { proposals: unknown; history: unknown; total: number };
+  shopping?: unknown;
+  shoppingFinder?: unknown;
+  shoppingRequirements?: unknown;
+  info?: { carFigures?: CarFigures; [key: string]: unknown };
+  /** Other page-specific parts. */
+  [key: string]: unknown;
 }
 
 /** What the interface asks for (Known.queryView): a page and that page's options. */
 export interface ViewRequest {
   page: string;
-  [key: string]: any;
+  /** The page's options (offsets, filters, tabs...), read and checked by src/view-query.cjs and src/view-context.cjs. */
+  [key: string]: any; // any: untrusted IPC payload
 }

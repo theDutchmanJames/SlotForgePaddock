@@ -1,5 +1,5 @@
-const fs = require('node:fs');
-const path = require('node:path');
+const fs: typeof import('node:fs') = require('node:fs');
+const path: typeof import('node:path') = require('node:path');
 const TYPES = {
   '.pdf': 'application/pdf',
   '.txt': 'text/plain',
@@ -14,10 +14,10 @@ const TYPES = {
   '.webp': 'image/webp'
 };
 const MAX = 20 * 1024 * 1024;
-function check(ok: any, message: any) {
+function check(ok: unknown, message: string): asserts ok {
   if (!ok) throw Error(message);
 }
-function validateDocument(doc: any, metadataOnly = false) {
+function validateDocument(doc: any, metadataOnly = false) { // any: untrusted IPC payload
   check(
     doc &&
       typeof doc.name === 'string' &&
@@ -27,12 +27,16 @@ function validateDocument(doc: any, metadataOnly = false) {
     'Invalid document filename.'
   );
   const ext = path.extname(doc.name).toLowerCase();
-  check((TYPES as any)[ext] && doc.mime === (TYPES as any)[ext], 'Choose PDF, text, CSV, DOCX, XLSX, ODT, ODS or an image.');
+  check(
+    (TYPES as Record<string, string>)[ext] && doc.mime === (TYPES as Record<string, string>)[ext],
+    'Choose PDF, text, CSV, DOCX, XLSX, ODT, ODS or an image.'
+  );
   check(
     Number.isSafeInteger(doc.size) && doc.size > 0 && doc.size <= MAX,
     'Documents must be between 1 byte and 20 MB.'
   );
-  const asset = metadataOnly && require('./lazy-assets.cjs').property(doc, 'data');
+  const asset =
+    metadataOnly && (require('./lazy-assets.cjs') as import('./lazy-assets.cjs').LazyAssetsApi).property(doc, 'data');
   if (asset) {
     const m = asset.meta;
     check(
@@ -76,11 +80,11 @@ function validateDocument(doc: any, metadataOnly = false) {
     );
   return bytes;
 }
-function readDocument(file: any) {
+function readDocument(file: string) {
   const size = fs.statSync(file).size;
   check(size > 0 && size <= MAX, 'Choose a document smaller than 20 MB.');
   const name = path.basename(file),
-    mime = (TYPES as any)[path.extname(name).toLowerCase()],
+    mime = (TYPES as Record<string, string>)[path.extname(name).toLowerCase()],
     doc = { name, mime, size, data: fs.readFileSync(file).toString('base64') };
   validateDocument(doc);
   return doc;

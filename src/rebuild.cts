@@ -1,12 +1,12 @@
 'use strict';
-const { randomUUID } = require('node:crypto'),
-  w = require('./workshop.cjs'),
-  { cloneJSON: clone } = require('./json-data.cjs');
-const check = (ok: any, message: any) => {
+const { randomUUID }: typeof import('node:crypto') = require('node:crypto'),
+  w: import('./workshop.cjs').WorkshopApi = require('./workshop.cjs'),
+  { cloneJSON: clone }: import('./json-data.cjs').JsonData = require('./json-data.cjs');
+const check: (ok: unknown, message: string) => asserts ok = (ok: unknown, message: string) => {
   if (!ok) throw Error(message);
 };
-const id = (v: any) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(v);
-function validatePlan(p: any) {
+const id = (v: unknown) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(v);
+function validatePlan(p: any) { // any: untrusted IPC payload
   if (p === undefined) return;
   check(
     p &&
@@ -23,7 +23,7 @@ function validatePlan(p: any) {
   );
   for (const key of ['reuse', 'assemblies'])
     check(
-      Array.isArray(p[key]) && p[key].length <= 100 && p[key].every(id) && new Set<any>(p[key]).size === p[key].length,
+      Array.isArray(p[key]) && p[key].length <= 100 && p[key].every(id) && new Set<unknown>(p[key]).size === p[key].length,
       'Invalid reused components.'
     );
   check(
@@ -31,7 +31,7 @@ function validatePlan(p: any) {
     'Choose rebuild copying options.'
   );
 }
-function validateCar(c: any) {
+function validateCar(c: any) { // any: parsed JSON, checked below
   if (c.rebuild === undefined) return;
   check(
     c.rebuild &&
@@ -40,7 +40,7 @@ function validateCar(c: any) {
       Object.keys(c.rebuild).every(k => ['from', 'to'].includes(k)),
     'Invalid rebuild links.'
   );
-  for (const edge of Object.values(c.rebuild) as any[])
+  for (const edge of Object.values(c.rebuild) as { id?: unknown; name?: unknown; date?: unknown }[])
     check(
       edge &&
         id(edge.id) &&
@@ -53,8 +53,8 @@ function validateCar(c: any) {
     );
   check(!c.rebuild.to || c.archived === true, 'A rebuilt original must stay archived.');
 }
-function context(db: any, carId: any) {
-  const car = db.cars.find((c: any) => c.id === carId);
+function context(db: Collection, carId: string) {
+  const car = db.cars.find(c => c.id === carId) as RebuildCar | undefined;
   check(car, 'Original car no longer exists.');
   return {
     carId: car.id,
@@ -64,37 +64,38 @@ function context(db: any, carId: any) {
     archived: !!car.archived,
     installations: w
       .active(db)
-      .filter((i: any) => i.carId === car.id && !i.assemblyId)
-      .map((i: any) => ({
+      .filter(i => i.carId === car.id && !i.assemblyId)
+      .map(i => ({
         id: i.id,
         partId: i.partId,
-        name: i.name || db.parts.find((p: any) => p.id === i.partId)?.name,
+        name: i.name || db.parts.find(p => p.id === i.partId)?.name,
         quantity: i.quantity,
         field: i.field,
         position: i.position
       })),
     assemblies: w
       .liveAssemblies(db)
-      .filter((a: any) => a.carId === car.id)
-      .map((a: any) => ({ id: a.id, name: a.name, pieces: a.components.reduce((n: any, c: any) => n + c.quantity, 0) }))
+      .filter(a => a.carId === car.id)
+      .map(a => ({ id: a.id, name: a.name, pieces: a.components.reduce((n: number, c: AssemblyComponent) => n + c.quantity, 0) }))
   };
 }
-function start(db: any, p: any) {
+function start(db: Collection, p: any) { // any: untrusted IPC payload
   check(p.revision === db.revision, 'The collection changed. Reopen Start rebuild.');
-  const car = db.cars.find((c: any) => c.id === p.carId);
+  // active() is false for a missing car.
+  const car = db.cars.find(c => c.id === p.carId) as RebuildCar;
   check(
-    require('./car-membership.cjs').active(car) && !car.rebuild?.to,
+    (require('./car-membership.cjs') as import('./car-membership.cjs').CarMembership).active(car) && !car.rebuild?.to,
     'Choose an active car that has not already been rebuilt.'
   );
-  let job = db.jobs.find((j: any) => j.carId === car.id && j.status === 'active');
+  let job = db.jobs.find(j => j.carId === car.id && j.status === 'active');
   check(
     !job || (job.category === 'rebuild' && job.kind === 'general'),
     'Finish or cancel this car’s active job first.'
   );
-  const existing = job && db.buildDrafts.find((d: any) => d.data.rebuild?.jobId === job.id);
+  const existing = job && db.buildDrafts.find((d: BuildDraft) => d.data.rebuild?.jobId === job!.id);
   if (existing) return existing.id;
   if (!job) {
-    const jobId = require('./jobs.cjs').mutate(
+    const jobId = (require('./jobs.cjs') as import('./jobs.cjs').JobsApi).mutate(
       db,
       'job.start',
       {
@@ -107,10 +108,10 @@ function start(db: any, p: any) {
       },
       []
     );
-    job = db.jobs.find((j: any) => j.id === jobId);
+    job = db.jobs.find(j => j.id === jobId)!;
   }
   const data = {
-    ...require('../renderer/build-model.js').blank(),
+    ...(require('../renderer/build-model.js') as import('./build.cjs').BuildModel).blank(),
     name: car.name.slice(0, 185) + ' — rebuild',
     maker: (car.maker || '').slice(0, 200),
     scale: (car.scale || '').slice(0, 200),
@@ -119,19 +120,19 @@ function start(db: any, p: any) {
       carId: car.id,
       carRevision: car.revision,
       jobId: job.id,
-      reuse: [],
-      assemblies: [],
+      reuse: [] as string[],
+      assemblies: [] as string[],
       carrySpecifications: true,
       copyPhoto: true
     }
   };
   const stamp = new Date().toISOString(),
-    draft = { id: randomUUID(), created: stamp, updated: stamp, data };
+    draft: BuildDraft = { id: randomUUID(), created: stamp, updated: stamp, data };
   db.buildDrafts.unshift(draft);
   // The rebuild gets its own shopping list straight away (empty until parts are planned), instead of
   // whenever some later stock change happened to refresh every plan.
   // Named "Car · Job", as every later refresh names a job's list.
-  require('./shopping-requirements.cjs').ensureList(db, {
+  (require('./shopping-requirements.cjs') as import('./shopping-requirements.cjs').ShoppingRequirementsApi).ensureList(db, {
     kind: 'build',
     id: draft.id,
     jobId: job.id,
@@ -139,14 +140,15 @@ function start(db: any, p: any) {
   });
   return draft.id;
 }
-function plan(db: any, d: any) {
+function plan(db: Collection, d: BuildData): { car: RebuildCar; job: Job; rows: BuildRow[] } | null {
   if (!d.rebuild) return null;
   const p = d.rebuild;
   validatePlan(p);
-  const car = db.cars.find((c: any) => c.id === p.carId),
-    job = db.jobs.find((j: any) => j.id === p.jobId);
+  // active() is false for a missing car.
+  const car = db.cars.find(c => c.id === p.carId) as RebuildCar,
+    job = db.jobs.find(j => j.id === p.jobId);
   check(
-    require('./car-membership.cjs').active(car) && !car.rebuild?.to,
+    (require('./car-membership.cjs') as import('./car-membership.cjs').CarMembership).active(car) && !car.rebuild?.to,
     'The original is missing, archived or already rebuilt.'
   );
   check(
@@ -157,18 +159,18 @@ function plan(db: any, d: any) {
     job?.status === 'active' && job.kind === 'general' && job.category === 'rebuild' && job.carId === car.id,
     'The rebuild job is closed or changed.'
   );
-  const planning = db.planning?.jobs.find((j: any) => j.jobId === job.id);
+  const planning: JobPlan | undefined = db.planning?.jobs.find((j: JobPlan) => j.jobId === job.id);
   check(
-    !planning?.waiting && !planning?.checklist.some((s: any) => !s.done),
+    !planning?.waiting && !planning?.checklist.some(s => !s.done),
     'Finish the job checklist and clear Waiting for parts before completing the rebuild.'
   );
-  const rows = [];
+  const rows: BuildRow[] = [];
   for (const key of p.reuse) {
-    const i = w.active(db).find((i: any) => i.id === key && i.carId === car.id && !i.assemblyId);
+    const i = w.active(db).find(i => i.id === key && i.carId === car.id && !i.assemblyId);
     check(i, 'A reused part is no longer fitted. Refresh the original.');
     rows.push({
       partId: i.partId,
-      name: db.parts.find((x: any) => x.id === i.partId).name,
+      name: db.parts.find(x => x.id === i.partId)!.name,
       quantity: i.quantity,
       field: i.field,
       position: i.position,
@@ -177,12 +179,12 @@ function plan(db: any, d: any) {
     });
   }
   for (const key of p.assemblies) {
-    const a = w.liveAssemblies(db).find((a: any) => a.id === key && a.carId === car.id);
+    const a = w.liveAssemblies(db).find(a => a.id === key && a.carId === car.id);
     check(a, 'A reused assembly is no longer fitted. Refresh the original.');
-    for (const c of a.components)
+    for (const c of a.components as AssemblyComponent[])
       rows.push({
         ...c,
-        name: db.parts.find((x: any) => x.id === c.partId).name,
+        name: db.parts.find(x => x.id === c.partId)!.name,
         assemblyId: a.id,
         assemblyName: a.name,
         reuse: true
@@ -190,14 +192,15 @@ function plan(db: any, d: any) {
   }
   return { car, job, rows };
 }
-function complete(db: any, preview: any, car: any) {
+function complete(db: Collection, preview: BuildPlan, car: RebuildCar) {
   const d = preview.data,
     p = d.rebuild;
   if (!p) return;
-  const old = db.cars.find((c: any) => c.id === p.carId),
-    job = db.jobs.find((j: any) => j.id === p.jobId),
+  // plan() checked both while building the preview.
+  const old = db.cars.find(c => c.id === p.carId) as RebuildCar,
+    job = db.jobs.find(j => j.id === p.jobId)!,
     stamp = new Date().toISOString(),
-    before = require('./jobs.cjs').snapshot(db, old.id);
+    before: JobSnapshot = (require('./jobs.cjs') as import('./jobs.cjs').JobsApi).snapshot(db, old.id);
   // Freeze the old physical configuration before any inventory changes.
   db.setups.unshift({
     id: randomUUID(),
@@ -207,27 +210,27 @@ function complete(db: any, preview: any, car: any) {
     track: '',
     notes: 'Original configuration before rebuilding as ' + car.name,
     technical: clone(before.technical),
-    installations: before.installations.map((i: any) => ({
+    installations: before.installations.map(i => ({
       partId: i.partId,
       name: i.name,
       quantity: i.quantity,
       field: i.field,
       position: i.position,
       ...(i.assemblyId
-        ? { assemblyId: i.assemblyId, assemblyName: db.assemblies.find((a: any) => a.id === i.assemblyId).name }
+        ? { assemblyId: i.assemblyId, assemblyName: db.assemblies.find(a => a.id === i.assemblyId)!.name }
         : {})
     }))
   });
   if (p.carrySpecifications) {
     car.technical = clone(old.technical);
     for (const i of before.installations) if (i.field) delete car.technical[i.field];
-    const changed = new Set<any>([
+    const changed = new Set<string>([
       ...before.installations
-        .filter((i: any) => !p.reuse.includes(i.id) && !p.assemblies.includes(i.assemblyId))
-        .map((i: any) => i.field),
-      ...preview.rows.filter((r: any) => !r.reuse).map((r: any) => r.field)
+        .filter(i => !p.reuse.includes(i.id) && !(p.assemblies as (string | undefined)[]).includes(i.assemblyId))
+        .map(i => i.field),
+      ...preview.rows.filter(r => !r.reuse).map(r => r.field)
     ]);
-    const dependent = {
+    const dependent: Record<string, string[]> = {
       motor: [
         'ratedRpm',
         'ratedVoltage',
@@ -244,16 +247,16 @@ function complete(db: any, preview: any, car: any) {
       rearTyres: ['rearDiameter'],
       frontTyres: ['frontDiameter']
     };
-    for (const field of changed) for (const key of (dependent as any)[field] || []) delete car.technical[key];
+    for (const field of changed) for (const key of (dependent)[field] || []) delete car.technical[key];
   }
-  for (const key of ['marque', 'model', 'reference', 'livery', 'raceClass', 'number'])
+  for (const key of ['marque', 'model', 'reference', 'livery', 'raceClass', 'number'] as const)
     if (old[key]) car[key] = old[key];
-  if (p.copyPhoto && Object.hasOwn(old, 'picture')) require('./lazy-assets.cjs').copyProperty(car, 'picture', old);
-  for (const a of w.liveAssemblies(db).filter((a: any) => a.carId === old.id)) {
+  if (p.copyPhoto && Object.hasOwn(old, 'picture')) (require('./lazy-assets.cjs') as import('./lazy-assets.cjs').LazyAssetsApi).copyProperty(car, 'picture', old);
+  for (const a of w.liveAssemblies(db).filter(a => a.carId === old.id)) {
     if (p.assemblies.includes(a.id)) w.installAssembly(db, a, car.id);
     else w.detachAssembly(db, a, 'Used spares');
   }
-  for (const i of w.active(db).filter((i: any) => i.carId === old.id && !i.assemblyId)) {
+  for (const i of w.active(db).filter(i => i.carId === old.id && !i.assemblyId)) {
     if (p.reuse.includes(i.id)) {
       w.endInstallation(db, i, 'rebuild transfer');
       w.addInstallation(db, car.id, i.partId, i.quantity, i.field, i.position);
@@ -291,12 +294,12 @@ const capability = {
   historicalResults: 'original-car',
   newCaptures: 'successor-car'
 };
-function lifecycle(store: any, carId: any) {
+function lifecycle(store: Store, carId: string) {
   const car =
     store.file && store.expectedIdentity !== null
-      ? require('./sqlite-query.cjs').read(store, null, (r: any) => r.one('cars', carId)).value
-      : store.data.cars.find((c: any) => c.id === carId);
-  if (!car) throw require('./timing-integration.cjs').fault('CAR_NOT_FOUND', 'Car not found.', 404);
+      ? ((require('./sqlite-query.cjs') as import('./sqlite-query.cjs').SqliteQueryApi).read(store, null, (r: Reader) => r.one('cars', carId)).value as RebuildCar | null)
+      : (store.data.cars.find(c => c.id === carId) as RebuildCar | undefined);
+  if (!car) throw (require('./timing-integration.cjs') as import('./timing-integration.cjs').TimingIntegrationApi).fault('CAR_NOT_FOUND', 'Car not found.', 404);
   return {
     version: 1,
     databaseId: store.data.id,
@@ -309,3 +312,23 @@ function lifecycle(store: any, carId: any) {
 const api = { validatePlan, validateCar, context, start, plan, complete, capability, lifecycle };
 module.exports = api;
 export type RebuildApi = typeof api;
+type Store = import('../types/any-src-core.js').Store;
+type Collection = import('../types/domain.js').Collection;
+type Car = import('../types/domain.js').Car;
+type Job = import('../types/domain.js').Job;
+type Reader = InstanceType<import('./sqlite-query.cjs').SqliteQueryApi['Reader']>;
+type JobPlan = import('./planning.cjs').JobPlan;
+type AssemblyComponent = import('./workshop.cjs').AssemblyComponent;
+type BuildData = import('./build.cjs').BuildData;
+type BuildDraft = import('./build.cjs').BuildDraft;
+type BuildRow = import('./build.cjs').BuildRow;
+type BuildPlan = import('./build.cjs').BuildPlan;
+/** The car's configuration (src/jobs.cjs snapshot): its specifications and fitted parts with their names. */
+type JobSnapshot = import('../types/domain.js').JobSnapshot;
+/** A car with its rebuild links (Car.rebuild, checked by validateCar). */
+export type RebuildCar = Car & { rebuild?: import('./workshop.cjs').RebuildLinks };
+/**
+ * A rebuild in a build plan (BuildData.rebuild): the original car and revision it was planned against,
+ * its rebuild job, the fitted parts and assemblies it reuses, and what to copy from the original.
+ */
+export type { RebuildPlan } from '../types/domain.js';

@@ -1,10 +1,22 @@
-import type { Settings } from '../types/domain.js';
-const Theme: any = require('../renderer/theme.js');
-const OverviewLayout: any = require('../renderer/overview-layout.js');
+import type { Banner, BannerLine, Settings } from '../types/domain.js';
+// Scripts shared with the interface (their types are written out here).
+type ThemeModel = {
+  /** [key, name] */
+  THEMES: [string, string][];
+  /** [key, name, where it is used] */
+  COLORS: [string, string, string][];
+  hex6(value: unknown): string;
+  customOf(settings: { customColors?: unknown }): Record<string, string>;
+};
+/** A car list column (collection.cjs metadata()); the overview may show each of them. */
+type Column = { key: string };
+type OverviewLayoutModel = { validate(layout: unknown, columns: Column[]): void };
+const Theme: ThemeModel = require('../renderer/theme.js');
+const OverviewLayout: OverviewLayoutModel = require('../renderer/overview-layout.js');
 const check = (ok: unknown, message: string): void => {
   if (!ok) throw Error(message);
 };
-function validate(settings: Settings, columns: string[] = []) {
+function validate(settings: Settings, columns: Column[] = []) {
   if (settings.overviewLayout !== undefined) OverviewLayout.validate(settings.overviewLayout, columns);
   if (settings.showroomFeaturedId !== undefined)
     check(
@@ -13,7 +25,7 @@ function validate(settings: Settings, columns: string[] = []) {
       'Invalid spotlight car.'
     );
   check(
-    Theme.THEMES.some(([key]: any) => key === settings.theme),
+    Theme.THEMES.some(([key]) => key === settings.theme),
     'Invalid theme.'
   );
   if (settings.customColors !== undefined) {
@@ -29,7 +41,7 @@ function validate(settings: Settings, columns: string[] = []) {
       ['line1', 120],
       ['line2', 200],
       ['line3', 500]
-    ] as [string, number][])
+    ] as [BannerLine, number][])
       check(
         typeof banner[key] === 'string' &&
           banner[key].trim() &&
@@ -39,7 +51,15 @@ function validate(settings: Settings, columns: string[] = []) {
       );
   }
 }
-function save(settings: Settings, p: Record<string, any>, columns: string[] = []) {
+// What a settings save may send over IPC; every field is checked before it is kept.
+type SettingsPayload = {
+  overviewLayout?: Record<string, string[]>;
+  showroomFeaturedId?: string;
+  theme?: string;
+  customColors?: Record<string, string>;
+  banner?: Banner | null;
+};
+function save(settings: Settings, p: SettingsPayload, columns: Column[] = []) {
   if (p.overviewLayout !== undefined) {
     OverviewLayout.validate(p.overviewLayout, columns);
     settings.overviewLayout = structuredClone(p.overviewLayout);
@@ -53,7 +73,7 @@ function save(settings: Settings, p: Record<string, any>, columns: string[] = []
   if (p.banner === null) delete settings.banner;
   else if (p.banner !== undefined) {
     validate({ ...settings, banner: p.banner }, columns);
-    settings.banner = Object.fromEntries(['line1', 'line2', 'line3'].map(k => [k, p.banner[k].trim()]));
+    settings.banner = Object.fromEntries((['line1', 'line2', 'line3'] as const).map(k => [k, p.banner![k].trim()])) as Banner;
   }
   validate(settings, columns);
 }

@@ -1,12 +1,21 @@
 // @ts-check
 'use strict';
 // UI projections only. Mutations still run the authoritative domain checks.
-const { cloneJSON } = require('./json-data.cjs');
-const { fault } = require('./sqlite-query.cjs');
-const pageQuery = require('./page-query.cjs');
-const pick = (value: any, keys: any) =>
-  Object.fromEntries(keys.filter((k: any) => Object.hasOwn(value, k)).map((k: any) => [k, cloneJSON(value[k])]));
-const carChoice = (c: any) =>
+import type { CarEvent, Document, Part } from '../types/domain.js';
+import type { ViewRequest } from '../types/view.js';
+type Reader = import('./sqlite-query.cjs').Reader;
+type ViewDb = import('./view-query.cjs').ViewDb;
+type ShoppingLine = import('./planning.cjs').ShoppingLine;
+type ViewCollection = import('./view-query.cjs').ViewCollection;
+type ViewBucket = import('./view-query.cjs').ViewBucket;
+type CarListFields = import('./page-query.cjs').CarListFields;
+type CarSummary = import('./page-query.cjs').CarSummary;
+const { cloneJSON }: import('./json-data.cjs').JsonData = require('./json-data.cjs');
+const { fault }: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs');
+const pageQuery: import('./page-query.cjs').PageQueryApi = require('./page-query.cjs');
+const pick = <T extends object, const K extends keyof T>(value: T, keys: K[]) =>
+  Object.fromEntries(keys.filter(k => Object.hasOwn(value, k)).map(k => [k, cloneJSON(value[k])])) as Pick<T, K>;
+const carChoice = (c: CarListFields) =>
   pick(c, [
     'id',
     'name',
@@ -23,7 +32,7 @@ const carChoice = (c: any) =>
     'updated',
     'favourite'
   ]);
-const partChoice = (p: any) =>
+const partChoice = (p: Part) =>
   pick(p, [
     'id',
     'name',
@@ -42,9 +51,9 @@ const partChoice = (p: any) =>
   ]);
 // The presentation's "On track" box: the car's Timing races, best and average lap. Null when
 // the car has no accepted Timing race, or the race history cannot be read.
-function viewerTiming(r: any, carId: any) {
+function viewerTiming(r: Reader, carId: string): ViewerTiming | null {
   try {
-    const s = require('./shared-history-read.cjs').statistics(
+    const s = (require('./shared-history-read.cjs') as import('./shared-history-read.cjs').SharedHistoryReadApi).statistics(
       r,
       new URL('http://paddock.local/v1/history/cars/x/statistics'),
       carId
@@ -62,55 +71,55 @@ function viewerTiming(r: any, carId: any) {
     return null;
   }
 }
-function helpers(db: any, data: any, r: any) {
-  const add = (bucket: any, id: any) => {
+function helpers(db: ViewDb, data: ViewCollection, r: Reader) {
+  const add = (bucket: string, id: string | null | undefined): ViewRecord | null => {
     if (!id) return null;
-    const value = r.one(bucket, id);
+    const value = r.one(bucket, id) as ViewRecord | null;
     if (value) {
-      const i = data[bucket].findIndex((v: any) => v.id === id);
-      if (i < 0) data[bucket].push(value);
-      else data[bucket][i] = value;
+      const i = (data[bucket as ViewBucket] as ViewRecord[]).findIndex(v => v.id === id);
+      if (i < 0) (data[bucket as ViewBucket] as ViewRecord[]).push(value);
+      else (data[bucket as ViewBucket] as ViewRecord[])[i] = value;
     }
     return value;
   };
   const chooseCars = (includeWishlist = false) => {
-    const full = new Map<any, any>(data.cars.map((c: any) => [c.id, c]));
+    const full = new Map(data.cars.map(c => [c.id, c]));
     data.cars = pageQuery
       .cars(r)
       .filter(
-        (c: any) =>
+        c =>
           includeWishlist ||
-          !(require('./car-membership.cjs').isWishlist(c))
+          !(require('./car-membership.cjs') as import('./car-membership.cjs').CarMembership).isWishlist(c)
       )
-      .map((c: any) => full.get(c.id) || carChoice(c));
+      .map(c => full.get(c.id) || carChoice(c));
   };
   const stock = () => {
-    const full = new Map<any, any>(data.parts.map((p: any) => [p.id, p]));
-    data.parts = db.parts.map((p: any) => full.get(p.id) || partChoice(p));
+    const full = new Map(data.parts.map(p => [p.id, p]));
+    data.parts = db.parts.map(p => full.get(p.id) || partChoice(p));
     data.assemblies = db.assemblies
-      .filter((a: any) => !a.dismantled)
-      .map((a: any) => pick(a, ['id', 'name', 'carId', 'location', 'dismantled', 'components']));
-    const used = new Map<any, any>();
+      .filter(a => !a.dismantled)
+      .map(a => pick(a, ['id', 'name', 'carId', 'location', 'dismantled', 'components']));
+    const used = new Map<string, number>();
     for (const i of db.installations) if (!i.removed) used.set(i.partId, (used.get(i.partId) || 0) + i.quantity);
     for (const a of data.assemblies)
-      if (!a.carId) for (const c of a.components) used.set(c.partId, (used.get(c.partId) || 0) + c.quantity);
-    data._view.available = Object.fromEntries(db.parts.map((p: any) => [p.id, p.quantity - (used.get(p.id) || 0)]));
+      if (!a.carId) for (const c of a.components!) used.set(c.partId, (used.get(c.partId) || 0) + c.quantity);
+    data._view.available = Object.fromEntries(db.parts.map(p => [p.id, p.quantity - (used.get(p.id) || 0)]));
   };
-  const related = (bucket: any, carId: any) => {
-    data[bucket] = pageQuery.relatedIds(r, bucket, carId).map((id: any) => r.one(bucket, id));
+  const related = (bucket: 'setups' | 'tests' | 'jobs', carId: string) => {
+    data[bucket] = pageQuery.relatedIds(r, bucket, carId).map(id => r.one(bucket, id) as ViewRecord);
   };
-  const installations = (carId: any) => {
+  const installations = (carId: string) => {
     data.installations = pageQuery
       .relatedIds(r, 'installations', carId, { active: true })
-      .map((id: any) => r.one('installations', id));
+      .map(id => r.one('installations', id) as ViewRecord);
     for (const i of data.installations) {
       add('parts', i.partId);
       if (i.assemblyId) add('assemblies', i.assemblyId);
     }
   };
-  const shopping = (items: any) => {
+  const shopping = (items: ShoppingLine[]) => {
     data.planning.shopping = cloneJSON(items);
-    for (const line of data.planning.shopping)
+    for (const line of data.planning.shopping as (ShoppingLine & { buildAvailable?: boolean })[])
       if (line.buildId)
         line.buildAvailable = !!r.db
           .prepare('SELECT 1 FROM records WHERE key=?')
@@ -125,8 +134,8 @@ function helpers(db: any, data: any, r: any) {
       }
     }
   };
-  const slice = (items: any, limit = 24, key = 'list') => {
-    const offset = data._view.request.offset || 0;
+  const slice = <T,>(items: T[], limit = 24, key: 'list' = 'list'): T[] => {
+    const offset = (data._view.request!.offset as number) || 0;
     if (!Number.isSafeInteger(offset) || offset < 0) throw fault('INVALID_QUERY', 'Invalid page.');
     data._view[key] = {
       offset,
@@ -138,7 +147,7 @@ function helpers(db: any, data: any, r: any) {
   };
   return { add, chooseCars, stock, related, installations, shopping, slice };
 }
-function extraView(db: any, data: any, r: any, request: any) {
+function extraView(db: ViewDb, data: ViewCollection, r: Reader, request: ViewRequest): boolean {
   const h = helpers(db, data, r),
     info = data._view;
   if (request.shoppingFinder) {
@@ -152,9 +161,9 @@ function extraView(db: any, data: any, r: any, request: any) {
     info.shoppingFinder = {
       makers: found.makers,
       total: found.total,
-      items: found.rows.map((full: any) => {
+      items: found.rows.map(full => {
         const v = partChoice(full);
-        require('./lazy-assets.cjs').copyProperty(v, 'picture', full);
+        (require('./lazy-assets.cjs') as import('./lazy-assets.cjs').LazyAssetsApi).copyProperty(v, 'picture', full);
         return v;
       })
     };
@@ -182,31 +191,31 @@ function extraView(db: any, data: any, r: any, request: any) {
         "SELECT min(json_extract(f.json,'$')) name FROM query_records q JOIN record_fields f ON f.record=q.key AND f.path='[\"maker\"]' WHERE q.bucket='[\"parts\"]' AND q.maker<>'' GROUP BY q.maker ORDER BY q.maker"
       )
       .all()
-      .map((x: any) => x.name);
+      .map(x => x.name as string);
     return true;
   }
   if (['Settings', 'Library', 'Connections', 'Import & Export'].includes(request.page)) return true;
   if (request.page === 'Showroom') {
     const filters = request.showroom || {},
-      model = require('../renderer/showroom-domain.js'),
+      model: ShowroomDomain = require('../renderer/showroom-domain.js'),
       all = pageQuery.cars(r),
       choices = model.cars({ cars: all }, filters),
-      shelf = db.planning.shelves.find((s: any) => s.id === filters.shelf);
-    const byId = new Map<any, any>(choices.map((c: any) => [c.id, c])),
-      list = shelf ? shelf.carIds.map((id: any) => byId.get(id)).filter(Boolean) : choices;
-    info.showroomChoices = list.map((c: any) => ({ id: c.id, name: c.name }));
+      shelf = db.planning.shelves.find(s => s.id === filters.shelf);
+    const byId = new Map(choices.map(c => [c.id, c])),
+      list = shelf ? (shelf.carIds.map(id => byId.get(id)).filter(Boolean) as CarSummary[]) : choices;
+    info.showroomChoices = list.map(c => ({ id: c.id, name: c.name }));
     info.usage = [
-      ...new Set<any>(
+      ...new Set(
         all
-          .filter(require('./car-membership.cjs').active)
-          .flatMap((c: any) => c.usage || [])
+          .filter((require('./car-membership.cjs') as import('./car-membership.cjs').CarMembership).active)
+          .flatMap(c => c.usage || [])
       )
     ].sort();
     info.activeCars = all.filter(
-      require('./car-membership.cjs').active
+      (require('./car-membership.cjs') as import('./car-membership.cjs').CarMembership).active
     ).length;
-    info.galleryIds = h.slice(list, 48).map((c: any) => c.id);
-    info.galleryIds.forEach((id: any) => h.add('cars', id));
+    info.galleryIds = h.slice(list, 48).map(c => c.id);
+    info.galleryIds.forEach(id => h.add('cars', id));
     info.allShowroomChoices = model.cars({ cars: all });
     const featured = model.cover(all, db.planning.shelves, filters.cover || { carId: db.settings.showroomFeaturedId }, {
       id: filters.coverId,
@@ -217,8 +226,8 @@ function extraView(db: any, data: any, r: any, request: any) {
     h.add('cars', featured?.id);
     if (
       all.some(
-        (c: any) =>
-          require('./car-membership.cjs').active(c) &&
+        c =>
+          (require('./car-membership.cjs') as import('./car-membership.cjs').CarMembership).active(c) &&
           c.id === filters.viewerId
       )
     ) {
@@ -239,9 +248,9 @@ function extraView(db: any, data: any, r: any, request: any) {
           offset: request.offset || 0,
           limit: 24
         });
-      data.documents = result.rows.map((d: any) => {
+      data.documents = (result.rows as Document[]).map(d => {
         const out = pick(d, ['id', 'guide', 'carId', 'name', 'mime', 'size', 'title', 'category', 'added', 'updated']);
-        require('./lazy-assets.cjs').copyProperty(out, 'picture', d);
+        (require('./lazy-assets.cjs') as import('./lazy-assets.cjs').LazyAssetsApi).copyProperty(out, 'picture', d);
         return out;
       });
       info.list = { total: result.total, offset: request.offset || 0, limit: 24, nextOffset: result.nextOffset };
@@ -252,8 +261,8 @@ function extraView(db: any, data: any, r: any, request: any) {
       const j = h.add('jobs', request.jobId);
       if (j) {
         h.add('cars', j.carId);
-        h.installations(j.carId);
-        h.shopping(db.planning.shopping.filter((s: any) => s.jobId === j.id));
+        h.installations(j.carId!);
+        h.shopping(db.planning.shopping.filter(s => s.jobId === j.id));
       }
       return true;
     }
@@ -272,7 +281,10 @@ function extraView(db: any, data: any, r: any, request: any) {
       info.list = { total: result.total, offset: request.offset || 0, limit: 24, nextOffset: result.nextOffset };
       return true;
     }
-    if (request.jobCategory && !require('../renderer/job-types.js').valid(request.jobCategory))
+    if (
+      request.jobCategory &&
+      !(require('../renderer/job-types.js') as { valid(value: unknown): boolean }).valid(request.jobCategory)
+    )
       throw fault('INVALID_QUERY', 'Invalid job category.');
     const jobFilter = { jobCategory: request.jobCategory };
     info.jobCounts = {
@@ -287,14 +299,14 @@ function extraView(db: any, data: any, r: any, request: any) {
     });
     data.jobs = result.rows;
     info.list = { total: result.total, offset: request.offset || 0, limit: 24, nextOffset: result.nextOffset };
-    data.jobs.forEach((j: any) => h.add('cars', j.carId));
+    data.jobs.forEach(j => h.add('cars', j.carId));
     const events = r.list('events', {
       types: ['maintenance', 'modification', 'installation', 'removal'],
       limit: Math.min(200, Math.max(3, request.recentWorkLimit || 3))
     });
     info.recentTotal = events.total;
     data.events = events.rows;
-    const reminders = r.reminders();
+    const reminders: import('./lap-reminders.cjs').ReminderRow[] = r.reminders();
     info.reminderTotal = reminders.length;
     const offset = request.detailOffsets?.reminders || 0;
     info.reminders = {
@@ -306,13 +318,13 @@ function extraView(db: any, data: any, r: any, request: any) {
     };
     info.maintenance = reminders
       .slice(offset, offset + 24)
-      .map((e: any) =>
-        require('./lap-reminders.cjs').decorate(
-          r.record(e.key),
+      .map(e =>
+        (require('./lap-reminders.cjs') as import('./lap-reminders.cjs').LapRemindersApi).decorate(
+          r.record(e.key) as CarEvent,
           e
         )
       );
-    info.maintenance.forEach((e: any) => h.add('cars', e.carId));
+    info.maintenance.forEach(e => h.add('cars', e.carId));
     return true;
   }
   if (request.page === 'Parts' && request.partsTab === 'Assemblies') {
@@ -322,9 +334,9 @@ function extraView(db: any, data: any, r: any, request: any) {
     info.list = { total: result.total, offset: request.offset || 0, limit: 24, nextOffset: result.nextOffset };
     for (const a of data.assemblies) {
       h.add('cars', a.carId);
-      for (const c of a.components) h.add('parts', c.partId);
+      for (const c of a.components!) h.add('parts', c.partId);
     }
-    info.available = pageQuery.availability(r, data.parts);
+    info.available = pageQuery.availability(r, data.parts as Part[]);
     return true;
   }
   if (
@@ -335,7 +347,7 @@ function extraView(db: any, data: any, r: any, request: any) {
     if (request.build?.rebuildCarId) info.rebuild = pageQuery.rebuild(r, request.build.rebuildCarId);
     const f = request.build || {},
       types = f.types || [],
-      ids = new Set<any>(f.partIds || []);
+      ids = new Set<string>(f.partIds || []);
     for (const i of info.rebuild?.installations || []) ids.add(i.partId);
     const result = r.list('parts', {
       partTypes: f.all ? [] : types,
@@ -344,24 +356,24 @@ function extraView(db: any, data: any, r: any, request: any) {
       offset: request.offset || 0,
       limit: 40
     });
-    info.buildIds = result.rows.map((p: any) => p.id);
+    info.buildIds = (result.rows as Part[]).map(p => p.id);
     info.list = { total: result.total, offset: request.offset || 0, limit: 40, nextOffset: result.nextOffset };
     data.parts = result.rows;
-    info.buildIds.forEach((id: any) => ids.add(id));
+    info.buildIds.forEach(id => ids.add(id));
     data.assemblies = pageQuery.assemblies(r, [...ids], f.assemblyIds || [], f.rebuildCarId || '');
-    for (const a of data.assemblies.filter((a: any) => (f.assemblyIds || []).includes(a.id) || a.carId === f.rebuildCarId))
-      for (const c of a.components) ids.add(c.partId);
-    for (const id of ids) if (!data.parts.some((p: any) => p.id === id)) h.add('parts', id);
-    info.available = pageQuery.availability(r, data.parts);
+    for (const a of data.assemblies.filter(a => (f.assemblyIds || []).includes(a.id) || a.carId === f.rebuildCarId))
+      for (const c of a.components!) ids.add(c.partId);
+    for (const id of ids) if (!data.parts.some(p => p.id === id)) h.add('parts', id);
+    info.available = pageQuery.availability(r, data.parts as Part[]);
     data.buildDrafts = pageQuery
-      .descriptors(r, 'buildDrafts', [
+      .descriptors<BuildDraftDescriptor>(r, 'buildDrafts', [
         'updated',
         ['data', 'name'],
         ['data', 'parts'],
         ['data', 'assemblies'],
         ['data', 'rebuild', 'jobId']
       ])
-      .map((d: any) => ({
+      .map(d => ({
         id: d.id,
         updated: d.updated,
         ...(d.data.rebuild ? { rebuildJobId: d.data.rebuild.jobId } : {}),
@@ -383,7 +395,7 @@ function extraView(db: any, data: any, r: any, request: any) {
     )
       throw fault('INVALID_QUERY', 'Unknown shopping filter.');
     const result =
-      require('./shopping-query.cjs').project(db, f, r);
+      (require('./shopping-query.cjs') as import('./shopping-query.cjs').ShoppingQueryApi).project(db, f, r);
     data.planning.shoppingLists = result.lists;
     data.planning.purchasingVersion = 1;
     info.shopping = {
@@ -392,12 +404,12 @@ function extraView(db: any, data: any, r: any, request: any) {
       counts: result.counts,
       listCounts: result.listCounts,
       sources:
-        require('./shopping-demand-query.cjs').sources(
+        (require('./shopping-demand-query.cjs') as import('./shopping-demand-query.cjs').ShoppingDemandQueryApi).sources(
           r
         ),
       totals: result.totals,
       conflicts:
-        require('./shopping-demand-query.cjs').conflicts(
+        (require('./shopping-demand-query.cjs') as import('./shopping-demand-query.cjs').ShoppingDemandQueryApi).conflicts(
           r
         )
     };
@@ -411,7 +423,7 @@ function extraView(db: any, data: any, r: any, request: any) {
   }
   return false;
 }
-function editor(db: any, data: any, r: any, request: any) {
+function editor(db: ViewDb, data: ViewCollection, r: Reader, request: ViewRequest): void {
   const e = request.editor;
   if (!e) return;
   const { action, id } = e;
@@ -422,7 +434,9 @@ function editor(db: any, data: any, r: any, request: any) {
   data._view.editor = true;
   if (a === 'shop-requirements') {
     const split = id.indexOf(':');
-    data._view.shoppingRequirements = require('./shopping-requirements.cjs').preview(
+    data._view.shoppingRequirements = (
+      require('./shopping-requirements.cjs') as import('./shopping-requirements.cjs').ShoppingRequirementsApi
+    ).preview(
       db,
       id.slice(0, split),
       id.slice(split + 1)
@@ -432,7 +446,7 @@ function editor(db: any, data: any, r: any, request: any) {
   if (a === 'job-shopping' || a === 'shop-reconcile') return;
   if (['shop-new-list', 'shop-rename-list'].includes(a)) {
     data.planning.shoppingLists =
-      require('./shopping-query.cjs').project(
+      (require('./shopping-query.cjs') as import('./shopping-query.cjs').ShoppingQueryApi).project(
         db,
         {},
         r
@@ -441,11 +455,11 @@ function editor(db: any, data: any, r: any, request: any) {
   }
   if (a.startsWith('shop-')) {
     const projected =
-      require('./shopping-query.cjs').project(db, {}, r);
+      (require('./shopping-query.cjs') as import('./shopping-query.cjs').ShoppingQueryApi).project(db, {}, r);
     data.planning.shoppingLists = projected.lists;
     if (['shop-add', 'shop-link', 'shop-receive'].includes(a)) {
       h.chooseCars();
-      data.jobs = db.jobs.filter((j: any) => j.status === 'active').map((j: any) => pick(j, ['id', 'carId', 'name', 'status']));
+      data.jobs = db.jobs.filter(j => j.status === 'active').map(j => pick(j, ['id', 'carId', 'name', 'status']));
     }
     if (
       [
@@ -459,13 +473,13 @@ function editor(db: any, data: any, r: any, request: any) {
         'shop-minus'
       ].includes(a)
     ) {
-      const line = projected.allLines.find((s: any) => s.id === id);
+      const line = projected.allLines.find(s => s.id === id);
       if (line) h.shopping([line]);
     }
     if (['shop-bulk-order', 'shop-bulk-cancel', 'shop-bulk-receive'].includes(a)) {
       if (!Array.isArray(e.selected) || e.selected.length > 200)
         throw fault('INVALID_QUERY', 'Select at most 200 purchases.');
-      h.shopping(projected.allLines.filter((s: any) => e.selected.includes(s.id)));
+      h.shopping(projected.allLines.filter(s => e.selected.includes(s.id)));
     }
     if (
       [
@@ -479,16 +493,16 @@ function editor(db: any, data: any, r: any, request: any) {
         'shop-remove'
       ].includes(a)
     ) {
-      const line = projected.allLines.find((s: any) => s.id === id);
+      const line = projected.allLines.find(s => s.id === id);
       if (line) h.shopping([line]);
     }
     return;
   }
-  let carId = request.carId;
+  let carId: string | undefined = request.carId;
   if (a === 'reports' && !id && e.selected?.length === 1) carId = e.selected[0];
   // Resolve stable identities, never names or the currently displayed page.
-  const typed = require('./editor-query.cjs').bucket(a),
-    targetId = id || (typed === 'jobs' ? request.jobId : null);
+  const typed = (require('./editor-query.cjs') as import('./editor-query.cjs').EditorQueryApi).bucket(a),
+    targetId: string | undefined = id || (typed === 'jobs' ? request.jobId : null);
   if (targetId)
     for (const bucket of typed
       ? [typed]
@@ -500,9 +514,9 @@ function editor(db: any, data: any, r: any, request: any) {
       }
     }
   // Editors only need document metadata; never send full PDF/image bytes to rename or remove a guide.
-  data.documents = data.documents.map((d: any) => {
+  data.documents = data.documents.map(d => {
     const out = pick(d, ['id', 'guide', 'carId', 'name', 'mime', 'size', 'title', 'category', 'added', 'updated']);
-    require('./lazy-assets.cjs').copyProperty(out, 'picture', d);
+    (require('./lazy-assets.cjs') as import('./lazy-assets.cjs').LazyAssetsApi).copyProperty(out, 'picture', d);
     return out;
   });
   if (carId) h.add('cars', carId);
@@ -529,7 +543,7 @@ function editor(db: any, data: any, r: any, request: any) {
     h.chooseCars();
   }
   if (['shop-add', 'new-job', 'maintenance-job'].includes(a)) {
-    data.jobs = db.jobs.filter((j: any) => j.status === 'active').map((j: any) => pick(j, ['id', 'carId', 'name', 'status']));
+    data.jobs = db.jobs.filter(j => j.status === 'active').map(j => pick(j, ['id', 'carId', 'name', 'status']));
     h.chooseCars();
   }
   if (a === 'select-filtered' || (a === 'reports' && !id && !e.selected?.length)) {
@@ -545,7 +559,7 @@ function editor(db: any, data: any, r: any, request: any) {
       idsOnly: true
     });
     if (result.total > 1000) throw fault('QUERY_LIMIT', 'Narrow the filters to 1,000 cars or fewer.');
-    const ids = [...result.rows];
+    const ids: string[] = [...result.rows];
     for (let offset = 200; offset < result.total; offset += 200)
       ids.push(
         ...r.list('cars', {
@@ -561,27 +575,27 @@ function editor(db: any, data: any, r: any, request: any) {
           idsOnly: true
         }).rows
       );
-    const map = new Map<any, any>(pageQuery.cars(r).map((c: any) => [c.id, c]));
-    data.cars = ids.map(id => carChoice(map.get(id)));
+    const map = new Map(pageQuery.cars(r).map(c => [c.id, c]));
+    data.cars = ids.map(id => carChoice(map.get(id)!));
     data._view.list = { total: ids.length, limit: 1000, offset: 0, nextOffset: null };
   }
   if (['add-part', 'edit-part'].includes(a))
     data._view.partSuggestions =
-      require('./editor-query.cjs').suggestions(r, 'parts');
+      (require('./editor-query.cjs') as import('./editor-query.cjs').EditorQueryApi).suggestions(r, 'parts');
   if (['add-supply', 'edit-supply'].includes(a))
     data._view.supplySuggestions =
-      require('./editor-query.cjs').suggestions(
+      (require('./editor-query.cjs') as import('./editor-query.cjs').EditorQueryApi).suggestions(
         r,
         'supplies'
       );
   if (['add-car', 'edit-car'].includes(a))
     data._view.carCustomChoices =
-      require('./editor-query.cjs').customChoices(
+      (require('./editor-query.cjs') as import('./editor-query.cjs').EditorQueryApi).customChoices(
         r,
         data.customFields
       );
   if (['new-job', 'maintenance-job'].includes(a))
-    data.setups = db.setups.map((s: any) => pick(s, ['id', 'carId', 'name', 'date']));
+    data.setups = db.setups.map(s => pick(s, ['id', 'carId', 'name', 'date']));
   if (a === 'compare-setup' && carId) h.related('setups', carId);
   if (['add-test', 'reports'].includes(a) && carId)
     data.setups = pageQuery.descriptors(
@@ -604,47 +618,55 @@ function editor(db: any, data: any, r: any, request: any) {
     h.related('jobs', carId);
   }
   if (a === 'add-work' && carId)
-    data.events = db.events.filter((v: any) => v.carId === carId && v.task).map((v: any) => pick(v, ['id', 'carId', 'task']));
+    data.events = db.events.filter(v => v.carId === carId && v.task).map(v => pick(v, ['id', 'carId', 'task']));
 
-  if (a === 'receive-stock') data.planning.shopping = cloneJSON(db.planning.shopping.filter((s: any) => s.partId === id));
+  if (a === 'receive-stock') data.planning.shopping = cloneJSON(db.planning.shopping.filter(s => s.partId === id));
 
   if (a.startsWith('shelf-')) data.planning.shelves = cloneJSON(db.planning.shelves);
   if (a === 'rebuild-start') {
     h.chooseCars();
-    data.jobs = db.jobs.map((j: any) => pick(j, ['id', 'carId', 'status', 'category', 'kind']));
+    data.jobs = db.jobs.map(j => pick(j, ['id', 'carId', 'status', 'category', 'kind']));
   }
   if (a === 'build-load-draft') {
-    const d = db.buildDrafts.find((d: any) => d.id === id);
+    const d = db.buildDrafts.find(d => d.id === id);
     if (d) data.buildDrafts = [cloneJSON(d)];
   }
   if (a === 'build-assemblies' || a === 'build-use-assembly') {
     data.assemblies = pageQuery
-      .descriptors(r, 'assemblies', ['name', 'carId', 'location', 'dismantled', 'components'])
-      .filter((a: any) => !a.dismantled);
-    const full = new Map<any, any>(data.parts.map((p: any) => [p.id, p]));
+      .descriptors<AssemblyDescriptor>(r, 'assemblies', ['name', 'carId', 'location', 'dismantled', 'components'])
+      .filter(a => !a.dismantled);
+    const full = new Map(data.parts.map(p => [p.id, p]));
     for (const p of pageQuery.descriptors(
       r,
       'parts',
       ['name', 'quantity', 'tracking'],
-      data.assemblies.flatMap((a: any) => a.components.map((c: any) => c.partId))
+      data.assemblies.flatMap(a => a.components!.map((c: { partId: string }) => c.partId))
     ))
       if (!full.has(p.id)) full.set(p.id, p);
     data.parts = [...full.values()];
-    data._view.available = pageQuery.availability(r, data.parts);
+    data._view.available = pageQuery.availability(r, data.parts as Part[]);
   }
   if (a === 'compare-pace') {
     data._view.paceRuns = [
       ...r.db
         .prepare("SELECT json_extract(json,'$._query.runs') runs FROM query_sessions")
         .all()
-        .flatMap((row: any) => JSON.parse(row.runs || '[]')),
-      ...require('../renderer/pace-model.js').runs({ ...db, timing: { sessions: [] } })
+        .flatMap(row => JSON.parse((row.runs as string | null) || '[]') as PaceRun[]),
+      ...(require('../renderer/pace-model.js') as { runs(db: unknown, carId?: string): PaceRun[] }).runs({
+        ...db,
+        timing: { sessions: [] }
+      })
     ];
     h.chooseCars();
-    const ids = new Set<any>(data._view.paceRuns.map((run: any) => run.carId)),
-      originals = new Map<any, any>(db.cars.map((c: any) => [c.id, c]));
+    const ids = new Set(data._view.paceRuns.map((run: PaceRun) => run.carId)),
+      originals = new Map(db.cars.map(c => [c.id, c]));
     for (const c of data.cars)
-      if (ids.has(c.id)) require('./lazy-assets.cjs').copyProperty(c, 'picture', originals.get(c.id));
+      if (ids.has(c.id))
+        (require('./lazy-assets.cjs') as import('./lazy-assets.cjs').LazyAssetsApi).copyProperty(
+          c,
+          'picture',
+          originals.get(c.id)
+        );
   }
   // Catalogue matches are requested explicitly by the selected incoming row.
   if (a === 'catalogue-product')
@@ -654,3 +676,51 @@ function editor(db: any, data: any, r: any, request: any) {
 const api = { extraView, editor, helpers, carChoice, partChoice };
 module.exports = api;
 export type ViewContextApi = typeof api;
+/** A record put into page data by id (helpers().add): a record from one of the record lists, as stored. */
+export interface ViewRecord {
+  id: string;
+  carId?: string;
+  [key: string]: unknown;
+}
+/** The presentation's "On track" box (View.viewerTiming). */
+export interface ViewerTiming {
+  /** Accepted Timing races. */
+  races: number;
+  bestLapMs: number | null;
+  averageLapMs: number | null;
+  validLaps: number;
+  /** Null when some race's distance is not known. */
+  distanceM: number | null;
+  wins: number;
+}
+/** A measured pace run (Compare pace): a Timing run from the query index, or a manual test's. */
+type PaceRun = import('./query-timing.cjs').PaceRun;
+/** A build draft read field by field for the Build from Scratch list. */
+interface BuildDraftDescriptor {
+  id: string;
+  updated: string;
+  data: { name: string; parts: unknown[]; assemblies: unknown[]; rebuild?: { jobId: string } };
+  [field: string]: unknown;
+}
+/** An assembly read field by field for the build pickers. */
+interface AssemblyDescriptor {
+  id: string;
+  name?: string;
+  carId?: string;
+  location?: string;
+  dismantled?: string;
+  components: import('../types/domain.js').AssemblyComponent[];
+  [field: string]: unknown;
+}
+/** renderer/showroom-domain.js (an interface script without module types): the calls made here. */
+interface ShowroomDomain {
+  /** The cars the Showroom filters choose, in its order. */
+  cars(data: { cars: CarSummary[] }, filters?: Record<string, unknown>): CarSummary[];
+  /** The featured car. */
+  cover(
+    all: CarSummary[],
+    groups: import('./planning.cjs').Shelf[],
+    value: unknown,
+    options?: { id?: string; avoid?: string; seed?: unknown }
+  ): CarSummary | null;
+}

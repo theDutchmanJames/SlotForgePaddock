@@ -2,9 +2,24 @@
 // Collection value for the Overview page: reads only the few money and date fields of each
 // car straight from the database (no car records are loaded), then summarizes them with
 // renderer/collection-value-model.js. Private values stay on this computer's screen.
-import type { Collection } from '../types/domain.js';
+import type { Car, Collection } from '../types/domain.js';
 import type { DatabaseSync } from 'node:sqlite';
-const model: any = require('../renderer/collection-value-model.js');
+/** The money and date fields summarize() reads from a car. */
+type ValueCar = {
+  price?: unknown;
+  currency?: unknown;
+  costs?: unknown;
+  valuation?: unknown;
+  acquired?: unknown;
+  archived?: unknown;
+  wishlist?: unknown;
+};
+/** renderer/collection-value-model.js, a script shared with the interface (its types are written out here). */
+type ValueModel = {
+  summarize(cars: ValueCar[]): ValueSummary;
+  fromCars(cars: Car[]): ValueCar[];
+};
+const model: ValueModel = require('../renderer/collection-value-model.js');
 
 const FIELDS = ['price', 'currency', 'costs', 'valuation', 'acquired', 'collectionStatus', 'merge'];
 
@@ -43,3 +58,16 @@ function fromData(db: Pick<Collection, 'cars'>) {
 const api = { summary, fromData };
 module.exports = api;
 export type CollectionValue = typeof api;
+/** Per currency: what the cars are worth now, and what was spent on them per year. */
+export type ValueSummary = {
+  currencies: {
+    currency: string;
+    value: number;
+    valuedCars: number;
+    spent: number;
+    boughtCars: number;
+    undatedCars: number;
+    years: { year: number; spent: number; cars: number }[];
+  }[];
+  counts: { active: number; valued: number; priceOnly: number; unknown: number; unreadable: number };
+};

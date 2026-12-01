@@ -2,20 +2,20 @@
 import type { DatabaseSync } from 'node:sqlite';
 // Disposable per-car totals. Dirty markers include cascaded deletions and are
 // drained once per transaction, after all corrected contributions are in place.
-function empty() {
+function empty(): Performance {
   return {
     aggregate: {
       sessions: 0,
       validLaps: 0,
       recordEligibleLaps: 0,
-      bestLapMs: null,
+      bestLapMs: null as number | null,
       averageLapMs: null as number | null,
       measuredTimeMs: 0,
       distanceM: 0,
       distanceComplete: true,
       wins: 0
     },
-    lanes: [] as any[],
+    lanes: [] as LaneRecord[],
     total: 0
   };
 }
@@ -35,15 +35,15 @@ function flush(db: DatabaseSync) {
   for (const { car_id: id } of db.prepare('SELECT car_id FROM query_performance_dirty').all()) {
     const value = empty(),
       a = value.aggregate,
-      lanes = new Map();
+      lanes = new Map<string, LaneRecord>();
     for (const row of rows.iterate(id)) {
       value.total++;
-      const s = JSON.parse(row.json as string);
-      for (const k of ['sessions', 'validLaps', 'recordEligibleLaps', 'measuredTimeMs', 'distanceM', 'wins'])
-        (a as any)[k] += s[k];
+      const s: PerformanceAggregate = JSON.parse(row.json as string);
+      for (const k of ['sessions', 'validLaps', 'recordEligibleLaps', 'measuredTimeMs', 'distanceM', 'wins'] as const)
+        a[k] += s[k];
       if (s.bestLapMs !== null) a.bestLapMs = a.bestLapMs === null ? s.bestLapMs : Math.min(a.bestLapMs, s.bestLapMs);
       a.distanceComplete &&= s.distanceComplete;
-      for (const r of JSON.parse(row.lanes as string)) {
+      for (const r of JSON.parse(row.lanes as string) as LaneRecord[]) {
         const key = JSON.stringify([r.trackKey, r.lane.toLocaleLowerCase('en-GB')]),
           old = lanes.get(key);
         if (
@@ -68,10 +68,42 @@ function rebuild(db: DatabaseSync) {
   );
   flush(db);
 }
-function read(db: DatabaseSync, id: string) {
+function read(db: DatabaseSync, id: string): Performance {
   const row = db.prepare('SELECT json FROM query_performance WHERE car_id=?').get(id);
   return row ? JSON.parse(row.json as string) : empty();
 }
 const api = { schema, flush, rebuild, read };
 module.exports = api;
 export type QueryPerformance = typeof api;
+/** One car's totals over its Timing results (query_car_results json, renderer/timing-results-model.js aggregateStatistics). */
+export interface PerformanceAggregate {
+  sessions: number;
+  validLaps: number;
+  recordEligibleLaps: number;
+  bestLapMs: number | null;
+  averageLapMs: number | null;
+  measuredTimeMs: number;
+  distanceM: number;
+  distanceComplete: boolean;
+  wins: number;
+}
+/** The fastest run on one track lane (renderer/pace-model.js laneRecordsFromRuns): a pace run plus when its best lap was set. */
+export interface LaneRecord {
+  id: string;
+  kind: string;
+  track: string;
+  trackKey: string;
+  lane: string;
+  /** Best lap, ms. */
+  best: number;
+  /** ISO time stamp. */
+  recordedAt: string;
+  [key: string]: unknown;
+}
+/** A car's Timing totals and lane records (read()). */
+export interface Performance {
+  aggregate: PerformanceAggregate;
+  lanes: LaneRecord[];
+  /** Results counted. */
+  total: number;
+}

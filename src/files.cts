@@ -1,7 +1,7 @@
-const fs = require('node:fs');
-const path = require('node:path');
-const { randomUUID } = require('node:crypto');
-function readJSON(file: any, maxBytes = 256 * 1024 * 1024) {
+const fs: typeof import('node:fs') = require('node:fs');
+const path: typeof import('node:path') = require('node:path');
+const { randomUUID }: typeof import('node:crypto') = require('node:crypto');
+function readJSON(file: string, maxBytes = 256 * 1024 * 1024) {
   if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0) throw Error('Invalid JSON file limit.');
   const fd = fs.openSync(file, 'r'),
     chunks = [];
@@ -35,8 +35,8 @@ function readJSON(file: any, maxBytes = 256 * 1024 * 1024) {
     fs.closeSync(fd);
   }
 }
-function sameFile(a: any, b: any) {
-  const normal = (p: any) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
+function sameFile(a: string, b: string) {
+  const normal = (p: string) => (process.platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
   if (normal(a) === normal(b)) return true;
   if (fs.existsSync(a) && fs.existsSync(b)) {
     const x = fs.statSync(a),
@@ -45,7 +45,7 @@ function sameFile(a: any, b: any) {
   }
   return false;
 }
-function exportBytes(destination: any, bytes: any, protectedFiles: any[] = []) {
+function exportBytes(destination: string, bytes: string | NodeJS.ArrayBufferView, protectedFiles: string[] = []) {
   if (protectedFiles.some(file => sameFile(file, destination)))
     throw new Error('Choose an export location outside the live database files.');
   const temp = path.join(path.dirname(destination), '.slotforge-export-' + randomUUID() + '.tmp');
@@ -63,8 +63,8 @@ function exportBytes(destination: any, bytes: any, protectedFiles: any[] = []) {
   }
   return { path: destination };
 }
-function exportJSON(destination: any, content: any, protectedFiles: any[] = []) {
-  const text = require('./json-encoding.cjs').boundedStringify(
+function exportJSON(destination: string, content: unknown, protectedFiles: string[] = []) {
+  const text = (require('./json-encoding.cjs') as import('./json-encoding.cjs').JsonEncodingApi).boundedStringify(
     content,
     256 * 1024 * 1024,
     'JSON export exceeds 256 MiB. Use a portable backup, or export fewer cars.'

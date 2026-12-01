@@ -1,26 +1,28 @@
-const { randomUUID } = require('node:crypto');
-const { isDeepStrictEqual } = require('node:util');
-const taxonomy = require('../renderer/catalogue.js');
-const research = require('./catalogue-research.cjs');
-const pricing = require('./catalogue-pricing.cjs');
-const check = (ok: any, message: any) => {
+import type { Collection, Part, Supply } from '../types/domain.js';
+import type { ClassificationOption, ResearchGroup } from './catalogue-research.cjs';
+const { randomUUID }: typeof import('node:crypto') = require('node:crypto');
+const { isDeepStrictEqual }: typeof import('node:util') = require('node:util');
+const taxonomy: import('./catalogue-research.cjs').Taxonomy = require('../renderer/catalogue.js');
+const research: import('./catalogue-research.cjs').CatalogueResearch = require('./catalogue-research.cjs');
+const pricing: import('./catalogue-pricing.cjs').CataloguePricing = require('./catalogue-pricing.cjs');
+const check: (ok: unknown, message: string) => asserts ok = (ok, message) => {
   if (!ok) throw Error(message);
 };
-const object = (v: any) => v && typeof v === 'object' && !Array.isArray(v);
-const normal = (v: any) =>
+const object = (v: unknown) => v && typeof v === 'object' && !Array.isArray(v);
+const normal = (v: unknown) =>
   String(v || '')
     .normalize('NFKC')
     .trim()
     .toLowerCase()
     .replace(/\s+/g, ' ');
-const tokenise = (v: any) => [
-  ...new Set<any>(
+const tokenise = (v: unknown) => [
+  ...new Set<string>(
     normal(v)
       .split(/[^\p{L}\p{N}]+/u)
       .filter(w => w.length >= 3)
   )
 ];
-const keyOf = (...values: any[]) => JSON.stringify(values);
+const keyOf = (...values: unknown[]) => JSON.stringify(values);
 const fields = [
   'kind',
   'name',
@@ -174,9 +176,9 @@ function classificationGuide() {
     ]
   };
 }
-function kit(groupId: any, selectedCurrency: any) {
+function kit(groupId: unknown, selectedCurrency: unknown): Kit {
   if (selectedCurrency !== undefined) pricing.currency(selectedCurrency);
-  const result: Record<string, any> = {
+  const result: Kit = {
     format: 'slotforge-catalogue',
     version: 1,
     instructions,
@@ -186,7 +188,7 @@ function kit(groupId: any, selectedCurrency: any) {
       supplies: taxonomy.supplies,
       classificationOptions: Object.entries({ part: taxonomy.parts, supply: taxonomy.supplies }).flatMap(
         ([kind, categories]) =>
-          (Object.entries(categories) as [string, any[]][]).flatMap(([category, types]) =>
+          (Object.entries(categories) as [string, string[]][]).flatMap(([category, types]) =>
             types.map(partType => ({ kind, category, partType }))
           )
       ),
@@ -234,7 +236,7 @@ function kit(groupId: any, selectedCurrency: any) {
     products: []
   };
   if (groupId !== undefined) {
-    const group = research.groups().find((g: any) => g.id === groupId);
+    const group = research.groups().find(g => g.id === groupId);
     check(group, 'Unknown catalogue research group.');
     result.reference.scope = group;
     result.instructions +=
@@ -246,11 +248,11 @@ function kit(groupId: any, selectedCurrency: any) {
     result.reference.parts = group.kind === 'part' ? { [group.category]: group.partTypes } : {};
     result.reference.supplies = group.kind === 'supply' ? { [group.category]: group.partTypes } : {};
     result.reference.classificationOptions = result.reference.classificationOptions.filter(
-      (o: any) => o.kind === group.kind && o.category === group.category && group.partTypes.includes(o.partType)
+      o => o.kind === group.kind && o.category === group.category && group.partTypes.includes(o.partType)
     );
-    const allowed = (o: any) =>
+    const allowed = (o: ClassificationOption) =>
       result.reference.classificationOptions.some(
-        (a: any) => a.kind === o.kind && a.category === o.category && a.partType === o.partType
+        a => a.kind === o.kind && a.category === o.category && a.partType === o.partType
       );
     result.examples = result.examples.filter(allowed);
     result.reference.classificationGuide.examples = result.reference.classificationGuide.examples.filter(allowed);
@@ -280,12 +282,12 @@ function kit(groupId: any, selectedCurrency: any) {
   }
   return result;
 }
-function row(input: any, index: any) {
-  const errors = [],
-    warnings: any[] = [],
-    p: Record<string, any> = {};
+function row(input: any, index: number): ProductRow { // any: imported file
+  const errors: string[] = [],
+    warnings: string[] = [],
+    p = {} as CatalogueProduct & Record<string, unknown>;
   if (!object(input)) return { index, product: null, errors: ['Product must be an object.'], warnings };
-  const string = (key: any, max = 200) => {
+  const string = (key: string, max = 200) => {
     const v = input[key] ?? '';
     if (typeof v !== 'string' || v.length > max) {
       errors.push(key + ' must be text of at most ' + max + ' characters.');
@@ -362,9 +364,9 @@ function row(input: any, index: any) {
       errors.push(key + ' is not a catalogue field. Remove it; ownership is managed in Stock.');
   const extra = Object.keys(input).filter(k => !fields.includes(k));
   if (extra.length) warnings.push('Unsupported fields are ignored: ' + extra.slice(0, 10).join(', '));
-  return { index, product: p, errors: [...new Set<any>(errors)], warnings };
+  return { index, product: p, errors: [...new Set<string>(errors)], warnings };
 }
-function parse(input: any) {
+function parse(input: any): ProductRow[] { // any: imported file
   check(
     object(input) && input.format === 'slotforge-catalogue' && input.version === 1,
     'Choose a SlotForge catalogue JSON file (version 1).'
@@ -377,8 +379,8 @@ function parse(input: any) {
     Buffer.byteLength(JSON.stringify(input)) <= 16 * 1024 * 1024,
     'Catalogue file exceeds 16 MB. Split it into smaller catalogues.'
   );
-  const rows = input.products.map(row),
-    keys = new Map<any, any>();
+  const rows: ProductRow[] = input.products.map(row),
+    keys = new Map<string, ProductRow[]>();
   for (const r of rows) {
     const p = r.product;
     if (!p || !p.manufacturer || !p.name) continue;
@@ -400,13 +402,13 @@ function parse(input: any) {
         );
   return rows;
 }
-function records(db: any) {
+function records(db: Pick<Collection, 'parts' | 'supplies'>): StockRecord[] {
   return [
-    ...db.parts.map((value: any) => ({ kind: 'part', value })),
-    ...db.supplies.map((value: any) => ({ kind: 'supply', value }))
+    ...db.parts.map(value => ({ kind: 'part', value })),
+    ...db.supplies.map(value => ({ kind: 'supply', value }))
   ];
 }
-function identity(record: any) {
+function identity(record: StockRecord): { maker: string; reference: string; name: string } {
   const p = record.value.catalogue?.product;
   return {
     maker: normal(p ? p.manufacturer : record.value.maker),
@@ -414,13 +416,14 @@ function identity(record: any) {
     name: p ? p.name : record.value.name
   };
 }
-function preview(db: any, input: any, options: Record<string, any> = {}) {
-  const rows = parse(input),
+function preview(db: Pick<Collection, 'revision' | 'parts' | 'supplies'>, input: unknown, options: PreviewOptions = {}) {
+  // Each row's matches and status are set in the loop below.
+  const rows = parse(input) as PreviewRow[],
     stock = options.records || records(db),
-    exact = new Map<any, any>(),
-    names = new Map<any, any>(),
-    words = new Map<any, any>();
-  const add = (map: any, key: any, value: any) => {
+    exact = new Map<string, StockRecord[]>(),
+    names = new Map<string, StockRecord[]>(),
+    words = new Map<string, StockRecord[]>();
+  const add = (map: Map<string, StockRecord[]>, key: string, value: StockRecord) => {
     const list = map.get(key) || [];
     list.push(value);
     map.set(key, list);
@@ -435,11 +438,11 @@ function preview(db: any, input: any, options: Record<string, any> = {}) {
     r.matches = [];
     r.status = 'invalid';
     if (r.errors.length) continue;
-    const p = r.product,
+    const p = r.product!,
       sameName = names.get(keyOf(p.kind, normal(p.manufacturer), normal(p.name))) || [];
     const candidates = p.reference
       ? exact.get(keyOf(p.kind, normal(p.manufacturer), normal(p.reference))) || []
-      : sameName.filter((c: any) => c.value.catalogue && !identity(c).reference);
+      : sameName.filter(c => c.value.catalogue && !identity(c).reference);
     if (candidates.length) {
       r.status =
         candidates.length === 1
@@ -454,7 +457,7 @@ function preview(db: any, input: any, options: Record<string, any> = {}) {
       r.matches = candidates;
     } else {
       const tokens = tokenise(p.name),
-        pool = new Set<any>(sameName.slice(0, 300));
+        pool = new Set<StockRecord>(sameName.slice(0, 300));
       for (const word of tokens)
         for (const c of words.get(keyOf(p.kind, word)) || []) {
           const maker = identity(c).maker;
@@ -476,7 +479,8 @@ function preview(db: any, input: any, options: Record<string, any> = {}) {
         .map(x => x.c);
       r.status = r.matches.length ? 'possible' : 'new';
     }
-    r.matches = r.matches.map(({ kind, value }: any) => ({
+    // Until here the matches are the stock records; the review shows this summary of each.
+    r.matches = (r.matches as StockRecord[]).map(({ kind, value }) => ({
       id: value.id,
       kind,
       name: value.name,
@@ -489,15 +493,15 @@ function preview(db: any, input: any, options: Record<string, any> = {}) {
   }
   return { revision: db.revision, rows };
 }
-function selected(db: any, p: any, prepared: any = null) {
+function selected(db: Pick<Collection, 'revision' | 'parts' | 'supplies'>, p: SelectionPayload, prepared: Preview | null = null) {
   check(p.revision === db.revision, 'The database changed. Refresh the catalogue review before importing.');
   const model = prepared || preview(db, p.input);
   check(
     Array.isArray(p.selections) && p.selections.length > 0 && p.selections.length <= 5000,
     'Select at least one valid product.'
   );
-  const seen = new Set<any>(),
-    targets = new Set<any>(),
+  const seen = new Set<number>(),
+    targets = new Set<string>(),
     chosen = [];
   for (const pick of p.selections) {
     check(
@@ -509,7 +513,7 @@ function selected(db: any, p: any, prepared: any = null) {
     check(r && !r.errors.length, 'A selected product has errors. Correct it or leave it unselected.');
     if (pick.targetId) {
       check(
-        r.matches.some((m: any) => m.id === pick.targetId),
+        (r.matches as StockMatch[]).some(m => m.id === pick.targetId),
         'Choose a suggested existing record for this product.'
       );
       check(!targets.has(pick.targetId), 'Two products cannot update the same stock record in one import.');
@@ -520,7 +524,7 @@ function selected(db: any, p: any, prepared: any = null) {
         'Resolve this product match before importing.'
       );
     check(r.status !== 'unchanged', 'This product is already up to date.');
-    chosen.push({ product: r.product, targetId: pick.targetId || null, index: r.index });
+    chosen.push({ product: r.product!, targetId: pick.targetId || null, index: r.index });
   }
   return {
     ...model,
@@ -529,11 +533,11 @@ function selected(db: any, p: any, prepared: any = null) {
     updated: chosen.filter(c => c.targetId).length
   };
 }
-function spec(p: any, name: any) {
-  const s = p.specifications.find((s: any) => normal(s.name) === name);
+function spec(p: CatalogueProduct, name: string) {
+  const s = p.specifications.find(s => normal(s.name) === name);
   return s ? [s.value, s.unit].filter(Boolean).join(' ').slice(0, 2000) : '';
 }
-function apply(db: any, p: any, prepared: any = null) {
+function apply(db: Collection, p: SelectionPayload, prepared: Preview | null = null) {
   check(p.confirmed === true, 'Confirm the reviewed catalogue import.');
   const review = selected(db, p, prepared),
     stamp = new Date().toISOString();
@@ -541,7 +545,7 @@ function apply(db: any, p: any, prepared: any = null) {
     const product = choice.product,
       meta = { product: structuredClone(product), importedAt: stamp };
     if (choice.targetId) {
-      const item = (product.kind === 'part' ? db.parts : db.supplies).find((v: any) => v.id === choice.targetId);
+      const item = (product.kind === 'part' ? db.parts : db.supplies).find((v: Part | Supply) => v.id === choice.targetId)!;
       item.catalogue = meta;
       item.updated = stamp;
       continue;
@@ -584,7 +588,7 @@ function apply(db: any, p: any, prepared: any = null) {
   }
   return { created: review.created, updated: review.updated };
 }
-function validateStored(db: any) {
+function validateStored(db: Pick<Collection, 'parts' | 'supplies'>) {
   for (const { kind, value } of records(db)) {
     if (value.catalogue === undefined) continue;
     const c = value.catalogue;
@@ -599,3 +603,63 @@ function validateStored(db: any) {
 const api = { kit, instructions, parse, preview, selected, apply, validateStored, validateProduct: row };
 module.exports = api;
 export type CatalogueImportApi = typeof api;
+/** One published specification: its name, value and unit as text. */
+export type Specification = import('../types/domain.js').CatalogueSpecification;
+/** A checked catalogue product (row()); kept as `catalogue.product` on the stock record it created or updated. */
+export type { CatalogueProduct } from '../types/domain.js';
+type CatalogueProduct = import('../types/domain.js').CatalogueProduct;
+/** One product of a catalogue file, checked: null when it is not an object. */
+export type ProductRow = { index: number; product: CatalogueProduct | null; errors: string[]; warnings: string[] };
+/** A part or supply in the collection that a product may match. */
+export type StockRecord = { kind: string; value: Part | Supply };
+/** What the review shows of a matching part or supply. */
+export type StockMatch = {
+  id: string;
+  kind: string;
+  name: unknown;
+  maker: unknown;
+  reference: unknown;
+  quantity: unknown;
+  location: unknown;
+  archived: boolean;
+};
+export type PreviewRow = ProductRow & {
+  matches: StockRecord[] | StockMatch[];
+  status: 'invalid' | 'unchanged' | 'update' | 'ambiguous' | 'possible' | 'new';
+};
+export type Preview = { revision: number; rows: PreviewRow[] };
+/** A smaller stock list (the page query's projection) and its own unchanged test. */
+type PreviewOptions = {
+  records?: StockRecord[];
+  isUnchanged?: (record: StockRecord, product: CatalogueProduct) => boolean;
+};
+/** What catalogue.selection and catalogue.apply send over IPC; every field is checked before use. */
+export type SelectionPayload = {
+  revision: number;
+  input: unknown;
+  selections: { index: number; targetId?: string; create?: boolean }[];
+  confirmed?: boolean;
+};
+/** An example product in a kit; only its classification is read here. */
+type KitExample = ClassificationOption & { [key: string]: unknown };
+/** A catalogue template (kit) to fill in with researched products. */
+export type Kit = {
+  format: string;
+  version: number;
+  instructions: string;
+  reference: {
+    outputLanguage: string;
+    parts: Record<string, string[]>;
+    supplies: Record<string, string[]>;
+    classificationOptions: ClassificationOption[];
+    classificationGuide: { examples: KitExample[]; [key: string]: unknown };
+    productFields: string[];
+    limits: { products: number; specificationsPerProduct: number };
+    scope?: ResearchGroup;
+    researchChecklists?: (ClassificationOption & { check: string[] })[];
+    pricing?: Record<string, unknown>;
+    groupCoverage?: { category: string; research: string }[];
+  };
+  examples: KitExample[];
+  products: unknown[];
+};

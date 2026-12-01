@@ -1,7 +1,9 @@
 'use strict';
-const { TEXT_FIELDS, TECH_FIELDS } = require('./store.cjs');
-const history = require('./real-history.cjs');
-const identity = new Set<any>([
+import type { CustomField } from '../types/domain.js';
+import type { SheetCell } from './spreadsheet-parser.cjs';
+const { TEXT_FIELDS, TECH_FIELDS }: import('./store.cjs').StoreApi = require('./store.cjs');
+const history: import('./real-history.cjs').RealHistoryApi = require('./real-history.cjs');
+const identity = new Set<string>([
   'name',
   'number',
   'maker',
@@ -24,8 +26,8 @@ const identity = new Set<any>([
   'raceClass',
   'description'
 ]);
-const dates = new Set<any>(['acquired', 'valuationDate', 'loanDate', 'returnDate', 'disposalDate']);
-const amounts = new Set<any>(['price', 'costs', 'valuation', 'salePrice']);
+const dates = new Set<string>(['acquired', 'valuationDate', 'loanDate', 'returnDate', 'disposalDate']);
+const amounts = new Set<string>(['price', 'costs', 'valuation', 'salePrice']);
 const labels = {
   name: 'Display name',
   number: 'Collection number',
@@ -60,9 +62,10 @@ const labels = {
   year: 'Race year',
   finish: 'Finishing position'
 };
-const label = (k: any) => (labels as any)[k] || k.replace(/([A-Z])/g, ' $1').replace(/^./, (s: any) => s.toUpperCase());
-function fields(customFields: any[] = []) {
-  const list = TEXT_FIELDS.map((key: any) => ({
+const label = (k: string): string =>
+  (labels as Record<string, string>)[k] || k.replace(/([A-Z])/g, ' $1').replace(/^./, s => s.toUpperCase());
+function fields(customFields: CustomField[] = []): ImportField[] {
+  const list: ImportField[] = TEXT_FIELDS.map(key => ({
     id: key,
     label: label(key),
     group: identity.has(key) ? 'Identity' : 'Collection & ownership',
@@ -106,7 +109,7 @@ function fields(customFields: any[] = []) {
     });
   return list;
 }
-const normal = (s: any) =>
+const normal = (s: unknown) =>
   String(s)
     .normalize('NFKC')
     .trim()
@@ -138,11 +141,11 @@ const aliases = {
   'racing class': 'raceClass',
   'usage labels': 'usage'
 };
-function suggest(headers: any, available: any) {
-  const matches = new Map<any, any>();
-  const add = (s: any, id: any) => {
+function suggest(headers: unknown[], available: ImportField[]): string[] {
+  const matches = new Map<string, Set<string>>();
+  const add = (s: string, id: string) => {
     const n = normal(s),
-      a = matches.get(n) || new Set<any>();
+      a = matches.get(n) || new Set<string>();
     a.add(id);
     matches.set(n, a);
   };
@@ -153,18 +156,18 @@ function suggest(headers: any, available: any) {
     if (f.id.startsWith('factory.')) add('factory ' + f.label, f.id);
     if (f.id.startsWith('technical.')) add('current ' + f.label, f.id);
   }
-  const allowed = new Set<any>(available.map((f: any) => f.id)),
-    used = new Set<any>();
-  return headers.map((header: any) => {
+  const allowed = new Set<string>(available.map(f => f.id)),
+    used = new Set<string>();
+  return headers.map(header => {
     const n = normal(header),
       candidates = matches.get(n),
-      id = (aliases as any)[n] || (candidates?.size === 1 ? [...candidates][0] : '');
+      id = (aliases as Record<string, string>)[n] || (candidates?.size === 1 ? [...candidates][0] : '');
     if (!id || !allowed.has(id) || used.has(id)) return '';
     used.add(id);
     return id;
   });
 }
-function date(value: any, order?: any) {
+function date(value: string, order?: string): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     if (new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) !== value) throw Error('Invalid calendar date');
     return value;
@@ -174,14 +177,14 @@ function date(value: any, order?: any) {
   let y, month, day;
   if (m[1].length === 4) [y, month, day] = m.slice(1);
   else {
-    if (!['dmy', 'mdy'].includes(order)) throw Error('Choose day/month/year or month/day/year for text dates');
+    if (!['dmy', 'mdy'].includes(order!)) throw Error('Choose day/month/year or month/day/year for text dates');
     [day, month] = order === 'dmy' ? [m[1], m[2]] : [m[2], m[1]];
     y = m[3];
   }
   if (y.length !== 4) throw Error('Use a four-digit year');
   return date(y + '-' + month.padStart(2, '0') + '-' + day.padStart(2, '0'));
 }
-function convert(cell: any, field: any, options: any) {
+function convert(cell: SheetCell, field: ImportField, options: ImportFormats) {
   if (cell.issue) throw Error(cell.issue);
   const text = String(cell.text ?? '').trim();
   if (!text) return undefined;
@@ -204,13 +207,13 @@ function convert(cell: any, field: any, options: any) {
     throw Error('Use Yes or No');
   }
   if (field.type === 'choice') {
-    const choice = field.choices.find((c: any) => c.toLowerCase() === text.toLowerCase());
-    if (!choice) throw Error('Choose ' + field.choices.join(', '));
+    const choice = field.choices!.find(c => c.toLowerCase() === text.toLowerCase());
+    if (!choice) throw Error('Choose ' + field.choices!.join(', '));
     return choice;
   }
   if (field.type === 'labels') {
     const parts = [
-      ...new Set<any>(
+      ...new Set<string>(
         text
           .split(options.labelSeparator || ',')
           .map(s => s.trim())
@@ -223,18 +226,18 @@ function convert(cell: any, field: any, options: any) {
   }
   return text;
 }
-function mapRows(sheet: any, config: any, available: any) {
+function mapRows(sheet: { rows: SheetCell[][] }, config: ImportConfig, available: ImportField[]) {
   if (!Number.isInteger(config.header) || config.header < 1 || config.header > sheet.rows.length)
     throw Error('Choose the header row');
-  const width = Math.max(...sheet.rows.map((r: any) => r.length), 0),
+  const width = Math.max(...sheet.rows.map(r => r.length), 0),
     mapping = config.mapping;
   if (!Array.isArray(mapping) || mapping.length !== width) throw Error('Map each spreadsheet column');
-  const byId = new Map<any, any>(available.map((f: any) => [f.id, f])),
-    used = new Set<any>();
+  const byId = new Map<string, ImportField>(available.map(f => [f.id, f])),
+    used = new Set<string>();
   for (const id of mapping) {
     if (!id) continue;
     if (!byId.has(id)) throw Error('A mapped field no longer exists');
-    if (used.has(id)) throw Error('Two columns target ' + byId.get(id).label);
+    if (used.has(id)) throw Error('Two columns target ' + byId.get(id)!.label);
     used.add(id);
   }
   if (!used.has('name')) throw Error('Map one column to Identity → Display name');
@@ -244,23 +247,23 @@ function mapRows(sheet: any, config: any, available: any) {
     !['', ',', ';', '|'].includes(config.labelSeparator || ',')
   )
     throw Error('Invalid import formats');
-  const rows = [];
+  const rows: MappedRow[] = [];
   for (let index = config.header; index < sheet.rows.length; index++) {
     const source = sheet.rows[index];
-    if (!source.some((c: any) => String(c.text ?? '').trim() || c.issue)) continue;
-    const data: Record<string, any> = {},
-      errors = [];
+    if (!source.some(c => String(c.text ?? '').trim() || c.issue)) continue;
+    const data: RowData = {},
+      errors: string[] = [];
     mapping.forEach((id, col) => {
       if (!id) return;
-      const field = byId.get(id);
+      const field = byId.get(id)!;
       try {
         const value = convert(source[col] || { text: '' }, field, config);
         if (value === undefined) return;
         const [group, key] = id.split('.');
-        if (key) (data[group] ??= {})[key] = value;
+        if (key) ((data[group] ??= {}) as Record<string, RowValue>)[key] = value;
         else data[id] = value;
       } catch (e) {
-        errors.push(field.group + ' → ' + field.label + ': ' + (e as any).message);
+        errors.push(field.group + ' → ' + field.label + ': ' + (e as Error).message);
       }
     });
     if (!data.name) errors.push('Display name is required');
@@ -272,3 +275,22 @@ function mapRows(sheet: any, config: any, available: any) {
 const api = { fields, suggest, mapRows, normal, date };
 module.exports = api;
 export type SpreadsheetFieldsApi = typeof api;
+/** A car field a spreadsheet column can be mapped to. `id` is `key` or `group.key` (technical.motor). */
+export type ImportField = {
+  id: string;
+  label: string;
+  group: string;
+  type: 'text' | 'date' | 'number' | 'yesno' | 'choice' | 'labels';
+  max: number;
+  choices?: string[];
+};
+/** How text dates, decimals and label lists are written in the sheet. */
+export type ImportFormats = { dateOrder?: string; decimal?: string; labelSeparator?: string };
+/** The mapping a person chose: the header row (1-based) and a field id (or '') per column. */
+export type ImportConfig = ImportFormats & { header: number; mapping: string[] };
+/** A converted value: text, or a list for usage labels and tags. */
+export type RowValue = string | string[];
+/** A row's car data: top-level fields, and technical, factory, realHistory and custom as objects. */
+export type RowData = { [key: string]: RowValue | Record<string, RowValue> };
+/** One spreadsheet row converted to car data, with the problems found. */
+export type MappedRow = { row: number; data: RowData; errors: string[] };

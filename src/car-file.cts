@@ -2,7 +2,8 @@
 // File format v2 carries membership. Keep the existing reviewed-package storage
 // format readable by qualified Timing engines; membership is review provenance,
 // never a selectable field or a request to purchase an existing car.
-function wishlistIds(sub: any) {
+import type { Collection } from '../types/domain.js';
+function wishlistIds(sub: CarFileSubmission): string[] {
   const value = sub.wishlistImport;
   if (value === undefined) return [];
   const fail = () => {
@@ -18,34 +19,34 @@ function wishlistIds(sub: any) {
     new Set(value.carIds).size !== value.carIds.length
   )
     fail();
-  for (const id of value.carIds) if (typeof id !== 'string' || !sub.package.cars.some((c: any) => c.id === id)) fail();
-  return value.carIds;
+  for (const id of value.carIds) if (typeof id !== 'string' || !sub.package.cars.some(c => c.id === id)) fail();
+  return value.carIds as string[];
 }
-function status(sub: any, id: any) {
+function status(sub: CarFileSubmission, id: string) {
   return wishlistIds(sub).includes(id) ? 'wishlist' : 'collection';
 }
-function write(db: any, ids: string[], options: { photos?: boolean; setups?: boolean } = {}) {
-  const { makePackage } = require('./store.cjs');
+function write(db: Collection, ids: string[], options: { photos?: boolean; setups?: boolean } = {}) {
+  const { makePackage }: import('./store.cjs').StoreApi = require('./store.cjs');
   const pack = makePackage(db, ids, {
     photos: options.photos === true,
     setups: options.setups === true,
     allowWishlist: true
   });
-  const wishes = new Set(db.cars.filter((c: any) => c.collectionStatus === 'wishlist').map((c: any) => c.id));
+  const wishes = new Set(db.cars.filter(c => c.collectionStatus === 'wishlist').map(c => c.id));
   if (!ids.some(id => wishes.has(id))) return pack;
   return {
     ...pack,
     version: 2,
-    cars: pack.cars.map((c: any) => ({ ...c, collectionStatus: wishes.has(c.id) ? 'wishlist' : 'collection' }))
+    cars: pack.cars.map((c: { id: string }) => ({ ...c, collectionStatus: wishes.has(c.id) ? 'wishlist' : 'collection' }))
   };
 }
-function read(input: any) {
-  const { validatePackage } = require('./store.cjs');
+function read(input: Record<string, unknown> | null | undefined) {
+  const { validatePackage }: import('./store.cjs').StoreApi = require('./store.cjs');
   if (input?.format !== 'slotforge-car-package' || input.version !== 2) return { package: validatePackage(input) };
   if (!Array.isArray(input.cars) || !input.cars.length || input.cars.length > 1000) throw Error('Invalid car count.');
-  const carIds: any[] = [];
-  const cars = input.cars.map((c: any) => {
-    if (!c || !['collection', 'wishlist'].includes(c.collectionStatus))
+  const carIds: unknown[] = [];
+  const cars = input.cars.map((c: Record<string, unknown> | null) => {
+    if (!c || !['collection', 'wishlist'].includes(c.collectionStatus as string))
       throw Error('Each car in this file must belong to My Cars or Wishlist.');
     if (c.collectionStatus === 'wishlist') carIds.push(c.id);
     const { collectionStatus, ...fields } = c;
@@ -61,3 +62,10 @@ function read(input: any) {
 const api = { read, write, wishlistIds, status };
 module.exports = api;
 export type CarFileApi = typeof api;
+/** A car file as read, or a submission kept in the collection: its package and Wishlist membership. */
+export type CarFileSubmission = {
+  package: { cars: { id: string }[] };
+  localTransfer?: unknown;
+  /** Checked by wishlistIds() before it is used. */
+  wishlistImport?: { version: number; carIds: unknown[] };
+};

@@ -7,7 +7,7 @@ interface Entry<V> {
   key: string;
   value: V;
 }
-class StringCache<V = any> {
+class StringCache<V = unknown> {
   declare buckets: Map<string, Map<string, Entry<V>>>;
   declare order: Set<Entry<V>>;
   constructor() {
@@ -68,5 +68,6 @@ class StringCache<V = any> {
   }
 }
 const api = { StringCache };
+export type { StringCache };
 module.exports = api;
 export type StringCacheApi = typeof api;
