@@ -1,8 +1,9 @@
 // Types the interface scripts share (the renderer project only; renderer/tsconfig.json includes this
-// file). Owned by the any-narrowing pass for the renderer.
+// file). Owned by the any-narrowing pass for the renderer. Snapshot and the page view types (RendererView)
+// are in renderer/app.ts: they use types the interface scripts declare.
 
-/** The collection as the interface holds it: the main process's snapshot plus the page data for the page on screen. */
-type Snapshot = import('./domain.js').Collection & { _view?: import('./view.js').View };
+/** A car waiting in a received package: public fields only (any field may arrive, so they are read by name). */
+type ReviewModelIncomingCar = import('./domain.js').PackageCar & { [key: string]: unknown };
 
 // ---------------------------------------------------------------------------------------------------
 // The shared helpers the model scripts publish (`root.Name = api`, or module.exports under Node). The
@@ -632,7 +633,7 @@ interface ReviewModelApi {
     db: import('./domain.js').Collection,
     day?: string
   ): {
-    incoming: import('./domain.js').Car[];
+    incoming: ReviewModelIncomingCar[];
     jobs: import('./domain.js').Job[];
     maintenance: SlotforgeDomainReminder[];
     due: SlotforgeDomainReminder[];
@@ -641,11 +642,11 @@ interface ReviewModelApi {
     day: string;
   };
   incomingFields(
-    incoming: import('./domain.js').Car,
+    incoming: ReviewModelIncomingCar,
     existing: import('./domain.js').Car | null | undefined
   ): ReviewModelIncomingField[];
   selection(
-    incoming: import('./domain.js').Car,
+    incoming: ReviewModelIncomingCar,
     fields?: string[] | null
   ): { technical?: import('./domain.js').Specifications; [key: string]: unknown };
   stockConflicts(

@@ -21,23 +21,21 @@ interface ClubChangeRow {
   before: string;
   after: string;
 }
-/** A change proposed to the dealership collection, waiting for or past review. */
-interface ClubProposal {
-  id: string;
+/** A change proposed to the dealership collection, waiting for or past review: the stored proposal (types/domain.d.ts)
+ *  with the fields src/club-model.cts always writes, which domain.d.ts leaves to its index signature. */
+type ClubProposal = import('../types/domain.js').ClubProposal & {
   action: string;
-  status: string;
   device: string;
   received: string;
   reviewed?: string;
   editing?: unknown;
-  payload?: { id?: string; [key: string]: unknown };
   acceptedFields?: string[];
   original: ClubChangeRow[];
-}
+};
 type ClubQueuedError = Error & { clubQueued?: boolean };
 let clubState: ClubStatus | null = null;
 let clubReviewContext: { id: string | undefined; databaseId: string; path: string; token: unknown } | null = null;
-const clubCount = () => db?._view?.review?.club ?? db?.club?.proposals.filter((p: ClubProposal) => p.status === 'pending').length ?? 0;
+const clubCount = () => db?._view?.review?.club ?? db?.club?.proposals.filter((p) => p.status === 'pending').length ?? 0;
 function clubActionLabel(p: Pick<ClubProposal, 'action' | 'payload' | 'editing'>) {
   return (
     ({
@@ -184,7 +182,7 @@ function clubJoin() {
 function renderClubReview() {
   if (db._view?.reviewedCount !== undefined) {
     const history = !!db._view.request!.reviewHistory,
-      items = db.club!.proposals;
+      items = db.club!.proposals as ClubProposal[];
     return (
       `<div class="actions mb">${btn(history ? 'Pending changes' : 'Reviewed changes (' + db._view.reviewedCount + ')', 'query-review-history')}</div>` +
       (history
@@ -208,8 +206,8 @@ function renderClubReview() {
     );
   }
 
-  const pending: ClubProposal[] = db.club?.proposals.filter((p: ClubProposal) => p.status === 'pending') || [],
-    history: ClubProposal[] = db.club?.proposals.filter((p: ClubProposal) => p.status !== 'pending') || [];
+  const pending = (db.club?.proposals.filter((p) => p.status === 'pending') || []) as ClubProposal[],
+    history = (db.club?.proposals.filter((p) => p.status !== 'pending') || []) as ClubProposal[];
   return `<p class="note info">New cars, saved setups and bulk changes require approval. Approval rechecks the current records and stock. ${clubState?.role === 'coordinator' ? 'Open a comparison to approve or reject.' : 'Review decisions are made on the dealership computer.'}</p>${pending.length ? `<div class="club-proposals">${pending.map(p => `<article class="panel club-proposal"><div>${clubReviewIdentity(p)}<p class="tiny muted">Submitted by ${esc(p.device)} · ${date(p.received)} · ${p.original.length} change(s)</p></div>${clubState?.role === 'coordinator' ? btn('Review comparison', 'club-compare', 'primary', p.id) : badge('Awaiting review')}</article>`).join('')}</div>` : empty('No pending dealership changes', 'Important collection changes appear here. Routine edits save directly.')}<details class="panel mt"><summary>Reviewed changes (${history.length})</summary>${
     history
       .slice(0, 50)
@@ -226,7 +224,7 @@ async function clubComparison(id: string | undefined) {
   if (context.databaseId !== db.id || context.path !== dataPath) throw Error('The collection changed. Reopen Review.');
   clubReviewContext = { ...context, token: v.token };
   const rows = v.changes.length ? v.changes : v.original,
-    proposal: ClubProposal | undefined = db.club!.proposals.find((p: ClubProposal) => p.id === id),
+    proposal = db.club!.proposals.find((p) => p.id === id) as ClubProposal | undefined,
     details = JSON.stringify(
       proposal?.payload || {},
       (_key, value) =>

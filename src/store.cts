@@ -468,7 +468,11 @@ function validatePackage(input: any): CarPackage { // any: imported file
     const data: PackageCar = { id, ...cleanMap(c, PUBLIC_FIELDS) };
     assert(data.name?.trim(), 'A submitted car needs a name.');
     text(data.name, 200);
-    if (Object.hasOwn(c, 'realHistory')) data.realHistory = realHistory.clean(c.realHistory, photo, ident);
+    if (Object.hasOwn(c, 'realHistory')) data.realHistory = realHistory.clean(
+        c.realHistory as Parameters<typeof realHistory.clean>[0], // clean() checks it field by field
+        photo,
+        ident
+      );
     if (Object.hasOwn(c, 'technical')) data.technical = cleanMap(c.technical, TECH_FIELDS);
     if (Object.hasOwn(c, 'picture')) lazyAssets.copyPhoto(data, 'picture', c, photo);
     if (Object.hasOwn(c, 'usage')) data.usage = strings(c.usage);
@@ -1122,7 +1126,7 @@ class Store {
         'The scoped write no longer matches this collection.'
       );
       scope.packed.pinnedAssets = [
-        ...lazyAssets.pins(this.file),
+        ...lazyAssets.pins(this.file!),
         ...((Reflect.get(this, 'additionalPins') as string[]) || [])
       ];
       if (scope.receipt) scope.packed.commandReceipt = scope.receipt;
@@ -1162,7 +1166,7 @@ class Store {
     for (const key of packed.removed || []) currentRefs.delete(key);
     const currentAssets = new Set<string>([...currentRefs.values()].flat());
     if (!packed.refreshAssets) packed.assets = packed.assets.filter(([hash]) => !this.persistedAssets.has(hash));
-    packed.pinnedAssets = [...lazyAssets.pins(this.file), ...((Reflect.get(this, 'additionalPins') as string[]) || [])];
+    packed.pinnedAssets = [...lazyAssets.pins(this.file!), ...((Reflect.get(this, 'additionalPins') as string[]) || [])];
     return { packed, currentAssets, currentRefs };
   }
   trimAssetCache() {
@@ -1175,7 +1179,7 @@ class Store {
     packed: Packed,
     currentRefs: Map<string, string[]>
   ) {
-    lazyAssets.adopt(db, this.file, packed, stats.assetMetadata || []);
+    lazyAssets.adopt(db, this.file!, packed, stats.assetMetadata || []);
     this.assetHashes.clear();
     const { assetMetadata, ...counts } = stats;
     this.expectedIdentity = JSON.stringify([db.id, db.revision]);
@@ -2413,7 +2417,11 @@ type CarComparison = import('./car-comparison.cjs').CarComparisonApi;
 type CarFile = import('./car-file.cjs').CarFileApi;
 type CarRemovalApi = import('./car-removal.cjs').CarRemoval;
 type CataloguePicturesContract = import('./catalogue-pictures-contract.cjs').CataloguePicturesContractApi;
-type CollectionOpen = import('./collection-open.cjs').CollectionOpenApi;
+/**
+ * src/collection-open.cjs: prepare() answers with its worker's reply, which types recoveryFile as unknown;
+ * the worker sends a file path or nothing (src/collection-open-worker.cjs).
+ */
+type CollectionOpen = { prepare(file: string): Promise<OpenPrepared> };
 type CustomFields = import('./custom-fields.cjs').CustomFieldsApi;
 type DeferredStore = import('./deferred-store.cjs').DeferredStoreApi;
 type DomainTasks = import('./domain-tasks.cjs').DomainTasksApi;

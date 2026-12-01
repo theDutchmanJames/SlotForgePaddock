@@ -665,7 +665,7 @@ function editor(db: ViewDb, data: ViewCollection, r: Reader, request: ViewReques
         (require('./lazy-assets.cjs') as import('./lazy-assets.cjs').LazyAssetsApi).copyProperty(
           c,
           'picture',
-          originals.get(c.id)
+          originals.get(c.id)! // ids are the originals' keys
         );
   }
   // Catalogue matches are requested explicitly by the selected incoming row.

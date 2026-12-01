@@ -162,7 +162,8 @@ function renderTimingResults(car: import('../types/domain.js').Car) {
           )
         : '')
     );
-  const records = ((db.timing?.sessions || []) as TimingSessionRecord[])
+  // Timing's stored sessions (checked by src/timing-integration.cts; domain.d.ts leaves them untyped).
+  const records = ((db.timing?.sessions || []) as unknown as TimingSessionRecord[])
     .filter(r => r.carIds.includes(car.id))
     .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
   const count = db._view?.timing?.total ?? records.length,
@@ -215,7 +216,7 @@ async function openTimingSession(key: string | undefined) {
     if (context !== db.id || id !== carId) return;
     timingDetail = { record: result.record, carId: id, query: result };
   } else {
-    const r = db.timing?.sessions.find((r: TimingSessionRecord) => timingKey(r) === key);
+    const r = db.timing?.sessions.find((r) => timingKey(r as unknown as TimingSessionRecord) === key) as unknown as TimingSessionRecord | undefined;
     if (!r) return;
     timingDetail = { record: structuredClone(r), carId };
   }
