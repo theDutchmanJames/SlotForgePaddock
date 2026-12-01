@@ -1,4 +1,6 @@
 import type { Car, Collection, Document } from '../types/domain.js';
+import type { MutateAction } from '../types/mutate.js';
+import type { FieldConditions } from './field-review.cjs';
 import type { ChangeRow, DeltaChange, HostAccess, PictureIntent } from '../types/any-src-services.js';
 import type { ClubConnection } from './club-sync.cjs';
 const fs: typeof import('node:fs') = require('node:fs'),
@@ -12,7 +14,7 @@ const { cloneJSON }: import('./json-data.cjs').JsonData = require('./json-data.c
 const { readJSON }: import('./files.cjs').FilesApi = require('./files.cjs');
 const Sync: import('./club-sync.cjs').ClubSyncApi = require('./club-sync.cjs');
 const MAX = 220 * 1024 * 1024;
-type StoreInstance = import('../types/any-src-services.js').StoreInstance; // persist(db) with scope optional: see that type
+type StoreInstance = InstanceType<import('./store.cjs').StoreApi['Store']>;
 type Network = InstanceType<import('./network.cjs').NetworkApi['Network']>;
 /** A failed club request: retryable failures are tried again, definite rejections leave the outbox. */
 /** A catalogue picture save (src/catalogue-picture-apply.cjs validate()). */
@@ -49,19 +51,25 @@ interface ClubCommand {
   action: string;
   payload: Record<string, any>; // any: forwarded unchanged
   base: string;
-  conditions?: unknown;
+  conditions?: FieldConditions;
   original: ChangeRow[];
   /** Set by Review on the dealership; never accepted from a member. */
   acceptedFields?: string[];
   reviewed?: string;
   reviewer?: string;
 }
-/** A proposal as the dealership keeps it (collection club.proposals). */
+/** A command whose conditions were checked to be present (field-review inspect()). */
+type ConditionedCommand = ClubCommand & { conditions: FieldConditions };
+/**
+ * A proposal as the dealership keeps it (collection club.proposals). types/domain.d.ts keeps it loosely, so the
+ * club reads it as this type: receipt() stored these fields. The index signature lets the two be cast.
+ */
 interface ClubProposal extends ClubCommand {
   receiptHash: string;
   status: string;
   received: string;
   pictureReceipt?: Record<string, unknown>;
+  [key: string]: unknown;
 }
 /** A routine command the dealership confirmed, kept so a retry recovers its result. */
 interface DirectReceipt {
@@ -242,7 +250,7 @@ class Club {
     if (!pair) return false;
     if (this._cache) return this._cache.data.id === pair.databaseId && this._cache.data.club?.id === pair.clubId;
     const storage: import('./sqlite-storage.cjs').SqliteStorageApi = require('./sqlite-storage.cjs'),
-      file = storage.sqlitePath(this.cacheFile);
+      file = storage.sqlitePath(this.cacheFile)!;
     if (!fs.existsSync(file))
       return fs.existsSync(this.cacheFile)
         ? this.cache.data.id === pair.databaseId && this.cache.data.club?.id === pair.clubId
@@ -553,7 +561,7 @@ class Club {
     M.command(input);
     M.check(typeof input.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(input.id), 'Invalid proposal ID.');
     M.check(
-      input.databaseId === this.main.data.id && input.clubId === this.main.data.club.id,
+      input.databaseId === this.main.data.id && input.clubId === this.main.data.club!.id,
       'Wrong club collection.'
     );
     if (input.action === 'catalogue.picture') {
@@ -565,7 +573,7 @@ class Club {
       );
     }
     const receiptHash = M.hash(input),
-      old = this.main.data.club.proposals.find((p: ClubProposal) => p.id === input.id);
+      old = this.main.data.club!.proposals.find(p => p.id === input.id) as ClubProposal | undefined;
     if (old) {
       M.check(old.receiptHash === receiptHash, 'This proposal identity has different content.');
       return {
@@ -579,8 +587,8 @@ class Club {
     }
     if (input.action === 'car.purchase')
       M.check(
-        !this.main.data.club.proposals.some(
-          (p: ClubProposal) => p.status === 'pending' && p.action === 'car.purchase' && p.payload.id === input.payload.id
+        !this.main.data.club!.proposals.some(
+          p => p.status === 'pending' && p.action === 'car.purchase' && p.payload!.id === input.payload.id
         ),
         'This car already has a purchase awaiting Review.'
       );
@@ -590,11 +598,11 @@ class Club {
         'This operation belongs to an expired Dealership epoch. Review it again before resubmitting.'
       );
     M.check(
-      this.main.data.club.proposals.length < 5000,
+      this.main.data.club!.proposals.length < 5000,
       'Club review history is full. Export a backup before maintenance.'
     );
     M.check(
-      this.main.data.club.proposals.filter((p: ClubProposal) => p.status === 'pending').length < 200,
+      this.main.data.club!.proposals.filter(p => p.status === 'pending').length < 200,
       'Review the pending club changes before sending more.'
     );
     // Only locally produced proposals may reuse the validation just performed
@@ -603,7 +611,7 @@ class Club {
     this.prevalidated.delete(input);
     if (
       validated !== this.main.data &&
-      (input.conditions ? !fieldReview.inspect(this.main, input).conflict : input.base === this.comparisonBase(input))
+      (input.conditions ? !fieldReview.inspect(this.main, input as ConditionedCommand).conflict : input.base === this.comparisonBase(input))
     )
       this.simulation(input.action, input.payload);
     const record = { ...cloneJSON(input), receiptHash, status: 'pending', received: new Date().toISOString() };
@@ -618,7 +626,7 @@ class Club {
     transactions.run(
       this.main,
       (before: Collection) =>
-        this.main.prepareClubChange(before, input.id, (club: { proposals: ClubProposal[] }) =>
+        this.main.prepareClubChange(before, input.id, club =>
           club.proposals.unshift(receipt.record)
         ),
       { scoped: !!this.main.deferredState }
@@ -650,7 +658,8 @@ class Club {
   }
   inspect(id: string) {
     M.check(this.coordinator && !this.active, 'Only the dealership computer can review club proposals.');
-    const p = this.main.data.club.proposals.find((p: ClubProposal) => p.id === id);
+    // Checked just below: a pending proposal with this id exists.
+    const p = this.main.data.club!.proposals.find(p => p.id === id) as ClubProposal;
     M.check(p && p.status === 'pending', 'This proposal has already been reviewed.');
     let simulation,
       error = '';
@@ -659,7 +668,7 @@ class Club {
     } catch (e) {
       error = (e as Error).message;
     }
-    const checked = p.conditions ? fieldReview.inspect(this.main, p) : null,
+    const checked = p.conditions ? fieldReview.inspect(this.main, p as ConditionedCommand) : null,
       base = checked?.base || this.comparisonBase(p);
     return {
       simulation,
@@ -683,7 +692,7 @@ class Club {
   }
   preview(id: string) {
     const view: Record<string, unknown> = this.inspect(id).view,
-      q = this.main.data.club.proposals.find((q: ClubProposal) => q.id === id);
+      q = this.main.data.club!.proposals.find(q => q.id === id) as ClubProposal | undefined;
     if (q?.action === 'catalogue.picture') {
       const i = q.payload.intent;
       let old;
@@ -702,7 +711,8 @@ class Club {
   prepareReview(p: { id: string; token: string; decision: string; fields?: string[]; confirmConflict?: unknown }) {
     const { view, simulation: originalSimulation } = this.inspect(p.id);
     let simulation = originalSimulation;
-    const q = this.main.data.club.proposals.find((q: ClubProposal) => q.id === p.id);
+    // inspect() above checked that this proposal exists and is pending.
+    const q = this.main.data.club!.proposals.find(q => q.id === p.id) as ClubProposal;
     M.check(p.token === view.token, 'The collection changed again. Reopen the comparison.');
     M.check(['accept', 'reject'].includes(p.decision), 'Choose approve or reject.');
     if (p.decision === 'accept') {
@@ -729,7 +739,7 @@ class Club {
       return this.main.prepareClubChange(
         this.main.data,
         q.id,
-        (club: { proposals: ClubProposal[] }) =>
+        club =>
           Object.assign(
             club.proposals.find(x => x.id === q.id)!,
             {
@@ -747,7 +757,7 @@ class Club {
         !simulation.noop && !simulation.scope
       );
     }
-    return this.main.prepareClubChange(this.main.data, q.id, (club: { proposals: ClubProposal[] }) =>
+    return this.main.prepareClubChange(this.main.data, q.id, club =>
       Object.assign(
         club.proposals.find(x => x.id === q.id)!,
         { status: 'rejected', reviewed: new Date().toISOString(), reviewer: this.device.name }
@@ -762,7 +772,7 @@ class Club {
     await transactions.runAsync(this.main, () => this.prepareReview(p), { scoped: !!this.main.deferredState });
     return this.status();
   }
-  async mutate(action: string, payload: Record<string, unknown> = {}, options: SaveOptions = {}) {
+  async mutate(action: MutateAction, payload: Record<string, unknown> = {}, options: SaveOptions = {}) {
     const store = this.store;
 
     return store.withIdle(() => {
@@ -770,7 +780,7 @@ class Club {
       return this.mutateReady(action, payload, options);
     });
   }
-  async mutateReady(action: string, payload: Record<string, unknown> = {}, options: SaveOptions = {}) {
+  async mutateReady(action: MutateAction, payload: Record<string, unknown> = {}, options: SaveOptions = {}) {
     if (!this.store.data.club) return this.store.mutateAsync(action, payload, options);
     if (this.active && action === 'submission.add' && payload.wishlistImport)
       M.check(
@@ -863,7 +873,7 @@ class Club {
         direct: true,
         requestHash: M.hash(payload),
         databaseId: this.store.data.id,
-        clubId: this.store.data.club.id,
+        clubId: this.store.data.club!.id,
         sourceId: this.device.id,
         device: this.device.name,
         deliveryEpoch: epoch,
@@ -906,14 +916,14 @@ class Club {
   }
   // Retain explicit proposals for already queued work and older peers. Normal
   // application edits enter through mutate() and the shared review policy.
-  async propose(action: string, payload: Record<string, unknown> = {}, options: SaveOptions = {}) {
+  async propose(action: MutateAction, payload: Record<string, unknown> = {}, options: SaveOptions = {}) {
     const store = this.store;
     return store.withIdle(() => {
       M.check(this.store === store, 'The collection changed.');
       return this.proposeReady(action, payload, options);
     });
   }
-  async proposeReady(action: string, payload: Record<string, unknown> = {}, options: SaveOptions = {}) {
+  async proposeReady(action: MutateAction, payload: Record<string, unknown> = {}, options: SaveOptions = {}) {
     if (this.active && action === 'submission.add' && payload.wishlistImport)
       M.check(
         this.device.pair?.wishlistCarFiles === 1,
@@ -945,7 +955,8 @@ class Club {
     if (
       action === 'car.purchase' &&
       [...(this.store.data.club?.proposals || []), ...this.device.outbox].some(
-        p => p.action === action && p.payload?.id === payload.id && (p.status === 'pending' || !p.status)
+        (p: { action?: string; payload?: { id?: unknown }; status?: string }) =>
+          p.action === action && p.payload?.id === payload.id && (p.status === 'pending' || !p.status)
       )
     )
       return {
@@ -974,12 +985,12 @@ class Club {
         : fieldReview.capability(this.main)?.epoch,
       conditions = fieldReview.captureStore(this.store, action, compact, epoch);
     const baselineVersion = !conditions && (!this.active || this.device.pair?.reviewBaseline === 1) ? 1 : undefined;
-    const input = {
+    const input: ClubCommand = {
       id: crypto.randomUUID(),
       ...(baselineVersion ? { baselineVersion } : {}),
       ...((!this.active || this.device.pair?.sync === 2) && epoch ? { deliveryEpoch: epoch } : {}),
       databaseId: this.store.data.id,
-      clubId: this.store.data.club.id,
+      clubId: this.store.data.club!.id,
       sourceId: this.device.id,
       device: this.device.name,
       action,
@@ -1013,14 +1024,14 @@ class Club {
   pictureReceipt(p: any) { // any: wire data
     const C: import('./catalogue-pictures-contract.cjs').CataloguePicturesContractApi = require('./catalogue-pictures-contract.cjs'),
       P: import('./catalogue-picture-requests.cjs').CataloguePictureRequestsApi = require('./catalogue-picture-requests.cjs');
-    P.withReader(this.main, (_r, a) => P.identity(a, p));
+    P.withReader(this.main as { file: string }, (_r, a) => P.identity(a, p)); // FileStore wants a string file: the dealership's main store is saved
     M.check(
       typeof p.operationId === 'string' &&
         /^[a-zA-Z0-9_-]{1,100}$/.test(p.operationId) &&
         /^[a-f0-9]{64}$/.test(p.requestHash),
       'Invalid picture receipt request.'
     );
-    const q = this.main.data.club?.proposals.find((q: ClubProposal) => q.id === p.operationId);
+    const q = this.main.data.club?.proposals.find(q => q.id === p.operationId) as ClubProposal | undefined;
     if (!q) return { status: 'absent' };
     M.check(
       q.action === 'catalogue.picture' && C.digest(q.payload.intent) === p.requestHash,
@@ -1053,10 +1064,10 @@ class Club {
     const prior = await this.lookupPicture(i);
     if (prior.status !== 'absent') return prior;
     M.check(this.store.data.club, 'Open the original Dealership collection.');
-    const input = {
+    const input: ClubCommand = {
       id: i.operationId,
       databaseId: i.databaseId,
-      clubId: this.store.data.club.id,
+      clubId: this.store.data.club!.id,
       sourceId: i.operationId,
       device: 'Illustrated catalogue',
       deliveryEpoch: i.recoveryId,
@@ -1100,7 +1111,7 @@ class Club {
         'Invalid dealership command.'
       );
       M.check(
-        input.databaseId === this.main.data.id && input.clubId === this.main.data.club.id,
+        input.databaseId === this.main.data.id && input.clubId === this.main.data.club!.id,
         'Wrong dealership collection.'
       );
       M.check(
@@ -1111,7 +1122,7 @@ class Club {
         typeof input.deliveryEpoch === 'string' && input.deliveryEpoch === Sync.cursor(this.main).epoch,
         'The dealership was restored. Reconcile this saved change before retrying.'
       );
-      const saved = await this.main.mutateAsync(input.action, input.payload, {
+      const saved = await this.main.mutateAsync(input.action as MutateAction, input.payload, { // checked by club-model command()
         snapshot: false,
         commandId: 'club-' + M.hash([input.sourceId, input.id]),
         databaseId: input.databaseId,
@@ -1688,7 +1699,7 @@ class Club {
       return;
     }
     const databaseId = this.main.data.id,
-      clubId = this.main.data.club.id;
+      clubId = this.main.data.club!.id;
     if (req.headers['x-slotforge-database'] !== databaseId) {
       send(409, { error: 'Wrong club database.', code: 'DATABASE_MISMATCH' });
       return;
@@ -1712,7 +1723,7 @@ class Club {
           } else if (route === 'asset') {
             const hash = url.searchParams.get('hash'),
               id = url.searchParams.get('id');
-            if (id) M.check(this.snapshots.get(id).hashes.has(hash), 'Attachment is not in this snapshot.');
+            if (id) M.check(this.snapshots.get(id).hashes.has(hash as string), 'Attachment is not in this snapshot.'); // a null hash is simply not found
             send(
               200,
               require('./sqlite-storage.cjs').assetChunk(this.main.file, hash, Number(url.searchParams.get('offset')))
@@ -1729,7 +1740,7 @@ class Club {
               this.coordinator &&
                 this.network.access(code)?.club &&
                 this.main.data.id === databaseId &&
-                this.main.data.club.id === clubId,
+                this.main.data.club!.id === clubId,
               'Dealership access changed.'
             );
             return this.pictureReceipt({
@@ -1806,7 +1817,7 @@ class Club {
           if (
             !this.coordinator ||
             this.main.data.id !== databaseId ||
-            this.main.data.club.id !== clubId ||
+            this.main.data.club!.id !== clubId ||
             !this.network.access(code)?.club
           ) {
             res.end();
@@ -1855,7 +1866,7 @@ class Club {
         M.check(
           this.coordinator &&
             this.main.data.id === databaseId &&
-            this.main.data.club.id === clubId &&
+            this.main.data.club!.id === clubId &&
             this.network.access(code)?.club,
           'Club permission or identity changed during upload.'
         );
@@ -1868,7 +1879,7 @@ class Club {
               M.check(
                 this.coordinator &&
                   this.main.data.id === databaseId &&
-                  this.main.data.club.id === clubId &&
+                  this.main.data.club!.id === clubId &&
                   this.network.access(code)?.club,
                 'Club permission or identity changed during upload.'
               )

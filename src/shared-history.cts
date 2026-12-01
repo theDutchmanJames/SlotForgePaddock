@@ -7,12 +7,12 @@ import type {
   HistoryFault,
   HistoryNetwork,
   HistoryOperation,
-  LibraryReader,
   LibraryStore,
   SessionRecord,
   TimingActive,
   TimingPayload
 } from '../types/any-src-services.js';
+import type { Reader } from './sqlite-query.cjs';
 const T: import('./timing-integration.cjs').TimingIntegrationApi = require('./timing-integration.cjs'),
   S: import('./shared-history-schema.cjs').SharedHistorySchemaApi = require('./shared-history-schema.cjs'),
   Q: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs');
@@ -34,7 +34,7 @@ const identity = (installationId: string, operationId: string) => 'history-' + T
 const auditId = (sourceId: string, sessionId: string, revision: number) => 'history-' + T.digest([sourceId, sessionId, revision]);
 const recordKey = (sourceId: string, sessionId: string) =>
   JSON.stringify(['timing', 'sessions', 'session:' + JSON.stringify([sourceId, sessionId])]);
-function recovery(r: LibraryReader, wanted: string) {
+function recovery(r: Reader, wanted: string) {
   if (wanted !== r.epoch)
     fail(
       'RECOVERY_CHANGED',
@@ -43,7 +43,7 @@ function recovery(r: LibraryReader, wanted: string) {
     );
 }
 function status(store: LibraryStore) {
-  return Q.read(store, null, (r: LibraryReader) => ({
+  return Q.read(store, null, (r: Reader) => ({
     version: 1,
     databaseId: r.id,
     recoveryId: r.epoch,
@@ -52,12 +52,12 @@ function status(store: LibraryStore) {
       JSON.stringify({
         databaseId: r.id,
         epoch: r.epoch,
-        after: Number(r.db.prepare("SELECT value FROM state WHERE key='change_sequence'").get().value)
+        after: Number((r.db.prepare("SELECT value FROM state WHERE key='change_sequence'").get() as { value: string }).value)
       })
     ).toString('base64url')
   })).value;
 }
-function current(r: LibraryReader, sourceId: string, sessionId: string) {
+function current(r: Reader, sourceId: string, sessionId: string) {
   const row = r.db
     .prepare(
       "SELECT json_extract(json,'$.payload.revision') revision,json_extract(json,'$.payload.state') state,json_extract(json,'$.contentHash') contentHash FROM query_sessions WHERE source=? AND session=?"
@@ -69,7 +69,7 @@ function envelope(store: LibraryStore, input: HistoryOperation) {
   validateOperation(input);
   if (Buffer.byteLength(JSON.stringify(input)) > MAX)
     fail('PAYLOAD_TOO_LARGE', 'Shared history commands are limited to 8 MiB.', 413);
-  Q.read(store, null, (r: LibraryReader) => {
+  Q.read(store, null, (r: Reader) => {
     if (input.databaseId !== r.id) fail('DATABASE_MISMATCH', 'This history belongs to another library.', 409);
     recovery(r, input.recoveryId);
   });
@@ -95,7 +95,7 @@ function validateOperation(input: HistoryOperation) {
 function prepare(store: LibraryStore, command: HistoryCommand) {
   const input = command.payload;
   envelope(store, input);
-  const old = Q.read(store, null, (r: LibraryReader) => r.record(recordKey(input.sourceId, input.sessionId))).value,
+  const old = Q.read(store, null, (r: Reader) => r.record(recordKey(input.sourceId, input.sessionId))).value,
     accepted = tuple(old);
   if (old?.format === 'history-v1')
     fail('RESULT_REQUIRES_SHARED_HISTORY', 'Use the qualified richer history path for this session.', 409, accepted);
@@ -196,7 +196,7 @@ function receive(store: LibraryStore, input: HistoryOperation) {
         Q.read(
           store,
           null,
-          (r: LibraryReader) =>
+          (r: Reader) =>
             r.db
               .prepare("SELECT json_extract(json,'$.format') format FROM query_sessions WHERE source=? AND session=?")
               .get(input.sourceId, input.sessionId)?.format === 'history-v1'
@@ -243,7 +243,7 @@ function execute<O extends HistoryOperation>(
     throw e;
   }
   try {
-    return Q.read(store, null, (r: LibraryReader) => {
+    return Q.read(store, null, (r: Reader) => {
       recovery(r, input.recoveryId);
       return { ...saved.result, duplicate: !!saved.duplicate, current: current(r, input.sourceId, input.sessionId) };
     }).value;
@@ -253,7 +253,7 @@ function execute<O extends HistoryOperation>(
   }
 }
 function lookup(store: LibraryStore, installationId: string, operationId: string, recoveryId: string) {
-  return Q.read(store, null, (r: LibraryReader) => {
+  return Q.read(store, null, (r: Reader) => {
     recovery(r, recoveryId);
     const row = r.db
       .prepare('SELECT epoch,result FROM command_receipts WHERE id=?')
@@ -400,7 +400,7 @@ async function handle(
     if ((e as HistoryFault).code === 'WORKER_BUSY') res.setHeader('Retry-After', '1');
     let recoveryId = null;
     try {
-      recoveryId = Q.read(store, null, (r: LibraryReader) => r.epoch).value;
+      recoveryId = Q.read(store, null, (r: Reader) => r.epoch).value;
     } catch {}
     return send((e as HistoryFault).httpStatus || 503, {
       code: (e as HistoryFault).apiCode || 'STORAGE_FAILED',

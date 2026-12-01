@@ -2,7 +2,7 @@
 const fs: typeof import('node:fs') = require('node:fs'),
   path: typeof import('node:path') = require('node:path'),
   { DatabaseSync }: typeof import('node:sqlite') = require('node:sqlite');
-function token(file: string) {
+function token(file: string): { identity: string; epoch: string | undefined } {
   const db = new DatabaseSync(file, { readOnly: true, timeout: 100 });
   try {
     db.exec('BEGIN');
@@ -22,17 +22,18 @@ function observe(
   onChange: () => void,
   onError: (error: import('../types/any-src-services.js').LibraryError) => void = () => {}
 ) {
+  // The shared library's store is always file-backed, so store.file is set below.
   let closed = false,
     pending: Promise<boolean> | null = null,
     timer: NodeJS.Timeout | undefined,
-    last = token(store.file),
+    last: { identity: string | null; epoch: string | undefined } = token(store.file!),
     reportedError: string | null = null;
   async function refresh() {
     if (closed) return false;
     if (pending) return pending;
     pending = (async () => {
       await store.whenIdle();
-      const actual = token(store.file);
+      const actual = token(store.file!);
       if (JSON.parse(actual.identity)[0] !== store.data.id)
         throw Object.assign(
           Error(
@@ -48,7 +49,8 @@ function observe(
         return false;
       }
       await require('./domain-tasks.cjs').run(store, { kind: 'refresh', databaseId: store.data.id });
-      last = { identity: store.expectedIdentity, epoch: store.deferredState.token.epoch };
+      // The refresh above leaves the store deferred.
+      last = { identity: store.expectedIdentity, epoch: store.deferredState!.token.epoch };
       onChange();
       return true;
     })().finally(() => {
@@ -76,8 +78,8 @@ function observe(
   };
   let watcher: import('node:fs').FSWatcher | undefined;
   try {
-    watcher = fs.watch(path.dirname(store.file), { persistent: false }, (_kind, name) => {
-      if (!name || String(name).startsWith(path.basename(store.file))) check();
+    watcher = fs.watch(path.dirname(store.file!), { persistent: false }, (_kind, name) => {
+      if (!name || String(name).startsWith(path.basename(store.file!))) check();
     });
   } catch {
     /* Bounded fallback also covers dropped filesystem notifications. */

@@ -1,4 +1,4 @@
-import type { Car, Photo } from '../types/domain.js';
+import type { PackageCar, Photo } from '../types/domain.js';
 const { createHash }: typeof import('node:crypto') = require('node:crypto');
 const { makePackage }: import('./store.cjs').StoreApi = require('./store.cjs');
 // renderer/domain.js is an interface script without exported types.
@@ -10,7 +10,7 @@ const identity = (...parts: unknown[]) => 'paddock-' + createHash('sha256').upda
 function timingExport(db: import('../types/domain.js').Collection, ids: string[], options: { photos?: boolean } = {}) {
   const pack = makePackage(db, ids, { photos: options.photos === true }),
     classes = new Map<string, { id: string; name: string; color: string; icon: string }>();
-  const slotcars = pack.cars.map((car: Car) => {
+  const slotcars = pack.cars.map((car: PackageCar) => {
     const t = car.technical || {},
       label = (car.raceClass || '').trim();
     if (label && !classes.has(label))

@@ -152,27 +152,16 @@ export type MergeCar = import('./domain.js').Car & {
   rebuild?: unknown;
   realHistory?: { photos?: import('./domain.js').Photo[]; [key: string]: unknown };
 };
-export type PlanningFocus = { carId: string; photoKey: string; [key: string]: unknown };
 type MergeCollectionBase = import('./domain.js').Collection;
 /** The collection as merging reads it; the merge collections exist once src/car-merge-model.cjs init() ran (reads before that guard them). */
 export interface MergeDb extends MergeCollectionBase {
   cars: MergeCar[];
-  club: { proposals?: { status?: string }[]; replica?: unknown; [key: string]: unknown } | null;
-  planning: {
-    jobs: { jobId?: string }[];
-    shopping: { buildCarId?: string; jobId?: string }[];
-    shelves: { carIds: string[] }[];
-    focus: PlanningFocus[];
-    [key: string]: unknown;
-  };
   timing: {
     key: string | null;
     sessions: MergeSessionRecord[];
     audit?: { sourceId?: string; sessionId?: string }[];
     imports?: { status?: string }[];
   };
-  buildDrafts: { data: { rebuild?: { carId?: string } }; [key: string]: unknown }[];
-  submissions: { status?: string; [key: string]: unknown }[];
   mergeMeta: MergeMeta;
   mergeProposals: MergeProposal[];
   mergeMappings: MergeMapping[];
@@ -187,7 +176,8 @@ export interface MergeDb extends MergeCollectionBase {
 export interface MergeIdentity {
   version: number;
   databaseId: string;
-  recoveryId: string;
+  /** The library's change epoch (sqlite-query Reader.epoch); absent until one is recorded. */
+  recoveryId: string | undefined;
   mergeRevision: number;
   requestedCarId: string;
   canonicalCarId: string;
@@ -443,14 +433,8 @@ export interface LazyAsset {
   read(): string;
 }
 type StoreClassInstance = InstanceType<import('../src/store.cjs').StoreApi['Store']>;
-type PersistDb = Parameters<StoreClassInstance['persist']>[0];
-type PersistScope = Parameters<StoreClassInstance['persist']>[1];
-/** A Store instance (src/store.cjs), with the overrides below until store.cts states them itself. */
-export type StoreInstance = Omit<StoreClassInstance, 'persist' | 'persistAsync'> & {
-  // Override: drop once store.cts makes `scope` optional in persist() (callers save the whole collection).
-  persist(db: PersistDb, scope?: PersistScope): ReturnType<StoreClassInstance['persist']>;
-  // Override: drop once store.cts makes `scope` optional in persistAsync().
-  persistAsync(db: PersistDb, scope?: PersistScope): ReturnType<StoreClassInstance['persistAsync']>;
+/** A Store instance (src/store.cjs), with the field below until store.cts states it itself. */
+export type StoreInstance = StoreClassInstance & {
   // Override: drop once store.cts declares resultInbox (set by src/main-process.cjs, read by view-query.cjs).
   resultInbox?: unknown;
 };
@@ -504,9 +488,13 @@ export type BackupJobProgress = (BackupProgress & { id: string; cancelable: bool
 /** The open collection as the shared library's engine uses it (src/store.cjs Store). */
 export type LibraryStore = InstanceType<import('../src/store.cjs').StoreApi['Store']>;
 /** A read of the saved library (src/sqlite-query.cjs Reader), with the merge queries car-merge-query.cjs install() adds. */
-export type LibraryReader = InstanceType<import('../src/sqlite-query.cjs').SqliteQueryApi['Reader']> & {
-  merges: ReturnType<import('../src/car-merge-query.cjs').CarMergeQueryApi['install']>;
-};
+export type LibraryReader = import('../src/sqlite-query.cjs').Reader;
+declare module '../src/sqlite-query.cjs' {
+  interface Reader {
+    /** Set by src/car-merge-query.cjs install(), which every Reader's constructor calls. */
+    merges: MergeIndex;
+  }
+}
 /** A shared-library method's input as another app sends it through the library's worker; checked where it is used. */
 export type LibraryInput = Record<string, any>; // any: wire data
 /**
@@ -611,20 +599,32 @@ export interface LibraryOrigin {
   [key: string]: unknown;
 }
 /** A slice of the collection before or after a scoped write: its buckets, plus the library's own (libraryOrigins, libraryExtras…). */
-export type CollectionScope = import('./domain.js').Collection & { [bucket: string]: unknown };
+export type CollectionScope = import('./domain.js').Collection & {
+  libraryOrigins?: LibraryOrigin[];
+  libraryExtras?: EvidenceRow[];
+  /** the restore marker src/shared-library-restore.cjs saves with a restored collection */
+  libraryRestore?: unknown;
+  /** Timing's effective car settings (src/car-merge-settings-store.cjs) */
+  mergeCompanions?: unknown[];
+};
 /** What a prepared shared-library write answers (the car it saved, and the like). */
 export interface PreparedResult {
-  car?: { id: string; [key: string]: unknown };
+  car?: { id: string; [key: string]: unknown } | null;
   [key: string]: unknown;
 }
-/** A prepared scoped write (src/scoped-write.cjs prepare()): the collection slice before and after, and the answer. */
-export interface ScopedChange {
+/**
+ * A prepared scoped write that changes something (src/scoped-write.cjs prepare()/command()): the collection slice before
+ * and after, and the answer. scoped-write's own return type, transaction.cjs Prepared, leaves `scope` optional and any
+ * PersistScope kind; callers that read `scope.before/after` cast its result to this.
+ */
+export interface ScopedChange<R = PreparedResult> {
   noop?: false;
+  data?: import('./domain.js').Collection;
   scope: { before: CollectionScope; after: CollectionScope };
-  result: PreparedResult;
+  result: R;
 }
 /** A prepared write, or noop: nothing changes and only the answer is given. */
-export type PreparedWrite = ScopedChange | { noop: true; result: PreparedResult };
+export type PreparedWrite<R = PreparedResult> = ScopedChange<R> | { noop: true; result: R };
 
 // --- history and telemetry ---
 
@@ -653,12 +653,12 @@ export interface HistoryAccess {
   submit?: boolean;
   club?: boolean;
 }
-/** An accepted session's revision (src/shared-history-schema.cjs accepted). */
-export interface HistoryAccepted {
+/** An accepted session's revision (src/shared-history-schema.cjs accepted). A type, so that a SQLite row can be cast to it. */
+export type HistoryAccepted = {
   revision: number;
   contentHash: string;
   state: string;
-}
+};
 /** The application that sent a shared-history operation or historical import. */
 export interface HistoryEditor {
   installationId: string;
@@ -821,8 +821,11 @@ export interface RichPayload {
   state: string;
   reason: string;
 }
-/** A stored history-v1 session (collection timing.sessions; checked by rich-history.cjs validateRecord()). */
-export interface RichRecord {
+/**
+ * A stored history-v1 session (collection timing.sessions; checked by rich-history.cjs validateRecord()). A type, not an
+ * interface, so that it fits domain.d.ts Collection's timing.sessions (Record<string, unknown>[]).
+ */
+export type RichRecord = {
   format: 'history-v1';
   payload: RichPayload;
   bundle: HistoryBundle | null;
@@ -836,7 +839,7 @@ export interface RichRecord {
   lastActive: HistoryLastActive;
   guard: HistoryGuard;
   nativeTiming?: number;
-}
+};
 /** A stored session of either format (collection timing.sessions). */
 export type SessionRecord = TimingRecord | RichRecord;
 /** The editor attribution kept with an accepted revision. */
@@ -1080,8 +1083,11 @@ export interface TimingWarning {
   code: string;
   carId: string;
 }
-/** A received session as kept in collection.timing.sessions (src/timing-integration.cjs receive()). */
-export interface TimingRecord {
+/**
+ * A received session as kept in collection.timing.sessions (src/timing-integration.cjs receive()).
+ * A type alias, not an interface, so it fits domain.d.ts's `Record<string, unknown>` session slots.
+ */
+export type TimingRecord = {
   payload: TimingPayload;
   contentHash: string;
   receivedAt: string;
@@ -1093,7 +1099,7 @@ export interface TimingRecord {
   guard?: { adoptedRevision: number; [key: string]: unknown };
   /** 'history-v1' for a shared-history session (src/rich-history.cjs); missing for Timing v1. */
   format?: string;
-}
+};
 /** An error carrying the API code and HTTP status the local APIs answer with. */
 export type ApiFault = Error & { apiCode?: string; httpStatus?: number; details?: unknown; code?: string };
 /** One participant's receipt summary (renderer/timing-results-model.js participantSummary()). */
@@ -1151,26 +1157,9 @@ export interface LocalTransfer {
   hash: string;
   items: LocalTransferItem[];
 }
-/** The review decision for one car of a submission (src/store.cjs submission.review). */
-export interface SubmissionOutcome {
-  decision: string;
-  date: string;
-  note?: string;
-  cancelled?: boolean;
-  carRevision?: number | null;
-}
-/** A received car package awaiting or after review (collection.submissions). */
-export interface Submission {
-  id: string;
-  status: string;
-  package: {
-    packageId: string;
-    sender?: string;
-    cars: { id: string; name?: string; [field: string]: unknown }[];
-    [key: string]: unknown;
-  };
-  outcomes: Record<string, SubmissionOutcome | undefined>;
-  localTransfer?: LocalTransfer;
-  [key: string]: unknown;
-}
+/**
+ * A received car package (domain.d.ts Submission) with its record of a transfer from Timing's local library.
+ * domain.d.ts leaves localTransfer unknown; src/local-library-model.cjs validate() checks it on every save.
+ */
+export type Submission = import('./domain.js').Submission & { localTransfer?: LocalTransfer };
 

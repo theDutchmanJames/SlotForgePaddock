@@ -2,6 +2,7 @@
 // Quarantined evidence and durable decisions. Owner Review may atomically
 // approve history behind a separate closed gate; intake never accepts results.
 import type {
+  HistoryAccepted,
   HistoryBundle,
   HistoryCollection,
   HistoryFault,
@@ -11,9 +12,9 @@ import type {
   HistoryInterval,
   HistoryReviewInput,
   HistoryStint,
-  LibraryReader,
   LibraryStore
 } from '../types/any-src-services.js';
+import type { Reader } from './sqlite-query.cjs';
 const T: import('./timing-integration.cjs').TimingIntegrationApi = require('./timing-integration.cjs'),
   S: import('./history-import-schema.cjs').HistoryImportSchemaApi = require('./history-import-schema.cjs'),
   Q: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs');
@@ -30,7 +31,7 @@ const batchId = (b: { recoveryId: string; operationId: string; editor: { install
 const itemId = (batch: string, id: string) => 'import-' + T.digest([batch, id]);
 const recordKey = (id: string) => JSON.stringify(['timing', 'imports', 'id:' + id]);
 const bucket = '["timing","imports"]';
-function guard(r: LibraryReader, input: { databaseId: string; recoveryId: string }) {
+function guard(r: Reader, input: { databaseId: string; recoveryId: string }) {
   if (input.databaseId !== r.id) fail('DATABASE_MISMATCH', 'This import belongs to another library.', 409);
   if (input.recoveryId !== r.epoch)
     fail(
@@ -142,7 +143,7 @@ function semantics(item: { bundle: HistoryBundle }, { historical = true }: any =
     startedAt: race.startedAt,
     participants: race.participants.length,
     laps,
-    carIds: [...new Set(race.participants.map(p => p.carId).filter(Boolean))],
+    carIds: [...new Set(race.participants.map(p => p.carId).filter(Boolean))] as string[],
     cars: race.participants.filter(p => p.kind === 'physical').map(p => p.displayName),
     missing: provenance.missing
   };
@@ -183,12 +184,12 @@ const fields = [
   'ordinal',
   'batchSize'
 ];
-function projected(r: LibraryReader, where = '', params: string[] = []): HistoryImportListed[] {
+function projected(r: Reader, where = '', params: string[] = []): HistoryImportListed[] {
   const rows = r.db
     .prepare(
       `SELECT r.key,f.path,f.json FROM records r JOIN record_fields f ON f.record=r.key WHERE r.bucket=? ${where} AND (f.path IN (${fields.map(() => '?').join(',')}) OR f.path LIKE '["summary",%' OR f.path LIKE '["batch",%' OR f.path LIKE '["accepted",%') ORDER BY r.key,f.path`
     )
-    .all(bucket, ...params, ...fields.map(k => JSON.stringify([k])));
+    .all(bucket, ...params, ...fields.map(k => JSON.stringify([k]))) as { key: string; path: string; json: string }[];
   const result = new Map<string, any>(); // any: stored JSON, put back together field by field
   for (const row of rows) {
     let obj = result.get(row.key);
@@ -202,7 +203,7 @@ function projected(r: LibraryReader, where = '', params: string[] = []): History
   }
   return [...result.values()];
 }
-const batchRows = (r: LibraryReader, id: string) =>
+const batchRows = (r: Reader, id: string) =>
   projected(r, `AND EXISTS(SELECT 1 FROM record_fields b WHERE b.record=r.key AND b.path='["batchId"]' AND b.json=?)`, [
     JSON.stringify(id)
   ]);
@@ -247,7 +248,7 @@ function commit(store: LibraryStore, beforeRows: HistoryImportRow[], afterRows: 
 }
 function receive(store: LibraryStore, input: HistoryImportRequest) {
   validateRequest(input);
-  const rows = Q.read(store, null, (r: LibraryReader) => {
+  const rows = Q.read(store, null, (r: Reader) => {
     guard(r, input);
     const id = batchId(input),
       hash = T.digest(input),
@@ -261,7 +262,7 @@ function receive(store: LibraryStore, input: HistoryImportRequest) {
       .prepare(
         `SELECT count(*) total,sum(CASE WHEN f.json='"pending"' THEN 1 ELSE 0 END) pending FROM records r JOIN record_fields f ON f.record=r.key AND f.path='["status"]' WHERE r.bucket=?`
       )
-      .get(bucket);
+      .get(bucket) as { total: number; pending: number | null };
     if (counts.total + input.items.length > MAX_ITEMS || Number(counts.pending) + input.items.length > MAX_PENDING)
       fail('CAPACITY_EXCEEDED', 'Historical review capacity reached. Retained decisions are not discarded.', 507);
     const { items, ...batch } = input,
@@ -269,11 +270,11 @@ function receive(store: LibraryStore, input: HistoryImportRequest) {
     return {
       created: items.map((item, ordinal) => {
         const accepted =
-          r.db
+          (r.db
             .prepare(
               "SELECT json_extract(json,'$.payload.revision') revision,json_extract(json,'$.payload.state') state,json_extract(json,'$.contentHash') contentHash FROM query_sessions WHERE source=? AND session=?"
             )
-            .get(item.sourceId, item.sessionId) || null;
+            .get(item.sourceId, item.sessionId) as HistoryAccepted | undefined) || null;
         const prior = r.db
           .prepare(
             `SELECT 1 FROM records r JOIN record_fields s ON s.record=r.key AND s.path='["sourceId"]' JOIN record_fields t ON t.record=r.key AND t.path='["sessionId"]' JOIN record_fields st ON st.record=r.key AND st.path='["status"]' WHERE r.bucket=? AND s.json=? AND t.json=? AND st.json='"pending"' LIMIT 1`
@@ -312,7 +313,7 @@ function receive(store: LibraryStore, input: HistoryImportRequest) {
   return commit(store, [], rows.created, receipt(rows.created));
 }
 function lookup(store: LibraryStore, installationId: string, operationId: string, input: { databaseId: string; recoveryId: string }) {
-  return Q.read(store, null, (r: LibraryReader) => {
+  return Q.read(store, null, (r: Reader) => {
     guard(r, input);
     const rows = batchRows(r, batchId({ ...input, operationId, editor: { installationId } }));
     if (!rows.length) fail('OPERATION_NOT_FOUND', 'Historical batch not found in this recovery generation.', 404);
@@ -332,7 +333,7 @@ function cancel(
     'id',
     'cancellation item'
   );
-  const work: { rows: HistoryImportListed[]; before: HistoryImportRow[] } = Q.read(store, null, (r: LibraryReader) => {
+  const work: { rows: HistoryImportListed[]; before: HistoryImportRow[] } = Q.read(store, null, (r: Reader) => {
     guard(r, input);
     const rows = batchRows(r, batchId({ ...input, editor: { installationId } }));
     if (!rows.length) fail('OPERATION_NOT_FOUND', 'Historical batch not found.', 404);
@@ -355,25 +356,25 @@ function cancel(
   const decisions = new Map<string, HistoryImportRow>(after.map(row => [row.id, row]));
   return commit(store, work.before, after, receipt(work.rows.map(row => decisions.get(row.id) || row)));
 }
-function inbox(r: LibraryReader, offset: number | null = null) {
-  const total = r.db
+function inbox(r: Reader, offset: number | null = null) {
+  const total = (r.db
     .prepare(
       `SELECT count(*) n FROM records r WHERE r.bucket=? AND EXISTS(SELECT 1 FROM record_fields s WHERE s.record=r.key AND s.path='["status"]' AND s.json='"pending"')`
     )
-    .get(bucket).n;
+    .get(bucket) as { n: number }).n;
   if (offset === null) return { total };
-  const keys = r.db
+  const keys = (r.db
     .prepare(
       `SELECT r.key FROM records r JOIN record_fields d ON d.record=r.key AND d.path='["receivedAt"]' WHERE r.bucket=? ORDER BY d.json DESC,r.key LIMIT 20 OFFSET ?`
     )
-    .all(bucket, offset)
+    .all(bucket, offset) as { key: string }[])
     .map((x: { key: string }) => x.key);
   const rows = keys.length ? projected(r, `AND r.key IN (${keys.map(() => '?').join(',')})`, keys) : [];
   const byId = new Map<string, HistoryImportListed>(rows.map(row => [recordKey(row.id), row]));
   return {
     total,
     approvalEnabled: require('./historical-approval-gate.cjs').enabled(),
-    count: r.db.prepare('SELECT count(*) n FROM records WHERE bucket=?').get(bucket).n,
+    count: (r.db.prepare('SELECT count(*) n FROM records WHERE bucket=?').get(bucket) as { n: number }).n,
     rows: keys.map((key: string) => ({ ...byId.get(key), recoveryChanged: byId.get(key)!.batch.recoveryId !== r.epoch })),
     databaseId: r.id,
     recoveryId: r.epoch
@@ -385,7 +386,7 @@ function review(store: LibraryStore, input: HistoryReviewInput) {
     'Unknown historical review action.'
   );
   check(typeof input.id === 'string' && /^import-[a-f0-9]{64}$/.test(input.id), 'Invalid historical item ID.');
-  const row: HistoryImportRow = Q.read(store, null, (r: LibraryReader) => {
+  const row: HistoryImportRow = Q.read(store, null, (r: Reader) => {
     guard(r, input);
     const row = r.record(recordKey(input.id));
     if (!row) fail('OPERATION_NOT_FOUND', 'Historical import no longer exists.', 404);
@@ -394,7 +395,7 @@ function review(store: LibraryStore, input: HistoryReviewInput) {
     return row;
   }).value;
   if (input.action === 'inspect')
-    return Q.read(store, null, (r: LibraryReader) => {
+    return Q.read(store, null, (r: Reader) => {
       guard(r, input);
       check(
         input.offset === undefined || (Number.isSafeInteger(input.offset) && input.offset >= 0),

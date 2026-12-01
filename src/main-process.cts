@@ -1,6 +1,6 @@
 require('./typescript-dev.cjs'); // Development: load converted .cts files (see that file).
 import type { BackupJobProgress, SqliteQueryModule, StoreInstance } from '../types/any-src-services.js';
-import type { Car, Document as CollectionDocument, Installation, Part } from '../types/domain.js';
+import type { Car, Collection, Document as CollectionDocument, Installation, Part } from '../types/domain.js';
 type IpcMainEvent = import('electron').IpcMainEvent;
 type IpcMainInvokeEvent = import('electron').IpcMainInvokeEvent;
 // The services this file starts. Declared without `undefined` where they are created during startup,
@@ -58,7 +58,7 @@ const reports: import('./reports.cjs').ReportsApi = require('./reports.cjs');
 /** Copies of documents opened in an external viewer, removed at quit. */
 const temporaryDocuments: { directory: string; file: string }[] = [];
 let pendingCarLink = process.argv.map(reports.parseLink).find(Boolean) || null;
-function acceptCarLink(value: unknown) {
+function acceptCarLink(value: string) {
   const target = reports.parseLink(value);
   if (!target) return;
   pendingCarLink = target;
@@ -257,7 +257,7 @@ async function reportData(p: any) { // any: untrusted IPC payload
     { relatedIds }: import('./page-query.cjs').PageQueryApi = require('./page-query.cjs');
   let r: InstanceType<typeof Reader>;
   try {
-    r = new Reader(store.file);
+    r = new Reader(store.file!);
   } catch {
     return store.snapshot(); // a collection that cannot be read directly yet
   }
@@ -279,6 +279,7 @@ async function reportData(p: any) { // any: untrusted IPC payload
       parts = [...new Set<string>(installations.map((i: { partId: string }) => i.partId).filter(Boolean))]
         .map(id => r.one('parts', id))
         .filter(Boolean);
+    // Only the parts of the collection a report reads (src/reports.cjs render()).
     return {
       id: r.id,
       revision: r.revision,
@@ -287,7 +288,7 @@ async function reportData(p: any) { // any: untrusted IPC payload
       setups: setup ? [setup] : [],
       installations,
       parts
-    };
+    } as Collection;
   } finally {
     r.close();
   }
@@ -571,13 +572,13 @@ async function files(action: string, p: any = {}) { // any: untrusted IPC payloa
     const pictures: import('./catalogue-picture-requests.cjs').CataloguePictureRequestsApi = require('./catalogue-picture-requests.cjs'),
       journal = new pictures.Journal(app.getPath('userData'));
     if (action === 'pictures.browse') {
-      const result = await pictures.run(store.file, 'browse', p);
+      const result = await pictures.run(store.file!, 'browse', p);
       // Products that already have a picture get it attached as a reference only (no photo bytes are read).
       // The window shows it through the usual cached thumbnail, made once per photo.
       if (result.rows.some(row => row.hasPicture)) {
         const { Reader }: SqliteQueryModule = require('./sqlite-query.cjs'),
           lazy: import('./lazy-assets.cjs').LazyAssetsApi = require('./lazy-assets.cjs'),
-          reader = new Reader(store.file);
+          reader = new Reader(store.file!);
         try {
           for (const row of result.rows.filter(row => row.hasPicture)) {
             const record = reader.one(row.kind === 'part' ? 'parts' : 'supplies', row.id);
@@ -591,9 +592,10 @@ async function files(action: string, p: any = {}) { // any: untrusted IPC payloa
       }
       return result;
     }
-    if (action === 'pictures.select') return pictures.run(store.file, 'select', p);
+    if (action === 'pictures.select') return pictures.run(store.file!, 'select', p);
     const active = () =>
-      pictures.withReader(store, (_r, a) => {
+      // The open collection always has its database file.
+      pictures.withReader(store as StoreInstance & { file: string }, (_r, a) => {
         if (club.store !== store) throw Error('The collection changed. Reopen Illustrated Catalogue.');
         pictures.identity(a, p.expected);
         return a;
@@ -647,7 +649,7 @@ async function files(action: string, p: any = {}) { // any: untrusted IPC payloa
     if (action === 'pictures.export' || action === 'pictures.reexport') {
       const before = active(),
         journals =
-          action === 'pictures.export' ? await pictures.run(store.file, 'prepare', p) : [journal.get(p.id, before)];
+          action === 'pictures.export' ? await pictures.run(store.file!, 'prepare', p) : [journal.get(p.id, before)];
       const choice = await dialog.showOpenDialog(win, {
         title: 'Choose a folder for your picture-request files',
         properties: ['openDirectory', 'createDirectory']
@@ -843,7 +845,7 @@ async function files(action: string, p: any = {}) { // any: untrusted IPC payloa
     try {
       return await store.exclusiveFileOperation(() => {
         if (!store.expectedIdentity) store.persist(store.data);
-        return backupJobs.run('export', store.file, r.filePath, {
+        return backupJobs.run('export', store.file!, r.filePath, {
           previous,
           expectedIdentity: store.expectedIdentity,
           protectedFiles
@@ -892,7 +894,7 @@ async function files(action: string, p: any = {}) { // any: untrusted IPC payloa
     });
     if (r.canceled) return null;
     const revision = store.data.revision;
-    const stageFolder = path.join(path.dirname(store.file), 'backup-staging');
+    const stageFolder = path.join(path.dirname(store.file!), 'backup-staging');
     fs.mkdirSync(stageFolder, { recursive: true });
     const staging = path.join(stageFolder, 'stage-' + require('node:crypto').randomUUID() + '.sqlite');
     const unchanged = () => {
@@ -925,22 +927,22 @@ async function files(action: string, p: any = {}) { // any: untrusted IPC payloa
       });
       if (confirm.response !== 1) return null;
       unchanged();
-      const recoveryFolder = path.join(path.dirname(store.file), 'recovery-backups');
+      const recoveryFolder = path.join(path.dirname(store.file!), 'recovery-backups');
       fs.mkdirSync(recoveryFolder, { recursive: true });
       const recovery = path.join(
         recoveryFolder,
         'before-restore-' + Date.now() + '-' + require('node:crypto').randomUUID() + '.sfpbackup'
       );
       require('./portable-backup.cjs').space(
-        path.dirname(store.file),
+        path.dirname(store.file!),
         (fs.existsSync(staging) ? fs.statSync(staging).size : 256 * 1024 * 1024) * 3 +
-          (fs.existsSync(store.file) ? fs.statSync(store.file).size : 0) * 2 +
+          (fs.existsSync(store.file!) ? fs.statSync(store.file!).size : 0) * 2 +
           64 * 1024 * 1024
       );
       await store.exclusiveFileOperation(() => {
         unchanged();
         if (!store.expectedIdentity) store.persist(store.data);
-        return backupJobs.run('export', store.file, recovery, {
+        return backupJobs.run('export', store.file!, recovery, {
           expectedIdentity: store.expectedIdentity,
           protectedFiles
         });
@@ -1417,7 +1419,7 @@ const startupTask = app
             features: { wishlist: require('./wishlist-activation.json').enabled === true },
             dataPath: current.file
           };
-          return known?.queryView ? result : transfer.encode(result, known, current.file);
+          return known?.queryView ? result : transfer.encode(result, known, current.file!);
         })
       )
     );
@@ -1445,9 +1447,9 @@ const startupTask = app
               return { ...result, data: require('./view-query.cjs').view(current, { page: 'Overview' }) };
             }
           }
-          return transfer.encode(result, known, current.file);
+          return transfer.encode(result, known, current.file!);
         } catch (error) {
-          if (result.commandId) (error as NodeJS.ErrnoException).code = 'WRITE_UNCERTAIN';
+          if ((result as { commandId?: string }).commandId) (error as NodeJS.ErrnoException).code = 'WRITE_UNCERTAIN';
           throw error;
         }
       })

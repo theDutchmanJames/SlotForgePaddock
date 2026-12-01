@@ -265,7 +265,8 @@ const FIRSTS = (from: string) => `firsts AS MATERIALIZED (
  JOIN query_sessions j ON j.key=s.sessionKey JOIN json_each(j.json,CASE WHEN s.rich THEN '$.bundle.context.classification' ELSE '$.payload.standings' END) a
  WHERE s.sessionType NOT IN ('practice','qualifying') AND json_extract(a.value,'$.position')=1 AND json_extract(a.value,'$.status')='finished')`;
 function summary(r: LibraryReader, q: Query, where = '1', args: SqlArg[] = []) {
-  const row = r.db.prepare(q.sql + ` SELECT ${SUMMARY} FROM filtered WHERE ${where}`).get(...q.args, ...args);
+  // An aggregate SELECT always answers one row.
+  const row = r.db.prepare(q.sql + ` SELECT ${SUMMARY} FROM filtered WHERE ${where}`).get(...q.args, ...args)!;
   // Count classifications separately from laps; an award never adds distance.
   const wins = r.db
     .prepare(
@@ -288,7 +289,7 @@ function summary(r: LibraryReader, q: Query, where = '1', args: SqlArg[] = []) {
 function page(r: LibraryReader, q: Query, sql: string, args: SqlArg[] = []) {
   r.db.exec('DROP TABLE IF EXISTS temp.timing_page');
   r.db.prepare('CREATE TEMP TABLE timing_page AS ' + q.sql + sql).run(...q.args, ...args);
-  const total = r.db.prepare('SELECT count(*) n FROM temp.timing_page').get().n,
+  const total = (r.db.prepare('SELECT count(*) n FROM temp.timing_page').get() as { n: number }).n,
     rows = r.db.prepare('SELECT * FROM temp.timing_page ORDER BY rowid LIMIT ? OFFSET ?').all(q.limit, q.offset);
   return { rows, total, offset: q.offset, nextOffset: q.offset + rows.length < total ? q.offset + rows.length : null };
 }
@@ -320,10 +321,11 @@ function read(store: LibraryStore, input: LibraryInput) {
       if (input.kind === 'sessionIds')
         return {
           ...identity,
-          ids: r.db
-            .prepare('SELECT sessionId FROM (' + sql + ") WHERE state='active' AND sourceId=? ORDER BY sessionId")
-            .all(input.sourceId)
-            .map((x: { sessionId: string }) => x.sessionId)
+          ids: (
+            r.db
+              .prepare('SELECT sessionId FROM (' + sql + ") WHERE state='active' AND sourceId=? ORDER BY sessionId")
+              .all(input.sourceId) as { sessionId: string }[]
+          ).map(x => x.sessionId)
         };
       let where = "state='active'" + (input.sourceId ? ' AND sourceId=?' : '');
       const args = input.sourceId ? [input.sourceId] : [];
@@ -346,7 +348,7 @@ function read(store: LibraryStore, input: LibraryInput) {
     }
     if (input.kind === 'classes') {
       const sql = `SELECT DISTINCT json_extract(f.json,'$') label FROM records r JOIN record_fields f ON f.record=r.key AND f.path='["raceClass"]' WHERE r.bucket='["cars"]' AND NOT EXISTS(SELECT 1 FROM record_fields w WHERE w.record=r.key AND w.path='["collectionStatus"]' AND w.json='"wishlist"') AND json_type(f.json)='text' AND trim(json_extract(f.json,'$'))<>''`;
-      const total = r.db.prepare('SELECT count(*) n FROM (' + sql + ')').get().n,
+      const total = (r.db.prepare('SELECT count(*) n FROM (' + sql + ')').get() as { n: number }).n,
         rows = r.db.prepare(sql + ' ORDER BY label LIMIT ? OFFSET ?').all(q.limit, q.offset);
       return {
         ...identity,
@@ -458,14 +460,16 @@ SELECT count(*) n FROM pp JOIN query_lap_values v ON v.key=pp.key AND v.particip
 function serviceCount(r: LibraryReader, carId: string, from: string | null = null) {
   const own = r.merges?.originalIds ? r.merges.originalIds(carId) : [];
   const indexed = own.length
-    ? r.db.prepare(SERVICE_COUNT(!!from)).get(JSON.stringify(own), ...(from ? [from] : []), carId).n
-    : r.db
-        .prepare(
-          BASE +
-            ' SELECT count(*) n FROM samples WHERE carId=?' +
-            (from ? ' AND (startedAt IS NULL OR julianday(startedAt)>=julianday(?))' : '')
-        )
-        .get(...(from ? [carId, from] : [carId])).n;
+    ? (r.db.prepare(SERVICE_COUNT(!!from)).get(JSON.stringify(own), ...(from ? [from] : []), carId) as { n: number }).n
+    : (
+        r.db
+          .prepare(
+            BASE +
+              ' SELECT count(*) n FROM samples WHERE carId=?' +
+              (from ? ' AND (startedAt IS NULL OR julianday(startedAt)>=julianday(?))' : '')
+          )
+          .get(...(from ? [carId, from] : [carId])) as { n: number }
+      ).n;
   return indexed + require('./shared-library-lap-counts.cjs').originals(r, carId, from);
 }
 // Paddock lap reminders: laps per reminder in one pass over the lap index.
@@ -479,7 +483,7 @@ function datedLapCounts(r: LibraryReader, wanted: { key: string; carId: string; 
       BASE +
         `, wanted AS (SELECT json_extract(value,'$.key') k,json_extract(value,'$.carId') carId,json_extract(value,'$.from') since FROM json_each(?)) SELECT w.k key,count(s.sessionKey) n FROM wanted w LEFT JOIN samples s ON s.carId=w.carId AND s.effectiveDate IS NOT NULL AND julianday(s.effectiveDate)>=julianday(w.since) GROUP BY w.k`
     )
-    .all(JSON.stringify(wanted));
+    .all(JSON.stringify(wanted)) as { key: string; n: number }[];
   for (const row of rows) counts.set(row.key, row.n);
   const originals: import('./shared-library-lap-counts.cjs').SharedLibraryLapCountsApi['originals'] =
     require('./shared-library-lap-counts.cjs').originals;

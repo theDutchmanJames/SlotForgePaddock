@@ -309,7 +309,8 @@ function receive(store: StoreInstance, input: TimingPayload, { guarded = false }
     throw fault('DATABASE_MISMATCH', 'This session targets a different Paddock database.', 409);
   if (store.deferredState) return require('./scoped-write.cjs').receiveTiming(store, input, { guarded });
   const contentHash = digest(input),
-    existing = store.data.timing.sessions.find(
+    // domain.d.ts types sessions as loose records; Timing v1 stores TimingRecords there.
+    existing = (store.data.timing.sessions as TimingRecord[]).find(
       (s: TimingRecord) => s.payload.source.id === input.source.id && s.payload.sessionId === input.sessionId
     );
   if (existing?.format === 'history-v1')
@@ -387,7 +388,7 @@ function receive(store: StoreInstance, input: TimingPayload, { guarded = false }
   else if (existing?.lastActive) record.lastActive = structuredClone(existing.lastActive);
   try {
     store.transact((db: Collection) => {
-      const index = db.timing.sessions.findIndex(
+      const index = (db.timing.sessions as TimingRecord[]).findIndex(
         (s: TimingRecord) => s.payload.source.id === input.source.id && s.payload.sessionId === input.sessionId
       );
       if (index < 0) db.timing.sessions.push(record);
@@ -417,11 +418,11 @@ function validateStored(db: Collection, previous: Collection | null = null) {
       previous.id === db.id &&
       previous.timing.key === t.key &&
       !!previous.club?.replica === !!db.club?.replica
-        ? previous.timing.sessions
+        ? (previous.timing.sessions as TimingRecord[])
         : []
     ),
     ids = new Set<string>();
-  for (const r of t.sessions) {
+  for (const r of t.sessions as TimingRecord[]) {
     check(r.format === undefined || r.format === 'history-v1', 'Unsupported stored session format.');
     if (r.format === 'history-v1') {
       require('./rich-history.cjs').validateRecord(db, r);
@@ -440,7 +441,7 @@ function validateStored(db: Collection, previous: Collection | null = null) {
     if (Object.hasOwn(r, 'guard')) {
       const s: import('./shared-history-schema.cjs').SharedHistorySchemaApi = require('./shared-history-schema.cjs');
       s.validate(r.guard, s.guard);
-      check(r.guard.adoptedRevision <= r.payload.revision, 'Invalid guarded adoption revision.');
+      check(r.guard!.adoptedRevision <= r.payload.revision, 'Invalid guarded adoption revision.');
     }
     contract.validate(receipt(db, r), contract.schema.$defs.receipt);
     check(

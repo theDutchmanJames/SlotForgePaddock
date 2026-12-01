@@ -85,7 +85,7 @@ class PaddockThumbnails {
   async get(entry: MediaEntry) {
     if (!this.available() || this.closed) return undefined;
     const store = this.getStore(),
-      carIds = entry.mainPhotos?.get(store.file);
+      carIds = entry.mainPhotos?.get(store.file!); // the shared library's store is always file-backed
     if (!carIds?.size) return undefined;
     const epoch = this.epoch;
     this.foreground++;

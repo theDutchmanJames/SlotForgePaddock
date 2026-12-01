@@ -71,7 +71,7 @@ function number(raw: string | null, defaultValue = 0) {
 function state(r: Reader) {
   return {
     epoch: r.epoch,
-    after: Number(r.db.prepare("SELECT value FROM state WHERE key='change_sequence'").get().value)
+    after: Number((r.db.prepare("SELECT value FROM state WHERE key='change_sequence'").get() as { value: string }).value)
   };
 }
 const encode = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url');
@@ -161,7 +161,7 @@ function readSession(r: Reader, source: string, id: string, lapsOnly: boolean) {
         projection +
         ' json FROM query_sessions WHERE source=? AND session=?'
     )
-    .get(source, id);
+    .get(source, id) as { key: string; format: string | null; json: string } | undefined;
   if (row?.format === 'history-v1')
     fail('RESULT_REQUIRES_SHARED_HISTORY', 'Read this session through the shared-history API.', 409);
   return row;
@@ -196,7 +196,7 @@ function changes(r: Reader, url: URL) {
   if (since.after > now.after) fail('INVALID_CURSOR', 'Cursor is ahead of this database.', 409);
   const rows = r.db
     .prepare('SELECT sequence FROM change_log WHERE sequence>? ORDER BY sequence LIMIT 32')
-    .all(since.after);
+    .all(since.after) as { sequence: number }[];
   if (since.after < now.after && (!rows.length || rows[0].sequence !== since.after + 1)) return reset('expired');
   if (rows.some((row: { sequence: number }, i: number) => row.sequence !== since.after + i + 1)) return reset('expired');
   const next = rows.at(-1)?.sequence ?? since.after;
@@ -207,7 +207,7 @@ function changes(r: Reader, url: URL) {
  FROM change_log l,json_each(l.json,'$.changes') c WHERE l.sequence>? AND l.sequence<=?
  AND json_extract(c.value,'$.key') LIKE ? ORDER BY l.sequence,c.key LIMIT 513`
     )
-    .all(since.after, next, kind === 'cars' ? '["cars",%' : '["timing","sessions",%');
+    .all(since.after, next, kind === 'cars' ? '["cars",%' : '["timing","sessions",%') as { key: string; removed: number | null }[];
   if (entries.length > 512) return reset('batch-size');
   const selected = new Map<string, Record<string, string>>();
   if (kind === 'cars')
@@ -215,7 +215,7 @@ function changes(r: Reader, url: URL) {
       .prepare(
         "SELECT json_type(json,'$.publicCars') type,json_extract(json,'$.publicCars') cars FROM change_log WHERE sequence>? AND sequence<=? AND EXISTS(SELECT 1 FROM json_each(change_log.json,'$.changes') c WHERE json_extract(c.value,'$.key') LIKE '[\"parts\",%' OR json_extract(c.value,'$.key') LIKE '[\"installations\",%') ORDER BY sequence"
       )
-      .all(since.after, next)) {
+      .all(since.after, next) as { type: string | null; cars: string }[]) {
       if (row.type !== 'array') return reset('configuration-dependency');
       for (const id of JSON.parse(row.cars)) {
         if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(id)) return reset('configuration-dependency');
@@ -321,7 +321,7 @@ function handle(
         if (offset >= a.meta.encodedBytes) fail('INVALID_PAGE', 'Offset exceeds the image.');
         const row = r.db
           .prepare('SELECT substr(value,?,?) bytes FROM assets WHERE hash=?')
-          .get(offset + 1, CHUNK, picture[2]);
+          .get(offset + 1, CHUNK, picture[2]) as { bytes: string };
         return {
           ...base,
           hash: picture[2],
@@ -339,7 +339,7 @@ function handle(
         checkSnapshot(r, url, offset);
         const where = carId ? ' WHERE EXISTS (SELECT 1 FROM query_car_results c WHERE c.key=s.key AND c.car_id=?)' : '',
           args = carId ? [carId] : [];
-        const total = r.db.prepare('SELECT count(*) n FROM query_sessions s' + where).get(...args).n;
+        const total = (r.db.prepare('SELECT count(*) n FROM query_sessions s' + where).get(...args) as { n: number }).n;
         if (offset > total) fail('INVALID_PAGE', 'Offset exceeds the result list.');
         const rows = r.db
           .prepare(
@@ -347,7 +347,7 @@ function handle(
               where +
               ' ORDER BY s.source,s.session LIMIT ? OFFSET ?'
           )
-          .all(...args, PAGE, offset);
+          .all(...args, PAGE, offset) as { json: string }[];
         return {
           ...base,
           snapshot: cursor(r),
@@ -378,14 +378,17 @@ function handle(
           if (!record.payload.participants.some((p: { id: string }) => p.id === session[3]))
             fail('PARTICIPANT_NOT_FOUND', 'Participant no longer exists.', 404);
           const offset = number(url.searchParams.get('offset')),
-            total = r.db
-              .prepare('SELECT count(*) n FROM query_laps WHERE key=? AND participant=?')
-              .get(row.key, session[3]).n;
+            total = (
+              r.db.prepare('SELECT count(*) n FROM query_laps WHERE key=? AND participant=?').get(row.key, session[3]) as {
+                n: number;
+              }
+            ).n;
           if (offset > total) fail('INVALID_PAGE', 'Offset exceeds the lap list.');
-          const laps = r.db
-            .prepare('SELECT json FROM query_laps WHERE key=? AND participant=? ORDER BY position LIMIT ? OFFSET ?')
-            .all(row.key, session[3], LAPS, offset)
-            .map((l: { json: string }) => JSON.parse(l.json));
+          const laps = (
+            r.db
+              .prepare('SELECT json FROM query_laps WHERE key=? AND participant=? ORDER BY position LIMIT ? OFFSET ?')
+            .all(row.key, session[3], LAPS, offset) as { json: string }[]
+          ).map((l: { json: string }) => JSON.parse(l.json));
           return {
             ...base,
             sourceId: session[1],
@@ -466,7 +469,8 @@ class Events {
     );
     if (this.closed) fail('HOST_STOPPED', 'Host stopped.', 503);
     if (this.clients.size >= 10) fail('STREAM_LIMIT', 'Maximum 10 scalable notification connections.', 429);
-    const c: EventClient = { res, code, databaseId: value.databaseId };
+    // The /status route answers here, and it carries the database ID.
+    const c: EventClient = { res, code, databaseId: (value as { databaseId: string }).databaseId };
     this.clients.add(c);
     res.once('close', () => this.clients.delete(c));
     res.once('error', () => this.clients.delete(c));

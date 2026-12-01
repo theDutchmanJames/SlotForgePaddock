@@ -12,7 +12,6 @@ import type {
   HistoryInterval,
   HistoryReviewInput,
   HistoryStint,
-  LibraryReader,
   LibraryStore,
   ObjectSchema,
   RichAuditRow,
@@ -20,6 +19,7 @@ import type {
   RichRecord,
   SessionRecord
 } from '../types/any-src-services.js';
+import type { Reader } from './sqlite-query.cjs';
 import type { Car } from '../types/domain.js';
 const T: import('./timing-integration.cjs').TimingIntegrationApi = require('./timing-integration.cjs'),
   I: import('./history-imports.cjs').HistoryImportsApi = require('./history-imports.cjs'),
@@ -148,7 +148,7 @@ function validateBundle(
 function envelope(store: LibraryStore, input: RichOperation, options: { historicalIntake?: boolean; nativeTiming?: boolean } = {}) {
   IS.validate(input, operationSchema());
   check(Buffer.byteLength(JSON.stringify(input)) <= T.MAX_BYTES, 'History operation exceeds 8 MiB.');
-  Q.read(store, null, (r: LibraryReader) => {
+  Q.read(store, null, (r: Reader) => {
     if (input.databaseId !== r.id) fail('DATABASE_MISMATCH', 'History targets another library.', 409);
     if (input.recoveryId !== r.epoch)
       fail('RECOVERY_CHANGED', 'Reconcile this operation after the restore; do not rewrite recoveryId.', 409);
@@ -311,7 +311,7 @@ function validateAudit(db: HistoryCollection, row: RichAuditRow) {
 function prepare(store: LibraryStore, command: HistoryCommand<RichOperation>, { nativeTiming = false }: { nativeTiming?: boolean } = {}) {
   const input = command.payload;
   envelope(store, input, { nativeTiming });
-  const old = Q.read(store, null, (r: LibraryReader) => r.record(key(input.sourceId, input.sessionId))).value,
+  const old = Q.read(store, null, (r: Reader) => r.record(key(input.sourceId, input.sessionId))).value,
     accepted = tuple(old);
   if (T.canonical(accepted) !== T.canonical(input.expected))
     fail('REVISION_CONFLICT', 'Accepted history changed; compare the current revision.', 409, accepted);
@@ -414,7 +414,7 @@ function receiveQualified(store: LibraryStore, input: RichOperation) {
 function approveQualified(store: LibraryStore, input: HistoryReviewInput) {
   store.assertIdle();
   check(input.action === 'approve' && typeof input.note === 'string' && input.note.length <= 2000, 'Invalid approval.');
-  const row: HistoryImportRow = Q.read(store, null, (r: LibraryReader) => {
+  const row: HistoryImportRow = Q.read(store, null, (r: Reader) => {
     if (input.databaseId !== r.id) fail('DATABASE_MISMATCH', 'Wrong library.', 409);
     if (input.recoveryId !== r.epoch) fail('RECOVERY_CHANGED', 'Reconcile after restore.', 409);
     const value = r.record(I.recordKey(input.id));

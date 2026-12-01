@@ -24,8 +24,8 @@ type Db = import('node:sqlite').DatabaseSync;
 interface FileStore {
   file: string;
 }
-/** A part or supply as the projection below reads it. */
-interface Product {
+/** A part or supply as the projection below reads it (a type, so a SQLite row converts to it). */
+type Product = {
   key: string;
   id: string;
   kind: PictureKind;
@@ -36,7 +36,7 @@ interface Product {
   partType: string;
   /** 1 or 0. */
   hasPicture: number;
-}
+};
 interface Filters {
   manufacturer?: string;
   category?: string;
@@ -75,7 +75,8 @@ function withReader<T>(store: FileStore, fn: (r: Reader, active: PictureActive) 
     const replica: { epoch?: string } | null = JSON.parse(
       (r.db.prepare("SELECT value FROM state WHERE key='replica_sync'").get() as { value: string } | undefined)?.value || 'null'
     );
-    return fn(r, { databaseId: r.id, recoveryId: replica?.epoch || r.epoch, revision: r.revision });
+    // Every save records a change epoch (sqlite-storage.cjs write()).
+    return fn(r, { databaseId: r.id, recoveryId: replica?.epoch || r.epoch!, revision: r.revision });
   } finally {
     r.close();
   }

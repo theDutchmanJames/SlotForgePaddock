@@ -12,6 +12,8 @@ import type {
   MergeMapping,
   MergeMeta
 } from '../types/any-src-services.js';
+/** A SQL function as node:sqlite types it; the queries that call these pass text (or NULL where the parameter says so). */
+type SqlFunction = (...args: import('node:sqlite').SQLOutputValue[]) => import('node:sqlite').SQLInputValue;
 /** A contributions() query; each field is checked before use. */
 type ContributionQuery = {
   sourceId: string;
@@ -31,7 +33,7 @@ function install(reader: LibraryReader): MergeIndex {
     decisions = new Map<string, MergeInclusion[]>(),
     resolved = new Map<string, MergeContributionStatus>();
   const keys = db.prepare('SELECT key FROM records WHERE bucket=? ORDER BY key');
-  for (const row of keys.all('["mergeMappings"]')) {
+  for (const row of keys.all('["mergeMappings"]') as { key: string }[]) {
     const edge: MergeMapping = reader.record(row.key);
     if (edges.has(edge.retiredCarId)) fail('MERGE_LINEAGE_CONFLICT', 'Duplicate merge retirement.');
     edges.set(edge.retiredCarId, edge);
@@ -58,7 +60,7 @@ function install(reader: LibraryReader): MergeIndex {
     if (!decisions.has(key))
       decisions.set(
         key,
-        decisionRows.all(JSON.stringify(key)).map((row: { key: string }): MergeInclusion => reader.record(row.key))
+        (decisionRows.all(JSON.stringify(key)) as { key: string }[]).map((row: { key: string }): MergeInclusion => reader.record(row.key))
       );
     return decisions.get(key)!;
   }
@@ -113,12 +115,12 @@ function install(reader: LibraryReader): MergeIndex {
       mergeIds: chain.map(e => e.id)
     };
   }
-  db.function('sf_history_car', { deterministic: true }, (source: string, session: string, participant: string, car: string | null, format: string | null) => {
+  db.function('sf_history_car', { deterministic: true }, ((source: string, session: string, participant: string, car: string | null, format: string | null) => {
     if (car === null) return null;
     const result = contribution(source, session, participant, car, format || 'timing-v1');
     return result.status === 'included' ? result.canonicalCarId : null;
-  });
-  db.function('sf_history_withdrawal', { deterministic: true }, (source: string, session: string, carIds: string | null, target: string) => {
+  }) as SqlFunction);
+  db.function('sf_history_withdrawal', { deterministic: true }, ((source: string, session: string, carIds: string | null, target: string) => {
     const ids: string[] = JSON.parse(carIds || '[]');
     if (ids.includes(target) && !edges.has(target)) return 1;
     if (!edges.size) return 0;
@@ -129,7 +131,7 @@ function install(reader: LibraryReader): MergeIndex {
    AND json_extract(json_extract(f.json,'$'),'$[0]')=?
    AND json_extract(json_extract(f.json,'$'),'$[1]')=?`
       )
-      .all(source, session);
+      .all(source, session) as { key: string }[];
     for (const row of rows) {
       const i: MergeInclusion = reader.record(row.key),
         tuple: string[] = JSON.parse(i.key);
@@ -138,12 +140,12 @@ function install(reader: LibraryReader): MergeIndex {
       if (v.status === 'included' && v.canonicalCarId === target) return 1;
     }
     return 0;
-  });
-  db.function('sf_original_car', { deterministic: true }, (source: string, session: string, car: string | null) => {
+  }) as SqlFunction);
+  db.function('sf_original_car', { deterministic: true }, ((source: string, session: string, car: string | null) => {
     if (car === null) return null;
     const result = contribution(source, session, rawParticipant(car), car, 'raw-only');
     return result.status === 'included' ? result.canonicalCarId : null;
-  });
+  }) as SqlFunction);
   reader.merges = {
     identity,
     contribution,
@@ -209,7 +211,7 @@ function contributions(store: LibraryStore, input: ContributionQuery) {
   return require('./sqlite-query.cjs').read(store, input.token, (r: LibraryReader) => {
     const head = r.db
       .prepare('SELECT json FROM query_sessions WHERE source=? AND session=?')
-      .get(input.sourceId, input.sessionId);
+      .get(input.sourceId, input.sessionId) as { json: string } | undefined;
     let rows: ({ participantId: string } & MergeContributionStatus)[], format: string, state: string;
     if (head) {
       const s: { format?: string; payload: { state: string; participants?: { id: string; carId?: string }[] } } =
@@ -228,7 +230,7 @@ function contributions(store: LibraryStore, input: ContributionQuery) {
           // (Timing 2.4.0, speed) through the field index, in the order the bucket index gave (identity, then row): every origin was read
           `SELECT o.key FROM record_fields n CROSS JOIN records o ON o.key=n.record JOIN record_fields s ON s.record=o.key AND s.path='["sourceId"]' AND s.json=?1 WHERE n.path='["sessionId"]' AND n.json=?2 AND length(n.json)<=512 AND o.bucket='["libraryOrigins"]' ORDER BY o.identity,o.rowid`
         )
-        .all(JSON.stringify(input.sourceId), JSON.stringify(input.sessionId));
+        .all(JSON.stringify(input.sourceId), JSON.stringify(input.sessionId)) as { key: string }[];
       const originals = keys
         .map((k: { key: string }): LibraryOrigin => r.record(k.key))
         .filter((o: LibraryOrigin) => o.entity === 'session' && o.projectionStatus === 'raw-only');

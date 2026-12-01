@@ -3,18 +3,19 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type {
   HistoryAccess,
   HistoryNetwork,
-  LibraryReader,
   LibraryStore,
   SessionRecord,
   TimingRecord
 } from '../types/any-src-services.js';
+import type { Reader } from './sqlite-query.cjs';
 const timing: import('./timing-integration.cjs').TimingIntegrationApi = require('./timing-integration.cjs');
 /** What the telemetry index reads of a collection: the whole collection, or handleStore()'s small model. */
 interface TelemetrySource {
   id: string;
   revision: number;
   settings: { name: string };
-  timing: { sessions: SessionRecord[] };
+  /** SessionRecords (timing-integration.cjs checked them when stored); domain.d.ts Collection types them as plain records. */
+  timing: { sessions: Record<string, unknown>[] };
 }
 /** A connected notification client: an event stream (snapshot) or a long poll (since). */
 interface EventClient {
@@ -207,7 +208,7 @@ function handle(db: TelemetrySource, method: string | undefined, url: URL, acces
   if (revision === null && snapshot === null)
     throw timing.fault('REVISION_REQUIRED', 'Read the result index before downloading a session.');
   // Not the index, so the route matched.
-  const record = db.timing.sessions.find(r => r.payload.source.id === match![1] && r.payload.sessionId === match![2]);
+  const record = (db.timing.sessions as SessionRecord[]).find(r => r.payload.source.id === match![1] && r.payload.sessionId === match![2]);
   if (record?.format === 'history-v1')
     throw timing.fault('RESULT_REQUIRES_SHARED_HISTORY', 'Read this session through the shared-history API.', 409);
   if (!record) throw timing.fault('SESSION_NOT_FOUND', 'This session no longer exists.', 404);
@@ -379,7 +380,7 @@ class Events {
 function handleStore(store: LibraryStore, method: string | undefined, url: URL, access: HistoryAccess, expected: unknown) {
   if (!store.file || store.expectedIdentity === null) return handle(store.data, method, url, access, expected);
   authorize(store.data, method, access, expected);
-  return require('./sqlite-query.cjs').read(store, null, (r: LibraryReader) => {
+  return require('./sqlite-query.cjs').read(store, null, (r: Reader) => {
     const model = {
       id: store.data.id,
       revision: store.data.revision,
