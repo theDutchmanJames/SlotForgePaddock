@@ -17,12 +17,13 @@ function project(store: LibraryStore, sourceId: string, raw: RawOriginal | null 
   if (!raw?.session || !Array.isArray(raw.laps)) return null;
   const carIds = Q.read(store, null, (r: LibraryReader) =>
     Object.fromEntries(
-      r.db
-        .prepare(
-          `SELECT json_extract(o.json,'$') originalId,json_extract(c.json,'$') carId FROM records x JOIN record_fields s ON s.record=x.key AND s.path='["sourceId"]' JOIN record_fields e ON e.record=x.key AND e.path='["entity"]' JOIN record_fields o ON o.record=x.key AND o.path='["originalId"]' JOIN record_fields c ON c.record=x.key AND c.path='["carId"]' WHERE x.bucket='["libraryOrigins"]' AND s.json=? AND e.json='"car"'`
-        )
-        .all(JSON.stringify(sourceId))
-        .map((x: { originalId: string; carId: string }) => [x.originalId, x.carId])
+      (
+        r.db
+          .prepare(
+            `SELECT json_extract(o.json,'$') originalId,json_extract(c.json,'$') carId FROM records x JOIN record_fields s ON s.record=x.key AND s.path='["sourceId"]' JOIN record_fields e ON e.record=x.key AND e.path='["entity"]' JOIN record_fields o ON o.record=x.key AND o.path='["originalId"]' JOIN record_fields c ON c.record=x.key AND c.path='["carId"]' WHERE x.bucket='["libraryOrigins"]' AND s.json=? AND e.json='"car"'`
+          )
+          .all(JSON.stringify(sourceId)) as { originalId: string; carId: string }[]
+      ).map((x): [string, string] => [x.originalId, x.carId])
     )
   ).value;
   return P.session(raw.session, raw.laps, { databaseId: store.data.id, carIds }).bundle;
@@ -48,12 +49,13 @@ async function repair(file: string, root: string) {
   const initial = new Store(file, { deferred: true }),
     identity = require('./shared-history.cjs').status(initial);
   const keys: string[] = Q.read(initial, null, (r: LibraryReader) =>
-    r.db
-      .prepare(
-        `SELECT x.key FROM records x JOIN record_fields e ON e.record=x.key AND e.path='["entity"]' WHERE x.bucket='["libraryOrigins"]' AND e.json='"session"' AND NOT EXISTS(SELECT 1 FROM record_fields v WHERE v.record=x.key AND v.path='["projectionVersion"]' AND v.json=?) ORDER BY x.key`
-      )
-      .all(String(VERSION))
-      .map((x: { key: string }) => x.key)
+    (
+      r.db
+        .prepare(
+          `SELECT x.key FROM records x JOIN record_fields e ON e.record=x.key AND e.path='["entity"]' WHERE x.bucket='["libraryOrigins"]' AND e.json='"session"' AND NOT EXISTS(SELECT 1 FROM record_fields v WHERE v.record=x.key AND v.path='["projectionVersion"]' AND v.json=?) ORDER BY x.key`
+        )
+        .all(String(VERSION)) as { key: string }[]
+    ).map(x => x.key)
   ).value;
   let repaired = 0,
     skipped = 0,

@@ -4,10 +4,10 @@
 import type {
   HistoryIdentity,
   HistoryParticipant,
-  LibraryReader,
   LibraryStore,
   TimingParticipant
 } from '../types/any-src-services.js';
+import type { Reader } from './sqlite-query.cjs';
 import type { HistoryListing, HistorySessionHead } from './shared-history-read.cjs';
 const Q: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs'),
   H: import('./shared-history-read.cjs').SharedHistoryReadApi = require('./shared-history-read.cjs'),
@@ -35,13 +35,55 @@ interface LapFilter {
   driverId?: string;
   lane?: number;
 }
+/** A consistency query's aggregate (consistency()); with no samples the figures are null. */
+type LapMoments = {
+  n: number;
+  mean: number | null;
+  fastest: number | null;
+  slowest: number | null;
+  variance: number | null;
+};
+/** A track lane's fastest valid lap of the car (laneRecords()). */
+type LaneRecordRow = {
+  source: string;
+  session: string;
+  trackId: string;
+  track: string;
+  name: string;
+  participantId: string;
+  lapId: string;
+  lapNumber: number;
+  durationMs: number;
+  startedAt: string | null;
+  savedAt: string | null;
+  endedAtMs: number | null;
+  lane: number;
+  total: number;
+  driver: string | null;
+};
+/** A listed session's extra fields for the car page (participants is JSON text). */
+type ListedSessionRow = {
+  receivedAt: string;
+  corrections: number;
+  reason: string;
+  quarantined: number | null;
+  participants: string;
+};
+/** A session's stored fields for the session page (history is JSON text). */
+type SessionHeadRow = {
+  name: string;
+  receivedAt: string;
+  reason: string;
+  quarantined: number | null;
+  history: string;
+};
 /** A participant of either result format. */
 type Participant = TimingParticipant | HistoryParticipant;
 const fail: (code: string, message: string) => never = (code, message) => {
   throw T.fault(code, message, 409);
 };
 const owner: import('./car-merge-query.cjs').CarMergeQueryApi['owner'] = require('./car-merge-query.cjs').owner;
-const resultJoin = (r: LibraryReader) => (r.merges.active ? '' : ' JOIN query_car_results c ON c.key=s.key AND c.car_id=?');
+const resultJoin = (r: Reader) => (r.merges.active ? '' : ' JOIN query_car_results c ON c.key=s.key AND c.car_id=?');
 const url = (route: string, values: Record<string, any> = {}) => // any: URLSearchParams takes text only in its typings; numbers become text
   'http://localhost/v1/shared-history/' +
   route +
@@ -49,7 +91,7 @@ const url = (route: string, values: Record<string, any> = {}) => // any: URLSear
   new URLSearchParams(Object.entries(values).filter(([, v]) => v !== undefined));
 // The car's participants are selected first (one pass over the sessions), then their laps are found by index;
 // joining laps to every session's participant list made this grow with the whole history.
-function consistency(r: LibraryReader, carId: string, { sourceId, sessionId, participantId, driverId, lane }: LapFilter = {}) {
+function consistency(r: Reader, carId: string, { sourceId, sessionId, participantId, driverId, lane }: LapFilter = {}) {
   const conditions = [
       "json_extract(p.value,'$.kind')='physical'",
       owner() + '=?',
@@ -87,8 +129,9 @@ function consistency(r: LibraryReader, carId: string, { sourceId, sessionId, par
     .prepare(
       `WITH parts AS MATERIALIZED (SELECT s.key key,json_extract(p.value,'$.id') pid,json_extract(s.json,'$.format') format,p.value participant FROM query_sessions s ${resultJoin(r)} JOIN json_each(s.json,'$.payload.participants') p WHERE ${conditions.join(' AND ')}), samples AS MATERIALIZED (SELECT l.duration duration FROM parts JOIN query_lap_values l ON l.key=parts.key AND l.participant=parts.pid WHERE ${lapWhere.join(' AND ')}), moments AS (SELECT count(*) n,avg(duration) mean,min(duration) fastest,max(duration) slowest FROM samples) SELECT *, (SELECT avg((duration-moments.mean)*(duration-moments.mean)) FROM samples) variance FROM moments`
     )
-    .get(...(r.merges.active ? [] : [carId]), ...args);
-  const deviation = row.n >= 2 ? Math.sqrt(Math.max(0, row.variance)) : null;
+    .get(...(r.merges.active ? [] : [carId]), ...args) as LapMoments;
+  // Two or more samples have a variance.
+  const deviation = row.n >= 2 ? Math.sqrt(Math.max(0, row.variance!)) : null;
   return {
     sampleLaps: row.n,
     standardDeviationMs: deviation,
@@ -97,16 +140,16 @@ function consistency(r: LibraryReader, carId: string, { sourceId, sessionId, par
     slowestValidMs: row.slowest
   };
 }
-function linked(r: LibraryReader, id: string | null | undefined) {
+function linked(r: Reader, id: string | null | undefined) {
   if (!id) return null;
   const row = r.db
     .prepare(
       "SELECT json_extract(f.json,'$') name,q.archived FROM query_records q JOIN record_fields f ON f.record=q.key AND f.path='[\"name\"]' WHERE q.bucket='[\"cars\"]' AND q.key=?"
     )
-    .get(JSON.stringify(['cars', 'id:' + id]));
+    .get(JSON.stringify(['cars', 'id:' + id])) as { name: string; archived: number } | undefined;
   return row ? { id, ...row } : null;
 }
-function laneRecords(r: LibraryReader, carId: string, offset = 0) {
+function laneRecords(r: Reader, carId: string, offset = 0) {
   const rows = r.db
     .prepare(
       `WITH parts AS MATERIALIZED (
@@ -131,13 +174,13 @@ function laneRecords(r: LibraryReader, carId: string, offset = 0) {
  SELECT source,session,trackId,track,name,participantId,lapId,lapNumber,durationMs,startedAt,savedAt,endedAtMs,lane,total,
  (SELECT json_extract(d.value,'$.name') FROM json_each(winners.drivers) d WHERE json_extract(d.value,'$.id')=winners.driverId) driver FROM winners ORDER BY track,source,trackId,lane LIMIT 20 OFFSET ?`
     )
-    .all(...(r.merges.active ? [] : [carId]), carId, offset);
+    .all(...(r.merges.active ? [] : [carId]), carId, offset) as LaneRecordRow[];
   return {
     rows,
     total: rows[0]?.total ?? 0,
     offset,
     token: JSON.stringify(r.token),
-    nextOffset: rows.length && offset + rows.length < rows[0].total ? offset + rows.length : null
+    nextOffset: rows.length && offset + rows.length < rows[0]!.total ? offset + rows.length : null
   };
 }
 function read(store: LibraryStore, input: HistoryViewInput) {
@@ -171,7 +214,7 @@ function read(store: LibraryStore, input: HistoryViewInput) {
   for (const k of ['page', 'resultToken'] as const)
     if (input[k] !== undefined && (typeof input[k] !== 'string' || input[k].length > 4000))
       fail('INVALID_QUERY', 'Invalid page token.');
-  return Q.read(store, null, (r: LibraryReader) => {
+  return Q.read(store, null, (r: Reader) => {
     if (input.databaseId !== r.id) fail('DATABASE_MISMATCH', 'The collection changed. Reopen its history.');
     if (input.recoveryId !== r.epoch) fail('RECOVERY_CHANGED', 'The collection was restored. Reopen its history.');
     let value;
@@ -189,7 +232,8 @@ function read(store: LibraryStore, input: HistoryViewInput) {
             `SELECT json_extract(json,'$.receivedAt') receivedAt,json_array_length(json,'$.history') corrections,json_extract(json,'$.payload.reason') reason,json_extract(json,'$._query.requiresCorrection') quarantined,
     json((SELECT json_group_array(json_object('id',json_extract(p.value,'$.id'),'name',json_extract(p.value,'$.displayName'),'drivers',json_extract(p.value,'$.drivers'),'configurationKind',json_extract(p.value,'$.configuration.kind'),'configurationRevision',json_extract(p.value,'$.configuration.revision'),'capturedAt',json_extract(p.value,'$.configuration.capturedAt'),'lanes',json((SELECT json_group_array(lane) FROM (SELECT json_extract(st.value,'$.lane') lane FROM json_each(p.value,'$.stints') st UNION SELECT l.lane lane FROM query_lap_values l WHERE l.key=query_sessions.key AND l.participant=json_extract(p.value,'$.id')) WHERE lane IS NOT NULL ORDER BY lane)))) FROM json_each(query_sessions.json,'$.payload.participants') p WHERE ${owner('query_sessions')}=?)) participants FROM query_sessions WHERE source=? AND session=?`
           )
-          .get(input.carId, e.sourceId, e.sessionId);
+          // The car was checked above (not narrowed inside this callback).
+          .get(input.carId!, e.sourceId, e.sessionId) as ListedSessionRow;
         return { ...e, ...row, participants: JSON.parse(row.participants) };
       });
       const statistics = H.statistics(r, new URL(url('cars/' + input.carId + '/statistics')), input.carId);
@@ -217,7 +261,7 @@ function read(store: LibraryStore, input: HistoryViewInput) {
           .prepare(
             "SELECT json_extract(json,'$.lastName') name,json_extract(json,'$.receivedAt') receivedAt,json_extract(json,'$.payload.reason') reason,json_extract(json,'$._query.requiresCorrection') quarantined,json_extract(json,'$.history') history FROM query_sessions WHERE source=? AND session=?"
           )
-          .get(input.sourceId, input.sessionId);
+          .get(input.sourceId, input.sessionId) as SessionHeadRow;
         const history = JSON.parse(row.history),
           race = head.body?.race || head.body?.payload,
           participants = race?.participants || [];

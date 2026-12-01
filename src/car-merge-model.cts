@@ -14,7 +14,7 @@ import type {
   MergeProposal,
   MergeSessionRecord
 } from '../types/any-src-services.js';
-import type { Photo } from '../types/domain.js';
+import type { Assembly, Photo, Setup } from '../types/domain.js';
 const { cloneJSON: clone }: import('./json-data.cjs').JsonData = require('./json-data.cjs'),
   A: import('./car-merge-archive.cjs').CarMergeArchiveApi = require('./car-merge-archive.cjs');
 const lazy: import('./lazy-assets.cjs').LazyAssetsApi = require('./lazy-assets.cjs'),
@@ -232,7 +232,7 @@ function graph(db: MergeDb, id: string) {
           originalSessions.has(JSON.stringify([e.sourceId, e.originalId])))
   );
   const installations = db.installations.filter(i => ids.has(i.carId)),
-    assemblies = db.assemblies.filter(a => ids.has(a.carId) || installations.some(i => i.assemblyId === a.id));
+    assemblies = db.assemblies.filter(a => ids.has(a.carId!) || installations.some(i => i.assemblyId === a.id));
   const partIds = new Set<string>([
     ...installations.map(i => i.partId),
     ...assemblies.flatMap(a => a.components.map((c: { partId: string }) => c.partId)),
@@ -250,7 +250,7 @@ function graph(db: MergeDb, id: string) {
     shopping: db.planning.shopping.filter(s => ids.has(s.buildCarId!) || jobIds.has(s.jobId!)),
     shelves: db.planning.shelves.filter(s => s.carIds.some(c => ids.has(c))),
     focus: db.planning.focus.filter(f => ids.has(f.carId)),
-    featured: ids.has(db.settings.showroomFeaturedId) ? db.settings.showroomFeaturedId : null,
+    featured: ids.has(db.settings.showroomFeaturedId!) ? db.settings.showroomFeaturedId : null,
     drafts: db.buildDrafts.filter(d => contains(d, ids) || contains(d, jobIds)),
     sessions,
     origins,
@@ -340,8 +340,8 @@ function defaultChoices(db: MergeDb, mainId: string, retiredId: string): MergeCh
     assemblies: Object.fromEntries(
       w
         .liveAssemblies(db)
-        .filter((a: { carId: string }) => [mainId, retiredId].includes(a.carId))
-        .map((a: { id: string; carId: string }) => [a.id, a.carId === mainId ? 'retain' : 'transfer'])
+        .filter((a: Assembly) => ([mainId, retiredId] as (string | null)[]).includes(a.carId))
+        .map((a: Assembly): [string, string] => [a.id, a.carId === mainId ? 'retain' : 'transfer'])
     ),
     service: 'keep'
   };
@@ -484,12 +484,12 @@ function applyStock(db: MergeDb, p: MergeProposal, stamp: string) {
   ))
     w.returnPart(
       db,
-      db.installations.find(i => i.id === id)
+      db.installations.find(i => i.id === id)!
     );
   for (const [id] of Object.entries(p.choices.assemblies).filter(([, v]) => v === 'return'))
     w.detachAssembly(
       db,
-      db.assemblies.find(a => a.id === id),
+      db.assemblies.find(a => a.id === id)!,
       'Used spares'
     );
   for (const [id, v] of Object.entries(p.choices.installations)) {
@@ -541,7 +541,7 @@ function applyStock(db: MergeDb, p: MergeProposal, stamp: string) {
     if (v === 'transfer')
       w.installAssembly(
         db,
-        db.assemblies.find(a => a.id === id),
+        db.assemblies.find(a => a.id === id)!,
         main.id
       );
   // Installed specifications cannot be overwritten by a scalar merge choice.
@@ -656,7 +656,7 @@ function approve(db: MergeDb, p: MergeProposal, stamp: string, backup: MergeBack
         row.carId = main.id;
         // A setup job's target must still refer to its selected setup. Only relink
         // ownership; its technical values and recorded physical snapshots stay exact.
-        if (k === 'jobs' && row.target) row.target.carId = main.id;
+        if (k === 'jobs' && row.target) (row.target as Setup).carId = main.id;
       }
   for (const s of db.planning.shopping) if (s.buildCarId === old.id) s.buildCarId = main.id;
   for (const s of db.planning.shelves) s.carIds = [...new Set<string>(s.carIds.map(id => (id === old.id ? main.id : id)))];

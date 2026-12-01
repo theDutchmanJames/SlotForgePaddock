@@ -1,7 +1,8 @@
 'use strict';
 // Trusted-local history projections. Run in the domain worker, never hydrate
 // the collection or reconstruct complete lap arrays to browse accepted history.
-import type { LibraryReader, LibraryStore, TimingParticipant, TimingStanding, TimingStint } from '../types/any-src-services.js';
+import type { LibraryStore, TimingParticipant, TimingStanding, TimingStint } from '../types/any-src-services.js';
+import type { Reader } from './sqlite-query.cjs';
 const crypto: typeof import('node:crypto') = require('node:crypto'),
   Q: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs'),
   T: import('./timing-integration.cjs').TimingIntegrationApi = require('./timing-integration.cjs');
@@ -21,7 +22,7 @@ interface PageToken {
 /** Query parameters by name. */
 type Query = Record<string, string>;
 /** One row of the session listing's query. */
-interface ListRow {
+type ListRow = {
   source: string;
   session: string;
   started: string | null;
@@ -34,22 +35,44 @@ interface ListRow {
   provenance: string | null;
   sortDate: number;
   value: string;
-}
+};
+/** A car's participation in a session, as statistics() reads it (JSON text; standings and classification are present for their format). */
+type StatisticsRow = {
+  key: string;
+  type: string;
+  quarantined: number | null;
+  participant: string;
+  standings: string;
+  format: string | null;
+  provenance: string | null;
+  classification: string;
+};
+/** A timing-v1 participant's lap sums (statistics()); sums of no laps are null. */
+type LapSums = {
+  n: number;
+  measured: number | null;
+  valid: number | null;
+  time: number | null;
+  eligible: number | null;
+  best: number | null;
+  distance: number | null;
+  unknown: number | null;
+};
 const BASE = '/v1/shared-history',
   ID = /^[a-zA-Z0-9_-]{1,100}$/;
 const fail: (code: string, message: string, status?: number) => never = (code, message, status = 400) => {
   throw T.fault(code, message, status);
 };
 const encode = (x: unknown) => Buffer.from(JSON.stringify(x)).toString('base64url');
-const snapshot = (r: LibraryReader) =>
+const snapshot = (r: Reader) =>
   encode({
     databaseId: r.id,
     epoch: r.epoch,
-    after: Number(r.db.prepare("SELECT value FROM state WHERE key='change_sequence'").get().value)
+    after: Number((r.db.prepare("SELECT value FROM state WHERE key='change_sequence'").get() as { value: string }).value)
   });
-const base = (r: LibraryReader) => ({ version: 1, databaseId: r.id, recoveryId: r.epoch });
+const base = (r: Reader) => ({ version: 1, databaseId: r.id, recoveryId: r.epoch });
 const accepted = (x: Projected) => ({ revision: x.payload.revision, contentHash: x.contentHash, state: x.payload.state });
-const token = (r: LibraryReader, x: Projected) =>
+const token = (r: Reader, x: Projected) =>
   T.digest({
     databaseId: r.id,
     epoch: r.epoch,
@@ -103,7 +126,7 @@ const meta = `WITH metadata AS (SELECT s.key,s.source,s.session,s.json,
  CASE WHEN json_extract(s.json,'$.payload.state')='active' THEN json_extract(s.json,'$.payload.track.id') ELSE json_extract(s.json,'$.lastActive.trackId') END track,
  CASE WHEN json_extract(s.json,'$.payload.state')='active' THEN json_extract(s.json,'$.payload.track.name') ELSE coalesce(json_extract(s.json,'$.lastActive.trackName'),'') END trackName,
  coalesce(json_extract(s.json,'$.payload.name'),json_extract(s.json,'$.lastName'),'') name FROM query_sessions s)`;
-function where(p: Query, r: LibraryReader) {
+function where(p: Query, r: Reader) {
   const sql = [],
     args: (string | number)[] = [];
   const add = (s: string, v: string) => {
@@ -131,13 +154,13 @@ function where(p: Query, r: LibraryReader) {
   }
   return { sql: sql.length ? sql.join(' AND ') : '1', args };
 }
-function seal(r: LibraryReader, value: PageToken) {
+function seal(r: Reader, value: PageToken) {
   const body = encode(value),
     key = r.scalar('timing', 'key');
   if (!key) fail('STORAGE_FAILED', 'History signing key is unavailable.', 503);
   return body + '.' + crypto.createHmac('sha256', key).update(body).digest('hex');
 }
-function open(r: LibraryReader, raw: string) {
+function open(r: Reader, raw: string) {
   let value: PageToken;
   try {
     if (raw.length > 4096 || !/^[\w-]+\.[a-f0-9]{64}$/.test(raw)) throw Error();
@@ -156,7 +179,7 @@ function open(r: LibraryReader, raw: string) {
     fail('INVALID_PAGE', 'Invalid history continuation.');
   }
 }
-function list(r: LibraryReader, url: URL) {
+function list(r: Reader, url: URL) {
   const p = filters(
       params(url, ['carId', 'sourceId', 'trackId', 'from', 'to', 'q', 'state', 'limit', 'page', 'dateBasis'])
     ),
@@ -184,7 +207,7 @@ function list(r: LibraryReader, url: URL) {
  json_object('payload',json_object('source',json_object('id',m.source),'sessionId',m.session,'revision',json_extract(m.json,'$.payload.revision'),'state',m.state),'contentHash',json_extract(m.json,'$.contentHash'),'carIds',json_extract(m.json,'$.carIds')) value
  FROM metadata m WHERE ${f.sql}${after} ORDER BY sortDate DESC,m.source,m.session LIMIT ?`
     )
-    .all(...f.args, limit + 1);
+    .all(...f.args, limit + 1) as ListRow[];
   const more = rows.length > limit;
   if (more) rows.pop();
   const last = rows.at(-1);
@@ -212,11 +235,12 @@ function list(r: LibraryReader, url: URL) {
       };
     }),
     nextPage: more
-      ? seal(r, { snapshot: now, filters: T.canonical(p), limit, last: [last.sortDate, last.source, last.session] })
+      ? // More rows than the limit: there is a last one.
+        seal(r, { snapshot: now, filters: T.canonical(p), limit, last: [last!.sortDate, last!.source, last!.session] })
       : null
   };
 }
-function session(r: LibraryReader, url: URL, match: RegExpMatchArray) {
+function session(r: Reader, url: URL, match: RegExpMatchArray) {
   const [, sourceId, sessionId, participantId] = match,
     p = params(url, participantId ? ['offset', 'token'] : []);
   const projection = participantId
@@ -224,7 +248,8 @@ function session(r: LibraryReader, url: URL, match: RegExpMatchArray) {
     : "json_remove(json,'$._query','$.history')";
   const row = r.db
     .prepare('SELECT key,' + projection + ' json FROM query_sessions WHERE source=? AND session=?')
-    .get(sourceId, sessionId);
+    // The route matched both identifiers.
+    .get(sourceId!, sessionId!) as { key: string; json: string } | undefined;
   if (!row) fail('SESSION_NOT_FOUND', 'No accepted session with this identity.', 404);
   const x = JSON.parse(row.json),
     resultToken = token(r, x),
@@ -250,13 +275,13 @@ function session(r: LibraryReader, url: URL, match: RegExpMatchArray) {
   if (!x.payload.participants.some((v: { id: string }) => v.id === participantId))
     fail('PARTICIPANT_NOT_FOUND', 'Unknown participant.', 404);
   const offset = integer(p.offset, 0, 1000000, 0),
-    total = r.db
+    total = (r.db
       .prepare('SELECT count(*) n FROM query_laps WHERE key=? AND participant=?')
-      .get(row.key, participantId).n;
+      .get(row.key, participantId) as { n: number }).n;
   if (offset > total) fail('INVALID_PAGE', 'Offset exceeds lap count.');
-  const laps = r.db
+  const laps = (r.db
     .prepare('SELECT json FROM query_laps WHERE key=? AND participant=? ORDER BY position LIMIT 250 OFFSET ?')
-    .all(row.key, participantId, offset)
+    .all(row.key, participantId, offset) as { json: string }[])
     .map((v: { json: string }) => JSON.parse(v.json));
   return {
     ...common,
@@ -268,7 +293,7 @@ function session(r: LibraryReader, url: URL, match: RegExpMatchArray) {
     laps
   };
 }
-function statistics(r: LibraryReader, url: URL, carId: string, { sessionScope = false }: { sessionScope?: boolean } = {}) {
+function statistics(r: Reader, url: URL, carId: string, { sessionScope = false }: { sessionScope?: boolean } = {}) {
   const p = filters(
     params(url, [
       'sourceId',
@@ -336,7 +361,7 @@ function statistics(r: LibraryReader, url: URL, carId: string, { sessionScope = 
  p.value participant,json_extract(m.json,'$.payload.standings') standings,json_extract(m.json,'$.format') format,json_extract(m.json,'$.bundle.provenance.kind') provenance,json_extract(m.json,'$.bundle.context.classification') classification FROM metadata m,json_each(m.json,'$.payload.participants') p
  WHERE ${f.sql} AND json_extract(p.value,'$.kind')='physical' AND ${require('./car-merge-query.cjs').owner('m')}=?`
     )
-    .iterate(...f.args, carId);
+    .iterate(...f.args, carId) as Iterable<StatisticsRow>;
   const counted = new Set<string>(),
     historical = new Set<string>(),
     classes = new Set<string>(),
@@ -393,7 +418,7 @@ function statistics(r: LibraryReader, url: URL, carId: string, { sessionScope = 
  sum(counts_distance=1 AND distance IS NULL) unknown
  FROM query_lap_values WHERE key=? AND participant=? AND stint_id IN (SELECT value FROM json_each(?))`
       )
-      .get(row.key, participant.id, JSON.stringify(stints));
+      .get(row.key, participant.id, JSON.stringify(stints)) as LapSums;
     if (v.n) counted.add(row.key);
     out.measuredLaps += v.measured || 0;
     out.validLaps += v.valid || 0;
@@ -424,7 +449,7 @@ function statistics(r: LibraryReader, url: URL, carId: string, { sessionScope = 
   out.averageLapMs = out.validLaps ? out.measuredTimeMs / out.validLaps : null;
   return out;
 }
-function readWith(r: LibraryReader, raw: string) {
+function readWith(r: Reader, raw: string) {
   const url = new URL(raw);
   let value, match;
   if (url.pathname === BASE + '/sessions') value = list(r, url);
@@ -442,7 +467,7 @@ function readWith(r: LibraryReader, raw: string) {
   return value;
 }
 function read(store: LibraryStore, raw: string) {
-  return Q.read(store, null, (r: LibraryReader) => readWith(r, raw)).value;
+  return Q.read(store, null, (r: Reader) => readWith(r, raw)).value;
 }
 const api = { read, readWith, statistics };
 module.exports = api;

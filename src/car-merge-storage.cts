@@ -74,7 +74,8 @@ function repository(file: string, root: string, qualification: boolean) {
         JSON.stringify(first.identity) === JSON.stringify(last.identity) &&
         JSON.stringify(last.identity) === JSON.stringify([data.id, data.revision])
       )
-        return { data, recoveryId: last.epoch };
+        // Every save records a change epoch (sqlite-storage.cjs write()).
+        return { data, recoveryId: last.epoch! };
     }
     fail('MERGE_REVIEW_STALE', 'The collection changed while reading. Reopen the review.');
   }

@@ -3,6 +3,7 @@
 // The marker is committed with the restored records, so a lost reply can be
 // resolved without applying an old backup a second time.
 import type {
+  CollectionScope,
   LibraryError,
   LibraryInput,
   LibraryOptions,
@@ -25,7 +26,8 @@ interface RestoreMarker {
 /** The library's identity, revision and last restore, as a restore checks them. */
 interface LibraryState {
   databaseId: string;
-  recoveryId: string;
+  /** the library's change epoch (sqlite-query Reader.epoch), missing only in a library that never had one */
+  recoveryId: string | undefined;
   revision: number;
   restore: RestoreMarker | null | undefined;
 }
@@ -123,7 +125,7 @@ async function restore(file: string, options: LibraryOptions & { sharedRoot: str
     // (Timing 2.4.0, speed) the collection staging validated, unless the capture key was written into it since: opening the staged
     // library a second time took over a minute with a large history
     const keyed = require('./shared-library-key.cjs').ensure(stage);
-    const validated = keyed === false && staged.data ? staged.data : new Store(stage).data;
+    const validated: CollectionScope = keyed === false && staged.data ? staged.data : new Store(stage).data;
     check(state(store), input);
     const result = await L.withReplacement(options.sharedRoot, file, input.databaseId, async (active: ReplacementTicket) => {
       ticket = active;

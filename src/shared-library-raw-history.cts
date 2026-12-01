@@ -2,6 +2,7 @@
 // Original-only sessions live in the shared file, but never enter measured
 // statistics. Keep their exact source body, including unsupported race types.
 import type {
+  CollectionScope,
   EvidenceRow,
   LibraryInput,
   LibraryOrigin,
@@ -191,7 +192,7 @@ function prepare(store: LibraryStore, input: LibraryInput) {
     originalOnly: true,
     duplicate: false
   };
-  const before = S.context(store, '@history-import').data,
+  const before: CollectionScope = S.context(store, '@history-import').data,
     after = { ...before, revision: before.revision + 1 };
   before.libraryOrigins = prior.row ? [prior.row] : [];
   after.libraryOrigins = [row];
@@ -238,16 +239,17 @@ function read(store: LibraryStore, input: LibraryInput) {
         from += ` AND COALESCE((SELECT json_extract(s.json,'$') FROM record_fields s WHERE s.record=r.key AND s.path='["state"]'),'active')=?`;
         args.push(state);
       }
-      const total = r.db.prepare('SELECT count(*) n ' + from).get(...args).n,
-        rows = r.db
-          .prepare('SELECT r.key ' + from + ' ORDER BY r.key LIMIT ? OFFSET ?')
-          .all(...args, limit, offset)
-          .map((x: { key: string }) => {
-            const row = r.record(x.key),
-              value = existing(r, row);
-            requireOriginal(value);
-            return summary(row, value.body);
-          });
+      const total = (r.db.prepare('SELECT count(*) n ' + from).get(...args) as { n: number }).n,
+        rows = (
+          r.db.prepare('SELECT r.key ' + from + ' ORDER BY r.key LIMIT ? OFFSET ?').all(...args, limit, offset) as {
+            key: string;
+          }[]
+        ).map(x => {
+          const row = r.record(x.key),
+            value = existing(r, row);
+          requireOriginal(value);
+          return summary(row, value.body);
+        });
       return {
         ...identity,
         rows,

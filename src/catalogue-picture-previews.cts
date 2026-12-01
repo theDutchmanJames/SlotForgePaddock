@@ -316,7 +316,8 @@ class PicturePreviews {
     }
   }
   activeIdentity() {
-    return P.withReader(this.getStore(), (_r, a) => a);
+    // FileStore wants a string file: previews are made only for a saved collection.
+    return P.withReader(this.getStore() as { file: string }, (_r, a) => a);
   }
   descriptor(id: string) {
     return this.journal.get(id, this.activeIdentity());
@@ -402,7 +403,7 @@ class PicturePreviews {
   async inspect(id: string) {
     const descriptor = this.descriptor(id),
       store = this.getStore(),
-      result = await this.read(store.file, 'inspect', { journal: descriptor });
+      result = await this.read(store.file!, 'inspect', { journal: descriptor });
     P.identity(this.activeIdentity(), result.active);
     return { descriptor, result };
   }
@@ -605,7 +606,7 @@ class PicturePreviews {
       work = { control, promise: null as Promise<unknown> | null };
     this.running.set(id, work);
     const queue = [...itemIds],
-      file = this.getStore().file;
+      file = this.getStore().file!;
     work.promise = this.drain(id, queue, descriptor, file, control).finally(() => this.running.delete(id));
     return { started: itemIds.length };
   }

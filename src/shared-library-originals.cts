@@ -10,7 +10,7 @@ const fail = (code: string, message: string) => {
 // (Timing 2.4.0, speed) from the few "raw-only" origins through record_fields_lookup, not through every origin of the library
 const WHERE = `FROM record_fields p CROSS JOIN records r ON r.key=p.record JOIN record_fields c ON c.record=r.key AND c.path='["carIds"]' WHERE p.path='["projectionStatus"]' AND p.json='"raw-only"' AND length(p.json)<=512 AND r.bucket='["libraryOrigins"]' AND ${require('./car-merge-query.cjs').rawMember()}`;
 function count(r: LibraryReader, carId: string) {
-  return r.db.prepare('SELECT count(*) n ' + WHERE).get(carId).n;
+  return (r.db.prepare('SELECT count(*) n ' + WHERE).get(carId) as { n: number }).n;
 }
 function read(store: LibraryStore, input: LibraryInput) {
   if (
@@ -26,10 +26,11 @@ function read(store: LibraryStore, input: LibraryInput) {
     if (!r.one('cars', input.carId)) fail('CAR_NOT_FOUND', 'This car no longer exists.');
     if (input.operation === 'originals') {
       const total = count(r, input.carId),
-        rows = r.db
-          .prepare('SELECT r.key ' + WHERE + ' ORDER BY r.key LIMIT 20 OFFSET ?')
-          .all(input.carId, offset)
-          .map((x: { key: string }) => r.record(x.key));
+        rows = (
+          r.db.prepare('SELECT r.key ' + WHERE + ' ORDER BY r.key LIMIT 20 OFFSET ?').all(input.carId, offset) as {
+            key: string;
+          }[]
+        ).map(x => r.record(x.key));
       return { rows, total, offset, nextOffset: offset + rows.length < total ? offset + rows.length : null };
     }
     const origin = r.record(JSON.stringify(['libraryOrigins', 'id:' + input.originId]));
@@ -53,12 +54,13 @@ function read(store: LibraryStore, input: LibraryInput) {
     );
     if (!row) fail('ORIGINAL_NOT_FOUND', 'Original evidence is missing.');
     const raw: RawOriginal = require('./shared-library-evidence.cjs').decode(row);
-    const ids = r.db
-      .prepare(
-        `SELECT json_extract(f.json,'$') originalId FROM records x JOIN record_fields f ON f.record=x.key AND f.path='["originalId"]' JOIN record_fields s ON s.record=x.key AND s.path='["sourceId"]' JOIN record_fields c ON c.record=x.key AND c.path='["carId"]' WHERE x.bucket='["libraryOrigins"]' AND s.json=? AND c.json IN (SELECT json_quote(value) FROM json_each(?))`
-      )
-      .all(JSON.stringify(origin.sourceId), JSON.stringify(selected))
-      .map((x: { originalId: string }) => x.originalId);
+    const ids = (
+      r.db
+        .prepare(
+          `SELECT json_extract(f.json,'$') originalId FROM records x JOIN record_fields f ON f.record=x.key AND f.path='["originalId"]' JOIN record_fields s ON s.record=x.key AND s.path='["sourceId"]' JOIN record_fields c ON c.record=x.key AND c.path='["carId"]' WHERE x.bucket='["libraryOrigins"]' AND s.json=? AND c.json IN (SELECT json_quote(value) FROM json_each(?))`
+        )
+        .all(JSON.stringify(origin.sourceId), JSON.stringify(selected)) as { originalId: string }[]
+    ).map(x => x.originalId);
     const linked = new Set<unknown>([...selected, ...ids]),
       laps = (raw.laps || []).filter((l: RawLap) => linked.has(l.carId) && !l.virtual && !l.virtualRival),
       total = laps.length;

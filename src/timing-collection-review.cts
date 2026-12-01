@@ -38,7 +38,7 @@ const pending = `
  JOIN record_fields status ON status.record=r.key AND status.path='["status"]' AND status.json='"pending"'
  WHERE r.bucket='["timing","imports"]'`;
 function inbox(r: Reader, expanded = false) {
-  const total = r.db.prepare('SELECT count(*) n FROM (' + pending + ')').get().n;
+  const total = (r.db.prepare('SELECT count(*) n FROM (' + pending + ')').get() as { n: number }).n;
   return {
     total,
     ...(expanded

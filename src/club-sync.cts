@@ -6,10 +6,18 @@ const fs: typeof import('node:fs') = require('node:fs'),
   path: typeof import('node:path') = require('node:path'),
   crypto: typeof import('node:crypto') = require('node:crypto');
 const S: import('./sqlite-storage.cjs').SqliteStorageApi = require('./sqlite-storage.cjs'),
-  F: import('./sqlite-records.cjs').SqliteRecords = require('./sqlite-records.cjs'),
+  // Override: hash() also takes a Buffer at run time (crypto's update()); sqlite-records.cts types it as string only.
+  F: Omit<import('./sqlite-records.cjs').SqliteRecords, 'hash'> & { hash(value: string | Buffer): string } = require('./sqlite-records.cjs'),
   lazy: import('./lazy-assets.cjs').LazyAssetsApi = require('./lazy-assets.cjs');
 type Store = InstanceType<import('./store.cjs').StoreApi['Store']>;
 type Club = InstanceType<import('./club.cjs').ClubApi['Club']>;
+/** The replica's saved sync cursor (state replica_sync, written by Store.replaceReplica()). */
+interface ReplicaState {
+  epoch: string;
+  after: number;
+  revision: number;
+  manifest: string;
+}
 /** A JSON object or array read by key. */
 type Bag = Record<string | number, unknown>;
 /** The committed collection's shape: which record holds each part (src/sqlite-storage.cjs). */
@@ -99,14 +107,14 @@ function cleanup(folder: string) {
 }
 
 function cursor(store: Store) {
-  const s = S.syncState(store.file);
+  const s = S.syncState(store.file!);
   return { epoch: s.epoch, after: s.after, revision: s.identity[1] };
 }
 function project(entry: ChangeEntry) {
   return { ...entry, changes: entry.changes.filter(c => c.key !== KEY) };
 }
 function changes(store: Store, epoch: string | null, after: number) {
-  const r = S.changesSince(store.file, { epoch, after, limit: 32, maxBytes: 2 * CHUNK });
+  const r = S.changesSince(store.file!, { epoch, after, limit: 32, maxBytes: 2 * CHUNK });
   return { version: 2, ...r, entries: (r as { entries?: ChangeEntry[] }).entries?.map(project) };
 }
 function safePath(root: unknown, parts: DeltaPath) {
@@ -225,15 +233,15 @@ async function fetchAssets(
     } while (offset < size);
     const value = Buffer.concat(chunks).toString('utf8');
     check(F.hash(value) === hash, 'Attachment checksum mismatch.');
-    const meta = S.stageAsset(stage.file, hash, value);
-    assets.set(hash, lazy.asset(stage.file, meta));
+    const meta = S.stageAsset(stage.file!, hash, value);
+    assets.set(hash, lazy.asset(stage.file!, meta));
   }
 }
 function hashes(rows: Map<string, string>) {
   return new Set<string>([...rows.values()].flatMap(json => JSON.parse(json).refs.map((r: { hash: string }) => r.hash)));
 }
 async function staging<T>(club: Club, fn: (stage: Store) => Promise<T>) {
-  const { Store } = require('./store.cjs'),
+  const { Store }: import('./store.cjs').StoreApi = require('./store.cjs'),
     dir = fs.mkdtempSync(path.join(club.folder, 'sync-stage-'));
   activeStages.add(path.resolve(dir));
   try {
@@ -250,7 +258,7 @@ async function staging<T>(club: Club, fn: (stage: Store) => Promise<T>) {
   }
 }
 async function apply(club: Club, batch: ChangeBatch, generation: number | undefined) {
-  const state = S.syncState(club.cache.file).replica;
+  const state = S.syncState(club.cache.file!).replica as ReplicaState | null;
   check(batch.version === 2 && state && batch.epoch === state.epoch, 'Replication epoch changed.');
   if (batch.snapshotRequired) return false;
   check(
@@ -262,7 +270,7 @@ async function apply(club: Club, batch: ChangeBatch, generation: number | undefi
   let current = { ...state },
     manifest = JSON.parse(state.manifest);
   const keys = [...new Set<string>(batch.entries.flatMap(e => e.changes.map(c => c.key)))],
-    rows = S.envelopes(club.cache.file, keys),
+    rows = S.envelopes(club.cache.file!, keys) as Map<string, string>, // its undefined entries are deleted below
     unchanged = S.recordValues(club.cache.data),
     assets = new Map<string, LazyAsset>();
   for (const [key, value] of rows) if (value === undefined) rows.delete(key);
@@ -299,8 +307,8 @@ async function apply(club: Club, batch: ChangeBatch, generation: number | undefi
   }
   check(current.after === batch.next, 'Invalid batch cursor.');
   if (current.after === state.after) return true;
-  for (const meta of S.availableAssetMetadata(club.cache.file, [...hashes(rows)]))
-    assets.set(meta.hash, lazy.asset(club.cache.file, meta));
+  for (const meta of S.availableAssetMetadata(club.cache.file!, [...hashes(rows)]))
+    assets.set(meta.hash, lazy.asset(club.cache.file!, meta));
   return staging(club, async stage => {
     await fetchAssets(
       club,
@@ -314,7 +322,7 @@ async function apply(club: Club, batch: ChangeBatch, generation: number | undefi
     check(data.revision === current.revision, 'Replicated revision mismatch.');
     await club.cache.replaceReplica(data, current, () => {
       check(generation === club.generation && !club.closed, 'Connection changed during synchronization.');
-      const live = S.syncState(club.cache.file).replica;
+      const live = S.syncState(club.cache.file!).replica as ReplicaState | null;
       if (!live || live.epoch !== state.epoch || live.after !== state.after || live.manifest !== state.manifest) {
         const e: Error & { retryable?: boolean } = Error(
           'The saved copy advanced during this transfer. Reconnecting from its committed cursor.'
@@ -433,9 +441,9 @@ async function snapshot(club: Club, connection?: ClubConnection, expected?: numb
       rows = new Map<string, string>(payload.rows),
       assets = new Map<string, LazyAsset>(
         club.cache.expectedIdentity
-          ? S.availableAssetMetadata(club.cache.file, [...hashes(rows)]).map((meta: import('../types/any-src-services.js').AssetMeta): [string, LazyAsset] => [
+          ? S.availableAssetMetadata(club.cache.file!, [...hashes(rows)]).map((meta: import('../types/any-src-services.js').AssetMeta): [string, LazyAsset] => [
               meta.hash,
-              lazy.asset(club.cache.file, meta)
+              lazy.asset(club.cache.file!, meta)
             ])
           : []
       );

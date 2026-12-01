@@ -19,21 +19,10 @@ const Q: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.c
   A: import('./car-merge-archive.cjs').CarMergeArchiveApi = require('./car-merge-archive.cjs');
 const { cloneJSON: clone }: import('./json-data.cjs').JsonData = require('./json-data.cjs');
 /** A prepared write (src/transaction.cjs): a full collection, or a scoped one with its packed records. */
-type Prepared = {
-  noop?: boolean;
-  data?: MergeDb;
-  result?: unknown;
-  scope?: {
-    kind: string;
-    packed: { records: { key: string }[] };
-    before: MergeDb;
-    after: MergeDb;
-    receipt?: unknown;
-  };
-};
+type Prepared<R> = import('./transaction.cjs').Prepared<R>;
 /** A record of an incoming history write: a Timing session, a library origin or a preserved original. */
 type Incoming = MergeSessionRecord & LibraryOrigin & EvidenceRow & { payload?: { source: { id: string }; sessionId: string } };
-function prepare(store: LibraryStore, prepared: Prepared) {
+function prepare<R>(store: LibraryStore, prepared: Prepared<R>): Prepared<R> {
   if (
     prepared.noop ||
     !store.file ||
@@ -43,7 +32,8 @@ function prepare(store: LibraryStore, prepared: Prepared) {
   if (prepared.scope?.kind !== 'scoped') {
     // Full-model writes already own their history. Copy only mutable merge
     // metadata; unchanged frozen archives and lazy photographs remain shared.
-    const data = prepared.data;
+    // The merge collections are not part of Collection; src/car-merge-model.cjs init() adds them (reads guard them).
+    const data = prepared.data as MergeDb | undefined;
     if (!data?.mergeMappings?.length || data.id !== store.data.id) return prepared;
     const next = { ...data, mergeMeta: clone(data.mergeMeta), mergeInclusions: clone(data.mergeInclusions) };
     if (!M.reconcileHistory(next)) return prepared;
@@ -94,18 +84,18 @@ function prepare(store: LibraryStore, prepared: Prepared) {
   const context = Q.read(store, null, (r: LibraryReader) => {
     if (!r.merges.active) return null;
     const all = (bucket: string): MergeMapping[] =>
-      r.db
+      (r.db
         .prepare('SELECT key FROM records WHERE bucket=?')
-        .all(JSON.stringify([bucket]))
+        .all(JSON.stringify([bucket])) as { key: string }[])
         .map((k: { key: string }) => r.record(k.key));
     const rawOrigins = new Map<string, LibraryOrigin>(origins.map(o => [o.id, o]));
     for (const extra of extras) {
-      const keys = r.db
+      const keys = (r.db
         .prepare(
           // (Timing 2.4.0, speed) through the field index, in the order the bucket index gave (identity, then row): every origin was read
           `SELECT o.key FROM record_fields i CROSS JOIN records o ON o.key=i.record JOIN record_fields s ON s.record=o.key AND s.path='["sourceId"]' AND s.json=?1 WHERE i.path='["originalId"]' AND i.json=?2 AND length(i.json)<=512 AND o.bucket='["libraryOrigins"]' ORDER BY o.identity,o.rowid`
         )
-        .all(JSON.stringify(extra.sourceId), JSON.stringify(extra.originalId));
+        .all(JSON.stringify(extra.sourceId), JSON.stringify(extra.originalId)) as { key: string }[]);
       for (const k of keys) {
         const o: LibraryOrigin = r.record(k.key);
         if (o.entity === 'session' && !rawOrigins.has(o.id)) rawOrigins.set(o.id, o);
@@ -136,11 +126,11 @@ function prepare(store: LibraryStore, prepared: Prepared) {
         }
       }
     const keys = [...new Set<string>(rows.map(row => row.key))];
-    const selected = r.db
+    const selected = (r.db
       .prepare(
         `SELECT i.key FROM records i JOIN record_fields k ON k.record=i.key AND k.path='["key"]' WHERE i.bucket='["mergeInclusions"]' AND k.json IN (SELECT json_quote(value) FROM json_each(?))`
       )
-      .all(JSON.stringify(keys));
+      .all(JSON.stringify(keys)) as { key: string }[]);
     return {
       rows,
       mergeMappings: all('mergeMappings'),
@@ -157,8 +147,8 @@ function prepare(store: LibraryStore, prepared: Prepared) {
   if (!M.reconcileRows(next, context.rows)) return prepared;
   const before = { ...scope.before, mergeMeta: context.mergeMeta, mergeInclusions: context.mergeInclusions };
   const after = { ...scope.after, mergeMeta: next.mergeMeta, mergeInclusions: next.mergeInclusions };
-  const result: Prepared = S.prepare(store, before, after, prepared.result);
-  if (scope.receipt) result.scope!.receipt = scope.receipt;
+  const result: Prepared<R> = S.prepare(store, before, after, prepared.result);
+  if (scope.receipt) (result.scope as import('./store.cjs').ScopedWriteScope).receipt = scope.receipt;
   return result;
 }
 const api = { prepare };

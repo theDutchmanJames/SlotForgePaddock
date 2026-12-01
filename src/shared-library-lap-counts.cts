@@ -55,7 +55,7 @@ function originals(r: LibraryReader, carId: string, from: string | null, options
     )
     .iterate(JSON.stringify(originalIds));
   for (const row of rows) {
-    const o: LibraryOrigin & { sessionId: string } = r.record(row.key);
+    const o: LibraryOrigin & { sessionId: string } = r.record(row.key as string);
     if (o.state === 'withdrawn') continue;
     if (from && o.startedAt && o.startedAt < from) continue;
     if (options.dated && o.carLapCounts && !o.startedAt) continue;

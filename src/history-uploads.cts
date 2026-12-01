@@ -52,7 +52,8 @@ const fail: (code: string, message: string, status?: number) => never = (code, m
 const hash = (bytes: Buffer) => crypto.createHash('sha256').update(bytes).digest('hex');
 function space(store: LibraryStore, bytes: number) {
   try {
-    require('./storage-resources.cjs').requireSpace(path.dirname(store.file), bytes);
+    // Uploads are staged only for a saved library (and path.dirname() of no file throws, caught below).
+    require('./storage-resources.cjs').requireSpace(path.dirname(store.file!), bytes);
   } catch {
     fail('CAPACITY_EXCEEDED', 'Not enough disk space to stage this upload safely.', 507);
   }
@@ -111,7 +112,8 @@ function current(store: LibraryStore, input: { databaseId: string; recoveryId: s
       'This library was restored or replaced. Reconcile the original operation before uploading again.',
       409
     );
-  return state;
+  // Equal to the input's recovery ID (checked above), so it is set.
+  return state as typeof state & { recoveryId: string };
 }
 function find(db: Db, id: string) {
   const row = db.prepare('SELECT * FROM uploads WHERE id=?').get(id) as UploadRow | undefined;

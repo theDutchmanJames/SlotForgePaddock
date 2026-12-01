@@ -422,7 +422,7 @@ class AutoBackup {
         if (fs.existsSync(destination))
           throw fault('A backup with this name already exists. Try again in a moment.', 'BUSY');
         if (!store.expectedIdentity) store.persist(store.data);
-        const job = this.jobs.run('export', store.file, destination, {
+        const job = this.jobs.run('export', store.file!, destination, {
           label: manual ? 'Backup now' : 'Automatic backup',
           expectedIdentity: store.expectedIdentity,
           protectedFiles: this.protectedFiles()

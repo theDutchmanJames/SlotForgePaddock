@@ -1,8 +1,17 @@
 'use strict';
 // Trusted local writes reuse the ordinary car commands and the same atomic
 // SQLite receipt boundary. No direct-write route exists on a LAN listener.
-import type { LibraryError, LibraryInput, LibraryReader, LibraryStore } from '../types/any-src-services.js';
+import type {
+  LibraryError,
+  LibraryInput,
+  LibraryReader,
+  LibraryStore,
+  PreparedResult,
+  PreparedWrite,
+  ScopedChange
+} from '../types/any-src-services.js';
 import type { Car } from '../types/domain.js';
+import type { ListOptions } from './sqlite-query.cjs';
 /** A writable text field of the car schema: where it is in a car, and its limits. */
 interface TextField {
   type: 'string';
@@ -20,6 +29,18 @@ interface NumberField {
   clearable: boolean;
 }
 type FieldSpec = TextField | NumberField;
+/** What a car write answers; prepare() sets it on the prepared change (the library's engine adds its companions' answers). */
+type CarWriteResult = PreparedResult & {
+  version: number;
+  databaseId: string;
+  recoveryId: string;
+  sourceId: string;
+  operationId: string;
+  requestHash: string;
+  action: string;
+  committedAt: string;
+  car: ReturnType<typeof project>;
+};
 const crypto: typeof import('node:crypto') = require('node:crypto'),
   T: import('./timing-integration.cjs').TimingIntegrationApi = require('./timing-integration.cjs'),
   Q: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs');
@@ -275,8 +296,9 @@ function prepare(
     // All installations are checked; the index keeps this bounded to this car.
     const all = [...installed.rows];
     for (let offset = installed.nextOffset; offset !== null; ) {
+      // `offset` is a number here (the loop runs while it is not null); the callback does not see that narrowing.
       const p = Q.read(store, null, (r: LibraryReader) =>
-        r.list('installations', { carId: current.id, removed: false, offset, limit: 200 })
+        r.list('installations', { carId: current.id, removed: false, offset, limit: 200 } as ListOptions)
       ).value;
       all.push(...p.rows);
       offset = p.nextOffset;
@@ -316,7 +338,7 @@ function prepare(
   const already =
     current && ((input.action === 'archive' && current.archived) || (input.action === 'restore' && !current.archived));
   const scoped: import('./scoped-write.cjs').ScopedWriteApi = require('./scoped-write.cjs');
-  let prepared;
+  let prepared: PreparedWrite<unknown>;
   if (already || (input.action === 'patch' && !Object.keys(data).length)) prepared = { noop: true, result: current.id };
   else
     prepared = scoped.command(
@@ -325,7 +347,7 @@ function prepare(
       input.action === 'create'
         ? { data }
         : { id: current.id, revision: current.revision, ...(action === 'car.save' ? { data } : {}) }
-    );
+    ) as ScopedChange<unknown>; // a change that is not a noop always has its scoped before/after
   const changed = prepared.noop
     ? current
     : prepared.scope.after.cars.find((c: Car) => c.id === (input.action === 'create' ? prepared.result : current.id));
@@ -340,7 +362,7 @@ function prepare(
     committedAt: new Date().toISOString(),
     car: project(changed)
   };
-  return prepared;
+  return prepared as PreparedWrite<CarWriteResult>; // its result was set just above
 }
 function currentState(store: LibraryStore, result: { car: { id: string } }) {
   const c = car(store, result.car.id);

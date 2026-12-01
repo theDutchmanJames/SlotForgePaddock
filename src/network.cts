@@ -465,7 +465,7 @@ class Network {
                     ...(this.club?.coordinator ? { club: 1 } : {}),
                     ...(clubFieldReview ? { clubFieldReview: 1 } : {})
                   },
-                  ...(this.club?.coordinator ? { clubId: this.store.data.club.id } : {}),
+                  ...(this.club?.coordinator ? { clubId: this.store.data.club!.id } : {}),
                   ...(clubFieldReview ? { clubFieldReview } : {})
                 });
               });
@@ -534,8 +534,8 @@ class Network {
                         guard
                       )
                     );
-                  const record = this.store.data.timing.sessions.find(
-                    (r: import('../types/any-src-services.js').TimingRecord) =>
+                  const record = (this.store.data.timing.sessions as import('../types/any-src-services.js').TimingRecord[]).find(
+                    r =>
                       r.payload.source.id === receiptMatch[1] && r.payload.sessionId === receiptMatch[2]
                   );
                   if (!record)
@@ -603,9 +603,9 @@ class Network {
                         ).value
                       : null,
                   all = paged ? null : db.cars.filter(require('./car-membership.cjs').active),
-                  total = paged ? paged.total : all.length;
+                  total = paged ? paged.total : all!.length;
                 if (req.headers['x-slotforge-pages'] !== '1') {
-                  const view = publicView(db.id, db.revision, db.settings.name, all.map(publicCar));
+                  const view = publicView(db.id, db.revision, db.settings.name, all!.map(publicCar));
                   if (require('./json-encoding.cjs').byteLength(view) > MAX)
                     return send(413, {
                       error: 'This photo collection needs a newer SlotForge client with paged transfers.'
@@ -622,7 +622,7 @@ class Network {
                   return send(409, { error: 'The shared collection changed during transfer. Refresh to try again.' });
                 const cars = [];
                 let size = 0;
-                for (const car of paged ? paged.rows : all.slice(offset, offset + 25)) {
+                for (const car of paged ? paged.rows : all!.slice(offset, offset + 25)) {
                   const value = publicCar(car),
                     bytes = require('./json-encoding.cjs').byteLength(value);
                   if (cars.length && size + bytes > PAGE_BYTES) break;
@@ -1050,7 +1050,7 @@ class Network {
     this.notify();
     return this.status();
   }
-  async submit(ids: unknown, options: { photos?: unknown; setups?: unknown } = {}) {
+  async submit(ids: unknown, options: { photos?: boolean; setups?: boolean } = {}) {
     if (this.pending)
       throw Error('Resolve the previous submission first: retry it or discard its retry copy in Settings → Database.');
     if (!this.remote) throw Error('Connect to a database first.');
