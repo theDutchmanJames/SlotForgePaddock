@@ -1,17 +1,18 @@
 'use strict';
 // Guarded writes and expanded reads of timing-v1. New history formats stay gated.
-const T = require('./timing-schema.cjs');
+import type { JsonSchema, ObjectSchema } from '../types/any-src-services.js';
+const T: import('./timing-schema.cjs').TimingSchemaApi = require('./timing-schema.cjs');
 const id = { type: 'string', minLength: 1, maxLength: 100, pattern: '^[a-zA-Z0-9_-]+$' },
   hash = { type: 'string', pattern: '^[a-f0-9]{64}$' };
-const text = (n: any) => ({ type: 'string', maxLength: n }),
-  object = (properties: any) => ({
+const text = (n: number) => ({ type: 'string', maxLength: n }),
+  object = <P extends Record<string, JsonSchema>>(properties: P): ObjectSchema<P> => ({
     type: 'object',
     properties,
     required: Object.keys(properties),
     additionalProperties: false
   });
 const date = { type: 'string', format: 'date-time' },
-  nullable = (s: any) => ({ anyOf: [s, { type: 'null' }] });
+  nullable = (s: JsonSchema) => ({ anyOf: [s, { type: 'null' }] });
 const accepted = object({
   revision: { type: 'integer', minimum: 1, maximum: 1000000 },
   contentHash: hash,
@@ -96,11 +97,16 @@ const integer = { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER 
   num = { type: 'number', minimum: 0, maximum: 1e15 },
   bool = { type: 'boolean' },
   token = { type: 'string', minLength: 1, maxLength: 4096 };
-const array = (items: any, maxItems: any) => ({ type: 'array', items, maxItems });
-const v1head = structuredClone(T.schema.$defs.active);
+const array = <I extends JsonSchema>(items: I, maxItems: number) => ({ type: 'array', items, maxItems });
+const v1head: ObjectSchema<{ participants: JsonSchema & { items: ObjectSchema } }> = structuredClone(T.schema.$defs.active);
 delete v1head.properties.participants.items.properties.laps;
-v1head.properties.participants.items.required = v1head.properties.participants.items.required.filter((k: any) => k !== 'laps');
-const reads: Record<string, any> = {
+v1head.properties.participants.items.required = v1head.properties.participants.items.required.filter(k => k !== 'laps');
+const reads: {
+  list: ObjectSchema<{ entries: JsonSchema & { items: ObjectSchema } }>;
+  head: ObjectSchema<{ body: JsonSchema & { anyOf: JsonSchema[] } }>;
+  laps: JsonSchema;
+  statistics: ObjectSchema;
+} = {
   list: object({
     ...base,
     snapshot: token,
@@ -200,7 +206,7 @@ const rich = structuredClone(require('./history-import-schema.cjs').historyBundl
   richLap = rich.properties.race.properties.participants.items.properties.laps.items;
 delete rich.properties.race.properties.participants.items.properties.laps;
 rich.properties.race.properties.participants.items.required =
-  rich.properties.race.properties.participants.items.required.filter((k: any) => k !== 'laps');
+  rich.properties.race.properties.participants.items.required.filter((k: string) => k !== 'laps');
 reads.list.properties.entries.items.properties.format = { enum: ['timing-v1', 'history-v1'] };
 reads.list.properties.entries.items.properties.provenance = { enum: ['measured', 'historical'] };
 // Additive date context: a saved timestamp must never masquerade as race start.

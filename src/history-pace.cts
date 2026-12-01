@@ -1,17 +1,48 @@
 'use strict';
 // Private desktop reads, executed by historyView in the background worker.
-const Q = require('./sqlite-query.cjs'),
-  H = require('./shared-history-read.cjs'),
-  T = require('./timing-integration.cjs');
-const fail = (code: any, message: any) => {
+import type {
+  HistoryParticipant,
+  LibraryReader,
+  LibraryStore,
+  TimingParticipant
+} from '../types/any-src-services.js';
+import type { HistorySessionHead } from './shared-history-read.cjs';
+const Q: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs'),
+  H: import('./shared-history-read.cjs').SharedHistoryReadApi = require('./shared-history-read.cjs'),
+  T: import('./timing-integration.cjs').TimingIntegrationApi = require('./timing-integration.cjs');
+/** One side of a pace comparison: a car's participation in a recorded session. */
+interface PaceSelection {
+  carId: string;
+  sourceId: string;
+  sessionId: string;
+  participantId: string;
+  lane?: number;
+  driverId?: string;
+}
+interface PaceCommon {
+  databaseId: string;
+  recoveryId: string;
+  snapshot?: string;
+  carId?: string;
+  query?: string;
+  offset?: number;
+}
+/** A Compare pace request from the page (sf:history-view), checked by read(). */
+type PaceInput =
+  | (PaceCommon & { operation: 'pace-compare'; left: PaceSelection; right: PaceSelection })
+  | (PaceCommon & { operation: 'pace-cars'; left?: undefined; right?: undefined })
+  | (PaceCommon & { operation: 'pace-sessions'; left?: undefined; right?: undefined });
+/** A participant of either result format. */
+type Participant = TimingParticipant | HistoryParticipant;
+const fail: (code: string, message: string) => never = (code, message) => {
   throw T.fault(code, message, 409);
 };
 const ID = /^[\w-]{1,100}$/;
 const active =
   "json_extract(s.json,'$.payload.state')='active' AND coalesce(json_extract(s.json,'$._query.requiresCorrection'),0)=0";
-const owner = require('./car-merge-query.cjs').owner;
+const owner: import('./car-merge-query.cjs').CarMergeQueryApi['owner'] = require('./car-merge-query.cjs').owner;
 const physical = "json_extract(p.value,'$.kind')='physical' AND " + owner() + '=?';
-function car(r: any, id: any) {
+function car(r: LibraryReader, id: string) {
   const row = r.db
     .prepare(
       `SELECT json_extract(f.json,'$') name,q.archived FROM query_records q JOIN records rr ON rr.key=q.key JOIN record_fields f ON f.record=q.key AND f.path='["name"]' WHERE q.bucket='["cars"]' AND rr.identity=?`
@@ -20,20 +51,20 @@ function car(r: any, id: any) {
   if (!row) fail('CAR_NOT_FOUND', 'This car no longer exists. Refresh the comparison.');
   return { id, ...row };
 }
-function keys(value: any, allowed: any) {
+function keys(value: unknown, allowed: string[]) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(k => !allowed.includes(k)))
     fail('INVALID_QUERY', 'Invalid comparison options.');
 }
-function selection(s: any) {
+function selection(s: PaceSelection) {
   keys(s, ['carId', 'sourceId', 'sessionId', 'participantId', 'lane', 'driverId']);
-  for (const k of ['carId', 'sourceId', 'sessionId', 'participantId'])
+  for (const k of ['carId', 'sourceId', 'sessionId', 'participantId'] as const)
     if (typeof s[k] !== 'string' || !ID.test(s[k])) fail('INVALID_QUERY', 'Choose a car and recorded session.');
   if (s.driverId !== undefined && (typeof s.driverId !== 'string' || !ID.test(s.driverId)))
     fail('INVALID_QUERY', 'Invalid driver.');
   if (s.lane !== undefined && (!Number.isInteger(s.lane) || s.lane < 1 || s.lane > 64))
     fail('INVALID_QUERY', 'Invalid lane.');
 }
-function cars(r: any, input: any) {
+function cars(r: LibraryReader, input: PaceCommon) {
   const owners = `WITH owners AS MATERIALIZED (SELECT DISTINCT ${owner()} id FROM query_sessions s JOIN json_each(s.json,'$.payload.participants') p WHERE ${active} AND json_extract(p.value,'$.kind')='physical') `;
   const where = `q.bucket='["cars"]' AND instr(sf_sort_text(json_extract(f.json,'$')),?)>0 AND substr(rr.identity,4) IN (SELECT id FROM owners)`;
   const from = ` FROM query_records q JOIN records rr ON rr.key=q.key JOIN record_fields f ON f.record=q.key AND f.path='["name"]' WHERE ${where}`,
@@ -50,8 +81,9 @@ function cars(r: any, input: any) {
       .all(query, offset);
   return { rows, total, offset, nextOffset: offset + rows.length < total ? offset + rows.length : null };
 }
-function sessions(r: any, input: any) {
-  const owner = car(r, input.carId),
+function sessions(r: LibraryReader, input: PaceCommon) {
+  // read() requires a car for this operation.
+  const owner = car(r, input.carId!),
     offset = input.offset || 0,
     trackQuery = (input.query || '').toLowerCase();
   const from = ` FROM query_sessions s JOIN json_each(s.json,'$.payload.participants') p WHERE ${active} AND ${physical} AND instr(sf_sort_text(json_extract(s.json,'$.payload.track.name')),?)>0`;
@@ -61,7 +93,7 @@ function sessions(r: any, input: any) {
       `SELECT s.source sourceId,s.session sessionId,json_extract(p.value,'$.id') participantId,json_extract(s.json,'$.payload.name') name,json_extract(s.json,'$.payload.startedAt') startedAt,json_extract(s.json,'$.bundle.context.savedAt') savedAt,json_extract(s.json,'$.payload.track') track,json_extract(p.value,'$.drivers') drivers,json_extract(s.json,'$.format') format,json_extract(s.json,'$.bundle.provenance.kind') provenance FROM query_sessions s JOIN json_each(s.json,'$.payload.participants') p WHERE ${active} AND ${physical} AND instr(sf_sort_text(json_extract(s.json,'$.payload.track.name')),?)>0 ORDER BY coalesce(julianday(json_extract(s.json,'$.payload.startedAt')),julianday(json_extract(s.json,'$.bundle.context.savedAt')),-1) DESC,s.source,s.session,json_extract(p.value,'$.id') LIMIT 20 OFFSET ?`
     )
     .all(input.carId, trackQuery, offset)
-    .map((x: any) => ({
+    .map((x: { track: string; drivers: string; format: string | null; provenance: string | null }) => ({
       ...x,
       carId: input.carId,
       track: JSON.parse(x.track),
@@ -71,7 +103,12 @@ function sessions(r: any, input: any) {
     }));
   return { car: owner, rows, total, offset, nextOffset: offset + rows.length < total ? offset + rows.length : null };
 }
-function measurements(rows: any, p: any, rich: any, filter: any) {
+function measurements(
+  rows: Iterable<{ json: string }>,
+  p: { stints: { id: string; heatId: string; driverId: string; lane: number }[] },
+  rich: boolean,
+  filter: { lane?: number; driverId?: string }
+) {
   let n = 0,
     mean = 0,
     m2 = 0,
@@ -85,9 +122,9 @@ function measurements(rows: any, p: any, rich: any, filter: any) {
     sustained5 = null,
     sustained10 = null;
   const durations = [],
-    lanes = new Set<any>(),
-    drivers = new Set<any>(),
-    stints = new Map<any, any>(p.stints.map((s: any) => [s.id, s]));
+    lanes = new Set<number>(),
+    drivers = new Set<string>(),
+    stints = new Map(p.stints.map(s => [s.id, s]));
   let unknownLane = 0,
     unknownDriver = 0;
   for (const row of rows) {
@@ -183,9 +220,9 @@ function measurements(rows: any, p: any, rich: any, filter: any) {
     unknownDriverLaps: unknownDriver
   };
 }
-function side(r: any, s: any) {
+function side(r: LibraryReader, s: PaceSelection) {
   const owner = car(r, s.carId),
-    head = H.readWith(r, 'http://localhost/v1/shared-history/sessions/' + s.sourceId + '/' + s.sessionId),
+    head = H.readWith(r, 'http://localhost/v1/shared-history/sessions/' + s.sourceId + '/' + s.sessionId) as HistorySessionHead,
     rich = head.body?.format === 'history-v1',
     race = rich ? head.body.race : head.body?.payload;
   const row = r.db
@@ -195,17 +232,18 @@ function side(r: any, s: any) {
     .get(s.sourceId, s.sessionId);
   if (!race || row.quarantined)
     fail('RESULT_UNAVAILABLE', 'This session was withdrawn or needs correction. Refresh the comparison.');
-  const p = race.participants.find(
-    (p: any) =>
+  const p: Participant | undefined = race.participants.find(
+    (p: Participant) =>
       p.id === s.participantId &&
       p.kind === 'physical' &&
-      r.merges.contribution(s.sourceId, s.sessionId, p.id, p.carId, head.body.format).status === 'included' &&
-      r.merges.contribution(s.sourceId, s.sessionId, p.id, p.carId, head.body.format).canonicalCarId === s.carId
+      // contribution() is typed for a car ID; a physical participant without a car is passed on as before (null).
+      r.merges.contribution(s.sourceId, s.sessionId, p.id, p.carId!, head.body.format).status === 'included' &&
+      r.merges.contribution(s.sourceId, s.sessionId, p.id, p.carId!, head.body.format).canonicalCarId === s.carId
   );
   if (!p) fail('PARTICIPANT_NOT_FOUND', 'This car is no longer a physical participant in the selected session.');
-  if (s.lane !== undefined && !race.track.lanes.some((l: any) => l.lane === s.lane))
+  if (s.lane !== undefined && !race.track.lanes.some((l: { lane: number }) => l.lane === s.lane))
     fail('INVALID_QUERY', 'This lane is not recorded for the session.');
-  if (s.driverId !== undefined && !p.drivers.some((d: any) => d.id === s.driverId))
+  if (s.driverId !== undefined && !p.drivers.some(d => d.id === s.driverId))
     fail('INVALID_QUERY', 'This driver is not recorded for the participant.');
   const metrics = measurements(
     r.db.prepare('SELECT json FROM query_laps WHERE key=? AND participant=? ORDER BY position').iterate(row.key, p.id),
@@ -225,17 +263,17 @@ function side(r: any, s: any) {
     startedAt: race.startedAt,
     savedAt: head.body.context?.savedAt || null,
     track: race.track,
-    driverNames: metrics.driverIds.map(id => p.drivers.find((d: any) => d.id === id)?.name || 'Unknown'),
+    driverNames: metrics.driverIds.map(id => p.drivers.find(d => d.id === id)?.name || 'Unknown'),
     configuration: p.configuration,
     provenance: rich ? head.body.provenance : { kind: 'measured' },
     metrics
   };
 }
-function read(store: any, input: any) {
+function read(store: LibraryStore, input: PaceInput) {
   keys(input, ['operation', 'databaseId', 'recoveryId', 'snapshot', 'carId', 'query', 'offset', 'left', 'right']);
   if (!['pace-cars', 'pace-sessions', 'pace-compare'].includes(input.operation))
     fail('INVALID_QUERY', 'Unknown comparison operation.');
-  for (const k of ['databaseId', 'recoveryId'])
+  for (const k of ['databaseId', 'recoveryId'] as const)
     if (typeof input[k] !== 'string' || !ID.test(input[k])) fail('INVALID_QUERY', 'Invalid library identity.');
   if (input.carId !== undefined && (typeof input.carId !== 'string' || !ID.test(input.carId)))
     fail('INVALID_QUERY', 'Invalid car.');
@@ -251,7 +289,7 @@ function read(store: any, input: any) {
     if (!input.snapshot) fail('INVALID_QUERY', 'Refresh the comparison before comparing.');
   }
   if (input.operation === 'pace-sessions' && !input.carId) fail('INVALID_QUERY', 'Choose a car.');
-  return Q.read(store, null, (r: any) => {
+  return Q.read(store, null, (r: LibraryReader) => {
     if (input.databaseId !== r.id) fail('DATABASE_MISMATCH', 'The collection changed. Reopen Compare pace.');
     if (input.recoveryId !== r.epoch) fail('RECOVERY_CHANGED', 'The collection was restored. Reopen Compare pace.');
     const snapshot = JSON.stringify(r.token);

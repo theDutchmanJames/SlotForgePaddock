@@ -1,24 +1,55 @@
 'use strict';
 // Trusted-local history projections. Run in the domain worker, never hydrate
 // the collection or reconstruct complete lap arrays to browse accepted history.
-const crypto = require('node:crypto'),
-  Q = require('./sqlite-query.cjs'),
-  T = require('./timing-integration.cjs');
+import type { LibraryReader, LibraryStore, TimingParticipant, TimingStanding, TimingStint } from '../types/any-src-services.js';
+const crypto: typeof import('node:crypto') = require('node:crypto'),
+  Q: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs'),
+  T: import('./timing-integration.cjs').TimingIntegrationApi = require('./timing-integration.cjs');
+/** A stored session's identity fields, as the listings project them from query_sessions. */
+interface Projected {
+  payload: { source: { id: string }; sessionId: string; revision: number; state: string };
+  contentHash: string;
+  carIds?: string[];
+}
+/** A listing's continuation: sealed (signed) so that a client cannot change it. */
+interface PageToken {
+  snapshot: string;
+  filters: string;
+  limit: number;
+  last: [number, string, string];
+}
+/** Query parameters by name. */
+type Query = Record<string, string>;
+/** One row of the session listing's query. */
+interface ListRow {
+  source: string;
+  session: string;
+  started: string | null;
+  saved: string | null;
+  effectiveDate: string | null;
+  track: string | null;
+  trackName: string;
+  name: string;
+  format: string | null;
+  provenance: string | null;
+  sortDate: number;
+  value: string;
+}
 const BASE = '/v1/shared-history',
   ID = /^[a-zA-Z0-9_-]{1,100}$/;
-const fail = (code: any, message: any, status = 400) => {
+const fail: (code: string, message: string, status?: number) => never = (code, message, status = 400) => {
   throw T.fault(code, message, status);
 };
-const encode = (x: any) => Buffer.from(JSON.stringify(x)).toString('base64url');
-const snapshot = (r: any) =>
+const encode = (x: unknown) => Buffer.from(JSON.stringify(x)).toString('base64url');
+const snapshot = (r: LibraryReader) =>
   encode({
     databaseId: r.id,
     epoch: r.epoch,
     after: Number(r.db.prepare("SELECT value FROM state WHERE key='change_sequence'").get().value)
   });
-const base = (r: any) => ({ version: 1, databaseId: r.id, recoveryId: r.epoch });
-const accepted = (x: any) => ({ revision: x.payload.revision, contentHash: x.contentHash, state: x.payload.state });
-const token = (r: any, x: any) =>
+const base = (r: LibraryReader) => ({ version: 1, databaseId: r.id, recoveryId: r.epoch });
+const accepted = (x: Projected) => ({ revision: x.payload.revision, contentHash: x.contentHash, state: x.payload.state });
+const token = (r: LibraryReader, x: Projected) =>
   T.digest({
     databaseId: r.id,
     epoch: r.epoch,
@@ -26,21 +57,21 @@ const token = (r: any, x: any) =>
     sessionId: x.payload.sessionId,
     contentHash: x.contentHash
   });
-function params(url: any, allowed: any) {
-  const result: Record<string, any> = {};
+function params(url: URL, allowed: string[]) {
+  const result: Query = {};
   for (const [k, v] of url.searchParams) {
     if (!allowed.includes(k) || Object.hasOwn(result, k)) fail('INVALID_QUERY', 'Unknown or repeated query parameter.');
     result[k] = v;
   }
   return result;
 }
-function integer(v: any, min: any, max: any, fallback: any) {
+function integer<F>(v: string | undefined, min: number, max: number, fallback: F) {
   if (v === undefined) return fallback;
   if (!/^\d+$/.test(v) || !Number.isSafeInteger(+v) || +v < min || +v > max)
     fail('INVALID_QUERY', 'Integer outside the supported range.');
   return +v;
 }
-function filters(p: any) {
+function filters(p: Query) {
   if (p.dateBasis !== undefined && !['started', 'available'].includes(p.dateBasis))
     fail('INVALID_QUERY', 'Unknown date basis.');
   for (const k of ['carId', 'sourceId', 'trackId', 'sessionId', 'participantId', 'driverId'])
@@ -72,10 +103,10 @@ const meta = `WITH metadata AS (SELECT s.key,s.source,s.session,s.json,
  CASE WHEN json_extract(s.json,'$.payload.state')='active' THEN json_extract(s.json,'$.payload.track.id') ELSE json_extract(s.json,'$.lastActive.trackId') END track,
  CASE WHEN json_extract(s.json,'$.payload.state')='active' THEN json_extract(s.json,'$.payload.track.name') ELSE coalesce(json_extract(s.json,'$.lastActive.trackName'),'') END trackName,
  coalesce(json_extract(s.json,'$.payload.name'),json_extract(s.json,'$.lastName'),'') name FROM query_sessions s)`;
-function where(p: any, r: any) {
+function where(p: Query, r: LibraryReader) {
   const sql = [],
-    args = [];
-  const add = (s: any, v: any) => {
+    args: (string | number)[] = [];
+  const add = (s: string, v: string) => {
     sql.push(s);
     args.push(v);
   };
@@ -100,17 +131,17 @@ function where(p: any, r: any) {
   }
   return { sql: sql.length ? sql.join(' AND ') : '1', args };
 }
-function seal(r: any, value: any) {
+function seal(r: LibraryReader, value: PageToken) {
   const body = encode(value),
     key = r.scalar('timing', 'key');
   if (!key) fail('STORAGE_FAILED', 'History signing key is unavailable.', 503);
   return body + '.' + crypto.createHmac('sha256', key).update(body).digest('hex');
 }
-function open(r: any, raw: any) {
-  let value;
+function open(r: LibraryReader, raw: string) {
+  let value: PageToken;
   try {
     if (raw.length > 4096 || !/^[\w-]+\.[a-f0-9]{64}$/.test(raw)) throw Error();
-    value = JSON.parse(Buffer.from(raw.split('.')[0], 'base64url') as any);
+    value = JSON.parse(Buffer.from(raw.split('.')[0], 'base64url'));
     if (!value || typeof value.snapshot !== 'string') throw Error();
   } catch {
     fail('INVALID_PAGE', 'Invalid history continuation.');
@@ -125,7 +156,7 @@ function open(r: any, raw: any) {
     fail('INVALID_PAGE', 'Invalid history continuation.');
   }
 }
-function list(r: any, url: any) {
+function list(r: LibraryReader, url: URL) {
   const p = filters(
       params(url, ['carId', 'sourceId', 'trackId', 'from', 'to', 'q', 'state', 'limit', 'page', 'dateBasis'])
     ),
@@ -161,8 +192,8 @@ function list(r: any, url: any) {
     ...base(r),
     snapshot: now,
     cursor: now,
-    entries: rows.map((row: any) => {
-      const x = JSON.parse(row.value);
+    entries: rows.map((row: ListRow) => {
+      const x: Projected = JSON.parse(row.value);
       return {
         sourceId: row.source,
         sessionId: row.session,
@@ -185,7 +216,7 @@ function list(r: any, url: any) {
       : null
   };
 }
-function session(r: any, url: any, match: any) {
+function session(r: LibraryReader, url: URL, match: RegExpMatchArray) {
   const [, sourceId, sessionId, participantId] = match,
     p = params(url, participantId ? ['offset', 'token'] : []);
   const projection = participantId
@@ -200,7 +231,7 @@ function session(r: any, url: any, match: any) {
     common = { ...base(r), sourceId, sessionId, resultToken };
   if (!participantId) {
     const payload = x.payload;
-    if (payload.state === 'active') payload.participants = payload.participants.map(({ laps, ...v }: any) => v);
+    if (payload.state === 'active') payload.participants = payload.participants.map(({ laps, ...v }: TimingParticipant) => v);
     return {
       ...common,
       accepted: accepted(x),
@@ -216,7 +247,7 @@ function session(r: any, url: any, match: any) {
   if (!p.token) fail('TOKEN_REQUIRED', 'Read the session head before downloading laps.');
   if (p.token !== resultToken) fail('RESULT_CHANGED', 'Discard partial pages and reload the accepted session.', 409);
   if (x.payload.state !== 'active') fail('SESSION_WITHDRAWN', 'Session has been withdrawn.', 409);
-  if (!x.payload.participants.some((v: any) => v.id === participantId))
+  if (!x.payload.participants.some((v: { id: string }) => v.id === participantId))
     fail('PARTICIPANT_NOT_FOUND', 'Unknown participant.', 404);
   const offset = integer(p.offset, 0, 1000000, 0),
     total = r.db
@@ -226,7 +257,7 @@ function session(r: any, url: any, match: any) {
   const laps = r.db
     .prepare('SELECT json FROM query_laps WHERE key=? AND participant=? ORDER BY position LIMIT 250 OFFSET ?')
     .all(row.key, participantId, offset)
-    .map((v: any) => JSON.parse(v.json));
+    .map((v: { json: string }) => JSON.parse(v.json));
   return {
     ...common,
     participantId,
@@ -237,7 +268,7 @@ function session(r: any, url: any, match: any) {
     laps
   };
 }
-function statistics(r: any, url: any, carId: any, { sessionScope = false }: Record<string, any> = {}) {
+function statistics(r: LibraryReader, url: URL, carId: string, { sessionScope = false }: { sessionScope?: boolean } = {}) {
   const p = filters(
     params(url, [
       'sourceId',
@@ -286,8 +317,8 @@ function statistics(r: any, url: any, carId: any, { sessionScope = false }: Reco
     trackRecordLaps: 0,
     measuredTimeMs: 0,
     averageLapMs: null as number | null,
-    bestPersonalLapMs: null,
-    bestTrackLapMs: null,
+    bestPersonalLapMs: null as number | null,
+    bestTrackLapMs: null as number | null,
     distanceM: 0,
     distanceComplete: true,
     unknownDistanceLaps: 0,
@@ -306,11 +337,11 @@ function statistics(r: any, url: any, carId: any, { sessionScope = false }: Reco
  WHERE ${f.sql} AND json_extract(p.value,'$.kind')='physical' AND ${require('./car-merge-query.cjs').owner('m')}=?`
     )
     .iterate(...f.args, carId);
-  const counted = new Set<any>(),
-    historical = new Set<any>(),
-    classes = new Set<any>(),
-    quarantined = new Set<any>(),
-    wins = new Set<any>();
+  const counted = new Set<string>(),
+    historical = new Set<string>(),
+    classes = new Set<string>(),
+    quarantined = new Set<string>(),
+    wins = new Set<string>();
   for (const row of rows) {
     const participant = JSON.parse(row.participant);
     if (p.participantId && participant.id !== p.participantId) continue;
@@ -331,10 +362,10 @@ function statistics(r: any, url: any, carId: any, { sessionScope = false }: Reco
         'trackRecordLaps',
         'distanceM',
         'unknownDistanceLaps'
-      ])
-        (out as any)[field] += v[field];
-      for (const field of ['bestPersonalLapMs', 'bestTrackLapMs'])
-        if (v[field] !== null) (out as any)[field] = (out as any)[field] === null ? v[field] : Math.min((out as any)[field], v[field]);
+      ] as const)
+        out[field] += v[field];
+      for (const field of ['bestPersonalLapMs', 'bestTrackLapMs'] as const)
+        if (v[field] !== null) out[field] = out[field] === null ? v[field] : Math.min(out[field], v[field]);
       if (lane === undefined && !p.driverId && !['practice', 'qualifying'].includes(row.type))
         for (const award of JSON.parse(row.classification))
           if (award.participantId === participant.id && award.position === 1 && award.status === 'finished') {
@@ -344,8 +375,8 @@ function statistics(r: any, url: any, carId: any, { sessionScope = false }: Reco
       continue;
     }
     const stints = participant.stints
-      .filter((s: any) => (lane === undefined || s.lane === lane) && (!p.driverId || s.driverId === p.driverId))
-      .map((s: any) => s.id);
+      .filter((s: TimingStint) => (lane === undefined || s.lane === lane) && (!p.driverId || s.driverId === p.driverId))
+      .map((s: TimingStint) => s.id);
     if (!stints.length) continue;
     if (row.quarantined) {
       quarantined.add(row.key);
@@ -372,14 +403,14 @@ function statistics(r: any, url: any, carId: any, { sessionScope = false }: Reco
     out.distanceM += v.distance || 0;
     out.unknownDistanceLaps += v.unknown || 0;
     if (v.best !== null)
-      for (const field of ['bestPersonalLapMs', 'bestTrackLapMs'])
-        (out as any)[field] = (out as any)[field] === null ? v.best : Math.min((out as any)[field], v.best);
+      for (const field of ['bestPersonalLapMs', 'bestTrackLapMs'] as const)
+        out[field] = out[field] === null ? v.best : Math.min(out[field], v.best);
     if (
       lane === undefined &&
       !p.driverId &&
       !['practice', 'qualifying'].includes(row.type) &&
       JSON.parse(row.standings).some(
-        (s: any) => s.participantId === participant.id && s.position === 1 && s.status === 'finished'
+        (s: TimingStanding) => s.participantId === participant.id && s.position === 1 && s.status === 'finished'
       )
     )
       wins.add(row.key);
@@ -393,7 +424,7 @@ function statistics(r: any, url: any, carId: any, { sessionScope = false }: Reco
   out.averageLapMs = out.validLaps ? out.measuredTimeMs / out.validLaps : null;
   return out;
 }
-function readWith(r: any, raw: any) {
+function readWith(r: LibraryReader, raw: string) {
   const url = new URL(raw);
   let value, match;
   if (url.pathname === BASE + '/sessions') value = list(r, url);
@@ -410,9 +441,14 @@ function readWith(r: any, raw: any) {
     fail('RESPONSE_TOO_LARGE', 'History response exceeds 8 MiB.', 413);
   return value;
 }
-function read(store: any, raw: any) {
-  return Q.read(store, null, (r: any) => readWith(r, raw)).value;
+function read(store: LibraryStore, raw: string) {
+  return Q.read(store, null, (r: LibraryReader) => readWith(r, raw)).value;
 }
 const api = { read, readWith, statistics };
 module.exports = api;
 export type SharedHistoryReadApi = typeof api;
+/** readWith() answers by route: a session listing, a session's head or one page of its laps, or a car's statistics. */
+export type HistoryListing = ReturnType<typeof list>;
+export type HistorySessionHead = Extract<ReturnType<typeof session>, { lapCounts: unknown }>;
+export type HistoryLapPage = Extract<ReturnType<typeof session>, { laps: unknown }>;
+export type HistoryCarStatistics = ReturnType<typeof statistics>;

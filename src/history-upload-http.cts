@@ -1,22 +1,24 @@
 'use strict';
-const T = require('./timing-integration.cjs');
-const fail = (code: any, message: any, status = 400) => {
+import type { IncomingMessage } from 'node:http';
+import type { HistoryNetwork } from '../types/any-src-services.js';
+const T: import('./timing-integration.cjs').TimingIntegrationApi = require('./timing-integration.cjs');
+const fail: (code: string, message: string, status?: number) => never = (code, message, status = 400) => {
   throw T.fault(code, message, status);
 };
-async function handle(network: any, req: any, url: any, guard: any) {
+async function handle(network: HistoryNetwork, req: IncomingMessage, url: URL, guard: () => void) {
   const match = url.pathname.match(
     /^\/v1\/shared-history\/uploads(?:\/([\w-]{1,100})(?:\/(commit|chunks\/([0-9]+)))?)?$/
   );
   if (!match) fail('NOT_FOUND', 'Unknown upload route.', 404);
   const [, uploadId, child, index] = match;
-  let action: any;
+  let action: string;
   if (!uploadId && req.method === 'POST') action = 'start';
-  else if (uploadId && !child && ['GET', 'DELETE'].includes(req.method))
+  else if (uploadId && !child && (['GET', 'DELETE'] as (string | undefined)[]).includes(req.method))
     action = req.method === 'GET' ? 'status' : 'cancel';
   else if (child === 'commit' && req.method === 'POST') action = 'commit';
   else if (index !== undefined && req.method === 'PUT') action = 'chunk';
   else fail('METHOD_NOT_ALLOWED', 'Unsupported upload method.', 405);
-  const task: Record<string, any> = {
+  const task: { kind: string; action: string; uploadId?: string; index?: number; input?: unknown; bytes?: Buffer } = {
     kind: 'history-upload',
     action,
     ...(uploadId ? { uploadId } : {}),

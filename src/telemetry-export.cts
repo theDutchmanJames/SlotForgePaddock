@@ -1,5 +1,31 @@
 // Public analysis projection. Never export a database snapshot or private car fields.
-const timing = require('./timing-integration.cjs');
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type {
+  HistoryAccess,
+  HistoryNetwork,
+  LibraryReader,
+  LibraryStore,
+  SessionRecord,
+  TimingRecord
+} from '../types/any-src-services.js';
+const timing: import('./timing-integration.cjs').TimingIntegrationApi = require('./timing-integration.cjs');
+/** What the telemetry index reads of a collection: the whole collection, or handleStore()'s small model. */
+interface TelemetrySource {
+  id: string;
+  revision: number;
+  settings: { name: string };
+  timing: { sessions: SessionRecord[] };
+}
+/** A connected notification client: an event stream (snapshot) or a long poll (since). */
+interface EventClient {
+  res: ServerResponse;
+  code: unknown;
+  databaseId: string;
+  since?: string;
+  snapshot?: string;
+  closed?: boolean;
+  timer?: NodeJS.Timeout;
+}
 const PAGE_SIZE = 100;
 const capability = {
   version: 1,
@@ -12,17 +38,41 @@ const capability = {
   snapshot: true,
   pageSize: PAGE_SIZE
 };
-const manifests = new WeakMap<any, any>();
-function manifest(db: any) {
+/** One session in the telemetry index: public metadata only. A withdrawal has no track, dates or summary. */
+interface TelemetryEntry {
+  sourceId: string;
+  sessionId: string;
+  revision: number;
+  state: string;
+  contentHash: string;
+  resultHash: string;
+  receivedAt: string;
+  name: string;
+  type: string | null;
+  startedAt: string | null;
+  endedAt: string | null;
+  track: { sourceId: string; id: string; name: string } | null;
+  carIds: (string | null)[];
+  summary: {
+    name: string;
+    type: string;
+    startedAt: string;
+    trackId: string;
+    trackName: string;
+    carIds: (string | null)[];
+  } | null;
+}
+const manifests = new WeakMap<TelemetrySource, { entries: TelemetryEntry[]; snapshot: string }>();
+function manifest(db: TelemetrySource) {
   let value = manifests.get(db);
   if (value) return value;
   const entries = db.timing.sessions
-    .filter((record: any) => record.format !== 'history-v1')
-    .map((record: any) => {
+    .filter((record): record is TimingRecord => record.format !== 'history-v1')
+    .map((record): TelemetryEntry => {
       const p = record.payload,
         active = p.state === 'active';
       const carIds = active
-        ? p.participants.filter((p: any) => p.kind === 'physical' && p.carId).map((p: any) => p.carId)
+        ? p.participants.filter(p => p.kind === 'physical' && p.carId).map(p => p.carId)
         : record.carIds;
       return {
         sourceId: p.source.id,
@@ -53,7 +103,7 @@ function manifest(db: any) {
   manifests.set(db, value);
   return value;
 }
-function authorize(db: any, method: any, access: any, expected: any) {
+function authorize(db: { id: string }, method: string | undefined, access: HistoryAccess, expected: unknown) {
   if (!expected) throw timing.fault('DATABASE_REQUIRED', 'Pair with this Paddock database first.');
   if (expected !== db.id) throw timing.fault('DATABASE_MISMATCH', 'A different database is at this address.', 409);
   if (!access.timingResults)
@@ -64,15 +114,15 @@ function authorize(db: any, method: any, access: any, expected: any) {
     );
   if (method !== 'GET') throw timing.fault('NOT_FOUND', 'This interface is read-only.', 404);
 }
-function parameters(url: any, allowed: any) {
-  const seen = new Set<any>();
+function parameters(url: URL, allowed: string[]) {
+  const seen = new Set<string>();
   for (const key of url.searchParams.keys()) {
     if (!allowed.includes(key) || seen.has(key))
       throw timing.fault('INVALID_QUERY', 'Unknown or repeated query parameter: ' + key.slice(0, 100));
     seen.add(key);
   }
 }
-function handle(db: any, method: any, url: any, access: any, expected: any) {
+function handle(db: TelemetrySource, method: string | undefined, url: URL, access: HistoryAccess, expected: unknown) {
   authorize(db, method, access, expected);
   if (url.pathname === '/v1/telemetry/status') {
     parameters(url, []);
@@ -106,10 +156,10 @@ function handle(db: any, method: any, url: any, access: any, expected: any) {
     const filters = Object.fromEntries(
       ['carId', 'sourceId', 'trackId', 'from', 'to'].map(k => [k, url.searchParams.get(k)])
     );
-    for (const key of ['carId', 'sourceId', 'trackId'])
+    for (const key of ['carId', 'sourceId', 'trackId'] as const)
       if (filters[key] !== null && !/^[a-zA-Z0-9_-]{1,100}$/.test(filters[key]))
         throw timing.fault('INVALID_QUERY', 'Invalid ' + key + '.');
-    for (const key of ['from', 'to'])
+    for (const key of ['from', 'to'] as const)
       if (
         filters[key] !== null &&
         (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(filters[key]) ||
@@ -121,13 +171,14 @@ function handle(db: any, method: any, url: any, access: any, expected: any) {
       throw timing.fault('INVALID_QUERY', 'from must not be later than to.');
     // Withdrawals stay visible even when their former track/date no longer exists.
     const entries = view.entries.filter(
-      (e: any) =>
+      e =>
         e.state === 'withdrawn' ||
+        // Active entries have a track and a start.
         ((!filters.carId || e.carIds.includes(filters.carId)) &&
           (!filters.sourceId || e.sourceId === filters.sourceId) &&
-          (!filters.trackId || e.track.id === filters.trackId) &&
-          (!filters.from || e.startedAt >= filters.from) &&
-          (!filters.to || e.startedAt < filters.to))
+          (!filters.trackId || e.track!.id === filters.trackId) &&
+          (!filters.from || e.startedAt! >= filters.from) &&
+          (!filters.to || e.startedAt! < filters.to))
     );
     const raw = url.searchParams.get('offset') ?? '0',
       offset = Number(raw);
@@ -155,25 +206,26 @@ function handle(db: any, method: any, url: any, access: any, expected: any) {
   }
   if (revision === null && snapshot === null)
     throw timing.fault('REVISION_REQUIRED', 'Read the result index before downloading a session.');
-  const record = db.timing.sessions.find((r: any) => r.payload.source.id === match[1] && r.payload.sessionId === match[2]);
+  // Not the index, so the route matched.
+  const record = db.timing.sessions.find(r => r.payload.source.id === match![1] && r.payload.sessionId === match![2]);
   if (record?.format === 'history-v1')
     throw timing.fault('RESULT_REQUIRES_SHARED_HISTORY', 'Read this session through the shared-history API.', 409);
   if (!record) throw timing.fault('SESSION_NOT_FOUND', 'This session no longer exists.', 404);
-  return { ...base, payload: record.payload, receipt: timing.receipt(db, record) };
+  return { ...base, payload: record.payload, receipt: timing.receipt(db, record as TimingRecord) };
 }
 
 // Notifications are hints. Reconcile the complete small index after connecting,
 // then download only changed sessions. No persistent journal or polling loop.
 class Events {
-  declare network: any;
-  declare clients: any;
-  declare waiters: any;
-  declare pending: any;
-  declare unsubscribe: any;
-  constructor(network: any) {
+  declare network: HistoryNetwork;
+  declare clients: Set<EventClient>;
+  declare waiters: Set<EventClient>;
+  declare pending: NodeJS.Immediate | null;
+  declare unsubscribe: () => void;
+  constructor(network: HistoryNetwork) {
     this.network = network;
-    this.clients = new Set<any>();
-    this.waiters = new Set<any>();
+    this.clients = new Set<EventClient>();
+    this.waiters = new Set<EventClient>();
     this.pending = null;
     this.unsubscribe = network.store.subscribe(() => {
       if (!(this.clients.size + this.waiters.size) || this.pending) return;
@@ -183,21 +235,21 @@ class Events {
       });
     });
   }
-  valid(client: any) {
+  valid(client: EventClient) {
     return this.network.store.data.id === client.databaseId && this.network.access(client.code)?.timingResults;
   }
-  cleanup(client: any) {
+  cleanup(client: EventClient) {
     client.closed = true;
     clearTimeout(client.timer);
     clearInterval(client.timer);
     this.clients.delete(client);
     this.waiters.delete(client);
   }
-  end(client: any) {
+  end(client: EventClient) {
     this.cleanup(client);
     if (!client.res.destroyed && !client.res.writableEnded) client.res.end();
   }
-  write(client: any, text: any) {
+  write(client: EventClient, text: string) {
     if (client.closed || client.res.destroyed || client.res.writableEnded) {
       this.cleanup(client);
       return;
@@ -216,7 +268,7 @@ class Events {
       client.res.destroy();
     }
   }
-  track(client: any, set: any) {
+  track(client: EventClient, set: Set<EventClient>) {
     set.add(client);
     client.res.once('close', () => this.cleanup(client));
     client.res.once('error', () => {
@@ -228,7 +280,7 @@ class Events {
     if (this.clients.size + this.waiters.size >= 10)
       throw timing.fault('STREAM_LIMIT', 'Maximum 10 Telemetry notification connections.', 429);
   }
-  finishWait(client: any) {
+  finishWait(client: EventClient) {
     if (client.closed || client.res.destroyed || client.res.writableEnded) {
       this.cleanup(client);
       return;
@@ -261,7 +313,7 @@ class Events {
       client.res.destroy();
     }
   }
-  wait(req: any, res: any, url: any, access: any, code: any) {
+  wait(req: IncomingMessage, res: ServerResponse, url: URL, access: HistoryAccess, code: unknown) {
     const db = this.network.store.data;
     authorize(db, req.method, access, req.headers['x-slotforge-database']);
     parameters(url, ['since', 'wait']);
@@ -272,7 +324,7 @@ class Events {
         'INVALID_QUERY',
         'Supply a nonempty since token (maximum 256 characters) and wait from 0 to 25 seconds.'
       );
-    const client: Record<string, any> = { res, code, databaseId: db.id, since };
+    const client: EventClient = { res, code, databaseId: db.id, since };
     if (Number(raw) === 0 || since !== manifest(db).snapshot) {
       this.finishWait(client);
       return;
@@ -301,12 +353,12 @@ class Events {
     for (const c of this.clients) if (!this.valid(c)) this.end(c);
     for (const c of this.waiters) if (!this.valid(c)) this.finishWait(c);
   }
-  open(req: any, res: any, url: any, access: any, code: any) {
+  open(req: IncomingMessage, res: ServerResponse, url: URL, access: HistoryAccess, code: unknown) {
     const db = this.network.store.data;
     authorize(db, req.method, access, req.headers['x-slotforge-database']);
     parameters(url, []);
     this.capacity();
-    const c: Record<string, any> = { res, code, databaseId: db.id, snapshot: manifest(db).snapshot };
+    const c: EventClient = { res, code, databaseId: db.id, snapshot: manifest(db).snapshot };
     this.track(c, this.clients);
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
@@ -324,10 +376,10 @@ class Events {
     for (const c of [...this.clients, ...this.waiters]) this.end(c);
   }
 }
-function handleStore(store: any, method: any, url: any, access: any, expected: any) {
+function handleStore(store: LibraryStore, method: string | undefined, url: URL, access: HistoryAccess, expected: unknown) {
   if (!store.file || store.expectedIdentity === null) return handle(store.data, method, url, access, expected);
   authorize(store.data, method, access, expected);
-  return require('./sqlite-query.cjs').read(store, null, (r: any) => {
+  return require('./sqlite-query.cjs').read(store, null, (r: LibraryReader) => {
     const model = {
       id: store.data.id,
       revision: store.data.revision,
@@ -341,7 +393,7 @@ function handleStore(store: any, method: any, url: any, access: any, expected: a
       const record = require('./query-timing.cjs').full(r, match[1], match[2]);
       if (record) {
         const index = model.timing.sessions.findIndex(
-          (s: any) => s.payload.source.id === match[1] && s.payload.sessionId === match[2]
+          (s: SessionRecord) => s.payload.source.id === match[1] && s.payload.sessionId === match[2]
         );
         model.timing.sessions[index] = record;
       }
