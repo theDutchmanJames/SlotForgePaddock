@@ -1,34 +1,49 @@
 'use strict';
+import type { Collection } from '../types/domain.js';
+type Store = import('../types/any-src-core.js').Store;
+/** What a transaction's preparation returns: the next collection to save, or `noop` for nothing to save. */
+export type Prepared<R = unknown> = {
+  noop?: boolean;
+  /** Required unless `noop`. */
+  data?: Collection;
+  result?: R;
+  scope?: import('./store.cjs').PersistScope;
+};
+type CarMergeIntake = import('./car-merge-intake.cjs').CarMergeIntakeApi;
 // One commit boundary for both targeted commands and compatibility drafts.
 // Preparation must not mutate the committed state. Publication follows storage.
-function commit(store: any, prepared: any) {
-  prepared = require('./car-merge-intake.cjs').prepare(store, prepared);
+function commit<R>(store: Store, prepared: Prepared<R>): R | undefined {
+  prepared = (require('./car-merge-intake.cjs') as CarMergeIntake).prepare(store, prepared);
   if (prepared.noop) return prepared.result;
-  store.persist(prepared.data, prepared.scope);
-  store.data = prepared.data;
+  store.persist(prepared.data!, prepared.scope);
+  store.data = prepared.data!;
   store.emit();
   return prepared.result;
 }
-function run(store: any, prepare: any, { scoped = false } = {}) {
+function run<R>(store: Store, prepare: (db: Collection) => Prepared<R>, { scoped = false } = {}): R | undefined {
   store.assertIdle();
   if (!scoped) store.ensureLoaded();
   return commit(store, prepare(store.data));
 }
-async function runAsync(store: any, prepare: any, { scoped = false } = {}) {
+async function runAsync<R>(
+  store: Store,
+  prepare: (db: Collection) => Prepared<R>,
+  { scoped = false } = {}
+): Promise<R | undefined> {
   if (store.pendingWrite) {
     await store.whenIdle();
     return runAsync(store, prepare, { scoped });
   }
-  let release;
-  store.pendingWrite = new Promise(resolve => {
+  let release: () => void;
+  store.pendingWrite = new Promise<void>(resolve => {
     release = resolve;
   });
   try {
     if (!scoped) await store.ensureLoadedAsync();
-    const prepared = require('./car-merge-intake.cjs').prepare(store, prepare(store.data));
+    const prepared = (require('./car-merge-intake.cjs') as CarMergeIntake).prepare(store, prepare(store.data));
     if (prepared.noop) return prepared.result;
-    await store.persistAsync(prepared.data, prepared.scope);
-    store.data = prepared.data;
+    await store.persistAsync(prepared.data!, prepared.scope);
+    store.data = prepared.data!;
     store.emit();
     return prepared.result;
   } finally {
