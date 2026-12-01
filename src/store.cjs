@@ -1,31 +1,33 @@
 // @ts-check
 const fs = require('node:fs');
-const clubModel = require('./club-model.cjs');
+const clubModel = /** @type {import('./club-model.cjs').ClubModelApi} */ (require('./club-model.cjs'));
 const { randomUUID } = require('node:crypto');
 const { isDeepStrictEqual } = require('node:util');
 const membership = /** @type {import('./car-membership.cjs').CarMembership} */ (require('./car-membership.cjs'));
-const workshop = require('./workshop.cjs');
+const workshop = /** @type {import('./workshop.cjs').WorkshopApi} */ (require('./workshop.cjs'));
 const jobs = /** @type {import('./jobs.cjs').JobsApi} */ (require('./jobs.cjs'));
 const planning = /** @type {import('./planning.cjs').PlanningApi} */ (require('./planning.cjs'));
 const { readJSON } = /** @type {import('./files.cjs').FilesApi} */ (require('./files.cjs'));
-const collection = require('./collection.cjs');
+const collection = /** @type {import('./collection.cjs').CollectionApi} */ (require('./collection.cjs'));
 const catalogue = require('../renderer/catalogue.js');
 const toolbox = /** @type {import('./toolbox.cjs').ToolboxApi} */ (require('./toolbox.cjs'));
 const preferences = /** @type {import('./preferences.cjs').Preferences} */ (require('./preferences.cjs'));
 const inventory = /** @type {import('./inventory.cjs').InventoryApi} */ (require('./inventory.cjs'));
 const build = /** @type {import('./build.cjs').BuildApi} */ (require('./build.cjs'));
-const timing = require('./timing-integration.cjs');
+const timing = /** @type {import('./timing-integration.cjs').TimingIntegrationApi} */ (
+  require('./timing-integration.cjs')
+);
 const catalogueImport = /** @type {import('./catalogue-import.cjs').CatalogueImportApi} */ (
   require('./catalogue-import.cjs')
 );
 const iconAppearance = require('../renderer/icon-catalogue.js');
 const { validateDocument } = /** @type {import('./documents.cjs').DocumentsApi} */ (require('./documents.cjs'));
-const encoding = require('./json-encoding.cjs');
+const encoding = /** @type {import('./json-encoding.cjs').JsonEncodingApi} */ (require('./json-encoding.cjs'));
 const realHistory = /** @type {import('./real-history.cjs').RealHistoryApi} */ (require('./real-history.cjs'));
 const reviewModel = require('../renderer/review-model.js');
-const sqlite = require('./sqlite-storage.cjs');
+const sqlite = /** @type {import('./sqlite-storage.cjs').SqliteStorageApi} */ (require('./sqlite-storage.cjs'));
 const transactions = /** @type {import('./transaction.cjs').Transaction} */ (require('./transaction.cjs'));
-const lazyAssets = require('./lazy-assets.cjs');
+const lazyAssets = /** @type {import('./lazy-assets.cjs').LazyAssetsApi} */ (require('./lazy-assets.cjs'));
 const validatedSizes = new WeakMap(),
   validatedMetadataSizes = new WeakMap(),
   valueSizes = new WeakMap(),
@@ -509,7 +511,9 @@ function validatePart(p) {
   for (const k of ['partType', 'maker', 'scale', 'dimensions', 'material', 'compatibility']) text(p[k] || '', 2000);
   if (Object.hasOwn(p, 'picture')) lazyAssets.copyPhoto({}, 'picture', p, photo);
   if (p.pictureProvenance !== undefined)
-    require('./catalogue-pictures-contract.cjs').validateProvenance(p.pictureProvenance);
+    /** @type {import('./catalogue-pictures-contract.cjs').CataloguePicturesContractApi} */ (
+      require('./catalogue-pictures-contract.cjs')
+    ).validateProvenance(p.pictureProvenance);
   iconAppearance.validate(p);
 }
 function validateStock(db) {

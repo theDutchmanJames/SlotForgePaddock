@@ -3,10 +3,10 @@
 // Normal JSON serialization still materializes the exact original string.
 const crypto = require('node:crypto'),
   path = require('node:path');
-const getters = new WeakMap(),
-  sources = new Map(),
-  cache = new Map(),
-  handles = new WeakSet();
+const getters = new WeakMap<any, any>(),
+  sources = new Map<any, any>(),
+  cache = new Map<any, any>(),
+  handles = new WeakSet<any>();
 let cacheBytes = 0,
   reads = 0;
 const LIMIT = 32 * 1024 * 1024;
@@ -101,7 +101,7 @@ function valid(meta, hash, size) {
 // photo, on every page that shows cars. An attachment is identified by the hash of its
 // content, so a description that passed the integrity check stays true for that hash. The
 // caller still checks that the attachment exists, which only touches the index.
-const verified = new Map(),
+const verified = new Map<any, any>(),
   VERIFIED_LIMIT = 50000;
 const verifiedKey = (file, epoch, hash) => sourceKey(file) + '|' + epoch + '|' + hash;
 function remembered(file, epoch, hash) {
@@ -120,7 +120,7 @@ function sourceKey(file) {
 function asset(file, meta) {
   const source = sourceKey(file);
   let table = sources.get(source);
-  if (!table) sources.set(source, (table = new Map()));
+  if (!table) sources.set(source, (table = new Map<any, any>()));
   let a = table.get(meta.hash)?.deref();
   if (a) return a;
   const key = source + '|' + meta.hash;
@@ -205,7 +205,7 @@ function clearCache() {
   reads = 0;
 }
 function adopt(data, file, packed, metadata) {
-  const byHash = new Map(metadata.map(m => [m.hash, m]));
+  const byHash = new Map<any, any>(metadata.map(m => [m.hash, m]));
   for (const row of packed.records) {
     const route = JSON.parse(row.key);
     let parent = data;
@@ -235,7 +235,7 @@ function adopt(data, file, packed, metadata) {
     }
   }
 }
-module.exports = {
+const api = {
   metadata,
   valid,
   remembered,
@@ -252,3 +252,5 @@ module.exports = {
   digest,
   adopt
 };
+module.exports = api;
+export type LazyAssetsApi = typeof api;

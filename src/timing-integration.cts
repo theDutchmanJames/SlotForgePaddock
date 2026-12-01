@@ -5,7 +5,7 @@ const MAX_BYTES = 8 * 1024 * 1024,
   MAX_LAPS = 50000,
   MAX_SESSIONS = 10000;
 function fault(code, message, status = 400) {
-  const e = Error(message);
+  const e: any = Error(message);
   e.apiCode = code;
   e.httpStatus = status;
   return e;
@@ -46,7 +46,7 @@ function capabilities() {
     }
   };
 }
-function profile(store, carId, { includePicture = true } = {}) {
+function profile(store, carId, { includePicture = true }: Record<string, any> = {}) {
   const car =
     store.file && store.expectedIdentity !== null
       ? require('./sqlite-query.cjs').read(store, null, r => r.one('cars', carId)).value
@@ -74,7 +74,7 @@ function profile(store, carId, { includePicture = true } = {}) {
               if (page.nextOffset === null) break;
               offset = page.nextOffset;
             }
-            const parts = [...new Set(installations.filter(i => !i.removed).map(i => i.partId))].map(id =>
+            const parts = [...new Set<any>(installations.filter(i => !i.removed).map(i => i.partId))].map(id =>
               r.one('parts', id)
             );
             return {
@@ -145,14 +145,14 @@ function verifyConfiguration(db, carId, configuration) {
     throw fault('CONFIGURATION_INVALID', 'Configuration content and revision disagree.', 409);
 }
 function unique(rows, key, label) {
-  const map = new Map();
+  const map = new Map<any, any>();
   for (const row of rows) {
     check(!map.has(row[key]), 'Duplicate ' + label + ': ' + row[key]);
     map.set(row[key], row);
   }
   return map;
 }
-function validatePayload(payload, { stored = false } = {}) {
+function validatePayload(payload, { stored = false }: Record<string, any> = {}) {
   if (payload?.integrationVersion !== 1)
     throw fault('UNSUPPORTED_VERSION', 'Supported Timing integration versions: 1.', 422);
   contract.validate(payload, contract.schema.$defs[payload.state === 'withdrawn' ? 'withdrawal' : 'active']);
@@ -166,8 +166,8 @@ function validatePayload(payload, { stored = false } = {}) {
   for (const h of heats.values())
     check(h.startedAtMs <= h.endedAtMs && h.endedAtMs <= duration, 'Heat times fall outside the session.');
   let lapCount = 0;
-  const cars = new Set(),
-    lapIds = new Set();
+  const cars = new Set<any>(),
+    lapIds = new Set<any>();
   for (const p of participants.values()) {
     check(
       (p.carId === null) === (p.configuration === null),
@@ -180,8 +180,8 @@ function validatePayload(payload, { stored = false } = {}) {
     }
     const drivers = unique(p.drivers, 'id', 'driver'),
       stints = unique(p.stints, 'id', 'stint'),
-      sequences = new Set(),
-      lastLap = new Map();
+      sequences = new Set<any>(),
+      lastLap = new Map<any, any>();
     let previousEnd = -1,
       previousLapEnd = -1;
     for (const s of [...stints.values()].sort((a, b) => a.startedAtMs - b.startedAtMs)) {
@@ -277,7 +277,7 @@ function receipt(db, record, duplicate = false) {
     results.summaries(record.payload)
   );
 }
-function receive(store, input, { guarded = false } = {}) {
+function receive(store, input, { guarded = false }: Record<string, any> = {}) {
   validatePayload(input);
   if (input.databaseId !== store.data.id)
     throw fault('DATABASE_MISMATCH', 'This session targets a different Paddock database.', 409);
@@ -324,7 +324,7 @@ function receive(store, input, { guarded = false } = {}) {
       if (car.archived) warnings.push({ code: 'CAR_ARCHIVED', carId: car.id });
     }
   const carIds = [
-    ...new Set([
+    ...new Set<any>([
       ...(existing?.carIds || []),
       ...(input.state === 'active' ? input.participants.map(p => p.carId).filter(Boolean) : [])
     ])
@@ -343,7 +343,7 @@ function receive(store, input, { guarded = false } = {}) {
       : [])
   ];
   if (history.length >= 1000) throw fault('CAPACITY_EXCEEDED', 'Maximum 1,000 accepted revisions per session.', 507);
-  const record = {
+  const record: Record<string, any> = {
     payload: structuredClone(input),
     contentHash,
     receivedAt: new Date().toISOString(),
@@ -384,7 +384,7 @@ function validateStored(db, previous = null) {
   check(Array.isArray(t.sessions) && t.sessions.length <= MAX_SESSIONS, 'Invalid Timing sessions.');
   // Only a validated immutable predecessor supplied by Store may be reused.
   // Key, identity or replica-policy changes require signature validation again.
-  const unchanged = new Set(
+  const unchanged = new Set<any>(
       previous &&
       previous.id === db.id &&
       previous.timing.key === t.key &&
@@ -392,7 +392,7 @@ function validateStored(db, previous = null) {
         ? previous.timing.sessions
         : []
     ),
-    ids = new Set();
+    ids = new Set<any>();
   for (const r of t.sessions) {
     check(r.format === undefined || r.format === 'history-v1', 'Unsupported stored session format.');
     if (r.format === 'history-v1') {
@@ -418,7 +418,7 @@ function validateStored(db, previous = null) {
     check(
       Array.isArray(r.carIds) &&
         r.carIds.length <= 10000 &&
-        new Set(r.carIds).size === r.carIds.length &&
+        new Set<any>(r.carIds).size === r.carIds.length &&
         r.carIds.every(id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id)),
       'Invalid session car references.'
     );
@@ -482,7 +482,7 @@ async function receiveAsync(store, bytes, guard = () => {}) {
   }
   return require('./domain-tasks.cjs').run(store, { kind: 'timing', bytes }, guard);
 }
-module.exports = {
+const api = {
   capabilities,
   profile,
   receive,
@@ -497,3 +497,5 @@ module.exports = {
   fault,
   MAX_BYTES
 };
+module.exports = api;
+export type TimingIntegrationApi = typeof api;

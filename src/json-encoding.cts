@@ -64,7 +64,7 @@ function prepare(value, key) {
   if (types.isBigIntObject(value)) return BigInt.prototype.valueOf.call(value);
   return value;
 }
-function* chunks(value, ancestors = new Set(), prepared = false, measure = false) {
+function* chunks(value, ancestors = new Set<any>(), prepared = false, measure: false | 'resident' = false) {
   if (!prepared) value = prepare(value, '');
   if (typeof value === 'string') {
     if (knownPhoto(value)) {
@@ -135,7 +135,7 @@ function stringify(value) {
 function byteLength(value, metadata = false, memo = null, reuse = false) {
   // Count directly: generator tokens and temporary index arrays otherwise
   // allocate millions of short-lived objects during collection validation.
-  const ancestors = new Set(),
+  const ancestors = new Set<any>(),
     lazy = require('./lazy-assets.cjs');
   function measure(v) {
     if (typeof v === 'string') return knownPhoto(v) ? (metadata ? 256 : v.length + 2) : encodedString(v).bytes;
@@ -199,7 +199,7 @@ function boundedStringify(value, limit, message) {
 // than original bodies, with room for UTF-16 strings and container overhead.
 function retainedSize(value) {
   let size = 0;
-  for (const chunk of chunks(value, new Set(), false, 'resident')) size += chunk.bytes * 2 + 32;
+  for (const chunk of chunks(value, new Set<any>(), false, 'resident')) size += chunk.bytes * 2 + 32;
   return size;
 }
 function* buffers(value) {
@@ -229,7 +229,7 @@ function hash(value) {
 function isPhoto(value) {
   return !value || knownPhoto(value);
 }
-module.exports = {
+const api = {
   metadataByteLength: value => byteLength(value, true),
   stringify,
   byteLength,
@@ -239,3 +239,5 @@ module.exports = {
   isPhoto,
   buffers
 };
+module.exports = api;
+export type JsonEncodingApi = typeof api;

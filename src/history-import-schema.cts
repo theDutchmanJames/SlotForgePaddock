@@ -192,10 +192,12 @@ const expand = s =>
 const request = expand(defs.importRequest),
   receipt = expand(defs.importReceipt);
 const cancel = object({ ...base, operationId: id, itemIds: { ...array(id, 25), minItems: 1 } });
-module.exports = {
+const api = {
   request,
   receipt,
   cancel,
   historyBundle: expand(defs.bundle.anyOf[1]),
   validate: require('./timing-schema.cjs').validate
 };
+module.exports = api;
+export type HistoryImportSchemaApi = typeof api;

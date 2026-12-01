@@ -197,3 +197,14 @@ test('the main process and every worker load the TypeScript hook before anything
     assert.match(head, /^(?:'use strict';\n)?require\('\.\/typescript-dev\.cjs'\);/, entry);
   }
 });
+
+test('a require by absolute path also finds the .cts file', t => {
+  const { root, write } = tree(t);
+  write('src/abs.cjs', `console.log(require(${JSON.stringify(path.join(root, 'src', 'typed.cjs'))}).twice(4));\n`);
+  const run = spawnSync(
+    process.execPath,
+    ['--require', path.join(ROOT, 'scripts/typescript-require.cjs'), path.join(root, 'src/abs.cjs')],
+    { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '' } }
+  );
+  assert.equal(run.stdout.trim(), '8', run.stderr);
+});

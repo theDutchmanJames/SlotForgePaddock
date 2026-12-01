@@ -56,28 +56,32 @@ function open(file, existingOnly = false) {
 }
 // A typed tree descriptor preserves object property order exactly (replication
 // digests depend on it), including future fields not known to this storage layer.
-/**
- * A collection prepared for writing: its records and photos, plus options the save adds.
- * @typedef {object} Packed
- * @property {string} manifest
- * @property {any[]} records
- * @property {[string, string][]} assets
- * @property {[string, string][]} externalAssets
- * @property {string} identity
- * @property {boolean} [partial] Only the records that changed; `removed` lists the ones that went.
- * @property {string[]} [removed]
- * @property {unknown} [replicaState] Saved with a shared-library sync.
- * @property {boolean} [resetEpoch] Starts a new save generation (a restore).
- * @property {boolean} [refreshAssets] Rewrites photos even if already stored.
- * @property {string[]} [pinnedAssets] Photos kept although no record uses them.
- * @property {{ epoch: unknown; [key: string]: unknown }} [commandReceipt] Proof of this save for retries.
- */
-/** @returns {Packed} */
-function pack(data, cache = new StringCache(), prune = true, baseline = null, reused = null) {
-  const used = new Set();
+/** A collection prepared for writing: its records and photos, plus options the save adds. */
+interface Packed {
+  manifest: string;
+  records: any[];
+  assets: [string, string][];
+  externalAssets: [string, string][];
+  identity: string;
+  /** Only the records that changed; `removed` lists the ones that went. */
+  partial?: boolean;
+  removed?: string[];
+  /** Saved with a shared-library sync. */
+  replicaState?: unknown;
+  /** Starts a new save generation (a restore). */
+  resetEpoch?: boolean;
+  /** Rewrites photos even if already stored. */
+  refreshAssets?: boolean;
+  /** Photos kept although no record uses them. */
+  pinnedAssets?: string[];
+  /** Proof of this save for retries. */
+  commandReceipt?: { epoch: unknown; [key: string]: unknown };
+}
+function pack(data, cache = new StringCache(), prune = true, baseline = null, reused = null): Packed {
+  const used = new Set<any>();
   const records = [],
-    assets = new Map(),
-    externalAssets = new Map();
+    assets = new Map<any, any>(),
+    externalAssets = new Map<any, any>();
   function record(value, parts, asset = null) {
     const key = JSON.stringify(parts);
     used.add(key);
@@ -123,7 +127,7 @@ function pack(data, cache = new StringCache(), prune = true, baseline = null, re
       bucket: JSON.stringify(parts.slice(0, -1)),
       identity: String(parts.at(-1)),
       json,
-      refs: [...new Set(refs.map(r => r.hash))]
+      refs: [...new Set<any>(refs.map(r => r.hash))]
     });
     return { record: key };
   }
@@ -141,7 +145,7 @@ function pack(data, cache = new StringCache(), prune = true, baseline = null, re
             ? 'session:' + JSON.stringify([x.payload.source.id, x.payload.sessionId])
             : 'index:' + i;
       });
-      if (new Set(ids).size !== ids.length) throw Error('Duplicate SQLite record identity.');
+      if (new Set<any>(ids).size !== ids.length) throw Error('Duplicate SQLite record identity.');
       return {
         array: Array.from({ length: v.length }, (_, i) => {
           const a = lazy.property(v, i);
@@ -175,7 +179,7 @@ function pack(data, cache = new StringCache(), prune = true, baseline = null, re
   };
 }
 function recordValues(before) {
-  const baseline = new Map();
+  const baseline = new Map<any, any>();
   function tree(v, p) {
     if (Array.isArray(v)) {
       for (let i = 0; i < v.length; i++) {
@@ -208,13 +212,12 @@ function recordValues(before) {
   tree(before, []);
   return baseline;
 }
-/** @returns {Packed} */
-function packChanges(before, after, cache, manifest = null) {
+function packChanges(before, after, cache, manifest = null): Packed {
   if (!manifest) return pack(after, cache, false, recordValues(before));
   // The committed descriptor already names every unchanged record. Reuse whole
   // unchanged lists instead of rebuilding their keys on each small mutation.
-  const baseline = new Map(),
-    reused = new Map();
+  const baseline = new Map<any, any>(),
+    reused = new Map<any, any>();
   const member = (object, key) => lazy.property(object, key) || object?.[key];
   function compare(a, b, node, p) {
     if (a === b) {
@@ -243,7 +246,7 @@ function envelopes(file, keys) {
   try {
     db.exec('BEGIN');
     const get = db.prepare('SELECT json FROM records WHERE key=?');
-    return new Map(
+    return new Map<any, any>(
       keys.map(key => {
         const row = get.get(key);
         return [key, row ? recordEnvelope(db, key, row.json) : undefined];
@@ -269,7 +272,7 @@ function state(db, key) {
   return db.prepare('SELECT value FROM state WHERE key=?').get(key)?.value ?? null;
 }
 // One prepared statement per connection: building a sync snapshot read it once per record.
-const fieldStatements = new WeakMap();
+const fieldStatements = new WeakMap<any, any>();
 function fieldsOf(db) {
   let statement = fieldStatements.get(db);
   if (!statement)
@@ -293,13 +296,13 @@ function unpack(db, previous = false, lazyFile = null, baseline = null) {
   const manifest = previous ? state(db, 'previous_manifest') : current;
   if (!manifest) return null;
   if (db.prepare('PRAGMA foreign_key_check').get()) throw Error('SQLite attachment reference integrity check failed.');
-  const links = new Map();
+  const links = new Map<any, any>();
   for (const row of db.prepare('SELECT record,hash FROM asset_refs').iterate()) {
-    if (!links.has(row.record)) links.set(row.record, new Set());
+    if (!links.has(row.record)) links.set(row.record, new Set<any>());
     links.get(row.record).add(row.hash);
   }
   let metadataSize = 0;
-  const rows = new Map(),
+  const rows = new Map<any, any>(),
     fields = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='record_fields'").get()
       ? db.prepare('SELECT path,json FROM record_fields WHERE record=?')
       : null;
@@ -311,8 +314,8 @@ function unpack(db, previous = false, lazyFile = null, baseline = null) {
       (fields?.all(row.key) || []).map(r => [r.path, r.json])
     );
     if (!entry || !Array.isArray(entry.refs) || !Object.hasOwn(entry, 'value')) throw Error('Invalid SQLite record.');
-    const expected = new Set(entry.refs.map(r => r.hash)),
-      actual = links.get(row.key) || new Set();
+    const expected = new Set<any>(entry.refs.map(r => r.hash)),
+      actual = links.get(row.key) || new Set<any>();
     if (expected.size !== actual.size || [...expected].some(hash => !actual.has(hash)))
       throw Error('SQLite attachment reference integrity check failed.');
     metadataSize += require('./json-encoding.cjs').metadataByteLength(entry.value) + entry.refs.length * 252;
@@ -321,8 +324,8 @@ function unpack(db, previous = false, lazyFile = null, baseline = null) {
   }
   if (baseline) {
     baseline.manifest = manifest;
-    baseline.references = new Map(
-      [...rows].filter(([, e]) => e.refs.length).map(([key, e]) => [key, [...new Set(e.refs.map(r => r.hash))]])
+    baseline.references = new Map<any, any>(
+      [...rows].filter(([, e]) => e.refs.length).map(([key, e]) => [key, [...new Set<any>(e.refs.map(r => r.hash))]])
     );
   }
   if (previous)
@@ -330,8 +333,8 @@ function unpack(db, previous = false, lazyFile = null, baseline = null) {
       if (row.json === null) rows.delete(row.key);
       else rows.set(row.key, JSON.parse(row.json));
     }
-  const media = new Map(),
-    used = new Set(),
+  const media = new Map<any, any>(),
+    used = new Set<any>(),
     getAsset = db.prepare(
       lazyFile
         ? 'SELECT meta,meta_digest,length(value) size FROM assets WHERE hash=?'
@@ -417,9 +420,9 @@ function write(file, packed, expected) {
         ? require('./sqlite-sizes.cjs').tracker(db, expected, previous, packed.manifest)
         : null;
     const getRecord = db.prepare('SELECT * FROM records WHERE key=?'),
-      old = new Map(
+      old = new Map<any, any>(
         (packed.partial
-          ? [...new Set([...packed.records.map(r => r.key), ...(packed.removed || [])])]
+          ? [...new Set<any>([...packed.records.map(r => r.key), ...(packed.removed || [])])]
               .map(key => getRecord.get(key))
               .filter(Boolean)
           : db.prepare('SELECT * FROM records').all()
@@ -453,7 +456,7 @@ function write(file, packed, expected) {
       recordWrites = 0,
       fieldWrites = 0;
     const changes = [],
-      changeAssets = new Set();
+      changeAssets = new Set<any>();
     const addAsset = (hash, value) => {
       const lazy = require('./lazy-assets.cjs'),
         meta = lazy.metadata(value);
@@ -469,7 +472,7 @@ function write(file, packed, expected) {
       if (packed.refreshAssets || !assetExists.get(hash)) addAsset(hash, value);
     // Photos kept in another file (a Dealership staging copy, for instance) are read through one connection per
     // file for the whole save; opening and checking a connection per photo made a first copy take tens of seconds.
-    const sources = new Map();
+    const sources = new Map<any, any>();
     try {
       for (const [hash, source] of packed.externalAssets || [])
         if (packed.refreshAssets || !assetExists.get(hash)) {
@@ -497,7 +500,7 @@ function write(file, packed, expected) {
       old.delete(row.key);
       if (before && JSON.parse(before.json).digest === fieldRecords.hash(row.json)) continue;
       const split = fieldRecords.split(row.json),
-        fields = new Map(getFields.all(row.key).map(r => [r.path, r.json])),
+        fields = new Map<any, any>(getFields.all(row.key).map(r => [r.path, r.json])),
         changedFields = [];
       const beforeJson = before ? recordEnvelope(db, before.key, before.json) : null;
       if (mergeGuard && beforeJson)
@@ -536,11 +539,11 @@ function write(file, packed, expected) {
       for (const field of changedFields) stamp.run(row.key, field.path, to[1]);
       // Extracted values are null in field rows. Their content lives in refs;
       // replacing an asset must still advance the corresponding field version.
-      const oldRefs = new Map(
+      const oldRefs = new Map<any, any>(
           (before ? JSON.parse(before.json).refs : []).map(ref => [JSON.stringify(ref.path), ref.hash])
         ),
-        newRefs = new Map(JSON.parse(split.header).refs.map(ref => [JSON.stringify(ref.path), ref.hash]));
-      for (const key of new Set([...oldRefs.keys(), ...newRefs.keys()]))
+        newRefs = new Map<any, any>(JSON.parse(split.header).refs.map(ref => [JSON.stringify(ref.path), ref.hash]));
+      for (const key of new Set<any>([...oldRefs.keys(), ...newRefs.keys()]))
         if (oldRefs.get(key) !== newRefs.get(key)) stamp.run(row.key, key, to[1]);
       for (const hash of row.refs) {
         putRef.run(row.key, hash);
@@ -618,7 +621,7 @@ function write(file, packed, expected) {
       'DELETE FROM assets WHERE hash NOT IN (SELECT hash FROM asset_refs) AND hash NOT IN (SELECT hash FROM undo_assets) AND hash NOT IN (SELECT hash FROM change_assets) AND hash NOT IN (SELECT hash FROM live_assets)'
     );
     const metadata = db.prepare('SELECT meta FROM assets WHERE hash=?'),
-      assetMetadata = [...new Set(packed.records.flatMap(r => r.refs))].map(hash =>
+      assetMetadata = [...new Set<any>(packed.records.flatMap(r => r.refs))].map(hash =>
         JSON.parse(metadata.get(hash).meta)
       );
     require('./sqlite-sizes.cjs').save(db, packed.identity, packed.manifest, sizes);
@@ -750,7 +753,7 @@ function upgrade(file, expected) {
     db.close();
   }
 }
-function changesSince(file, { epoch, after = 0, limit = 64, maxBytes = 4 * 1024 * 1024 } = {}) {
+function changesSince(file, { epoch, after = 0, limit = 64, maxBytes = 4 * 1024 * 1024 }: Record<string, any> = {}) {
   if (
     !Number.isSafeInteger(after) ||
     after < 0 ||
@@ -794,7 +797,7 @@ function changesSince(file, { epoch, after = 0, limit = 64, maxBytes = 4 * 1024 
   }
 }
 // Targeted version reads never hydrate photographs or unrelated records.
-function fieldState(file, expected, record, paths = [], options = {}) {
+function fieldState(file, expected, record, paths = [], options: Record<string, any> = {}) {
   const db = open(file, true);
   try {
     db.exec('BEGIN');
@@ -938,7 +941,7 @@ function protectedFiles(file) {
 function sharedSnapshot(store, file, limit) {
   const db = open(store.file, true),
     hash = crypto.createHash('sha256'),
-    hashes = new Set();
+    hashes = new Set<any>();
   let fd,
     size = 0,
     complete = false;
@@ -992,7 +995,7 @@ function recoverForRead(file) {
     db.close();
   }
 }
-module.exports = {
+const api = {
   recoverForRead,
   sharedSnapshot,
   recordValues,
@@ -1017,3 +1020,6 @@ module.exports = {
   changesSince,
   fieldState
 };
+module.exports = api;
+export type SqliteStorageApi = typeof api;
+export type { Packed };

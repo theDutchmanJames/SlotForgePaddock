@@ -40,7 +40,7 @@ function init(db) {
 function resolve(db, id, recoveryId) {
   car(db, id);
   const path = [],
-    seen = new Set();
+    seen = new Set<any>();
   let current = id;
   while (true) {
     check(!seen.has(current), 'Merge identity cycle.', 'MERGE_LINEAGE_CONFLICT');
@@ -99,7 +99,7 @@ function contributions(db) {
     );
     check(extra, 'Original-only session has lost its evidence.');
     const raw = require('./shared-library-evidence.cjs').decode(extra),
-      counts = new Map((origin.carIds || []).map(id => [id, 0]));
+      counts = new Map<any, any>((origin.carIds || []).map(id => [id, 0]));
     for (const lap of raw.laps || []) {
       if (lap.virtual || lap.virtualRival) continue;
       const id = counts.has(lap.carId)
@@ -138,7 +138,7 @@ function disposition(db, row, target) {
   )
     return 'conflict';
   let id = row.carId;
-  const seen = new Set();
+  const seen = new Set<any>();
   while (id !== target) {
     if (seen.has(id)) fail('MERGE_LINEAGE_CONFLICT', 'Merge identity cycle.');
     seen.add(id);
@@ -158,22 +158,22 @@ function contains(value, ids) {
 }
 function graph(db, id) {
   const original = car(db, id),
-    ids = new Set([id]);
+    ids = new Set<any>([id]);
   for (const m of db.mergeMappings || [])
     if (resolve(db, m.retiredCarId, 'graph').canonicalCarId === id) ids.add(m.retiredCarId);
   const jobs = db.jobs.filter(j => ids.has(j.carId)),
-    jobIds = new Set(jobs.map(j => j.id));
+    jobIds = new Set<any>(jobs.map(j => j.id));
   const sessions = db.timing.sessions.filter(
     s => s.carIds?.some(id => ids.has(id)) || contributions({ timing: { sessions: [s] } }).some(r => ids.has(r.carId))
   );
   const origins = (db.libraryOrigins || []).filter(o => ids.has(o.carId) || o.carIds?.some(id => ids.has(id)));
-  const originals = new Set(
+  const originals = new Set<any>(
     origins.filter(o => o.entity === 'car').map(o => JSON.stringify([o.sourceId, o.originalId]))
   );
-  const sessionIds = new Set(
+  const sessionIds = new Set<any>(
     sessions.map(s => JSON.stringify([s.sourceId || s.payload?.source?.id, s.sessionId || s.payload?.sessionId]))
   );
-  const originalSessions = new Set(
+  const originalSessions = new Set<any>(
     origins.filter(o => o.entity === 'session').map(o => JSON.stringify([o.sourceId, o.originalId]))
   );
   const extras = (db.libraryExtras || []).filter(e =>
@@ -185,7 +185,7 @@ function graph(db, id) {
   );
   const installations = db.installations.filter(i => ids.has(i.carId)),
     assemblies = db.assemblies.filter(a => ids.has(a.carId) || installations.some(i => i.assemblyId === a.id));
-  const partIds = new Set([
+  const partIds = new Set<any>([
     ...installations.map(i => i.partId),
     ...assemblies.flatMap(a => a.components.map(c => c.partId)),
     ...db.setups.filter(s => ids.has(s.carId)).flatMap(s => (s.installations || []).map(i => i.partId))
@@ -239,7 +239,7 @@ function put(o, path, v) {
 }
 function editable(c) {
   const { TEXT_FIELDS } = require('./store.cjs'),
-    result = {};
+    result: Record<string, any> = {};
   for (const k of [...TEXT_FIELDS, 'favourite', 'usage', 'tags', 'technical', 'factory', 'custom', 'realHistory'])
     if (Object.hasOwn(c, k)) result[k] = c[k];
   if (result.realHistory) {
@@ -347,7 +347,7 @@ function validateChoices(db, p, choices) {
       choices.records[k] && same(Object.keys(choices.records[k]).sort(), Object.keys(defaults.records[k]).sort()),
       'Refresh the ' + k + ' choices.'
     );
-  for (const v of Object.values(choices.fields))
+  for (const v of Object.values(choices.fields) as any[])
     check(['keep', 'take'].includes(v), 'Choose keep or take for a field.');
   require('./car-merge-settings.cjs').validateChoices(db, p, choices.settings);
   for (const map of [choices.photos, choices.history, ...Object.values(choices.records)])
@@ -361,7 +361,7 @@ function validateChoices(db, p, choices) {
     choices.service !== 'take' || car(db, p.retiredCarId).service,
     'The incoming car has no service baseline to take.'
   );
-  for (const [id, v] of Object.entries(choices.installations)) {
+  for (const [id, v] of Object.entries(choices.installations) as [string, any][]) {
     check(
       v &&
         ['retain', 'transfer', 'return', 'same'].includes(v.action) &&
@@ -376,7 +376,7 @@ function validateChoices(db, p, choices) {
       'Same physical part needs its retained installation.'
     );
   }
-  for (const [id, v] of Object.entries(choices.assemblies)) {
+  for (const [id, v] of Object.entries(choices.assemblies) as [string, any][]) {
     check(
       ['retain', 'transfer', 'return'].includes(v),
       'Choose transfer or return for an assembly; component deduplication requires separate reconciliation.'
@@ -402,7 +402,7 @@ function validateDependencies(db, p) {
           'Linked ' + k + ' and ' + bucket + ' must stay together.'
         );
       }
-  const ids = new Set([p.mainCarId, old]);
+  const ids = new Set<any>([p.mainCarId, old]);
   check(
     !db.submissions.some(s => s.status === 'pending' && contains(s, ids)) &&
       !db.club?.proposals?.some(s => s.status === 'pending' && contains(s, ids)) &&
@@ -411,7 +411,7 @@ function validateDependencies(db, p) {
   );
   // A session cannot award both aliases as one physical entry without an
   // explicit later reconciliation UI. Preserve both original participants.
-  const sessions = new Set(
+  const sessions = new Set<any>(
     contributions(db)
       .filter(r => disposition(db, r, p.mainCarId) === 'included' && !r.virtual)
       .map(r => JSON.stringify([r.sourceId, r.sessionId]))
@@ -425,9 +425,11 @@ function validateDependencies(db, p) {
 function applyStock(db, p, stamp) {
   const main = car(db, p.mainCarId),
     old = car(db, p.retiredCarId),
-    pairs = new Set();
+    pairs = new Set<any>();
   // Resolve returns before transfers so a reviewed replacement frees its slot.
-  for (const [id, v] of Object.entries(p.choices.installations).filter(([, v]) => v.action === 'return'))
+  for (const [id, v] of (Object.entries(p.choices.installations) as [string, any][]).filter(
+    ([, v]) => v.action === 'return'
+  ))
     w.returnPart(
       db,
       db.installations.find(i => i.id === id)
@@ -438,7 +440,7 @@ function applyStock(db, p, stamp) {
       db.assemblies.find(a => a.id === id),
       'Used spares'
     );
-  for (const [id, v] of Object.entries(p.choices.installations)) {
+  for (const [id, v] of Object.entries(p.choices.installations) as [string, any][]) {
     const i = db.installations.find(i => i.id === id);
     if (v.action === 'same') {
       const kept = db.installations.find(i => i.id === v.with),
@@ -501,7 +503,7 @@ function includeMedia(db, p) {
   const main = car(db, p.mainCarId),
     old = car(db, p.retiredCarId),
     selected = photos(old).filter(x => p.choices.photos[x.key]);
-  const keys = new Map();
+  const keys = new Map<any, any>();
   for (const photo of selected) {
     const id = 'merge-photo-' + A.digest([p.id, photo.key]).slice(0, 48),
       record = { id, name: photo.name };
@@ -550,7 +552,7 @@ function archive(db, p, side) {
   db.mergeArchives.push({ id, mergeId: p.id, side, created: p.approvedAt, tree: saved.tree, digest: saved.digest });
   return id;
 }
-function serviceCounts(db, id, from) {
+function serviceCounts(db, id, from?) {
   return contributions(db)
     .filter(r => disposition(db, r, id) === 'included')
     .reduce((n, r) => {
@@ -605,7 +607,7 @@ function approve(db, p, stamp, backup) {
         if (k === 'jobs' && row.target) row.target.carId = main.id;
       }
   for (const s of db.planning.shopping) if (s.buildCarId === old.id) s.buildCarId = main.id;
-  for (const s of db.planning.shelves) s.carIds = [...new Set(s.carIds.map(id => (id === old.id ? main.id : id)))];
+  for (const s of db.planning.shelves) s.carIds = [...new Set<any>(s.carIds.map(id => (id === old.id ? main.id : id)))];
   if (db.settings.showroomFeaturedId === old.id) db.settings.showroomFeaturedId = main.id;
   db.mergeMappings.push({
     id: p.id,
@@ -615,7 +617,7 @@ function approve(db, p, stamp, backup) {
     date: stamp,
     archives
   });
-  const historyRows = new Map(contributions(db).map(r => [r.key, r]));
+  const historyRows = new Map<any, any>(contributions(db).map(r => [r.key, r]));
   for (const [key, include] of Object.entries(p.choices.history)) {
     const row = historyRows.get(key);
     db.mergeInclusions.push({
@@ -684,7 +686,7 @@ function reconcileRows(db, rows) {
   let changed = false;
   for (const row of rows) {
     let id = row.carId;
-    const seen = new Set();
+    const seen = new Set<any>();
     while (true) {
       check(!seen.has(id), 'Merge identity cycle.', 'MERGE_LINEAGE_CONFLICT');
       seen.add(id);
@@ -718,7 +720,7 @@ function reconcileRows(db, rows) {
   if (changed) db.mergeMeta.revision++;
   return changed;
 }
-function prepare(before, command, { recoveryId, stamp = new Date().toISOString(), backup } = {}) {
+function prepare(before, command, { recoveryId, stamp = new Date().toISOString(), backup }: Record<string, any> = {}) {
   const payloadKeys = {
     create: ['mainCarId', 'retiredCarId'],
     save: ['id', 'expectedRevision', 'choices'],
@@ -886,7 +888,7 @@ function validate(db, before) {
   ]) {
     check(Array.isArray(db[k]), 'Missing merge collection.');
     const ids = db[k].map(r => r.id);
-    check(ids.every(validId) && new Set(ids).size === ids.length, 'Duplicate or invalid merge identities.');
+    check(ids.every(validId) && new Set<any>(ids).size === ids.length, 'Duplicate or invalid merge identities.');
   }
   require('./car-merge-settings.cjs').validate(db);
   for (const p of db.mergeProposals) {
@@ -911,7 +913,7 @@ function validate(db, before) {
         'Approved review has no identity mapping.'
       );
   }
-  const retired = new Set();
+  const retired = new Set<any>();
   for (const m of db.mergeMappings) {
     check(
       !retired.has(m.retiredCarId) &&
@@ -937,7 +939,7 @@ function validate(db, before) {
         'Missing merge recovery archive.'
       );
   }
-  const keys = new Set();
+  const keys = new Set<any>();
   for (const i of db.mergeInclusions) {
     const key = JSON.stringify([i.mergeId, i.key]);
     check(
@@ -992,7 +994,7 @@ function validate(db, before) {
       check(same(car(before, m.retiredCarId), car(db, m.retiredCarId)), 'Retired cars are read-only.');
   }
 }
-function mappingPage(db, recoveryId, input = {}) {
+function mappingPage(db, recoveryId, input: Record<string, any> = {}) {
   check(
     input &&
       typeof input === 'object' &&
@@ -1035,7 +1037,7 @@ function mappingPage(db, recoveryId, input = {}) {
         : null
   };
 }
-module.exports = {
+const api = {
   init,
   prepare,
   preflight,
@@ -1054,3 +1056,5 @@ module.exports = {
   serviceCounts,
   mappingPage
 };
+module.exports = api;
+export type CarMergeModelApi = typeof api;

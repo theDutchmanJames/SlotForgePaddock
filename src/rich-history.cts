@@ -22,7 +22,7 @@ function operationSchema() {
   for (const variant of schema.anyOf) if (variant.properties.bundle) variant.properties.bundle = IS.historyBundle;
   return schema;
 }
-function validateBundle(bundle, { historicalIntake = false, nativeTiming = false } = {}) {
+function validateBundle(bundle, { historicalIntake = false, nativeTiming = false }: Record<string, any> = {}) {
   IS.validate(bundle, IS.historyBundle);
   check(Buffer.byteLength(JSON.stringify(bundle)) <= T.MAX_BYTES, 'History bundle exceeds 8 MiB.');
   // The provenance rule also applies to future corrections, not just Review intake.
@@ -41,14 +41,14 @@ function validateBundle(bundle, { historicalIntake = false, nativeTiming = false
     if (parent.endedAtMs !== null && x.endedAtMs !== null)
       check(x.endedAtMs <= parent.endedAtMs, 'Interval ends outside its parent.');
   };
-  const heats = new Map(race.heats.map(h => [h.id, h]));
+  const heats = new Map<any, any>(race.heats.map(h => [h.id, h]));
   for (const h of race.heats) within(h, { startedAtMs: 0, endedAtMs: duration });
   for (const p of race.participants) {
     if (measured && p.carId)
       check(p.configuration?.kind === 'current', 'Measured linked cars require a signed captured configuration.');
     if (p.configuration?.kind === 'historical')
       check(p.configuration.evidence.trim(), 'Historical configuration needs evidence.');
-    const stints = new Map(p.stints.map(s => [s.id, s]));
+    const stints = new Map<any, any>(p.stints.map(s => [s.id, s]));
     let priorStintEnd = null;
     for (const s of p.stints.toSorted((a, b) => (a.startedAtMs ?? Infinity) - (b.startedAtMs ?? Infinity))) {
       within(s, heats.get(s.heatId));
@@ -56,7 +56,7 @@ function validateBundle(bundle, { historicalIntake = false, nativeTiming = false
         check(s.startedAtMs >= priorStintEnd, 'Overlapping driver stints.');
       if (s.endedAtMs !== null) priorStintEnd = Math.max(priorStintEnd ?? 0, s.endedAtMs);
     }
-    const sequences = new Set();
+    const sequences = new Set<any>();
     let lastEnd = null;
     for (const l of p.laps.toSorted((a, b) => (a.endedAtMs ?? Infinity) - (b.endedAtMs ?? Infinity))) {
       const s = stints.get(l.stintId),
@@ -78,7 +78,7 @@ function validateBundle(bundle, { historicalIntake = false, nativeTiming = false
         check(!sequences.has(id), 'Duplicate lap number within a heat.');
         sequences.add(id);
       }
-      check(new Set(l.flags).size === l.flags.length, 'Duplicate lap flags.');
+      check(new Set<any>(l.flags).size === l.flags.length, 'Duplicate lap flags.');
       if (l.flags.includes('invalid')) check(l.valid !== true, 'Invalid flag contradicts valid lap.');
       if (l.personalRecordEligible === true || l.trackRecordEligible === true)
         check(
@@ -104,7 +104,7 @@ function validateBundle(bundle, { historicalIntake = false, nativeTiming = false
       }
     }
   }
-  const awards = new Set();
+  const awards = new Set<any>();
   for (const row of context.classification) {
     const id = JSON.stringify([row.participantId, row.scope, row.scopeId, row.classId]);
     check(!awards.has(id), 'Duplicate classification award.');
@@ -118,7 +118,7 @@ function validateBundle(bundle, { historicalIntake = false, nativeTiming = false
   }
   return bundle;
 }
-function envelope(store, input, options = {}) {
+function envelope(store, input, options: Record<string, any> = {}) {
   IS.validate(input, operationSchema());
   check(Buffer.byteLength(JSON.stringify(input)) <= T.MAX_BYTES, 'History operation exceeds 8 MiB.');
   Q.read(store, null, r => {
@@ -180,7 +180,7 @@ function validateRecord(db, r) {
   check(
     Array.isArray(r.carIds) &&
       r.carIds.length <= 10000 &&
-      new Set(r.carIds).size === r.carIds.length &&
+      new Set<any>(r.carIds).size === r.carIds.length &&
       r.carIds.every(id => /^[\w-]{1,100}$/.test(id)),
     'Invalid car references.'
   );
@@ -280,7 +280,7 @@ function validateAudit(db, row) {
   IS.validate(row.operation, attribution);
   check(row.operation && row.operation.databaseId === db.id, 'Missing history editor attribution.');
 }
-function prepare(store, command, { nativeTiming = false } = {}) {
+function prepare(store, command, { nativeTiming = false }: Record<string, any> = {}) {
   const input = command.payload;
   envelope(store, input, { nativeTiming });
   const old = Q.read(store, null, r => r.record(key(input.sourceId, input.sessionId))).value,
@@ -317,7 +317,7 @@ function prepare(store, command, { nativeTiming = false } = {}) {
           );
         require('./car-membership.cjs').physical(car);
       }
-  const record = {
+  const record: Record<string, any> = {
     format: 'history-v1',
     payload,
     bundle: active ? structuredClone(input.bundle) : null,
@@ -325,7 +325,9 @@ function prepare(store, command, { nativeTiming = false } = {}) {
     contentHash: T.digest(active ? input.bundle : payload),
     receivedAt: now,
     warnings: [],
-    carIds: [...new Set([...(old?.carIds || []), ...(race?.participants || []).map(p => p.carId).filter(Boolean)])],
+    carIds: [
+      ...new Set<any>([...(old?.carIds || []), ...(race?.participants || []).map(p => p.carId).filter(Boolean)])
+    ],
     history: [...(old?.history || []), ...(old ? [{ ...tuple(old), receivedAt: old.receivedAt }] : [])],
     lastName: race?.name || old.lastName,
     lastActive: race
@@ -349,8 +351,8 @@ function prepare(store, command, { nativeTiming = false } = {}) {
     requestHash: T.digest(input),
     reason: input.reason
   };
-  const roots = new Map(JSON.parse(store.persistedManifest).object),
-    timing = new Map(roots.get('timing').object);
+  const roots = new Map<any, any>(JSON.parse(store.persistedManifest).object),
+    timing = new Map<any, any>(roots.get('timing').object);
   if ((timing.get('audit')?.array.length || 0) >= require('./shared-history.cjs').MAX_AUDIT)
     fail('CAPACITY_EXCEEDED', 'Immutable history audit is full.', 507);
   before.timing.audit = [];
@@ -432,7 +434,7 @@ function approveQualified(store, input) {
     return require('./scoped-write.cjs').prepare(s, before, after, prepared.result);
   });
 }
-module.exports = {
+const api = {
   validateBundle,
   validateRecord,
   validateAudit,
@@ -441,3 +443,5 @@ module.exports = {
   approveQualified,
   prepare
 };
+module.exports = api;
+export type RichHistoryApi = typeof api;

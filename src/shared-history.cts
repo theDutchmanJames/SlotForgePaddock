@@ -145,8 +145,8 @@ function prepare(store, command) {
   after.timing.audit = [...(old && !old.guard ? [archive(old, null)] : []), archive(record, attribution)];
   S.validate(record.guard, S.guard);
   validateAudit(after);
-  const roots = new Map(JSON.parse(store.persistedManifest).object),
-    timing = new Map(roots.get('timing').object);
+  const roots = new Map<any, any>(JSON.parse(store.persistedManifest).object),
+    timing = new Map<any, any>(roots.get('timing').object);
   if ((timing.get('audit')?.array.length || 0) + after.timing.audit.length > MAX_AUDIT)
     fail('CAPACITY_EXCEEDED', 'The immutable history audit is full. No accepted records were removed.', 507);
   const result = {
@@ -245,12 +245,12 @@ function lookup(store, installationId, operationId, recoveryId) {
     return { ...value, duplicate: true, current: current(r, value.sourceId, value.sessionId) };
   }).value;
 }
-function validateAudit(db, previous) {
+function validateAudit(db, previous?) {
   const rows = db.timing.audit;
   if (rows === undefined) return;
   if (!Array.isArray(rows) || rows.length > MAX_AUDIT) fail('INVALID_PAYLOAD', 'Invalid immutable history audit.');
-  const ids = new Set(),
-    reused = new Set(
+  const ids = new Set<any>(),
+    reused = new Set<any>(
       previous?.id === db.id && previous.timing.key === db.timing.key && !!previous.club?.replica === !!db.club?.replica
         ? previous.timing.audit || []
         : []
@@ -382,7 +382,7 @@ async function handle(network, req, res, url, code, send) {
     });
   }
 }
-module.exports = {
+const api = {
   capability: S.capability,
   status,
   receive,
@@ -395,3 +395,5 @@ module.exports = {
   operationSchema,
   validateOperation
 };
+module.exports = api;
+export type SharedHistoryApi = typeof api;

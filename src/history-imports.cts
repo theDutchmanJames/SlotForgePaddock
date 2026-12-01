@@ -28,10 +28,10 @@ function guard(r, input) {
 }
 function unique(rows, key, label) {
   const ids = rows.map(x => x[key]);
-  check(new Set(ids).size === ids.length, 'Duplicate ' + label + '.');
-  return new Set(ids);
+  check(new Set<any>(ids).size === ids.length, 'Duplicate ' + label + '.');
+  return new Set<any>(ids);
 }
-function semantics(item, { historical = true } = {}) {
+function semantics(item, { historical = true }: Record<string, any> = {}) {
   const { race, context, provenance } = item.bundle;
   check(race.name.trim() && race.participants.length, 'Include a session name and at least one participant.');
   check(provenance.evidence.trim(), 'Describe the historical evidence.');
@@ -53,8 +53,8 @@ function semantics(item, { historical = true } = {}) {
   check(!race.startedAt || !race.endedAt || race.endedAt >= race.startedAt, 'Session ends before it starts.');
   race.heats.forEach(interval);
   let laps = 0;
-  const carIds = new Set(),
-    lapIds = new Set();
+  const carIds = new Set<any>(),
+    lapIds = new Set<any>();
   for (const p of race.participants) {
     check(p.teamId === null || teams.has(p.teamId), 'Unknown participant team.');
     check(
@@ -70,7 +70,7 @@ function semantics(item, { historical = true } = {}) {
       check(p.configuration.carId === p.carId, 'Captured configuration belongs to another car.');
     const drivers = unique(p.drivers, 'id', 'driver'),
       stints = unique(p.stints, 'id', 'stint'),
-      stintMap = new Map(p.stints.map(s => [s.id, s]));
+      stintMap = new Map<any, any>(p.stints.map(s => [s.id, s]));
     unique(p.laps, 'id', 'lap');
     for (const s of p.stints) {
       check(heats.has(s.heatId) && drivers.has(s.driverId) && lanes.has(s.lane), 'Unknown stint heat, driver or lane.');
@@ -129,7 +129,7 @@ function semantics(item, { historical = true } = {}) {
     startedAt: race.startedAt,
     participants: race.participants.length,
     laps,
-    carIds: [...new Set(race.participants.map(p => p.carId).filter(Boolean))],
+    carIds: [...new Set<any>(race.participants.map(p => p.carId).filter(Boolean))],
     cars: race.participants.filter(p => p.kind === 'physical').map(p => p.displayName),
     missing: provenance.missing
   };
@@ -146,7 +146,7 @@ function validateRequest(input) {
   S.validate(input, S.request);
   unique(input.items, 'itemId', 'item ID');
   check(
-    new Set(input.items.map(i => JSON.stringify([i.sourceId, i.sessionId]))).size === input.items.length,
+    new Set<any>(input.items.map(i => JSON.stringify([i.sourceId, i.sessionId]))).size === input.items.length,
     'A batch contains the same session more than once.'
   );
   input.items.forEach(semantics);
@@ -176,7 +176,7 @@ function projected(r, where = '', params = []) {
       `SELECT r.key,f.path,f.json FROM records r JOIN record_fields f ON f.record=r.key WHERE r.bucket=? ${where} AND (f.path IN (${fields.map(() => '?').join(',')}) OR f.path LIKE '["summary",%' OR f.path LIKE '["batch",%' OR f.path LIKE '["accepted",%') ORDER BY r.key,f.path`
     )
     .all(bucket, ...params, ...fields.map(k => JSON.stringify([k])));
-  const result = new Map();
+  const result = new Map<any, any>();
   for (const row of rows) {
     let obj = result.get(row.key);
     if (!obj) {
@@ -334,7 +334,7 @@ function cancel(store, installationId, operationId, input) {
     decidedAt: new Date().toISOString()
   }));
   if (!after.length) return receipt(work.rows);
-  const decisions = new Map(after.map(row => [row.id, row]));
+  const decisions = new Map<any, any>(after.map(row => [row.id, row]));
   return commit(store, work.before, after, receipt(work.rows.map(row => decisions.get(row.id) || row)));
 }
 function inbox(r, offset = null) {
@@ -351,7 +351,7 @@ function inbox(r, offset = null) {
     .all(bucket, offset)
     .map(x => x.key);
   const rows = keys.length ? projected(r, `AND r.key IN (${keys.map(() => '?').join(',')})`, keys) : [];
-  const byId = new Map(rows.map(row => [recordKey(row.id), row]));
+  const byId = new Map<any, any>(rows.map(row => [recordKey(row.id), row]));
   return {
     total,
     approvalEnabled: require('./historical-approval-gate.cjs').enabled(),
@@ -461,13 +461,13 @@ function review(store, input) {
   };
   return commit(store, [row], [after], { status: 'rejected', duplicate: false });
 }
-function validateStored(db, previous, { partial = false } = {}) {
+function validateStored(db, previous, { partial = false }: Record<string, any> = {}) {
   const rows = db.timing.imports;
   if (rows === undefined) return;
   check(Array.isArray(rows) && rows.length <= MAX_ITEMS, 'Invalid historical review storage.');
   unique(rows, 'id', 'historical item');
-  const reused = new Set(previous?.id === db.id ? previous.timing.imports || [] : []),
-    batches = new Map();
+  const reused = new Set<any>(previous?.id === db.id ? previous.timing.imports || [] : []),
+    batches = new Map<any, any>();
   for (const row of rows) {
     let group = batches.get(row.batchId);
     if (!group) {
@@ -583,7 +583,7 @@ function validateStored(db, previous, { partial = false } = {}) {
       );
   }
 }
-module.exports = {
+const api = {
   receive,
   lookup,
   cancel,
@@ -597,3 +597,5 @@ module.exports = {
   MAX_PENDING,
   MAX_LAPS
 };
+module.exports = api;
+export type HistoryImportsApi = typeof api;

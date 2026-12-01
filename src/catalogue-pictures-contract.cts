@@ -203,7 +203,7 @@ function link(value) {
   );
 }
 function rows(value) {
-  const ids = new Set();
+  const ids = new Set<any>();
   check(normal(value.manufacturer).length > 0, 'INVALID_FILE', 'Choose a manufacturer.');
   for (const row of value.items) {
     check(!ids.has(row.itemId), 'DUPLICATE_ITEM', 'A request row appears more than once.');
@@ -235,9 +235,9 @@ function validateRequest(value) {
 function validateJournal(value) {
   shape(value, 'journal');
   validateRequest(value.request);
-  const targets = new Set(),
-    records = new Set(),
-    items = new Map(value.request.items.map(r => [r.itemId, r]));
+  const targets = new Set<any>(),
+    records = new Set<any>(),
+    items = new Map<any, any>(value.request.items.map(r => [r.itemId, r]));
   for (const target of value.targets) {
     const row = items.get(target.itemId),
       key = JSON.stringify([target.kind, target.recordId]);
@@ -278,7 +278,7 @@ function validateResponse(value, saved, active) {
   );
   for (const key of Object.keys(header))
     check(value[key] === saved.request[key], 'REQUEST_MISMATCH', 'The returned request header has changed.');
-  const original = new Map(saved.request.items.map(r => [r.itemId, r]));
+  const original = new Map<any, any>(saved.request.items.map(r => [r.itemId, r]));
   for (const row of value.items) {
     const before = original.get(row.itemId);
     check(!!before, 'UNKNOWN_ITEM', 'This product was not in the request.');
@@ -353,7 +353,7 @@ function compareTarget(value, actual) {
     return 'PICTURE_CHANGED';
   return 'READY';
 }
-module.exports = {
+const api = {
   schema,
   limits,
   instructions,
@@ -369,3 +369,5 @@ module.exports = {
   validateProvenance,
   compareTarget
 };
+module.exports = api;
+export type CataloguePicturesContractApi = typeof api;

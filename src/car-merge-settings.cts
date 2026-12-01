@@ -42,7 +42,7 @@ function validateFields(value) {
 }
 function sources(db, carId) {
   return [
-    ...new Set([
+    ...new Set<any>([
       ...(db.libraryOrigins || []).filter(o => o.entity === 'car' && o.carId === carId).map(o => o.sourceId),
       ...(db.mergeCompanions || []).filter(o => o.carId === carId).map(o => o.sourceId)
     ])
@@ -83,7 +83,7 @@ function states(db, carId, sourceId) {
 function baseline(values, key) {
   // Missing on one of several origins is a real ambiguity, not permission to
   // select another origin's value by iteration order.
-  const signatures = new Set(values.map(v => A.digest(own(v.fields, key) ? [true, v.fields[key]] : [false])));
+  const signatures = new Set<any>(values.map(v => A.digest(own(v.fields, key) ? [true, v.fields[key]] : [false])));
   return {
     ambiguous: signatures.size > 1,
     present: values.length > 0 && own(values[0].fields, key),
@@ -92,7 +92,7 @@ function baseline(values, key) {
   };
 }
 function rows(db, mainCarId, retiredCarId) {
-  return [...new Set([...sources(db, mainCarId), ...sources(db, retiredCarId)])].sort().flatMap(sourceId => {
+  return [...new Set<any>([...sources(db, mainCarId), ...sources(db, retiredCarId)])].sort().flatMap(sourceId => {
     const main = states(db, mainCarId, sourceId),
       incoming = states(db, retiredCarId, sourceId);
     return fields.map(field => ({
@@ -118,7 +118,7 @@ function rows(db, mainCarId, retiredCarId) {
 function defaults(db, main, old) {
   return Object.fromEntries(rows(db, main, old).map(r => [r.key, 'keep']));
 }
-function validateChoices(db, p, choices, { final = false } = {}) {
+function validateChoices(db, p, choices, { final = false }: Record<string, any> = {}) {
   const available = rows(db, p.mainCarId, p.retiredCarId);
   if (!choices || A.digest(Object.keys(choices).sort()) !== A.digest(available.map(r => r.key).sort()))
     fail('MERGE_SELECTION_CONFLICT', 'Refresh the Timing settings choices.');
@@ -135,11 +135,11 @@ function apply(db, p) {
   validateChoices(db, p, p.choices.settings, { final: true });
   db.mergeCompanions ??= [];
   const entries = rows(db, p.mainCarId, p.retiredCarId),
-    bySource = new Map();
+    bySource = new Map<any, any>();
   for (const r of entries) {
     if (!bySource.has(r.sourceId)) {
       const main = states(db, p.mainCarId, r.sourceId),
-        localIds = [...new Set(main.map(v => v.localCarId))],
+        localIds = [...new Set<any>(main.map(v => v.localCarId))],
         old = db.mergeCompanions.find(o => o.carId === p.mainCarId && o.sourceId === r.sourceId);
       bySource.set(r.sourceId, {
         id: id(r.sourceId, p.mainCarId),
@@ -180,7 +180,7 @@ const effective = value => ({
   serviceInterval: value.serviceInterval ?? null
 });
 function validate(db) {
-  const seen = new Set();
+  const seen = new Set<any>();
   for (const row of db.mergeCompanions || []) {
     const key = JSON.stringify([row.sourceId, row.carId]);
     if (
@@ -199,7 +199,7 @@ function validate(db) {
     seen.add(key);
   }
 }
-module.exports = {
+const api = {
   fields,
   labels,
   id,
@@ -214,3 +214,5 @@ module.exports = {
   validateFields,
   validate
 };
+module.exports = api;
+export type CarMergeSettingsApi = typeof api;

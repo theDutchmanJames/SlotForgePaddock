@@ -81,7 +81,7 @@ async function lock(root, fn) {
         break;
       } catch (e) {
         if (e.errcode !== 5 && e.code !== 'SQLITE_BUSY' && !/database is locked/.test(e.message)) throw e;
-        await new Promise(r => setTimeout(r, 100));
+        await new Promise<any>(r => setTimeout(r, 100));
       }
     }
     if (!acquired) throw fault('LIBRARY_BUSY', 'Another app is preparing the shared library. Retry shortly.');
@@ -98,7 +98,7 @@ async function lock(root, fn) {
     db.close();
   }
 }
-async function resolve(options = {}) {
+async function resolve(options: Record<string, any> = {}) {
   const root = path.resolve(options.sharedRoot || directory());
   let known;
   try {
@@ -354,7 +354,7 @@ function readTicket(root) {
 }
 // strict: only "no library.json yet" counts as none; a read failure (e.g. a
 // scanner briefly locking it) is thrown, never mistaken for "no registration".
-function registration(root, { strict = false } = {}) {
+function registration(root, { strict = false }: Record<string, any> = {}) {
   try {
     return JSON.parse(fs.readFileSync(path.join(root, 'library.json'), 'utf8'));
   } catch (e) {
@@ -756,7 +756,7 @@ async function relocate(root, { file, databaseId, folder, lockWaitMs = LOCK_WAIT
     }
   });
 }
-module.exports = {
+const api = {
   VERSION,
   directory,
   read,
@@ -773,3 +773,5 @@ module.exports = {
   assertCurrent,
   TARGET_NAME
 };
+module.exports = api;
+export type SharedLibraryLocationApi = typeof api;

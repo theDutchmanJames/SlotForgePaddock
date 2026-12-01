@@ -1,8 +1,10 @@
 'use strict';
 // Lets the sources run while some files are TypeScript: a require of './x.cjs' (or .js, .mjs)
 // that finds no such file loads './x.cts' (.ts, .mts) instead. Node removes the types itself.
+// Relative and absolute paths both count (stress scripts require path.join(SRC, 'x.cjs')).
 // Loaded with --require by `npm test`; the packaged app never needs it (app/ has only .js).
 const { registerHooks } = require('node:module');
+const { isAbsolute } = require('node:path');
 const LOADED = Symbol.for('slotforge.typescript-require');
 const TYPESCRIPT = { '.js': '.ts', '.cjs': '.cts', '.mjs': '.mts' };
 if (!globalThis[LOADED]) {
@@ -12,7 +14,7 @@ if (!globalThis[LOADED]) {
       try {
         return next(specifier, context);
       } catch (error) {
-        const ext = /^\.\.?\//.test(specifier) && specifier.match(/\.[cm]?js$/)?.[0];
+        const ext = (/^\.\.?[\\/]/.test(specifier) || isAbsolute(specifier)) && specifier.match(/\.[cm]?js$/)?.[0];
         if (!ext || !/MODULE_NOT_FOUND/.test(error.code || '')) throw error;
         try {
           return next(specifier.slice(0, -ext.length) + TYPESCRIPT[ext], context);

@@ -83,7 +83,7 @@ function setValue(car, key, value) {
 }
 function rememberValue(db, key, value) {
   if (typeof value === 'string' && value.trim())
-    db.choices[key] = [...new Set([...(db.choices[key] || []), canonical(db, key, value)])];
+    db.choices[key] = [...new Set<any>([...(db.choices[key] || []), canonical(db, key, value)])];
 }
 function rememberChoices(db, car, context) {
   for (const field of metadata(db, context).choices) {
@@ -101,9 +101,9 @@ function valuesFor(db, field) {
   }
   if (field === 'track') values.push(...db.setups.map(s => s.track), ...db.tests.map(t => t.track));
   if (field === 'driver') values.push(...db.tests.map(t => t.driver));
-  return [...new Set(values.filter(v => typeof v === 'string' && v.trim()).map(v => canonical(db, field, v)))].sort(
-    (a, b) => a.localeCompare(b)
-  );
+  return [
+    ...new Set<any>(values.filter(v => typeof v === 'string' && v.trim()).map(v => canonical(db, field, v)))
+  ].sort((a, b) => a.localeCompare(b));
 }
 function catalogue(db, context) {
   const meta = metadata(db, context);
@@ -126,12 +126,12 @@ function catalogue(db, context) {
   };
 }
 function validateColumns(db, columns, context) {
-  const allowed = new Set(metadata(db, context).columns.map(c => c.key));
+  const allowed = new Set<any>(metadata(db, context).columns.map(c => c.key));
   check(
     Array.isArray(columns) &&
       columns.length >= 1 &&
       columns.length <= 16 &&
-      new Set(columns).size === columns.length &&
+      new Set<any>(columns).size === columns.length &&
       columns.includes('name') &&
       columns.every(c => allowed.has(c)),
     'Choose 1–16 unique columns, including Name.'
@@ -142,8 +142,8 @@ function validateCollection(db, context) {
   validateColumns(db, db.settings.columns, context);
   for (const view of db.views) validateColumns(db, view.columns, context);
   check(Array.isArray(db.choiceAliases) && db.choiceAliases.length <= 20000, 'Invalid choice aliases.');
-  const allowed = new Set(metadata(db, context).choices.map(f => f.key)),
-    seen = new Set();
+  const allowed = new Set<any>(metadata(db, context).choices.map(f => f.key)),
+    seen = new Set<any>();
   for (const a of db.choiceAliases) {
     check(
       a &&
@@ -196,7 +196,7 @@ function renameChoice(db, p, context, preview = false, knownValues = null) {
   check(!['usage', 'tags'].includes(p.field) || !to.includes(','), 'Usage labels and tags cannot contain commas.');
   if (!preview) check(p.confirmed === true, 'Confirm the reviewed choice change.');
   const merging = values.includes(to),
-    sources = new Set(
+    sources = new Set<any>(
       [p.from, ...db.choiceAliases.filter(a => a.field === p.field && a.to === p.from).map(a => a.from)].filter(
         v => v !== to
       )
@@ -218,7 +218,7 @@ function renameChoice(db, p, context, preview = false, knownValues = null) {
         });
         continue;
       }
-      const after = Array.isArray(before) ? [...new Set(before.map(v => (sources.has(v) ? to : v)))] : to;
+      const after = Array.isArray(before) ? [...new Set<any>(before.map(v => (sources.has(v) ? to : v)))] : to;
       setValue(c, p.field, after);
       rows.push({ id: c.id, name: c.name, before: clone(before), after: clone(after) });
       const summary = value => {
@@ -230,17 +230,17 @@ function renameChoice(db, p, context, preview = false, knownValues = null) {
       ]);
     }
   if (p.updateCars === true && p.field === 'usage')
-    for (const view of db.views) view.usage = [...new Set(view.usage.map(v => (sources.has(v) ? to : v)))];
+    for (const view of db.views) view.usage = [...new Set<any>(view.usage.map(v => (sources.has(v) ? to : v)))];
   db.choiceAliases = db.choiceAliases.filter(a => !(a.field === p.field && a.from === to));
   for (const a of db.choiceAliases) if (a.field === p.field && sources.has(a.to)) a.to = to;
   db.choiceAliases.push({ field: p.field, from: p.from, to });
-  db.choices[p.field] = [...new Set([...(db.choices[p.field] || []).filter(v => !sources.has(v)), to])];
+  db.choices[p.field] = [...new Set<any>([...(db.choices[p.field] || []).filter(v => !sources.has(v)), to])];
   return { field: p.field, from: p.from, to, merging, rows, skipped, updateCars: p.updateCars === true };
 }
 function applyBulk(db, p, preview = false) {
   ensureRevision(db, p);
   check(
-    Array.isArray(p.ids) && p.ids.length > 0 && p.ids.length <= 1000 && new Set(p.ids).size === p.ids.length,
+    Array.isArray(p.ids) && p.ids.length > 0 && p.ids.length <= 1000 && new Set<any>(p.ids).size === p.ids.length,
     'Select 1–1,000 different cars.'
   );
   const updates = p.updates || {},
@@ -260,7 +260,7 @@ function applyBulk(db, p, preview = false) {
       BULK_FIELDS.includes(key) && typeof value === 'string' && value.length <= 200,
       'Invalid bulk field or value.'
     );
-  for (const [key, edit] of Object.entries(labels))
+  for (const [key, edit] of Object.entries(labels) as [string, any][])
     check(
       ['usage', 'tags'].includes(key) &&
         edit &&
@@ -284,12 +284,12 @@ function applyBulk(db, p, preview = false) {
         changes.push({ key, before, after });
       }
     }
-    for (const [key, edit] of Object.entries(labels)) {
+    for (const [key, edit] of Object.entries(labels) as [string, any][]) {
       const before = clone(c[key]),
-        values = [...new Set(edit.values.map(v => v.trim()))],
+        values = [...new Set<any>(edit.values.map(v => v.trim()))],
         after =
           edit.mode === 'add'
-            ? [...new Set([...before, ...values])]
+            ? [...new Set<any>([...before, ...values])]
             : edit.mode === 'remove'
               ? before.filter(v => !values.includes(v))
               : values;
@@ -328,7 +328,7 @@ function mutateCollection(db, action, p, context) {
     );
     const value = canonical(db, p.field, p.value.trim());
     check(!['usage', 'tags'].includes(p.field) || !value.includes(','), 'Usage labels and tags cannot contain commas.');
-    db.choices[p.field] = [...new Set([...(db.choices[p.field] || []), value])];
+    db.choices[p.field] = [...new Set<any>([...(db.choices[p.field] || []), value])];
     return value;
   }
   if (action === 'columns.save') {
@@ -337,7 +337,7 @@ function mutateCollection(db, action, p, context) {
   }
   throw Error('Unknown collection operation.');
 }
-module.exports = {
+const api = {
   DEFAULT_COLUMNS,
   metadata,
   catalogue,
@@ -352,3 +352,5 @@ module.exports = {
   applyBulk,
   mutateCollection
 };
+module.exports = api;
+export type CollectionApi = typeof api;

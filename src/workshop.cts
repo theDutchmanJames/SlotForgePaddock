@@ -34,10 +34,10 @@ function touch(db, id) {
   c.updated = now();
   return c;
 }
-function event(db, carId, title, notes = '', extra = {}) {
+function event(db, carId, title, notes = '', extra: Record<string, any> = {}) {
   db.events.unshift({ id: randomUUID(), carId, type: 'modification', title, notes, date: now(), ...extra });
 }
-function addInstallation(db, carId, partId, quantity, field, position, assemblyId) {
+function addInstallation(db, carId, partId, quantity, field, position, assemblyId?) {
   const c = db.cars.find(c => c.id === carId),
     part = db.parts.find(p => p.id === partId);
   check(c && part, 'Car or component no longer exists.');
@@ -47,7 +47,7 @@ function addInstallation(db, carId, partId, quantity, field, position, assemblyI
     !field || !active(db).some(i => i.carId === carId && i.field === field),
     'The ' + field + ' position is already occupied.'
   );
-  const i = {
+  const i: Record<string, any> = {
     id: randomUUID(),
     carId,
     partId,
@@ -161,15 +161,15 @@ function installAssembly(db, a, carId) {
 }
 function validateWorkshop(db, techFields) {
   check(Array.isArray(db.assemblies) && db.assemblies.length <= 10000, 'Invalid assemblies.');
-  const ids = new Set(),
-    reserved = new Map(),
-    reservedQuantities = new Map(),
-    used = new Map(),
-    installedByPart = new Map();
-  const parts = new Map(db.parts.map(p => [p.id, p])),
-    cars = new Set(db.cars.map(c => c.id)),
+  const ids = new Set<any>(),
+    reserved = new Map<any, any>(),
+    reservedQuantities = new Map<any, any>(),
+    used = new Map<any, any>(),
+    installedByPart = new Map<any, any>();
+  const parts = new Map<any, any>(db.parts.map(p => [p.id, p])),
+    cars = new Set<any>(db.cars.map(c => c.id)),
     installed = active(db),
-    assemblies = new Map(liveAssemblies(db).map(a => [a.id, a]));
+    assemblies = new Map<any, any>(liveAssemblies(db).map(a => [a.id, a]));
   for (const i of installed) {
     used.set(i.partId, (used.get(i.partId) || 0) + i.quantity);
     if (!installedByPart.has(i.partId)) installedByPart.set(i.partId, []);
@@ -241,7 +241,7 @@ function validateWorkshop(db, techFields) {
       continue;
     }
     check(!a.carId || cars.has(a.carId), 'Assembly car is missing.');
-    const positions = new Set();
+    const positions = new Set<any>();
     for (const c of a.components) {
       const part = parts.get(c.partId);
       check(
@@ -269,7 +269,7 @@ function validateWorkshop(db, techFields) {
       );
     }
   }
-  const slots = new Set();
+  const slots = new Set<any>();
   for (const i of installed) {
     if (i.assemblyId) {
       const a = assemblies.get(i.assemblyId);
@@ -290,7 +290,7 @@ function validateWorkshop(db, techFields) {
 }
 function requirements(setup) {
   const result = [],
-    groups = new Map();
+    groups = new Map<any, any>();
   for (const [index, i] of (setup.installations || []).entries()) {
     if (i.assemblyId) {
       let r = groups.get(i.assemblyId);
@@ -321,7 +321,7 @@ function compatible(a, r) {
 function setupOptions(db, id) {
   const setup = db.setups.find(s => s.id === id);
   check(setup, 'Setup not found.');
-  const preferredInstallations = new Set();
+  const preferredInstallations = new Set<any>();
   const rows = requirements(setup).map(r => {
     let choices = [],
       selected = '';
@@ -383,7 +383,7 @@ function applySetup(db, p, preview = false) {
   require('./car-membership.cjs').physical(car);
   check(!car.rebuild?.to, 'This original was rebuilt. Apply new configurations to its successor car.');
   const reqs = requirements(setup),
-    usedSources = new Set(),
+    usedSources = new Set<any>(),
     picked = [];
   const changes = [],
     transfers = [];
@@ -415,12 +415,12 @@ function applySetup(db, p, preview = false) {
     check(p.confirmed === true, 'Confirm that you have made the physical changes.');
     check(!transfers.length || p.allowTransfers === true, 'Confirm the listed transfers from other cars.');
   }
-  const keepAssemblies = new Set(picked.filter(x => x.a).map(x => x.a.id));
+  const keepAssemblies = new Set<any>(picked.filter(x => x.a).map(x => x.a.id));
   for (const a of liveAssemblies(db).filter(a => a.carId === car.id && !keepAssemblies.has(a.id))) {
     changes.push('Return assembly ' + a.name + ' to Used spares (kept together)');
     detachAssembly(db, a, 'Used spares');
   }
-  const keepInstalls = new Set(picked.filter(x => x.i).map(x => x.i.id));
+  const keepInstalls = new Set<any>(picked.filter(x => x.i).map(x => x.i.id));
   for (const i of active(db).filter(i => i.carId === car.id && !i.assemblyId && !keepInstalls.has(i.id))) {
     changes.push('Return ' + i.quantity + ' × ' + db.parts.find(p => p.id === i.partId).name + ' to Used spares');
     returnPart(db, i);
@@ -461,7 +461,7 @@ function applySetup(db, p, preview = false) {
       );
     }
   }
-  const fields = [...new Set([...Object.keys(before), ...Object.keys(car.technical)])]
+  const fields = [...new Set<any>([...Object.keys(before), ...Object.keys(car.technical)])]
     .filter(k => (before[k] || '') !== (car.technical[k] || ''))
     .map(key => ({ key, before: before[key] || '', after: car.technical[key] || '' }));
   const summary = changes.join('\n') || 'Restored recorded settings.';
@@ -486,7 +486,7 @@ function mutateWorkshop(db, action, p, techFields) {
       Array.isArray(p.components) && p.components.length > 0 && p.components.length <= 100,
       'Choose 1–100 components.'
     );
-    const a = {
+    const a: Record<string, any> = {
       id: randomUUID(),
       name: label(p.name),
       location: label(p.location || 'Assembly storage'),
@@ -500,7 +500,7 @@ function mutateWorkshop(db, action, p, techFields) {
       if (p.picture !== '') require('./assembly-photo.cjs').admission(p.picture);
       a.picture = p.picture;
     }
-    const used = new Set();
+    const used = new Set<any>();
     for (const c of p.components) {
       const part = db.parts.find(x => x.id === c.partId),
         quantity = Number(c.quantity);
@@ -610,7 +610,7 @@ function mutateWorkshop(db, action, p, techFields) {
     a.updated = now();
   } else throw new Error('Unknown workshop operation.');
 }
-module.exports = {
+const api = {
   available,
   assemblyForPart,
   validateWorkshop,
@@ -630,3 +630,5 @@ module.exports = {
   detachAssembly,
   installAssembly
 };
+module.exports = api;
+export type WorkshopApi = typeof api;
