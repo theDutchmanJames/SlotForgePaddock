@@ -1,9 +1,29 @@
 'use strict';
 // Last-line storage protection, shared by full, scoped and worker writes.
 // Verified restore/reset intentionally replaces a complete recovery generation.
-function check(bucket: any, before: any, after: any, db: any) {
+/** A stored record as the guard reads it; which fields exist depends on its bucket. */
+type GuardedRecord = {
+  id?: string;
+  merge?: unknown;
+  status?: string;
+  entity?: string;
+  carId?: string;
+  sourceId?: string;
+  namespace?: string;
+  originalId?: string;
+  localCarId?: string;
+  revision?: number;
+  fields?: unknown;
+  [key: string]: unknown;
+};
+function check(
+  bucket: string,
+  before: GuardedRecord | null | undefined,
+  after: GuardedRecord | null | undefined,
+  db: import('node:sqlite').DatabaseSync
+) {
   if (!before) return;
-  const fail = (message: any) => {
+  const fail: (message: string) => never = message => {
     throw Object.assign(Error(message), { code: 'MERGE_IMMUTABLE' });
   };
   if (bucket === '["cars"]' && before.merge)
@@ -37,7 +57,7 @@ function check(bucket: any, before: any, after: any, db: any) {
    JOIN record_fields c ON c.record=r.key AND c.path='["carId"]' WHERE r.bucket='["libraryOrigins"]'`
       )
       .all(JSON.stringify(before.sourceId), JSON.stringify(before.originalId));
-    if (origins.some((o: any) => protectedCar(JSON.parse(o.car), before.sourceId, db)))
+    if (origins.some(o => protectedCar(JSON.parse(o.car as string), before.sourceId, db)))
       fail('Original Timing settings remain preserved; edit the effective settings binding.');
   }
   if (bucket === '["mergeCompanions"]') {
@@ -48,11 +68,11 @@ function check(bucket: any, before: any, after: any, db: any) {
       .get(JSON.stringify(before.carId));
     if (retired || !after || ['id', 'sourceId', 'carId', 'localCarId'].some(k => before[k] !== after[k]))
       fail('Effective settings identities and retired settings cannot be changed or deleted.');
-    if (after.revision !== before.revision + 1) fail('Effective settings require the next revision.');
+    if (after.revision !== before.revision! + 1) fail('Effective settings require the next revision.');
     require('./car-merge-settings.cjs').validateFields(after.fields);
   }
 }
-function protectedCar(carId: any, sourceId: any, db: any) {
+function protectedCar(carId: unknown, sourceId: unknown, db: import('node:sqlite').DatabaseSync) {
   return !!db
     .prepare(
       `SELECT 1 FROM records r JOIN record_fields c ON c.record=r.key WHERE

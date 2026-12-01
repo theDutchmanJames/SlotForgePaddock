@@ -1,26 +1,51 @@
 'use strict';
 // Source-specific effective settings. Original Timing companions remain evidence;
 // a merge never rewrites their IDs, compressed bytes or field overrides.
-const A = require('./car-merge-archive.cjs'),
-  E = require('./shared-library-evidence.cjs');
+import type {
+  CompanionProvenance,
+  EvidenceRow,
+  LibraryOrigin,
+  MergeCompanion,
+  MergeDb,
+  MergeProposal
+} from '../types/any-src-services.js';
+const A: import('./car-merge-archive.cjs').CarMergeArchiveApi = require('./car-merge-archive.cjs'),
+  E: import('./shared-library-evidence.cjs').SharedLibraryEvidenceApi = require('./shared-library-evidence.cjs');
+/** What settings read: the car origins, their preserved Timing extras and the effective-settings records. */
+type SettingsSource = {
+  libraryOrigins?: LibraryOrigin[];
+  libraryExtras?: EvidenceRow[];
+  mergeCompanions?: MergeCompanion[];
+};
+/** One origin's (or the effective record's) Timing settings for a car and source. */
+type SettingState = {
+  key: string;
+  carId: string;
+  sourceId: string;
+  originalId?: string;
+  revision: number;
+  fields: Record<string, unknown>;
+  provenance?: Record<string, CompanionProvenance>;
+  localCarId: string;
+};
 const fields = ['tyreCompound', 'damageFactor', 'failureFactor', 'serviceInterval'];
-const labels = {
+const labels: Record<string, string> = {
   tyreCompound: 'Simulated tyre choice',
   damageFactor: 'Damage factor',
   failureFactor: 'Failure factor',
   serviceInterval: 'Service interval (laps)'
 };
-const id = (sourceId: any, carId: any) => 'companion-' + A.digest([sourceId, carId]);
-const fail = (code: any, message: any) => {
+const id = (sourceId: string, carId: string) => 'companion-' + A.digest([sourceId, carId]);
+const fail: (code: string, message: string) => never = (code, message) => {
   throw Object.assign(Error(message), { code });
 };
-const own = (v: any, k: any) => Object.hasOwn(v, k);
+const own = (v: object, k: string) => Object.hasOwn(v, k);
 // Native Timing forms historically stored optional numeric blanks as "".
 // Project ONLY that known representation as an explicit clear; originals and
 // provenance stay untouched. New writes still use strict validateFields.
-const pick = (v: any) =>
+const pick = (v: Record<string, unknown>) =>
   Object.fromEntries(fields.filter(k => own(v, k)).map(k => [k, k !== 'tyreCompound' && v[k] === '' ? null : v[k]]));
-function valid(key: any, value: any) {
+function valid(key: string, value: unknown) {
   return key === 'tyreCompound'
     ? typeof value === 'string' && value.trim().length > 0 && value.length <= 100
     : value === null ||
@@ -28,7 +53,7 @@ function valid(key: any, value: any) {
           Number.isFinite(value) &&
           (key === 'serviceInterval' ? Number.isSafeInteger(value) && value >= 1 : value >= 0));
 }
-function validateFields(value: any) {
+function validateFields(value: unknown) {
   if (
     !value ||
     typeof value !== 'object' ||
@@ -40,16 +65,16 @@ function validateFields(value: any) {
       'Use a tyre code, nonnegative damage/failure multipliers, and a positive whole service interval. Optional null values explicitly clear the setting.'
     );
 }
-function sources(db: any, carId: any) {
+function sources(db: SettingsSource, carId: string) {
   return [
-    ...new Set<any>([
-      ...(db.libraryOrigins || []).filter((o: any) => o.entity === 'car' && o.carId === carId).map((o: any) => o.sourceId),
-      ...(db.mergeCompanions || []).filter((o: any) => o.carId === carId).map((o: any) => o.sourceId)
+    ...new Set<string>([
+      ...(db.libraryOrigins || []).filter(o => o.entity === 'car' && o.carId === carId).map(o => o.sourceId),
+      ...(db.mergeCompanions || []).filter(o => o.carId === carId).map(o => o.sourceId)
     ])
   ].sort();
 }
-function states(db: any, carId: any, sourceId: any) {
-  const overlay = (db.mergeCompanions || []).find((o: any) => o.carId === carId && o.sourceId === sourceId);
+function states(db: SettingsSource, carId: string, sourceId: string): SettingState[] {
+  const overlay = (db.mergeCompanions || []).find(o => o.carId === carId && o.sourceId === sourceId);
   if (overlay)
     return [
       {
@@ -63,11 +88,11 @@ function states(db: any, carId: any, sourceId: any) {
       }
     ];
   return (db.libraryOrigins || [])
-    .filter((o: any) => o.entity === 'car' && o.carId === carId && o.sourceId === sourceId)
-    .sort((a: any, b: any) => a.originalId.localeCompare(b.originalId))
-    .map((o: any) => {
+    .filter(o => o.entity === 'car' && o.carId === carId && o.sourceId === sourceId)
+    .sort((a, b) => a.originalId.localeCompare(b.originalId))
+    .map(o => {
       const e = (db.libraryExtras || []).find(
-        (e: any) => e.namespace === 'timing.carExtras' && e.sourceId === sourceId && e.originalId === o.originalId
+        e => e.namespace === 'timing.carExtras' && e.sourceId === sourceId && e.originalId === o.originalId
       );
       return {
         key: 'origin:' + o.originalId,
@@ -80,28 +105,28 @@ function states(db: any, carId: any, sourceId: any) {
       };
     });
 }
-function baseline(values: any, key: any) {
+function baseline(values: SettingState[], key: string) {
   // Missing on one of several origins is a real ambiguity, not permission to
   // select another origin's value by iteration order.
-  const signatures = new Set<any>(values.map((v: any) => A.digest(own(v.fields, key) ? [true, v.fields[key]] : [false])));
+  const signatures = new Set<string>(values.map(v => A.digest(own(v.fields, key) ? [true, v.fields[key]] : [false])));
   return {
     ambiguous: signatures.size > 1,
     present: values.length > 0 && own(values[0].fields, key),
     value: values[0]?.fields[key],
-    origins: values.map((v: any) => ({ key: v.key, revision: v.revision }))
+    origins: values.map(v => ({ key: v.key, revision: v.revision }))
   };
 }
-function rows(db: any, mainCarId: any, retiredCarId: any) {
-  return [...new Set<any>([...sources(db, mainCarId), ...sources(db, retiredCarId)])].sort().flatMap(sourceId => {
+function rows(db: SettingsSource, mainCarId: string, retiredCarId: string) {
+  return [...new Set<string>([...sources(db, mainCarId), ...sources(db, retiredCarId)])].sort().flatMap(sourceId => {
     const main = states(db, mainCarId, sourceId),
       incoming = states(db, retiredCarId, sourceId);
     return fields.map(field => ({
       key: JSON.stringify([sourceId, field]),
       sourceId,
       field,
-      label: (labels as any)[field],
+      label: labels[field],
       main: baseline(main, field),
-      candidates: [...main.map((v: any) => ({ ...v, side: 'main' })), ...incoming.map((v: any) => ({ ...v, side: 'incoming' }))]
+      candidates: [...main.map(v => ({ ...v, side: 'main' })), ...incoming.map(v => ({ ...v, side: 'incoming' }))]
         .filter(v => v.side === 'main' || own(v.fields, field))
         .map(v => ({
           key: JSON.stringify([v.side, v.key]),
@@ -115,10 +140,15 @@ function rows(db: any, mainCarId: any, retiredCarId: any) {
     }));
   });
 }
-function defaults(db: any, main: any, old: any) {
+function defaults(db: SettingsSource, main: string, old: string) {
   return Object.fromEntries(rows(db, main, old).map(r => [r.key, 'keep']));
 }
-function validateChoices(db: any, p: any, choices: any, { final = false }: Record<string, any> = {}) {
+function validateChoices(
+  db: SettingsSource,
+  p: { mainCarId: string; retiredCarId: string },
+  choices: Record<string, string>,
+  { final = false }: { final?: boolean } = {}
+) {
   const available = rows(db, p.mainCarId, p.retiredCarId);
   if (!choices || A.digest(Object.keys(choices).sort()) !== A.digest(available.map(r => r.key).sort()))
     fail('MERGE_SELECTION_CONFLICT', 'Refresh the Timing settings choices.');
@@ -131,16 +161,16 @@ function validateChoices(db: any, p: any, choices: any, { final = false }: Recor
       fail('MERGE_SELECTION_CONFLICT', 'Choose the main or duplicate value for ' + r.label + ' in ' + r.sourceId + '.');
   }
 }
-function apply(db: any, p: any) {
+function apply(db: MergeDb, p: MergeProposal) {
   validateChoices(db, p, p.choices.settings, { final: true });
   db.mergeCompanions ??= [];
   const entries = rows(db, p.mainCarId, p.retiredCarId),
-    bySource = new Map<any, any>();
+    bySource = new Map<string, MergeCompanion>();
   for (const r of entries) {
     if (!bySource.has(r.sourceId)) {
       const main = states(db, p.mainCarId, r.sourceId),
-        localIds = [...new Set<any>(main.map((v: any) => v.localCarId))],
-        old = db.mergeCompanions.find((o: any) => o.carId === p.mainCarId && o.sourceId === r.sourceId);
+        localIds = [...new Set<string>(main.map(v => v.localCarId))],
+        old = db.mergeCompanions.find(o => o.carId === p.mainCarId && o.sourceId === r.sourceId);
       bySource.set(r.sourceId, {
         id: id(r.sourceId, p.mainCarId),
         sourceId: r.sourceId,
@@ -152,7 +182,7 @@ function apply(db: any, p: any) {
         mergeId: p.id
       });
     }
-    const out = bySource.get(r.sourceId),
+    const out = bySource.get(r.sourceId)!,
       choice = p.choices.settings[r.key],
       candidate = r.candidates.find(c => c.key === choice);
     if (choice === 'keep') {
@@ -168,25 +198,25 @@ function apply(db: any, p: any) {
     }
   }
   for (const entry of bySource.values()) {
-    const pos = db.mergeCompanions.findIndex((o: any) => o.id === entry.id);
+    const pos = db.mergeCompanions.findIndex(o => o.id === entry.id);
     if (pos < 0) db.mergeCompanions.push(entry);
     else db.mergeCompanions[pos] = entry;
   }
 }
-const effective = (value: any) => ({
+const effective = (value: Record<string, unknown>) => ({
   tyreCompound: value.tyreCompound ?? 'M',
   damageFactor: value.damageFactor ?? 1,
   failureFactor: value.failureFactor ?? 1,
   serviceInterval: value.serviceInterval ?? null
 });
-function validate(db: any) {
-  const seen = new Set<any>();
+function validate(db: MergeDb) {
+  const seen = new Set<string>();
   for (const row of db.mergeCompanions || []) {
     const key = JSON.stringify([row.sourceId, row.carId]);
     if (
       seen.has(key) ||
       row.id !== id(row.sourceId, row.carId) ||
-      !db.cars.some((c: any) => c.id === row.carId) ||
+      !db.cars.some(c => c.id === row.carId) ||
       typeof row.localCarId !== 'string' ||
       !row.localCarId ||
       !Number.isSafeInteger(row.revision) ||
