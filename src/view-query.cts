@@ -287,9 +287,9 @@ function view(store: ViewStore, request: ViewRequest = {} as ViewRequest): ViewC
       if (tab === 'Timing collection') {
         total = 0;
       } else if (tab === 'Historical imports') {
-        total = info.historyImports.count;
+        total = info.historyImports.count as number; // a SQL count
       } else if (tab === 'Race results') {
-        total = info.resultInbox?.total || 0;
+        total = (info.resultInbox?.total as number | undefined) || 0; // a SQL count
         for (const row of (info.resultInbox as { rows?: { cars: string[] }[] } | undefined)?.rows || [])
           row.cars.slice(0, 5).forEach(addCar);
       } else if (tab === 'Club changes') {

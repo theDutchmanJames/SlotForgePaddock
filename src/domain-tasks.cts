@@ -63,7 +63,7 @@ async function execute(store: TaskStore, task: DomainTask, guard: () => void) {
       });
     const packed = (require('./domain-transfer.cjs') as import('./domain-transfer.cjs').DomainTransfer).pack({
       ...task,
-      pins: (require('./lazy-assets.cjs') as import('./lazy-assets.cjs').LazyAssetsApi).pins(store.file)
+      pins: (require('./lazy-assets.cjs') as import('./lazy-assets.cjs').LazyAssetsApi).pins(store.file!)
     });
     let value: DomainReply;
     for (let attempt = 0; ; attempt++)

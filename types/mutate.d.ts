@@ -117,11 +117,13 @@ export type CarData = Partial<CarFields>;
  * get exact types as the files that send them are converted.
  */
 export interface MutatePayloads {
-  /** Without `id` a new car is added; with `id` that car is updated. */
-  'car.save': { id?: string; data: CarData; stockOverrides?: string[] };
+  /** Without `id` a new car is added; with `id` that car is updated, if it is still at `revision`. */
+  'car.save':
+    | { id?: undefined; data: CarData; stockOverrides?: string[] }
+    | { id: string; revision: number; data: CarData; stockOverrides?: string[] };
   'car.delete': { id: string; revision: number; confirmed: true; confirmName: string };
-  'car.favourite': { id: string; value: boolean };
-  'car.archive': { id: string };
+  'car.favourite': { id: string; revision: number; value: boolean };
+  'car.archive': { id: string; revision: number };
   'custom.add': { label: string; type: CustomFieldType; group?: CarSection | '' };
   'custom.edit': { id: string; label: string; type?: CustomFieldType; group?: CarSection | '' };
   'custom.move': { id: string; direction: 'up' | 'down' };
