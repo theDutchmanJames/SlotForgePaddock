@@ -1,5 +1,5 @@
 'use strict';
-const { pathToFileURL } = require('node:url');
+const { pathToFileURL }: typeof import('node:url') = require('node:url');
 // Node and Chromium serialize the same file location differently: drive casing
 // on Windows, and percent-encoded unreserved characters (notably ~ in 8.3 paths).
 // Normalize those equivalent representations only. Do not resolve paths, fold
@@ -19,7 +19,7 @@ function fileURL(file: string): string {
 }
 function owns(
   window: import('electron').BrowserWindow | null | undefined,
-  event: { sender?: any; senderFrame?: any },
+  event: { sender?: import('electron').WebContents; senderFrame?: import('electron').WebFrameMain | null },
   url: string
 ): boolean {
   return !!(

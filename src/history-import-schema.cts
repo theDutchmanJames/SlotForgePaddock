@@ -1,24 +1,25 @@
 'use strict';
 // Runtime intake schema. Review storage is separate from accepted race history.
-const { schema: timing } = require('./timing-schema.cjs');
+import type { JsonSchema, ObjectSchema } from '../types/any-src-services.js';
+const { schema: timing }: import('./timing-schema.cjs').TimingSchemaApi = require('./timing-schema.cjs');
 const clone = structuredClone,
-  ref = (name: any) => ({ $ref: '#/$defs/' + name });
+  ref = (name: string) => ({ $ref: '#/$defs/' + name });
 const text = (maxLength = 2000) => ({ type: 'string', maxLength }),
   id = { type: 'string', minLength: 1, maxLength: 100, pattern: '^[a-zA-Z0-9_-]+$' },
   hash = { type: 'string', pattern: '^[a-f0-9]{64}$' },
   bool = { type: 'boolean' };
 const integer = (maximum = Number.MAX_SAFE_INTEGER, minimum = 0) => ({ type: 'integer', minimum, maximum }),
   num = (minimum = 0, maximum = 1e15) => ({ type: 'number', minimum, maximum });
-const nullable = (s: any) => ({ anyOf: [s, { type: 'null' }] }),
-  array = (items: any, maxItems = 1000) => ({ type: 'array', items, maxItems }),
-  object = (properties: any) => ({
+const nullable = (s: JsonSchema) => ({ anyOf: [s, { type: 'null' }] }),
+  array = <I extends JsonSchema>(items: I, maxItems = 1000) => ({ type: 'array', items, maxItems }),
+  object = <P extends Record<string, JsonSchema>>(properties: P): ObjectSchema<P> => ({
     type: 'object',
     properties,
     required: Object.keys(properties),
     additionalProperties: false
   });
 const date = { type: 'string', format: 'date-time', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$' };
-const defs = clone(timing.$defs);
+const defs: Record<string, JsonSchema> = clone(timing.$defs);
 const base = { version: { const: 1 }, databaseId: id, recoveryId: id },
   sessionKey = { sourceId: id, sessionId: id };
 const accepted = object({ revision: integer(1000000, 1), contentHash: hash, state: { enum: ['active', 'withdrawn'] } });
@@ -161,10 +162,10 @@ defs.importRequest = object({
   editor,
   items: array(object({ itemId: id, ...sessionKey, originHash: hash, bundle: ref('bundle') }), 25)
 });
-defs.importRequest.properties.items.minItems = 1;
-const historicalBundle = clone(defs.bundle.anyOf[1]);
-historicalBundle.properties.provenance.properties.kind = { const: 'historical' };
-defs.importRequest.properties.items.items.properties.bundle = historicalBundle;
+defs.importRequest.properties!.items.minItems = 1;
+const historicalBundle = clone(defs.bundle.anyOf![1]);
+historicalBundle.properties!.provenance.properties!.kind = { const: 'historical' };
+defs.importRequest.properties!.items.items!.properties!.bundle = historicalBundle;
 defs.importReceipt = object({
   ...base,
   operationId: id,
@@ -181,22 +182,22 @@ defs.importReceipt = object({
   )
 });
 
-const expand = (s: any): any =>
+const expand = (s: any): any => // any: a schema or a value inside one (a keyword's value, a list); any: the same with $refs replaced
   s && typeof s === 'object'
     ? s.$ref
       ? expand(defs[s.$ref.split('/').pop()])
       : Array.isArray(s)
         ? s.map(expand)
-        : Object.fromEntries(Object.entries(s).map(([k, v]): any => [k, expand(v)]))
+        : Object.fromEntries(Object.entries(s).map(([k, v]) => [k, expand(v)]))
     : s;
-const request = expand(defs.importRequest),
-  receipt = expand(defs.importReceipt);
+const request: JsonSchema = expand(defs.importRequest),
+  receipt: JsonSchema = expand(defs.importReceipt);
 const cancel = object({ ...base, operationId: id, itemIds: { ...array(id, 25), minItems: 1 } });
 const api = {
   request,
   receipt,
   cancel,
-  historyBundle: expand(defs.bundle.anyOf[1]),
+  historyBundle: expand(defs.bundle.anyOf![1]),
   validate: require('./timing-schema.cjs').validate
 };
 module.exports = api;

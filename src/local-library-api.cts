@@ -1,9 +1,13 @@
 'use strict';
 // A reviewed bootstrap transport. The ordinary submission transaction remains
 // the sole authority for applying cars and returning overridden stock.
-const crypto = require('node:crypto'),
-  model = require('./local-library-model.cjs');
-const { fault } = require('./timing-integration.cjs');
+import type { HttpSend, LocalTransferItem, StoreInstance, Submission } from '../types/any-src-services.js';
+import type { Car } from '../types/domain.js';
+type Reader = InstanceType<import('./sqlite-query.cjs').SqliteQueryApi['Reader']>;
+type Network = InstanceType<import('./network.cjs').NetworkApi['Network']>;
+const crypto: typeof import('node:crypto') = require('node:crypto'),
+  model: import('./local-library-model.cjs').LocalLibraryModelApi = require('./local-library-model.cjs');
+const { fault }: import('./timing-integration.cjs').TimingIntegrationApi = require('./timing-integration.cjs');
 const MAX = 8 * 1024 * 1024,
   BASE = '/v1/local-library';
 const capability = {
@@ -16,35 +20,39 @@ const capability = {
   cancellation: true,
   sharedCars: require('./shared-car-library.cjs').capability
 };
-const digest = (v: any) => crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
-const id = (v: any) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(v);
-const object = (v: any) => v && typeof v === 'object' && !Array.isArray(v);
-const check = (ok: any, message: any) => {
+const digest = (v: unknown) => crypto.createHash('sha256').update(JSON.stringify(v)).digest('hex');
+const id = (v: unknown) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(v);
+const object = (v: unknown) => v && typeof v === 'object' && !Array.isArray(v);
+const check: (ok: unknown, message: string) => asserts ok = (ok, message) => {
   if (!ok) throw fault('INVALID_IMPORT', message);
 };
-function identity(sourceId: any, transferId: any) {
+function identity(sourceId: string, transferId: string) {
   check(
     id(sourceId) && id(transferId),
     'Source and transfer IDs must use 1–100 letters, numbers, underscores or hyphens.'
   );
   return 'local-' + digest([sourceId, transferId]);
 }
-function find(store: any, packageId: any) {
+function find(store: StoreInstance, packageId: string): Submission | undefined {
   return store.deferredState
-    ? store.deferredState.read((r: any) => require('./query-local-library.cjs').find(r, packageId))
-    : store.data.submissions.find((s: any) => s.package.packageId === packageId);
+    ? store.deferredState.read((r: Reader) => require('./query-local-library.cjs').find(r, packageId))
+    : store.data.submissions.find((s: Submission) => s.package.packageId === packageId);
 }
-function origin(store: any, sourceId: any, timingCarId: any) {
+function origin(
+  store: StoreInstance,
+  sourceId: string,
+  timingCarId: string
+): { sub: Submission; item: LocalTransferItem } | null {
   return store.deferredState
-    ? store.deferredState.read((r: any) => require('./query-local-library.cjs').origin(r, sourceId, timingCarId))
+    ? store.deferredState.read((r: Reader) => require('./query-local-library.cjs').origin(r, sourceId, timingCarId))
     : model.origin(store.data, sourceId, timingCarId);
 }
-function car(store: any, id: any) {
+function car(store: StoreInstance, id: string): Car | undefined {
   return store.deferredState
-    ? store.deferredState.read((r: any) => r.one('cars', id))
-    : store.data.cars.find((c: any) => c.id === id);
+    ? store.deferredState.read((r: Reader) => r.one('cars', id))
+    : store.data.cars.find((c: Car) => c.id === id);
 }
-function receipt(store: any, sub: any) {
+function receipt(store: StoreInstance, sub: Submission) {
   return {
     version: 1,
     databaseId: store.data.id,
@@ -53,11 +61,11 @@ function receipt(store: any, sub: any) {
     transferId: sub.localTransfer?.transferId,
     hash: sub.localTransfer?.hash,
     status: sub.status,
-    cars: sub.package.cars.map((c: any, index: any) => {
+    cars: sub.package.cars.map((c: { id: string }, index: number) => {
       const outcome = sub.outcomes[c.id],
         car = store.deferredState
-          ? store.deferredState.read((r: any) => r.one('cars', c.id))
-          : store.data.cars.find((v: any) => v.id === c.id);
+          ? store.deferredState.read((r: Reader) => r.one('cars', c.id))
+          : store.data.cars.find((v: Car) => v.id === c.id);
       const item = sub.localTransfer?.items[index];
       return {
         index,
@@ -81,12 +89,12 @@ function receipt(store: any, sub: any) {
     })
   };
 }
-function lookup(store: any, sourceId: any, transferId: any) {
+function lookup(store: StoreInstance, sourceId: string, transferId: string) {
   const sub = find(store, identity(sourceId, transferId));
   if (!sub) throw fault('IMPORT_NOT_FOUND', 'This transfer has not been received.', 404);
   return receipt(store, sub);
 }
-function receive(store: any, input: any) {
+function receive(store: StoreInstance, input: any) { // any: wire data, checked here
   check(
     object(input) &&
       Object.keys(input).every(k =>
@@ -161,7 +169,7 @@ function receive(store: any, input: any) {
   const rows = input.export.items.slotcars,
     targets = input.targets === undefined ? [] : input.targets;
   check(Array.isArray(targets) && targets.length <= rows.length, 'Invalid target links.');
-  const links = new Map<any, any>();
+  const links = new Map<string, { timingCarId: string; paddockCarId: string; expectedRevision: number }>();
   for (const target of targets) {
     check(
       object(target) &&
@@ -173,7 +181,7 @@ function receive(store: any, input: any) {
       'Invalid target link.'
     );
     check(
-      rows.some((c: any) => c.id === target.timingCarId) && !links.has(target.timingCarId),
+      rows.some((c: { id: unknown }) => c.id === target.timingCarId) && !links.has(target.timingCarId),
       'Target links must refer to distinct incoming cars.'
     );
     links.set(target.timingCarId, target);
@@ -185,12 +193,12 @@ function receive(store: any, input: any) {
       throw fault('IMPORT_CONFLICT', 'This transfer ID was used for different data. Keep retries unchanged.', 409);
     return { ...receipt(store, existing), duplicate: true };
   }
-  const items = rows.map((row: any) => ({
+  const items: LocalTransferItem[] = rows.map((row: { id: string }) => ({
     itemId: 'item-' + digest(row.id),
     timingCarId: row.id,
     paddockCarId: links.get(row.id)?.paddockCarId || 'local-timing-' + digest([input.sourceId, row.id]),
     action: links.has(row.id) ? 'link' : 'create',
-    ...(links.has(row.id) ? { expectedRevision: links.get(row.id).expectedRevision } : {})
+    ...(links.has(row.id) ? { expectedRevision: links.get(row.id)!.expectedRevision } : {})
   }));
   for (const item of items) {
     if (origin(store, input.sourceId, item.timingCarId))
@@ -216,9 +224,9 @@ function receive(store: any, input: any) {
     packageId,
     source: 'local-' + digest(input.sourceId),
     sender: 'SlotForge Timing · local library',
-    cars: converted.cars.map((c: any, i: any) =>
+    cars: converted.cars.map((c: Record<string, unknown>, i: number) =>
       items[i].action === 'link'
-        ? { id: items[i].paddockCarId, name: car(store, items[i].paddockCarId).name }
+        ? { id: items[i].paddockCarId, name: car(store, items[i].paddockCarId)!.name }
         : {
             ...c,
             ...(rows[i].reference !== undefined ? { reference: String(rows[i].reference) } : {}),
@@ -234,16 +242,23 @@ function receive(store: any, input: any) {
     },
     { snapshot: false }
   );
-  return { ...receipt(store, find(store, packageId)), duplicate: false };
+  return { ...receipt(store, find(store, packageId)!), duplicate: false };
 }
-function parse(bytes: any) {
+function parse(bytes: Uint8Array) {
   try {
     return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch {
     throw fault('INVALID_JSON', 'Send valid UTF-8 JSON.');
   }
 }
-async function handle(network: any, req: any, res: any, url: any, code: any, send: any) {
+async function handle(
+  network: Network,
+  req: import('node:http').IncomingMessage,
+  res: import('node:http').ServerResponse,
+  url: URL,
+  code: string,
+  send: HttpSend
+) {
   const store = network.store,
     expected = req.headers['x-slotforge-database'];
   const guard = () => {
@@ -299,7 +314,7 @@ async function handle(network: any, req: any, res: any, url: any, code: any, sen
     throw fault('CONTENT_ENCODING_UNSUPPORTED', 'Compressed requests are not supported.', 415);
   if (Number(req.headers['content-length']) > MAX)
     throw fault('PAYLOAD_TOO_LARGE', 'Local imports are limited to 8 MiB.', 413);
-  const chunks = [];
+  const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     size += chunk.length;
@@ -324,12 +339,12 @@ async function handle(network: any, req: any, res: any, url: any, code: any, sen
     }
   return send(200, value);
 }
-function originReceipt(store: any, sourceId: any, timingCarId: any) {
+function originReceipt(store: StoreInstance, sourceId: string, timingCarId: string) {
   const found = origin(store, sourceId, timingCarId);
   if (!found) throw fault('ORIGIN_NOT_FOUND', 'No pending or accepted transfer exists for this Timing car.', 404);
   return receipt(store, found.sub);
 }
-function cancel(store: any, sourceId: any, transferId: any, input: any) {
+function cancel(store: StoreInstance, sourceId: string, transferId: string, input: any) { // any: wire data, checked here
   check(
     object(input) &&
       input.version === 1 &&
@@ -337,19 +352,19 @@ function cancel(store: any, sourceId: any, transferId: any, input: any) {
       Array.isArray(input.itemIds) &&
       input.itemIds.length >= 1 &&
       input.itemIds.length <= 25 &&
-      new Set<any>(input.itemIds).size === input.itemIds.length,
+      new Set<unknown>(input.itemIds).size === input.itemIds.length,
     'Supply 1–25 distinct item IDs to cancel.'
   );
   const sub = find(store, identity(sourceId, transferId));
   if (!sub?.localTransfer) throw fault('IMPORT_NOT_FOUND', 'This transfer has not been received.', 404);
-  const ids = input.itemIds.map((id: any) => {
-    const item = sub.localTransfer.items.find((i: any) => i.itemId === id);
+  const ids: string[] = input.itemIds.map((id: unknown) => {
+    const item = sub.localTransfer!.items.find((i: LocalTransferItem) => i.itemId === id);
     check(item, 'Unknown transfer item.');
     return item.paddockCarId;
   });
-  if (ids.some((id: any) => !sub.outcomes[id]))
+  if (ids.some((id: string) => !sub.outcomes[id]))
     store.mutate('submission.cancelLocal', { id: sub.id, carIds: ids }, { snapshot: false });
-  return receipt(store, find(store, sub.package.packageId));
+  return receipt(store, find(store, sub.package.packageId)!);
 }
 const api = { cancel, originReceipt, capability, identity, receive, lookup, parse, handle, MAX };
 module.exports = api;

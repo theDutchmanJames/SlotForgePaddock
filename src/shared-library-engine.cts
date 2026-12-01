@@ -1,23 +1,36 @@
 'use strict';
 // Common, trusted same-account storage operations. No network permission or
 // Dealership routing applies here; ordinary domain invariants still apply.
-const Q = require('./sqlite-query.cjs'),
-  T = require('./timing-integration.cjs'),
-  C = require('./shared-car-library.cjs'),
-  S = require('./scoped-write.cjs'),
-  R = require('./command-receipts.cjs');
-const fail = (code: any, message: any) => {
+import type {
+  EvidenceRow,
+  LibraryInput,
+  LibraryOptions,
+  LibraryOrigin,
+  LibraryReader,
+  LibraryStore,
+  PreparedResult,
+  ScopedChange
+} from '../types/any-src-services.js';
+const Q: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs'),
+  T: import('./timing-integration.cjs').TimingIntegrationApi = require('./timing-integration.cjs'),
+  C: import('./shared-car-library.cjs').SharedCarLibraryApi = require('./shared-car-library.cjs'),
+  S: import('./scoped-write.cjs').ScopedWriteApi = require('./scoped-write.cjs'),
+  R: import('./command-receipts.cjs').CommandReceiptsApi = require('./command-receipts.cjs');
+const fail: (code: string, message: string) => never = (code, message) => {
   throw Object.assign(Error(message), { code });
 };
-const key = (installationId: any, operationId: any) => 'engine-' + T.digest([installationId, operationId]);
-const originId = (sourceId: any, entity: any, originalId: any) => 'origin-' + T.digest([sourceId, entity, originalId]);
-const extraId = (namespace: any, sourceId: any, originalId: any) => 'extra-' + T.digest([namespace, sourceId, originalId]);
-const one = (s: any, bucket: any, id: any) => Q.read(s, null, (r: any) => r.record(JSON.stringify([bucket, 'id:' + id]))).value;
-function writableOrigin(store: any, input: any) {
+const key = (installationId: string, operationId: string) => 'engine-' + T.digest([installationId, operationId]);
+const originId = (sourceId: string, entity: string, originalId: string) =>
+  'origin-' + T.digest([sourceId, entity, originalId]);
+const extraId = (namespace: string, sourceId: string, originalId: string) =>
+  'extra-' + T.digest([namespace, sourceId, originalId]);
+const one = (s: LibraryStore, bucket: string, id: string) =>
+  Q.read(s, null, (r: LibraryReader) => r.record(JSON.stringify([bucket, 'id:' + id]))).value;
+function writableOrigin(store: LibraryStore, input: LibraryInput) {
   source(input);
-  const origin = one(store, 'libraryOrigins', originId(input.sourceId, 'car', input.originalId));
+  const origin: LibraryOrigin | null = one(store, 'libraryOrigins', originId(input.sourceId, 'car', input.originalId));
   if (origin)
-    Q.read(store, null, (r: any) => {
+    Q.read(store, null, (r: LibraryReader) => {
       require('./car-merge-query.cjs').assertWritable(r, origin.carId);
       const bindingId = require('./car-merge-settings.cjs').id(input.sourceId, origin.carId);
       if (r.db.prepare('SELECT 1 FROM records WHERE key=?').get(JSON.stringify(['mergeCompanions', 'id:' + bindingId])))
@@ -27,14 +40,14 @@ function writableOrigin(store: any, input: any) {
         });
     });
 }
-function guard(store: any, input: any) {
+function guard(store: LibraryStore, input: LibraryInput) {
   const state = require('./shared-history.cjs').status(store);
   if (input?.databaseId !== state.databaseId) fail('DATABASE_MISMATCH', 'This operation belongs to another library.');
   if (input.recoveryId !== state.recoveryId)
     fail('RECOVERY_CHANGED', 'The library was restored. Reconcile retained operations before saving again.');
   return state;
 }
-function source(input: any) {
+function source(input: LibraryInput) {
   if (
     !input ||
     typeof input !== 'object' ||
@@ -46,7 +59,7 @@ function source(input: any) {
   )
     fail('INVALID_ORIGIN', 'Original data needs a stable source and original ID.');
 }
-function extra(namespace: any, input: any, old?: any) {
+function extra(namespace: string, input: LibraryInput, old?: EvidenceRow | null): EvidenceRow {
   if (!['timing.carExtras', 'timing.historyOriginals'].includes(namespace))
     fail('INVALID_NAMESPACE', 'Unknown companion namespace.');
   source(input);
@@ -63,11 +76,11 @@ function extra(namespace: any, input: any, old?: any) {
       Buffer.byteLength(JSON.stringify(input.patch)) > 128 * 1024
     )
       fail('INVALID_PATCH', 'Use a small Timing field patch without media or a full original, never both.');
-    const codec = require('./shared-library-evidence.cjs'),
+    const codec: import('./shared-library-evidence.cjs').SharedLibraryEvidenceApi = require('./shared-library-evidence.cjs'),
       previous = old ? codec.decode(old) : {};
     if (!previous || typeof previous !== 'object' || Array.isArray(previous))
       fail('INVALID_PATCH', 'Timing car companions must be objects.');
-    const base = old || {
+    const base: EvidenceRow = old || {
       id: extraId(namespace, input.sourceId, input.originalId),
       namespace,
       sourceId: input.sourceId,
@@ -95,7 +108,7 @@ function extra(namespace: any, input: any, old?: any) {
     ...require('./shared-library-evidence.cjs').encode(input.rawOriginal)
   };
 }
-function attach(store: any, prepared: any, origin: any, companion: any) {
+function attach(store: LibraryStore, prepared: ScopedChange, origin: LibraryOrigin | null, companion: EvidenceRow | null) {
   const { before, after } = prepared.scope;
   if (origin) {
     const old = one(store, 'libraryOrigins', origin.id);
@@ -109,11 +122,11 @@ function attach(store: any, prepared: any, origin: any, companion: any) {
   }
   return S.prepare(store, before, after, prepared.result);
 }
-function emptyChange(store: any, result: any) {
+function emptyChange(store: LibraryStore, result: PreparedResult): ScopedChange {
   const before = S.context(store, '@history-import').data;
   return { scope: { before, after: { ...before, revision: before.revision + 1 } }, result };
 }
-function execute(store: any, options: any, method: any, input: any, prepare: any) {
+function execute(store: LibraryStore, options: LibraryOptions, method: string, input: LibraryInput, prepare: () => unknown) {
   guard(store, input);
   if (!/^[\w-]{1,100}$/.test(input.operationId || '')) fail('INVALID_OPERATION', 'Use a persistent operation ID.');
   const command = {
@@ -126,17 +139,17 @@ function execute(store: any, options: any, method: any, input: any, prepare: any
   const saved = R.execute(store, command, () => prepare());
   return { ...saved.result, duplicate: !!saved.duplicate };
 }
-function adoption(store: any, options: any, entity: any, input: any) {
+function adoption(store: LibraryStore, options: LibraryOptions, entity: string, input: LibraryInput) {
   source(input);
   const oid = originId(input.sourceId, entity, input.originalId),
-    old = one(store, 'libraryOrigins', oid);
+    old: LibraryOrigin | null = one(store, 'libraryOrigins', oid);
   if (
     entity === 'session' &&
     (!/^[\w-]{1,100}$/.test(input.sessionId || '') ||
       (input.carIds !== undefined &&
         (!Array.isArray(input.carIds) ||
           input.carIds.length > 10000 ||
-          input.carIds.some((id: any) => typeof id !== 'string' || !/^[\w-]{1,100}$/.test(id)))))
+          input.carIds.some((id: unknown) => typeof id !== 'string' || !/^[\w-]{1,100}$/.test(id)))))
   )
     fail('INVALID_ORIGIN', 'Invalid original session or car identity.');
   const namespace = entity === 'car' ? 'timing.carExtras' : 'timing.historyOriginals';
@@ -153,7 +166,7 @@ function adoption(store: any, options: any, entity: any, input: any) {
     let prepared, result;
     if (entity === 'car') {
       if (input.existingCarId) {
-        const car = Q.read(store, null, (r: any) => {
+        const car = Q.read(store, null, (r: LibraryReader) => {
           require('./car-merge-query.cjs').assertWritable(r, input.existingCarId);
           return r.one('cars', input.existingCarId);
         }).value;
@@ -168,7 +181,7 @@ function adoption(store: any, options: any, entity: any, input: any) {
         prepared.result = result;
       }
     } else {
-      const existing = Q.read(store, null, (r: any) =>
+      const existing = Q.read(store, null, (r: LibraryReader) =>
         r.record(JSON.stringify(['timing', 'sessions', 'session:' + JSON.stringify([input.sourceId, input.sessionId])]))
       ).value;
       if (existing) {
@@ -238,7 +251,10 @@ function adoption(store: any, options: any, entity: any, input: any) {
       ...result
     };
     prepared.result = { ...origin, databaseId: input.databaseId, recoveryId: input.recoveryId };
-    if (entity === 'session' && prepared.scope.after.timing?.sessions?.some((r: any) => r.nativeTiming === 1))
+    if (
+      entity === 'session' &&
+      prepared.scope.after.timing?.sessions?.some((r: { nativeTiming?: number }) => r.nativeTiming === 1)
+    )
       origin.projectionVersion = 2;
     if (origin.projectionStatus === 'raw-only')
       Object.assign(
@@ -248,8 +264,8 @@ function adoption(store: any, options: any, entity: any, input: any) {
     return attach(store, prepared, origin, extra(namespace, input));
   });
 }
-function historyRead(store: any, input: any) {
-  const id = (value: any) => {
+function historyRead(store: LibraryStore, input: LibraryInput) {
+  const id = (value: string) => {
     if (!/^[\w-]{1,100}$/.test(value || '')) fail('INVALID_QUERY', 'Invalid history identity.');
     return value;
   };
@@ -277,10 +293,10 @@ function historyRead(store: any, input: any) {
   for (const k of names) if (input[k] !== undefined) url.searchParams.set(k, String(input[k]));
   return require('./shared-history-read.cjs').read(store, url.href);
 }
-async function call(store: any, options: any, method: any, input: Record<string, any> = {}) {
+async function call(store: LibraryStore, options: LibraryOptions, method: string, input: LibraryInput = {}) {
   if (method === 'repairNativeHistory')
     return execute(store, options, method, input, () => {
-      const origin = one(store, 'libraryOrigins', input.originId),
+      const origin: LibraryOrigin | null = one(store, 'libraryOrigins', input.originId),
         native = require('./shared-library-native-history.cjs');
       if (
         !origin ||
@@ -293,7 +309,7 @@ async function call(store: any, options: any, method: any, input: Record<string,
         T.canonical(origin.accepted) !== T.canonical(input.expected)
       )
         fail('REVISION_CONFLICT', 'Native history adoption changed; retain the current version.');
-      const current = Q.read(store, null, (r: any) =>
+      const current = Q.read(store, null, (r: LibraryReader) =>
         r.record(
           JSON.stringify(['timing', 'sessions', 'session:' + JSON.stringify([origin.sourceId, origin.sessionId])])
         )
@@ -310,7 +326,7 @@ async function call(store: any, options: any, method: any, input: Record<string,
           'REVISION_CONFLICT',
           'This history has been corrected or withdrawn; automatic repair will not replace it.'
         );
-      const companion = one(
+      const companion: EvidenceRow | null = one(
         store,
         'libraryExtras',
         extraId('timing.historyOriginals', origin.sourceId, origin.originalId)
@@ -341,9 +357,9 @@ async function call(store: any, options: any, method: any, input: Record<string,
       return attach(store, prepared, { ...origin, projectionVersion: native.VERSION }, null);
     });
   if (method === 'backup') {
-    const state = Q.read(store, null, (r: any) => ({ databaseId: r.id, recoveryId: r.epoch, revision: r.revision })).value,
-      fs = require('node:fs'),
-      path = require('node:path');
+    const state = Q.read(store, null, (r: LibraryReader) => ({ databaseId: r.id, recoveryId: r.epoch, revision: r.revision })).value,
+      fs: typeof import('node:fs') = require('node:fs'),
+      path: typeof import('node:path') = require('node:path');
     if (input.databaseId !== state.databaseId) fail('DATABASE_MISMATCH', 'This backup belongs to another library.');
     if (input.recoveryId !== state.recoveryId)
       fail('RECOVERY_CHANGED', 'Refresh the restored library before creating its backup.');
@@ -370,7 +386,7 @@ async function call(store: any, options: any, method: any, input: Record<string,
     return { ...saved, databaseId: state.databaseId, recoveryId: state.recoveryId, revision: state.revision };
   }
   if (method === 'status')
-    return Q.read(store, null, (r: any) => ({
+    return Q.read(store, null, (r: LibraryReader) => ({
       engineVersion: '1.0.0',
       databaseId: r.id,
       recoveryId: r.epoch,
@@ -386,8 +402,8 @@ async function call(store: any, options: any, method: any, input: Record<string,
       capabilities: { sharedLocal: true, cars: true, history: true, automaticAdoption: true, wishlistFiltering: 1 }
     })).value;
   if (method === 'carSchema') return C.schema(store);
-  if (method === 'carIdentity') return Q.read(store, null, (r: any) => r.merges.identity(input.carId)).value;
-  if (method === 'mergeMappings') return Q.read(store, null, (r: any) => r.merges.mappings(input)).value;
+  if (method === 'carIdentity') return Q.read(store, null, (r: LibraryReader) => r.merges.identity(input.carId)).value;
+  if (method === 'mergeMappings') return Q.read(store, null, (r: LibraryReader) => r.merges.mappings(input)).value;
   if (method === 'mergeContributions') return require('./car-merge-query.cjs').contributions(store, input);
   if (method === 'timingSettings') return require('./car-merge-settings-store.cjs').read(store, input);
   if (method === 'timingSettingsWrite')
@@ -409,7 +425,7 @@ async function call(store: any, options: any, method: any, input: Record<string,
   if (method === 'thumbnailStore') return require('./shared-thumbnails.cjs').storeResult(options.thumbnailRoot, input);
   if (method === 'catalogueOverview') return require('./shared-catalogue.cjs').read(store, options, input);
   if (method === 'catalogue')
-    return Q.read(store, input.token, (r: any) => {
+    return Q.read(store, input.token, (r: LibraryReader) => {
       if (input.offset && !input.token) fail('SNAPSHOT_REQUIRED', 'Continue with the listing token.');
       const p = r.list('cars', {
         collectionStatus: 'collection',
@@ -421,7 +437,7 @@ async function call(store: any, options: any, method: any, input: Record<string,
       });
       return {
         ...p,
-        cars: p.rows.map((car: any) => ({
+        cars: p.rows.map((car: import('../types/domain.js').Car) => ({
           ...C.project(car),
           hasPicture: !!(require('./lazy-assets.cjs').property(car, 'picture') || car.picture),
           galleryCount: car.photos?.length || 0
@@ -430,7 +446,7 @@ async function call(store: any, options: any, method: any, input: Record<string,
       };
     }).value;
   if (method === 'car')
-    return Q.read(store, null, (r: any) => {
+    return Q.read(store, null, (r: LibraryReader) => {
       const car = r.one('cars', input.id);
       if (!car || require('./car-membership.cjs').isWishlist(car)) fail('CAR_NOT_FOUND', 'Car no longer exists.');
       return {
@@ -441,7 +457,7 @@ async function call(store: any, options: any, method: any, input: Record<string,
       };
     }).value;
   if (method === 'profile') {
-    Q.read(store, null, (r: any) => require('./car-merge-query.cjs').assertWritable(r, input.carId));
+    Q.read(store, null, (r: LibraryReader) => require('./car-merge-query.cjs').assertWritable(r, input.carId));
     return T.profile(store, input.carId, { includePicture: !!input.includePicture });
   }
   if (method === 'carWrite')
@@ -492,7 +508,7 @@ async function call(store: any, options: any, method: any, input: Record<string,
       if (timingExtras === undefined) return prepared;
       source(timingExtras);
       writableOrigin(store, timingExtras);
-      const old = one(
+      const old: EvidenceRow | null = one(
         store,
         'libraryExtras',
         extraId('timing.carExtras', timingExtras.sourceId, timingExtras.originalId)
@@ -500,7 +516,7 @@ async function call(store: any, options: any, method: any, input: Record<string,
       if (timingExtras.expectedRevision !== (old?.revision || 0))
         fail('REVISION_CONFLICT', 'Timing companion fields changed. Reopen this car before saving.');
       const oid = originId(timingExtras.sourceId, 'car', timingExtras.originalId),
-        origin = one(store, 'libraryOrigins', oid),
+        origin: LibraryOrigin | null = one(store, 'libraryOrigins', oid),
         carId = prepared.result.car.id;
       if (origin && origin.carId !== carId)
         fail('ORIGIN_CONFLICT', 'This Timing identity already belongs to another shared car.');
@@ -536,7 +552,7 @@ async function call(store: any, options: any, method: any, input: Record<string,
           Q.read(
             store,
             null,
-            (r: any) =>
+            (r: LibraryReader) =>
               r.record(
                 JSON.stringify(['timing', 'sessions', 'session:' + JSON.stringify([input.sourceId, input.sessionId])])
               )?.format === 'history-v1'
@@ -576,7 +592,7 @@ async function call(store: any, options: any, method: any, input: Record<string,
   }
   if (method === 'receipt') {
     guard(store, input);
-    return Q.read(store, null, (r: any) => {
+    return Q.read(store, null, (r: LibraryReader) => {
       const row = r.db
         .prepare('SELECT epoch,result FROM command_receipts WHERE id=?')
         .get(key(options.installationId, input.operationId));
@@ -592,7 +608,7 @@ async function call(store: any, options: any, method: any, input: Record<string,
     return one(store, 'libraryOrigins', originId(input.sourceId, input.entity || 'car', input.originalId));
   }
   if (method === 'adoptionStatus')
-    return Q.read(store, input.token, (r: any) => {
+    return Q.read(store, input.token, (r: LibraryReader) => {
       const offset = input.offset ?? 0,
         limit = input.limit ?? 100;
       if (
@@ -618,12 +634,12 @@ async function call(store: any, options: any, method: any, input: Record<string,
         rows = r.db
           .prepare('SELECT r.key ' + where + ' ORDER BY r.key LIMIT ? OFFSET ?')
           .all(...args, limit, offset)
-          .map((x: any) => r.record(x.key));
+          .map((x: { key: string }) => r.record(x.key));
       return { rows, total, token: r.token, nextOffset: offset + rows.length < total ? offset + rows.length : null };
     }).value;
   if (method === 'extensionRead') {
     source(input);
-    const row = one(store, 'libraryExtras', extraId(input.namespace, input.sourceId, input.originalId));
+    const row: EvidenceRow | null = one(store, 'libraryExtras', extraId(input.namespace, input.sourceId, input.originalId));
     if (!row) return null;
     let value = require('./shared-library-evidence.cjs').decode(row);
     const { data, chunks, overrides, baseHash, ...meta } = row;
@@ -635,7 +651,9 @@ async function call(store: any, options: any, method: any, input: Record<string,
         input.selectedFields.some(k => typeof k !== 'string' || k.length > 200)
       )
         fail('INVALID_QUERY', 'Invalid selected companion fields.');
-      value = Object.fromEntries(input.selectedFields.filter((k: any) => Object.hasOwn(value, k)).map((k: any) => [k, value[k]]));
+      value = Object.fromEntries(
+        input.selectedFields.filter((k: string) => Object.hasOwn(value, k)).map((k: string) => [k, value[k]])
+      );
       complete = false;
     }
     if (input.omitMedia) {
@@ -649,7 +667,7 @@ async function call(store: any, options: any, method: any, input: Record<string,
   if (method === 'extensionWrite')
     return execute(store, options, method, input, () => {
       if (input.namespace === 'timing.carExtras') writableOrigin(store, input);
-      const old = one(store, 'libraryExtras', extraId(input.namespace, input.sourceId, input.originalId));
+      const old: EvidenceRow | null = one(store, 'libraryExtras', extraId(input.namespace, input.sourceId, input.originalId));
       if (input.expectedRevision !== (old?.revision || 0)) fail('REVISION_CONFLICT', 'Companion data changed.');
       const next = extra(input.namespace, input, old);
       return attach(store, emptyChange(store, { id: next.id, revision: next.revision, hash: next.hash }), null, next);

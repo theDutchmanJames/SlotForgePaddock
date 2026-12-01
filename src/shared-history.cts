@@ -1,21 +1,40 @@
 'use strict';
-const T = require('./timing-integration.cjs'),
-  S = require('./shared-history-schema.cjs'),
-  Q = require('./sqlite-query.cjs');
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type {
+  HistoryAttribution,
+  HistoryCollection,
+  HistoryCommand,
+  HistoryFault,
+  HistoryNetwork,
+  HistoryOperation,
+  LibraryReader,
+  LibraryStore,
+  SessionRecord,
+  TimingActive,
+  TimingPayload
+} from '../types/any-src-services.js';
+const T: import('./timing-integration.cjs').TimingIntegrationApi = require('./timing-integration.cjs'),
+  S: import('./shared-history-schema.cjs').SharedHistorySchemaApi = require('./shared-history-schema.cjs'),
+  Q: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs');
 const BASE = '/v1/shared-history',
   MAX = T.MAX_BYTES,
   MAX_AUDIT = 110000;
-const fail = (code: any, message: any, status = 400, current: any = null) => {
+const fail: (code: string, message: string, status?: number, current?: unknown) => never = (
+  code,
+  message,
+  status = 400,
+  current = null
+) => {
   const e = T.fault(code, message, status);
   e.details = { current };
   throw e;
 };
-const tuple = (r: any) => (r ? { revision: r.payload.revision, contentHash: r.contentHash, state: r.payload.state } : null);
-const identity = (installationId: any, operationId: any) => 'history-' + T.digest([installationId, operationId]);
-const auditId = (sourceId: any, sessionId: any, revision: any) => 'history-' + T.digest([sourceId, sessionId, revision]);
-const recordKey = (sourceId: any, sessionId: any) =>
+const tuple = (r: SessionRecord | null) => (r ? { revision: r.payload.revision, contentHash: r.contentHash, state: r.payload.state } : null);
+const identity = (installationId: string, operationId: string) => 'history-' + T.digest([installationId, operationId]);
+const auditId = (sourceId: string, sessionId: string, revision: number) => 'history-' + T.digest([sourceId, sessionId, revision]);
+const recordKey = (sourceId: string, sessionId: string) =>
   JSON.stringify(['timing', 'sessions', 'session:' + JSON.stringify([sourceId, sessionId])]);
-function recovery(r: any, wanted: any) {
+function recovery(r: LibraryReader, wanted: string) {
   if (wanted !== r.epoch)
     fail(
       'RECOVERY_CHANGED',
@@ -23,8 +42,8 @@ function recovery(r: any, wanted: any) {
       409
     );
 }
-function status(store: any) {
-  return Q.read(store, null, (r: any) => ({
+function status(store: LibraryStore) {
+  return Q.read(store, null, (r: LibraryReader) => ({
     version: 1,
     databaseId: r.id,
     recoveryId: r.epoch,
@@ -38,7 +57,7 @@ function status(store: any) {
     ).toString('base64url')
   })).value;
 }
-function current(r: any, sourceId: any, sessionId: any) {
+function current(r: LibraryReader, sourceId: string, sessionId: string) {
   const row = r.db
     .prepare(
       "SELECT json_extract(json,'$.payload.revision') revision,json_extract(json,'$.payload.state') state,json_extract(json,'$.contentHash') contentHash FROM query_sessions WHERE source=? AND session=?"
@@ -46,11 +65,11 @@ function current(r: any, sourceId: any, sessionId: any) {
     .get(sourceId, sessionId);
   return row ? { revision: row.revision, contentHash: row.contentHash, state: row.state } : null;
 }
-function envelope(store: any, input: any) {
+function envelope(store: LibraryStore, input: HistoryOperation) {
   validateOperation(input);
   if (Buffer.byteLength(JSON.stringify(input)) > MAX)
     fail('PAYLOAD_TOO_LARGE', 'Shared history commands are limited to 8 MiB.', 413);
-  Q.read(store, null, (r: any) => {
+  Q.read(store, null, (r: LibraryReader) => {
     if (input.databaseId !== r.id) fail('DATABASE_MISMATCH', 'This history belongs to another library.', 409);
     recovery(r, input.recoveryId);
   });
@@ -59,11 +78,11 @@ function operationSchema() {
   if (!require('./rich-history-gate.cjs').enabled()) return S.operation;
   return { anyOf: [...S.operation.anyOf, ...require('./rich-history.cjs').operationSchema().anyOf] };
 }
-function validateOperation(input: any) {
+function validateOperation(input: HistoryOperation) {
   try {
     S.validate(input, operationSchema());
   } catch (e) {
-    fail('INVALID_PAYLOAD', (e as any).message);
+    fail('INVALID_PAYLOAD', (e as Error).message);
   }
   // Rich measured delivery and historical approval are separate rollouts.
   if (
@@ -73,10 +92,10 @@ function validateOperation(input: any) {
   )
     fail('UNSUPPORTED_COVERAGE', 'Historical results require the separately qualified Review workflow.', 409);
 }
-function prepare(store: any, command: any) {
+function prepare(store: LibraryStore, command: HistoryCommand) {
   const input = command.payload;
   envelope(store, input);
-  const old = Q.read(store, null, (r: any) => r.record(recordKey(input.sourceId, input.sessionId))).value,
+  const old = Q.read(store, null, (r: LibraryReader) => r.record(recordKey(input.sourceId, input.sessionId))).value,
     accepted = tuple(old);
   if (old?.format === 'history-v1')
     fail('RESULT_REQUIRES_SHARED_HISTORY', 'Use the qualified richer history path for this session.', 409, accepted);
@@ -90,7 +109,7 @@ function prepare(store: any, command: any) {
   if (input.action === 'replace' && accepted!.state === 'withdrawn' && !input.reason.trim())
     fail('INVALID_PAYLOAD', 'Reactivating a withdrawn session requires a reason.');
   const revision = (accepted?.revision || 0) + 1;
-  const payload =
+  const payload: TimingPayload =
     input.action === 'withdraw'
       ? {
           integrationVersion: 1,
@@ -101,7 +120,8 @@ function prepare(store: any, command: any) {
           state: 'withdrawn',
           reason: input.withdrawalReason
         }
-      : input.bundle.payload;
+      : // receive() sends history-v1 bundles to rich-history.cjs; the bundles prepared here are timing-v1.
+        (input.bundle as { payload: TimingActive }).payload;
   if (
     payload.databaseId !== input.databaseId ||
     payload.source.id !== input.sourceId ||
@@ -118,12 +138,12 @@ function prepare(store: any, command: any) {
   T.receive(workspace, payload, { guarded: true });
   const after = {
       ...workspace.data,
-      timing: { ...workspace.data.timing, sessions: workspace.data.timing.sessions.map((r: any) => ({ ...r })) }
+      timing: { ...workspace.data.timing, sessions: workspace.data.timing.sessions.map((r: SessionRecord) => ({ ...r })) }
     },
     record = after.timing.sessions[0],
     now = record.receivedAt;
   record.guard = old?.guard || { version: 1, adoptedAt: now, adoptedRevision: payload.revision };
-  const archive = (r: any, operation: any) => ({
+  const archive = (r: SessionRecord, operation: HistoryAttribution | null) => ({
     id: auditId(r.payload.source.id, r.payload.sessionId, r.payload.revision),
     sourceId: r.payload.source.id,
     sessionId: r.payload.sessionId,
@@ -145,8 +165,8 @@ function prepare(store: any, command: any) {
   after.timing.audit = [...(old && !old.guard ? [archive(old, null)] : []), archive(record, attribution)];
   S.validate(record.guard, S.guard);
   validateAudit(after);
-  const roots = new Map<any, any>(JSON.parse(store.persistedManifest).object),
-    timing = new Map<any, any>(roots.get('timing').object);
+  const roots = new Map<string, any>(JSON.parse(store.persistedManifest).object), // any: parsed JSON, the saved manifest
+    timing = new Map<string, { array: unknown[] }>(roots.get('timing').object);
   if ((timing.get('audit')?.array.length || 0) + after.timing.audit.length > MAX_AUDIT)
     fail('CAPACITY_EXCEEDED', 'The immutable history audit is full. No accepted records were removed.', 507);
   const result = {
@@ -165,7 +185,7 @@ function prepare(store: any, command: any) {
   };
   return scoped.prepare(store, before, after, result);
 }
-function receive(store: any, input: any) {
+function receive(store: LibraryStore, input: HistoryOperation) {
   envelope(store, input);
   if (require('./rich-history-gate.cjs').enabled()) {
     // Withdrawals have no bundle. Route by the persisted identity, including its
@@ -176,7 +196,7 @@ function receive(store: any, input: any) {
         Q.read(
           store,
           null,
-          (r: any) =>
+          (r: LibraryReader) =>
             r.db
               .prepare("SELECT json_extract(json,'$.format') format FROM query_sessions WHERE source=? AND session=?")
               .get(input.sourceId, input.sessionId)?.format === 'history-v1'
@@ -186,7 +206,11 @@ function receive(store: any, input: any) {
   return execute(store, input, prepare);
 }
 // Shared receipt execution; HTTP and upload commit use receive() above.
-function execute(store: any, input: any, prepareCommand: any) {
+function execute<O extends HistoryOperation>(
+  store: LibraryStore,
+  input: O,
+  prepareCommand: (store: LibraryStore, command: HistoryCommand<O>) => unknown
+) {
   const command = {
     id: identity(input.editor.installationId, input.operationId),
     action: '@shared-history',
@@ -198,11 +222,11 @@ function execute(store: any, input: any, prepareCommand: any) {
   try {
     saved = require('./command-receipts.cjs').execute(store, command, prepareCommand);
   } catch (e) {
-    if ((e as any).code === 'COMMAND_CONFLICT')
+    if ((e as HistoryFault).code === 'COMMAND_CONFLICT')
       fail('OPERATION_CONFLICT', 'This operation ID already has different content.', 409);
-    if ((e as any).code === 'COMMAND_EPOCH_CHANGED')
+    if ((e as HistoryFault).code === 'COMMAND_EPOCH_CHANGED')
       fail('RECOVERY_CHANGED', 'The library changed recovery generation. Reconcile the retained operation.', 409);
-    if ((e as any).code === 'COMMAND_RECEIPT_LIMIT' || (e as any).code === 'COLLECTION_LIMIT')
+    if ((e as HistoryFault).code === 'COMMAND_RECEIPT_LIMIT' || (e as HistoryFault).code === 'COLLECTION_LIMIT')
       fail(
         'CAPACITY_EXCEEDED',
         'Durable receipt or collection metadata capacity reached. No result was accepted.',
@@ -210,26 +234,26 @@ function execute(store: any, input: any, prepareCommand: any) {
       );
     // Publication can fail after SQLite commits. Tell the caller to refresh the
     // committed model before accepting another command, never to invent a new ID.
-    if (!(e as any).apiCode)
+    if (!(e as HistoryFault).apiCode)
       try {
-        if (require('./command-receipts.cjs').lookupFile(store.file, command)) (e as any).code = 'WRITE_UNCERTAIN';
+        if (require('./command-receipts.cjs').lookupFile(store.file, command)) (e as HistoryFault).code = 'WRITE_UNCERTAIN';
       } catch {
-        (e as any).code = 'WRITE_UNCERTAIN';
+        (e as HistoryFault).code = 'WRITE_UNCERTAIN';
       }
     throw e;
   }
   try {
-    return Q.read(store, null, (r: any) => {
+    return Q.read(store, null, (r: LibraryReader) => {
       recovery(r, input.recoveryId);
       return { ...saved.result, duplicate: !!saved.duplicate, current: current(r, input.sourceId, input.sessionId) };
     }).value;
   } catch (e) {
-    (e as any).code = 'WRITE_UNCERTAIN';
+    (e as HistoryFault).code = 'WRITE_UNCERTAIN';
     throw e;
   }
 }
-function lookup(store: any, installationId: any, operationId: any, recoveryId: any) {
-  return Q.read(store, null, (r: any) => {
+function lookup(store: LibraryStore, installationId: string, operationId: string, recoveryId: string) {
+  return Q.read(store, null, (r: LibraryReader) => {
     recovery(r, recoveryId);
     const row = r.db
       .prepare('SELECT epoch,result FROM command_receipts WHERE id=?')
@@ -245,12 +269,12 @@ function lookup(store: any, installationId: any, operationId: any, recoveryId: a
     return { ...value, duplicate: true, current: current(r, value.sourceId, value.sessionId) };
   }).value;
 }
-function validateAudit(db: any, previous?: any) {
+function validateAudit(db: HistoryCollection, previous?: HistoryCollection) {
   const rows = db.timing.audit;
   if (rows === undefined) return;
   if (!Array.isArray(rows) || rows.length > MAX_AUDIT) fail('INVALID_PAYLOAD', 'Invalid immutable history audit.');
-  const ids = new Set<any>(),
-    reused = new Set<any>(
+  const ids = new Set<string>(),
+    reused = new Set(
       previous?.id === db.id && previous.timing.key === db.timing.key && !!previous.club?.replica === !!db.club?.replica
         ? previous.timing.audit || []
         : []
@@ -279,7 +303,14 @@ function validateAudit(db: any, previous?: any) {
       for (const p of row.payload.participants) if (p.carId) T.verifyConfiguration(db, p.carId, p.configuration);
   }
 }
-async function handle(network: any, req: any, res: any, url: any, code: any, send: any) {
+async function handle(
+  network: HistoryNetwork,
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+  code: unknown,
+  send: (status: number, value: unknown) => unknown
+) {
   const store = network.store;
   const guard = () => {
     if (!network.local || !network.access(code)?.timingResults)
@@ -366,19 +397,19 @@ async function handle(network: any, req: any, res: any, url: any, code: any, sen
       } catch {}
     return send(200, value);
   } catch (e) {
-    if ((e as any).code === 'WORKER_BUSY') res.setHeader('Retry-After', '1');
+    if ((e as HistoryFault).code === 'WORKER_BUSY') res.setHeader('Retry-After', '1');
     let recoveryId = null;
     try {
-      recoveryId = Q.read(store, null, (r: any) => r.epoch).value;
+      recoveryId = Q.read(store, null, (r: LibraryReader) => r.epoch).value;
     } catch {}
-    return send((e as any).httpStatus || 503, {
-      code: (e as any).apiCode || 'STORAGE_FAILED',
-      error: (e as any).apiCode
-        ? (e as any).message
+    return send((e as HistoryFault).httpStatus || 503, {
+      code: (e as HistoryFault).apiCode || 'STORAGE_FAILED',
+      error: (e as HistoryFault).apiCode
+        ? (e as HistoryFault).message
         : 'History could not be acknowledged. Keep the original operation and retry after storage recovers.',
       databaseId: store.data.id,
       recoveryId,
-      current: (e as any).details?.current || null
+      current: (e as HistoryFault).details?.current || null
     });
   }
 }

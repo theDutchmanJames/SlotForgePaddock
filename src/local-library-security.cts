@@ -1,7 +1,7 @@
 'use strict';
-const fs = require('node:fs'),
-  path = require('node:path'),
-  { execFile } = require('node:child_process');
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  { execFile }: typeof import('node:child_process') = require('node:child_process');
 async function secureDirectory(folder: string): Promise<void> {
   if (!path.isAbsolute(folder)) throw Error('Local discovery needs an absolute user directory.');
   for (let ancestor = folder; ; ancestor = path.dirname(ancestor)) {
@@ -45,7 +45,7 @@ foreach ($r in $actual.GetAccessRules($true,$true,[Security.Principal.SecurityId
         maxBuffer: 16384,
         env: { ...process.env, SLOTFORGE_LOCAL_DIRECTORY: folder }
       },
-      (error: any, _stdout: any, stderr: any) =>
+      (error: import('node:child_process').ExecFileException | null, _stdout: string, stderr: string) =>
         error
           ? reject(
               Object.assign(Error('Could not secure local discovery for this Windows account.'), {

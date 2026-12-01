@@ -2,23 +2,50 @@
 // Explicit whole-library restore, never a background synchronization operation.
 // The marker is committed with the restored records, so a lost reply can be
 // resolved without applying an old backup a second time.
-const fs = require('node:fs'),
-  path = require('node:path'),
-  crypto = require('node:crypto');
-const Q = require('./sqlite-query.cjs'),
-  B = require('./portable-backup.cjs'),
-  L = require('./shared-library-location.cjs'),
-  T = require('./timing-integration.cjs');
-const fault = (code: any, message: any) => Object.assign(Error(message), { code });
-function state(store: any) {
-  return Q.read(store, null, (r: any) => ({
+import type {
+  LibraryError,
+  LibraryInput,
+  LibraryOptions,
+  LibraryReader,
+  LibraryStore,
+  ReplacementTicket
+} from '../types/any-src-services.js';
+/** The restore marker, committed with the restored records (libraryRestore). */
+interface RestoreMarker {
+  version: number;
+  key: string;
+  operationId: string;
+  installationId: string;
+  requestHash: string;
+  sourceDigest: string;
+  recoveryBackup: string;
+  restoredRevision: number;
+  previous: { databaseId: string; recoveryId: string; revision: number };
+}
+/** The library's identity, revision and last restore, as a restore checks them. */
+interface LibraryState {
+  databaseId: string;
+  recoveryId: string;
+  revision: number;
+  restore: RestoreMarker | null | undefined;
+}
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  crypto: typeof import('node:crypto') = require('node:crypto');
+const Q: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs'),
+  B: import('./portable-backup.cjs').PortableBackupApi = require('./portable-backup.cjs'),
+  L: import('./shared-library-location.cjs').SharedLibraryLocationApi = require('./shared-library-location.cjs'),
+  T: import('./timing-integration.cjs').TimingIntegrationApi = require('./timing-integration.cjs');
+const fault = (code: string, message: string) => Object.assign(Error(message), { code });
+function state(store: LibraryStore) {
+  return Q.read(store, null, (r: LibraryReader): LibraryState => ({
     databaseId: r.id,
     recoveryId: r.epoch,
     revision: r.revision,
     restore: r.scalar('libraryRestore')
   })).value;
 }
-function check(s: any, input: any) {
+function check(s: LibraryState, input: LibraryInput) {
   if (s.databaseId !== input.databaseId)
     throw fault('DATABASE_MISMATCH', 'This restore was prepared for another shared library.');
   if (s.recoveryId !== input.recoveryId)
@@ -26,7 +53,7 @@ function check(s: any, input: any) {
   if (s.revision !== input.revision)
     throw fault('REVISION_CONFLICT', 'The library changed. Review the restore again before replacing it.');
 }
-function receipt(s: any, marker: any, duplicate: any) {
+function receipt(s: LibraryState, marker: RestoreMarker, duplicate: boolean) {
   return {
     status: 'restored',
     operationId: marker.operationId,
@@ -39,7 +66,7 @@ function receipt(s: any, marker: any, duplicate: any) {
     reopenRequired: true
   };
 }
-async function restore(file: any, options: any, input: any) {
+async function restore(file: string, options: LibraryOptions & { sharedRoot: string }, input: LibraryInput) {
   if (
     !input ||
     !/^[\w-]{1,100}$/.test(input.operationId || '') ||
@@ -52,7 +79,7 @@ async function restore(file: any, options: any, input: any) {
       'INVALID_RESTORE',
       'Restore requires an operation ID, captured library identity/revision and an absolute backup path.'
     );
-  const { Store } = require('./store.cjs'),
+  const { Store }: import('./store.cjs').StoreApi = require('./store.cjs'),
     store = new Store(file, { deferred: true }),
     current = state(store),
     requestHash = T.digest(input),
@@ -84,16 +111,21 @@ async function restore(file: any, options: any, input: any) {
   const token = crypto.randomUUID(),
     stage = path.join(folder, 's-' + token + '.sqlite'),
     recoveryBackup = path.join(folder, 'r-' + token + '.sfpbackup');
-  let ticket,
+  let ticket: ReplacementTicket | null | undefined,
     committed = false;
   try {
-    const staged = B.stageBackup(input.source, stage, { keepData: true });
+    // stageBackup() adds the validated collection as a hidden data property (keepData).
+    const staged: ReturnType<typeof B.stageBackup> & { data?: import('../types/domain.js').Collection } = B.stageBackup(
+      input.source,
+      stage,
+      { keepData: true }
+    );
     // (Timing 2.4.0, speed) the collection staging validated, unless the capture key was written into it since: opening the staged
     // library a second time took over a minute with a large history
     const keyed = require('./shared-library-key.cjs').ensure(stage);
     const validated = keyed === false && staged.data ? staged.data : new Store(stage).data;
     check(state(store), input);
-    const result = await L.withReplacement(options.sharedRoot, file, input.databaseId, async (active: any) => {
+    const result = await L.withReplacement(options.sharedRoot, file, input.databaseId, async (active: ReplacementTicket) => {
       ticket = active;
       check(state(store), input);
       B.exportBackup(file, recoveryBackup, {
@@ -101,7 +133,7 @@ async function restore(file: any, options: any, input: any) {
         expectedEpoch: input.recoveryId,
         exclusive: true
       });
-      const marker = {
+      const marker: RestoreMarker = {
         version: 1,
         key,
         operationId: input.operationId,
@@ -127,7 +159,7 @@ async function restore(file: any, options: any, input: any) {
     return result;
   } catch (error) {
     if (committed) {
-      const uncertain: any = fault(
+      const uncertain: LibraryError = fault(
         'RESTORE_UNCERTAIN',
         'The restore committed but its registration acknowledgement failed. Retry only this identical restore operation.'
       );

@@ -1,16 +1,33 @@
 'use strict';
 // Disposable, shared derivatives. Never modifies the collection or its revision.
-const fs = require('node:fs'),
-  path = require('node:path'),
-  crypto = require('node:crypto');
-const { DatabaseSync } = require('node:sqlite'),
-  Q = require('./sqlite-query.cjs'),
-  lazy = require('./lazy-assets.cjs');
+type LibraryInput = import('../types/any-src-services.js').LibraryInput;
+type DatabaseSync = import('node:sqlite').DatabaseSync;
+/** A row of the thumbnail cache: the thumbnail, or a lease while one app makes it. */
+interface ThumbnailRow {
+  key: string;
+  data: string | null;
+  digest: string | null;
+  lease: string | null;
+  expires: number;
+}
+/** What read() found in the cache: the thumbnail, a lease to make it, or that another app is making it. */
+interface CacheAnswer {
+  key: string;
+  data?: string;
+  lease?: string;
+  pending?: boolean;
+}
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  crypto: typeof import('node:crypto') = require('node:crypto');
+const { DatabaseSync }: typeof import('node:sqlite') = require('node:sqlite'),
+  Q: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs'),
+  lazy: import('./lazy-assets.cjs').LazyAssetsApi = require('./lazy-assets.cjs');
 const FORMAT = 'png-512-v1',
   MAX_BYTES = 2 * 1024 * 1024,
   LEASE_MS = 60000;
-const digest = (b: any) => crypto.createHash('sha256').update(b).digest('hex');
-function valid(data: any) {
+const digest = (b: import('node:crypto').BinaryLike) => crypto.createHash('sha256').update(b).digest('hex');
+function valid(data: unknown) {
   if (
     typeof data !== 'string' ||
     data.length > MAX_BYTES * 1.4 ||
@@ -29,7 +46,7 @@ function valid(data: any) {
     b.readUInt32BE(20) <= 512
   );
 }
-function cache(root: any, fn: any) {
+function cache<T>(root: string, fn: (db: DatabaseSync) => T) {
   const folder = path.join(root, 'thumbnails', FORMAT);
   fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(path.join(folder, 'cache.sqlite'), { timeout: 5000 });
@@ -42,12 +59,12 @@ function cache(root: any, fn: any) {
     db.close();
   }
 }
-function read(store: any, root: any, input: any) {
+function read(store: import('../types/any-src-services.js').LibraryStore, root: string, input: LibraryInput) {
   if (!input || typeof input.carId !== 'string' || !/^[\w-]{1,100}$/.test(input.carId))
     throw Error('Choose a car for its thumbnail.');
   if (input.expectedHash !== undefined && !/^[a-f0-9]{64}$/.test(input.expectedHash))
     throw Error('Invalid expected photograph hash.');
-  return Q.read(store, input.token, (r: any) => {
+  return Q.read(store, input.token, (r: import('../types/any-src-services.js').LibraryReader) => {
     const car = r.one('cars', input.carId);
     if (!car) throw Object.assign(Error('Car no longer exists.'), { code: 'CAR_NOT_FOUND' });
     const asset = lazy.property(car, 'picture'),
@@ -56,10 +73,10 @@ function read(store: any, root: any, input: any) {
     const key = asset?.meta.hash || digest(source);
     // Immutable media URLs must never receive a newer photograph's derivative.
     if (input.expectedHash && input.expectedHash !== key) return { data: null };
-    const result = cache(root, (db: any) => {
+    const result = cache(root, (db): CacheAnswer => {
       db.exec('BEGIN IMMEDIATE');
       try {
-        const row = db.prepare('SELECT * FROM thumbnails WHERE key=?').get(key);
+        const row = db.prepare('SELECT * FROM thumbnails WHERE key=?').get(key) as ThumbnailRow | undefined;
         if (row?.data && digest(row.data) === row.digest && valid(row.data)) {
           db.exec('COMMIT');
           return { key, data: row.data };
@@ -88,7 +105,7 @@ function read(store: any, root: any, input: any) {
     }
   }).value;
 }
-function storeResult(root: any, input: any) {
+function storeResult(root: string, input: LibraryInput) {
   if (
     !input ||
     !/^[a-f0-9]{64}$/.test(input.key) ||
@@ -97,7 +114,7 @@ function storeResult(root: any, input: any) {
     (input.data !== null && !valid(input.data))
   )
     throw Error('Invalid shared thumbnail result.');
-  return cache(root, (db: any) => ({
+  return cache(root, db => ({
     stored:
       db
         .prepare('UPDATE thumbnails SET data=?,digest=?,lease=NULL,expires=0 WHERE key=? AND lease=?')

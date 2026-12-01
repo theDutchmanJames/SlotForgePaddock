@@ -10,7 +10,7 @@ class HostIntake {
     this.tasks = new Set();
   }
   wrap(handler: (req: IncomingMessage, res: ServerResponse) => unknown) {
-    return (req: any, res: any) => {
+    return (req: IncomingMessage, res: ServerResponse) => {
       if (this.paused) {
         res.writeHead(503, { 'Content-Type': 'application/json', 'Retry-After': '2', 'Connection': 'close' });
         res.end(

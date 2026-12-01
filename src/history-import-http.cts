@@ -1,9 +1,11 @@
 'use strict';
-const T = require('./timing-integration.cjs'),
-  fail = (code: any, message: any, status = 400) => {
+import type { IncomingMessage } from 'node:http';
+import type { HistoryNetwork } from '../types/any-src-services.js';
+const T: import('./timing-integration.cjs').TimingIntegrationApi = require('./timing-integration.cjs'),
+  fail: (code: string, message: string, status?: number) => never = (code, message, status = 400) => {
     throw T.fault(code, message, status);
   };
-async function handle(network: any, req: any, url: any, guard: any) {
+async function handle(network: HistoryNetwork, req: IncomingMessage, url: URL, guard: () => void) {
   const match = url.pathname.match(
     /^\/v1\/shared-history\/imports(?:\/([a-zA-Z0-9_-]{1,100})\/([a-zA-Z0-9_-]{1,100})(\/cancel)?)?$/
   );
@@ -18,7 +20,12 @@ async function handle(network: any, req: any, url: any, guard: any) {
           ? 'cancel'
           : null;
   if (!action) fail('METHOD_NOT_ALLOWED', 'Unsupported historical import method.', 405);
-  const task: Record<string, any> = { kind: 'history-import', action, installationId, operationId };
+  const task: { kind: string; action: string; installationId?: string; operationId?: string; input?: unknown; bytes?: Buffer } = {
+    kind: 'history-import',
+    action,
+    installationId,
+    operationId
+  };
   if (action === 'lookup') {
     if (
       [...url.searchParams.keys()].join() !== 'recoveryId' ||

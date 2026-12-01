@@ -1,13 +1,44 @@
 'use strict';
 // Attach late-history Review decisions to the SAME transaction as the incoming
 // evidence. Never modify the result payload, signature or delivery receipt.
-const Q = require('./sqlite-query.cjs'),
-  S = require('./scoped-write.cjs'),
-  M = require('./car-merge-model.cjs'),
-  A = require('./car-merge-archive.cjs');
-const { cloneJSON: clone } = require('./json-data.cjs');
-function prepare(store: any, prepared: any) {
-  if (prepared.noop || !store.file || ['backup.restore', 'replica.sync'].includes(prepared.scope?.kind))
+import type {
+  EvidenceRow,
+  LibraryOrigin,
+  LibraryReader,
+  LibraryStore,
+  MergeContributionRef,
+  MergeDb,
+  MergeInclusion,
+  MergeMapping,
+  MergeMeta,
+  MergeSessionRecord
+} from '../types/any-src-services.js';
+const Q: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs'),
+  S: import('./scoped-write.cjs').ScopedWriteApi = require('./scoped-write.cjs'),
+  M: import('./car-merge-model.cjs').CarMergeModelApi = require('./car-merge-model.cjs'),
+  A: import('./car-merge-archive.cjs').CarMergeArchiveApi = require('./car-merge-archive.cjs');
+const { cloneJSON: clone }: import('./json-data.cjs').JsonData = require('./json-data.cjs');
+/** A prepared write (src/transaction.cjs): a full collection, or a scoped one with its packed records. */
+type Prepared = {
+  noop?: boolean;
+  data?: MergeDb;
+  result?: unknown;
+  scope?: {
+    kind: string;
+    packed: { records: { key: string }[] };
+    before: MergeDb;
+    after: MergeDb;
+    receipt?: unknown;
+  };
+};
+/** A record of an incoming history write: a Timing session, a library origin or a preserved original. */
+type Incoming = MergeSessionRecord & LibraryOrigin & EvidenceRow & { payload?: { source: { id: string }; sessionId: string } };
+function prepare(store: LibraryStore, prepared: Prepared) {
+  if (
+    prepared.noop ||
+    !store.file ||
+    (['backup.restore', 'replica.sync'] as (string | undefined)[]).includes(prepared.scope?.kind)
+  )
     return prepared;
   if (prepared.scope?.kind !== 'scoped') {
     // Full-model writes already own their history. Copy only mutable merge
@@ -19,10 +50,10 @@ function prepare(store: any, prepared: any) {
     return { ...prepared, data: next };
   }
   const scope = prepared.scope,
-    changed = [],
-    buckets = new Map<any, any>();
+    changed: { path: string[]; value: Incoming }[] = [],
+    buckets = new Map<string, Map<string, Incoming>>();
   for (const record of scope.packed.records) {
-    const path = JSON.parse(record.key);
+    const path: string[] = JSON.parse(record.key);
     if (
       (path[0] === 'timing' && path[1] === 'sessions') ||
       path[0] === 'libraryOrigins' ||
@@ -32,11 +63,13 @@ function prepare(store: any, prepared: any) {
       // with null + asset references, which must not change the evidence digest.
       const bucket = JSON.stringify(path.slice(0, -1));
       if (!buckets.has(bucket)) {
-        const values = path.slice(0, -1).reduce((v: any, k: any) => v[k], scope.after);
+        const values = path
+          .slice(0, -1)
+          .reduce<unknown>((v, k) => (v as Record<string, unknown>)[k], scope.after) as Incoming[];
         buckets.set(
           bucket,
-          new Map<any, any>(
-            values.map((v: any, i: any) => [
+          new Map<string, Incoming>(
+            values.map((v, i) => [
               typeof v?.id === 'string'
                 ? 'id:' + v.id
                 : path[0] === 'timing' && v?.payload
@@ -47,7 +80,7 @@ function prepare(store: any, prepared: any) {
           )
         );
       }
-      const value = buckets.get(bucket).get(path.at(-1));
+      const value = buckets.get(bucket)!.get(path.at(-1)!);
       if (!value) throw Error('Incoming history record is missing from its prepared transaction.');
       changed.push({ path, value });
     }
@@ -58,14 +91,14 @@ function prepare(store: any, prepared: any) {
     .filter(r => r.path[0] === 'libraryExtras' && r.value.namespace === 'timing.historyOriginals')
     .map(r => r.value);
   if (!sessions.length && !origins.length && !extras.length) return prepared;
-  const context = Q.read(store, null, (r: any) => {
+  const context = Q.read(store, null, (r: LibraryReader) => {
     if (!r.merges.active) return null;
-    const all = (bucket: any) =>
+    const all = (bucket: string): MergeMapping[] =>
       r.db
         .prepare('SELECT key FROM records WHERE bucket=?')
         .all(JSON.stringify([bucket]))
-        .map((k: any) => r.record(k.key));
-    const rawOrigins = new Map<any, any>(origins.map(o => [o.id, o]));
+        .map((k: { key: string }) => r.record(k.key));
+    const rawOrigins = new Map<string, LibraryOrigin>(origins.map(o => [o.id, o]));
     for (const extra of extras) {
       const keys = r.db
         .prepare(
@@ -74,14 +107,14 @@ function prepare(store: any, prepared: any) {
         )
         .all(JSON.stringify(extra.sourceId), JSON.stringify(extra.originalId));
       for (const k of keys) {
-        const o = r.record(k.key);
+        const o: LibraryOrigin = r.record(k.key);
         if (o.entity === 'session' && !rawOrigins.has(o.id)) rawOrigins.set(o.id, o);
       }
     }
-    const rows = M.contributions({ timing: { sessions } });
+    const rows: MergeContributionRef[] = M.contributions({ timing: { sessions } });
     for (const o of rawOrigins.values())
       if (o.projectionStatus === 'raw-only') {
-        let extra = extras.find(e => e.sourceId === o.sourceId && e.originalId === o.originalId);
+        let extra: EvidenceRow | undefined = extras.find(e => e.sourceId === o.sourceId && e.originalId === o.originalId);
         if (!extra) {
           const id =
             'extra-' +
@@ -95,14 +128,14 @@ function prepare(store: any, prepared: any) {
         for (const carId of o.carIds || []) {
           const participantId = 'raw-car-' + A.digest(carId).slice(0, 48);
           rows.push({
-            key: M.historyKey(o.sourceId, o.sessionId, participantId),
+            key: M.historyKey(o.sourceId, o.sessionId!, participantId),
             carId,
             format: 'raw-only',
             record: { origin: o, extra }
           });
         }
       }
-    const keys = [...new Set<any>(rows.map((row: any) => row.key))];
+    const keys = [...new Set<string>(rows.map(row => row.key))];
     const selected = r.db
       .prepare(
         `SELECT i.key FROM records i JOIN record_fields k ON k.record=i.key AND k.path='["key"]' WHERE i.bucket='["mergeInclusions"]' AND k.json IN (SELECT json_quote(value) FROM json_each(?))`
@@ -111,8 +144,8 @@ function prepare(store: any, prepared: any) {
     return {
       rows,
       mergeMappings: all('mergeMappings'),
-      mergeMeta: r.scalar('mergeMeta'),
-      mergeInclusions: selected.map((k: any) => r.record(k.key))
+      mergeMeta: r.scalar('mergeMeta') as MergeMeta,
+      mergeInclusions: selected.map((k: { key: string }): MergeInclusion => r.record(k.key))
     };
   }).value;
   if (!context) return prepared;
@@ -124,8 +157,8 @@ function prepare(store: any, prepared: any) {
   if (!M.reconcileRows(next, context.rows)) return prepared;
   const before = { ...scope.before, mergeMeta: context.mergeMeta, mergeInclusions: context.mergeInclusions };
   const after = { ...scope.after, mergeMeta: next.mergeMeta, mergeInclusions: next.mergeInclusions };
-  const result = S.prepare(store, before, after, prepared.result);
-  if (scope.receipt) result.scope.receipt = scope.receipt;
+  const result: Prepared = S.prepare(store, before, after, prepared.result);
+  if (scope.receipt) result.scope!.receipt = scope.receipt;
   return result;
 }
 const api = { prepare };

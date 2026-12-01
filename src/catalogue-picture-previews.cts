@@ -1,29 +1,71 @@
 'use strict';
-const fs = require('node:fs'),
-  path = require('node:path'),
-  crypto = require('node:crypto');
-const C = require('./catalogue-pictures-contract.cjs'),
-  P = require('./catalogue-picture-requests.cjs'),
+import type {
+  PictureCurrent,
+  PictureJob,
+  PictureJobRow,
+  PictureJournal,
+  PictureQueries,
+  PictureStagedFile,
+  PictureTarget,
+  PictureIdentity
+} from '../types/any-src-services.js';
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  crypto: typeof import('node:crypto') = require('node:crypto');
+const C: import('./catalogue-pictures-contract.cjs').CataloguePicturesContractApi = require('./catalogue-pictures-contract.cjs'),
+  P: import('./catalogue-picture-requests.cjs').CataloguePictureRequestsApi = require('./catalogue-picture-requests.cjs'),
   L = C.limits;
-const hash = (bytes: any) => crypto.createHash('sha256').update(bytes).digest('hex'),
-  fault = (code: any, message: any) => Object.assign(Error(message), { code });
-const pinned = (row: any) => require('./catalogue-picture-application.cjs').unresolved(row);
-const locked = (row: any) => {
+type Store = InstanceType<import('./store.cjs').StoreApi['Store']>;
+type Db = import('node:sqlite').DatabaseSync;
+type PictureApplication = InstanceType<
+  import('./catalogue-picture-application.cjs').CataloguePictureApplicationApi['PictureApplication']
+>;
+type PictureBatches = InstanceType<import('./catalogue-picture-batches.cjs').CataloguePictureBatchesApi['PictureBatches']>;
+type Fault = Error & { code?: string };
+/** A decoded image (the thumbnail decoder's reply). */
+interface Decoded {
+  bytes: Uint8Array;
+  mime: string;
+}
+/** A downloaded original (src/catalogue-picture-download.cjs download()). */
+interface Downloaded {
+  bytes: Buffer;
+  picture: string;
+  mime: string;
+}
+interface PreviewOptions {
+  profile: string;
+  getStore: () => Store;
+  decode: (picture: string, options: { thumbnail: boolean; signal: AbortSignal }) => Promise<Decoded>;
+  download?: (url: string, options: { signal: AbortSignal }) => Promise<Downloaded>;
+  clock?: () => number;
+  checkSpace?: (folder: string, bytes: number) => void;
+}
+/** A running download batch. */
+interface DownloadWork {
+  control: AbortController;
+  promise: Promise<unknown> | null;
+}
+const hash = (bytes: Buffer) => crypto.createHash('sha256').update(bytes).digest('hex'),
+  fault = (code: string, message: string) => Object.assign(Error(message), { code });
+const pinned = (row: PictureJobRow) => require('./catalogue-picture-application.cjs').unresolved(row);
+const locked = (row: PictureJobRow) => {
   if (pinned(row))
     throw fault(
       'SAVE_UNCONFIRMED',
       'Check the saved outcome first. Pending or uncertain pictures cannot be changed or discarded.'
     );
 };
-const files = (row: any) => [row.asset, row.thumbnail, row.currentThumbnail].filter(Boolean);
-const rowFor = (job: any, id: any) => {
-  const row = job.rows.find((r: any) => r.itemId === id);
+const files = (row: PictureJobRow) =>
+  [row.asset, row.thumbnail, row.currentThumbnail].filter(Boolean) as PictureStagedFile[];
+const rowFor = (job: PictureJob, id: string) => {
+  const row = job.rows.find((r) => r.itemId === id);
   if (!row) throw fault('UNKNOWN_ITEM', 'Unknown picture-request row.');
   return row;
 };
-function cancellable(promise: any, signal: any) {
+function cancellable<T>(promise: Promise<T>, signal: AbortSignal | undefined) {
   if (!signal) return promise;
-  return new Promise<any>((resolve, reject) => {
+  return new Promise<T>((resolve, reject) => {
     const abort = () => reject(fault('DOWNLOAD_CANCELLED', 'Download stopped.'));
     signal.addEventListener('abort', abort, { once: true });
     if (signal.aborted) abort();
@@ -31,24 +73,29 @@ function cancellable(promise: any, signal: any) {
   });
 }
 class PicturePreviews {
-  declare application: any;
-  declare batches: any;
-  declare journal: any;
-  declare folder: any;
-  declare getStore: any;
-  declare decode: any;
-  declare download: any;
-  declare clock: any;
-  declare checkSpace: any;
-  declare running: any;
-  declare urls: any;
-  declare active: any;
-  declare reserved: any;
-  declare decodeTail: any;
-  declare readTail: any;
-  declare generation: any;
-  declare closed: any;
-  declare discarding: any;
+  /** Set by the PictureApplication built on these previews. */
+  declare application: PictureApplication | undefined;
+  /** Set by the PictureBatches built on these previews. */
+  declare batches: PictureBatches | undefined;
+  declare journal: InstanceType<import('./catalogue-picture-requests.cjs').CataloguePictureRequestsApi['Journal']>;
+  declare folder: string;
+  declare getStore: () => Store;
+  declare decode: PreviewOptions['decode'];
+  declare download: NonNullable<PreviewOptions['download']>;
+  declare clock: () => number;
+  declare checkSpace: NonNullable<PreviewOptions['checkSpace']>;
+  /** Download batches by request id. */
+  declare running: Map<string, DownloadWork>;
+  /** Thumbnail URLs handed to the interface. */
+  declare urls: Map<string, PictureStagedFile>;
+  /** The request open in the interface. */
+  declare active: string | null;
+  declare reserved: number;
+  declare decodeTail: Promise<unknown>;
+  declare readTail: Promise<unknown>;
+  declare generation: number;
+  declare closed: boolean;
+  declare discarding: Set<string>;
   constructor({
     profile,
     getStore,
@@ -56,7 +103,7 @@ class PicturePreviews {
     download = require('./catalogue-picture-download.cjs').download,
     clock = Date.now,
     checkSpace = require('./storage-resources.cjs').requireSpace
-  }: any) {
+  }: PreviewOptions) {
     this.journal = new P.Journal(profile);
     this.folder = path.join(profile, 'catalogue-picture-previews');
     fs.mkdirSync(this.folder, { recursive: true });
@@ -65,44 +112,44 @@ class PicturePreviews {
     this.download = download;
     this.clock = clock;
     this.checkSpace = checkSpace;
-    this.running = new Map<any, any>();
-    this.urls = new Map<any, any>();
+    this.running = new Map<string, DownloadWork>();
+    this.urls = new Map<string, PictureStagedFile>();
     this.active = null;
     this.reserved = 0;
     this.decodeTail = Promise.resolve();
     this.readTail = Promise.resolve();
     this.generation = 0;
     this.closed = false;
-    this.discarding = new Set<any>();
+    this.discarding = new Set<string>();
     this.recover();
   }
-  all() {
-    return this.journal.use((db: any) =>
-      db
+  all(): PictureJob[] {
+    return this.journal.use((db) =>
+      (db
         .prepare('SELECT data FROM picture_jobs')
-        .all()
-        .map((x: any) => JSON.parse(x.data))
+        .all() as { data: string }[])
+        .map((x) => JSON.parse(x.data))
     );
   }
-  job(id: any) {
-    return this.journal.use((db: any) => {
-      const row = db.prepare('SELECT data FROM picture_jobs WHERE request_id=?').get(id);
+  job(id: string): PictureJob {
+    return this.journal.use((db) => {
+      const row = db.prepare('SELECT data FROM picture_jobs WHERE request_id=?').get(id) as { data: string } | undefined;
       if (!row) throw fault('RESPONSE_NOT_FOUND', 'Import the returned picture JSON first.');
       return JSON.parse(row.data);
     });
   }
-  save(job: any) {
+  save(job: PictureJob) {
     const text = JSON.stringify(job);
-    this.journal.use((db: any) => {
+    this.journal.use((db) => {
       db.exec('BEGIN IMMEDIATE');
       try {
         if (!db.prepare('SELECT id FROM requests WHERE id=?').get(job.requestId))
           throw fault('REQUEST_NOT_FOUND', 'The request is no longer available.');
         const total =
-          db.prepare('SELECT COALESCE(sum(length(CAST(descriptor AS BLOB))),0) n FROM requests').get().n +
-          db
+          (db.prepare('SELECT COALESCE(sum(length(CAST(descriptor AS BLOB))),0) n FROM requests').get() as { n: number }).n +
+          (db
             .prepare('SELECT COALESCE(sum(length(CAST(data AS BLOB))),0) n FROM picture_jobs WHERE request_id<>?')
-            .get(job.requestId).n;
+            .get(job.requestId) as { n: number }).n;
         if (total + Buffer.byteLength(text) > L.journalBytes)
           throw fault('JOURNAL_FULL', 'Picture-request metadata is full. Discard an unused request before continuing.');
         db.prepare('INSERT INTO picture_jobs VALUES(?,?) ON CONFLICT(request_id) DO UPDATE SET data=excluded.data').run(
@@ -117,11 +164,11 @@ class PicturePreviews {
       }
     });
   }
-  file(name: any) {
+  file(name: string) {
     if (typeof name !== 'string' || !/^[a-f0-9-]{36}\.(bin|thumb)$/.test(name)) throw Error('Invalid preview file.');
     return path.join(this.folder, name);
   }
-  exists(asset: any) {
+  exists(asset: Pick<PictureStagedFile, 'name' | 'size'>) {
     try {
       const stat = fs.lstatSync(this.file(asset.name));
       return stat.isFile() && stat.size === asset.size;
@@ -129,17 +176,17 @@ class PicturePreviews {
       return false;
     }
   }
-  remove(asset: any) {
+  remove(asset: Pick<PictureStagedFile, 'name'> | undefined) {
     if (!asset) return;
     const file = this.file(asset.name);
     try {
       fs.unlinkSync(file);
     } catch (error) {
-      if ((error as any).code !== 'ENOENT') throw error;
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
     for (const [url, item] of this.urls) if (item.name === asset.name) this.urls.delete(url);
   }
-  forget(row: any) {
+  forget(row: PictureJobRow) {
     for (const asset of files(row)) this.remove(asset);
     delete row.asset;
     delete row.thumbnail;
@@ -149,21 +196,21 @@ class PicturePreviews {
     delete row.currentPreviewNote;
     row.selected = false;
   }
-  releaseCompleted(id: any) {
+  releaseCompleted(id: string) {
     const job = this.job(id);
     let changed = false;
-    const pending = new Map<any, any>((job.cleanupFiles || []).map((a: any) => [a.name, a]));
+    const pending = new Map<string, PictureStagedFile>((job.cleanupFiles || []).map((a) => [a.name, a]));
     for (const row of job.rows) {
       // Only a durably acknowledged import may release its original. Pending,
       // uncertain and failed saves retain the evidence needed for safe retries.
       const acknowledged =
-        ['applied', 'unchanged'].includes(row.attempt?.status) && row.attempt.receipt?.status === row.attempt.status;
+        ['applied', 'unchanged'].includes(row.attempt?.status as string) && row.attempt!.receipt?.status === row.attempt!.status;
       const alreadyStored =
         !row.attempt && row.status === 'unchanged' && row.assetHash && row.assetHash === row.currentHash;
       if (!acknowledged && !alreadyStored) continue;
       if (!files(row).length) continue;
       for (const asset of files(row)) pending.set(asset.name, asset);
-      for (const key of ['asset', 'thumbnail', 'currentThumbnail', 'assetHash', 'downloadedAt', 'currentPreviewNote'])
+      for (const key of ['asset', 'thumbnail', 'currentThumbnail', 'assetHash', 'downloadedAt', 'currentPreviewNote'] as const)
         delete row[key];
       row.selected = false;
       row.error = '';
@@ -188,7 +235,7 @@ class PicturePreviews {
       this.save(job);
     }
   }
-  cleanupCompleted(id: any) {
+  cleanupCompleted(id: string) {
     try {
       this.releaseCompleted(id);
     } catch {
@@ -196,7 +243,7 @@ class PicturePreviews {
     }
   }
   recover() {
-    const referenced = new Set<any>();
+    const referenced = new Set<string>();
     for (const saved of this.all()) {
       this.cleanupCompleted(saved.requestId);
       const job = this.job(saved.requestId);
@@ -269,31 +316,31 @@ class PicturePreviews {
     }
   }
   activeIdentity() {
-    return P.withReader(this.getStore(), (_r: any, a: any) => a);
+    return P.withReader(this.getStore(), (_r, a) => a);
   }
-  descriptor(id: any) {
+  descriptor(id: string) {
     return this.journal.get(id, this.activeIdentity());
   }
-  idle(id: any) {
+  idle(id: string) {
     this.application?.assertIdle();
     if (this.discarding.has(id) || this.running.has(id))
       throw fault('DOWNLOAD_BUSY', 'Stop downloads before changing this preview.');
   }
-  prepareImport(bytes: any, previous?: any, prepared?: any) {
+  prepareImport(bytes: Buffer, previous?: PictureJob, prepared?: PictureJournal) {
     const response = C.parse(bytes),
       active = this.activeIdentity(),
       descriptor = prepared || this.journal.get(response.requestId, active);
     C.validateResponse(response, descriptor, { databaseId: active.databaseId, recoveryId: active.recoveryId });
     this.idle(response.requestId);
-    let job;
+    let job: PictureJob;
     try {
       job = this.job(response.requestId);
     } catch (error) {
-      if ((error as any).code !== 'RESPONSE_NOT_FOUND') throw error;
+      if ((error as Fault).code !== 'RESPONSE_NOT_FOUND') throw error;
       job = {
         version: 1,
         requestId: response.requestId,
-        rows: descriptor.request.items.map((r: any) => ({
+        rows: descriptor.request.items.map((r) => ({
           itemId: r.itemId,
           status: 'unreturned',
           imageUrl: '',
@@ -306,7 +353,7 @@ class PicturePreviews {
     if (previous) job = structuredClone(previous);
     for (const row of response.items) {
       const current = rowFor(job, row.itemId);
-      if (current.status !== 'unreturned' && ['imageUrl', 'imagePageUrl', 'notes'].some(k => current[k] !== row[k]))
+      if (current.status !== 'unreturned' && (['imageUrl', 'imagePageUrl', 'notes'] as const).some(k => current[k] !== row[k]))
         throw fault(
           'RESPONSE_CHANGED',
           'This row already has a different response. Use Edit image links for URL corrections, or create a new request for revised research notes.'
@@ -321,13 +368,13 @@ class PicturePreviews {
     }
     return job;
   }
-  import(bytes: any) {
+  import(bytes: Buffer) {
     const job = this.prepareImport(bytes);
     this.save(job);
     this.active = job.requestId;
     return job.requestId;
   }
-  async importAndDownload(bytes: any) {
+  async importAndDownload(bytes: Buffer) {
     if (this.closed) throw Error('Picture previews are closing.');
     if (this.running.size)
       throw fault('DOWNLOAD_BUSY', 'Finish or stop the current download batch before opening another picture file.');
@@ -337,24 +384,29 @@ class PicturePreviews {
       id = this.import(bytes);
     await this.start(
       id,
-      response.items.map((row: any) => row.itemId),
+      response.items.map((row) => row.itemId),
       { automatic: true }
     );
     return this.view(id);
   }
-  read(file: any, method: any, p: any, signal?: any) {
+  read<M extends keyof PictureQueries>(
+    file: string,
+    method: M,
+    p: Parameters<PictureQueries[M]>[1],
+    signal?: AbortSignal
+  ) {
     const next = this.readTail.catch(() => {}).then(() => P.run(file, method, p, { signal }));
     this.readTail = next.catch(() => {});
     return cancellable(next, signal);
   }
-  async inspect(id: any) {
+  async inspect(id: string) {
     const descriptor = this.descriptor(id),
       store = this.getStore(),
       result = await this.read(store.file, 'inspect', { journal: descriptor });
     P.identity(this.activeIdentity(), result.active);
     return { descriptor, result };
   }
-  outcome(target: any, current: any) {
+  outcome(target: PictureTarget & PictureIdentity, current: PictureCurrent | null) {
     return C.compareTarget(
       {
         version: 1,
@@ -372,22 +424,23 @@ class PicturePreviews {
       current
     );
   }
-  async view(id: any) {
+  async view(id: string) {
     const { descriptor, result } = await this.inspect(id);
     this.active = id;
     this.cleanupCompleted(id);
     const job = this.job(id),
-      observed = new Map<any, any>(result.rows.map((r: any) => [r.itemId, r.current]));
+      observed = new Map<string, PictureCurrent | null>(result.rows.map((r) => [r.itemId, r.current]));
     let changed = false;
-    const rows = job.rows.map((row: any) => {
+    const rows = job.rows.map((row) => {
       if (row.status === 'downloading' && !this.running.has(id)) {
         row.status = 'needs-download';
         row.error = 'Interrupted download. Retry when ready.';
         changed = true;
       }
-      const product = descriptor.request.items.find((x: any) => x.itemId === row.itemId),
-        target = descriptor.targets.find((x: any) => x.itemId === row.itemId),
-        current = observed.get(row.itemId),
+      // Every saved row has its product and target (C.validateJournal).
+      const product = descriptor.request.items.find((x) => x.itemId === row.itemId)!,
+        target = descriptor.targets.find((x) => x.itemId === row.itemId)!,
+        current = observed.get(row.itemId)!,
         conflict = this.outcome({ ...target, ...result.active }, current);
       if (row.selected && (conflict !== 'READY' || !row.thumbnail || !this.exists(row.thumbnail))) {
         row.selected = false;
@@ -433,13 +486,13 @@ class PicturePreviews {
       stagingLimit: L.stagingBytes
     };
   }
-  url(asset: any) {
+  url(asset: PictureStagedFile) {
     for (const [url, a] of this.urls) if (a.name === asset.name) return url;
     const url = 'paddock-media://catalogue-preview/' + crypto.randomUUID();
     this.urls.set(url, asset);
     return url;
   }
-  async response(url: any) {
+  async response(url: string) {
     const asset = this.urls.get(url);
     if (!asset || !this.exists(asset) || asset.size > L.thumbnailBytes) return null;
     const handle = await fs.promises.open(this.file(asset.name), 'r');
@@ -459,7 +512,7 @@ class PicturePreviews {
     if (bytes.length !== asset.size || hash(bytes) !== asset.hash) return null;
     return { bytes, mime: asset.mime };
   }
-  async write(bytes: any, extension: any, mime: any) {
+  async write(bytes: Buffer, extension: string, mime: string) {
     const asset = { name: crypto.randomUUID() + '.' + extension, size: bytes.length, hash: hash(bytes), mime };
     const file = await fs.promises.open(this.file(asset.name), 'wx');
     try {
@@ -476,7 +529,7 @@ class PicturePreviews {
     }
     return asset;
   }
-  serialDecode(picture: any, signal: any) {
+  serialDecode(picture: string, signal: AbortSignal) {
     const next = this.decodeTail
       .catch(() => {})
       .then(() => {
@@ -486,7 +539,7 @@ class PicturePreviews {
     this.decodeTail = next.catch(() => {});
     return cancellable(next, signal);
   }
-  async start(id: any, itemIds: any, { automatic = false }: Record<string, any> = {}) {
+  async start(id: string, itemIds: string[], { automatic = false }: { automatic?: boolean } = {}) {
     const generation = this.generation;
     const admit = () => {
       if (this.closed || generation !== this.generation)
@@ -502,7 +555,7 @@ class PicturePreviews {
       !Array.isArray(itemIds) ||
       (!automatic && !itemIds.length) ||
       itemIds.length > 100 ||
-      new Set<any>(itemIds).size !== itemIds.length
+      new Set<string>(itemIds).size !== itemIds.length
     )
       throw Error('Choose up to 100 unique picture rows.');
     const selected = itemIds.map(key => rowFor(job, key));
@@ -517,15 +570,15 @@ class PicturePreviews {
           repaired = true;
         }
     if (repaired) this.save(job);
-    const currents = new Map<any, any>(result.rows.map((x: any) => [x.itemId, x.current]));
+    const currents = new Map<string, PictureCurrent | null>(result.rows.map((x) => [x.itemId, x.current]));
     const eligible = selected.filter(row => {
-      const target = descriptor.targets.find((x: any) => x.itemId === row.itemId);
+      const target = descriptor.targets.find((x) => x.itemId === row.itemId)!;
       return (
         !row.attempt &&
         !!row.imageUrl &&
         !row.asset &&
         ['needs-download', 'download-failed'].includes(row.status) &&
-        this.outcome({ ...target, ...result.active }, currents.get(row.itemId)) === 'READY'
+        this.outcome({ ...target, ...result.active }, currents.get(row.itemId)!) === 'READY'
       );
     });
     if (!automatic && eligible.length !== selected.length)
@@ -556,10 +609,10 @@ class PicturePreviews {
     work.promise = this.drain(id, queue, descriptor, file, control).finally(() => this.running.delete(id));
     return { started: itemIds.length };
   }
-  async drain(id: any, queue: any, descriptor: any, file: any, control: any) {
-    const inFlight = new Set<any>(),
+  async drain(id: string, queue: string[], descriptor: PictureJournal, file: string, control: AbortController) {
+    const inFlight = new Set<Promise<void>>(),
       reservation = L.sourcePhotoBytes + 2 * L.thumbnailBytes;
-    const pause = (code: any, message: any) => {
+    const pause = (code: string, message: string) => {
       const job = this.job(id);
       job.downloadPause = { code, message, remaining: queue.length };
       this.save(job);
@@ -576,7 +629,7 @@ class PicturePreviews {
             diskFull = true;
             break;
           }
-          const task = this.one(id, queue.shift(), descriptor, file, control.signal).finally(() =>
+          const task = this.one(id, queue.shift()!, descriptor, file, control.signal).finally(() =>
             inFlight.delete(task)
           );
           inFlight.add(task);
@@ -600,7 +653,7 @@ class PicturePreviews {
     } catch (error) {
       control.abort();
       try {
-        pause('QUEUE_ERROR', 'Downloads stopped: ' + (error as any).message);
+        pause('QUEUE_ERROR', 'Downloads stopped: ' + (error as Error).message);
       } catch {
         /* Retain row states if the journal itself is unavailable. */
       }
@@ -608,7 +661,7 @@ class PicturePreviews {
       await Promise.allSettled([...inFlight]);
     }
   }
-  async one(id: any, itemId: any, descriptor: any, file: any, signal: any) {
+  async one(id: string, itemId: string, descriptor: PictureJournal, file: string, signal: AbortSignal) {
     const reservation = L.sourcePhotoBytes + 2 * L.thumbnailBytes;
     this.reserved += reservation;
     const controller = new AbortController(),
@@ -616,7 +669,7 @@ class PicturePreviews {
     signal.addEventListener('abort', abort, { once: true });
     if (signal.aborted) abort();
     const timer = setTimeout(abort, L.itemTimeoutMs);
-    const created = [];
+    const created: PictureStagedFile[] = [];
     try {
       let job = this.job(id),
         row = rowFor(job, itemId);
@@ -624,17 +677,18 @@ class PicturePreviews {
       row.error = '';
       row.selected = false;
       this.save(job);
-      const target = descriptor.targets.find((t: any) => t.itemId === itemId),
+      const target = descriptor.targets.find((t) => t.itemId === itemId)!,
         download = await this.download(row.imageUrl, { signal: controller.signal }),
         thumb = await this.serialDecode(download.picture, controller.signal);
       if (controller.signal.aborted) throw fault('DOWNLOAD_CANCELLED', 'Download stopped.');
       const inspected = await this.read(file, 'inspect', { journal: descriptor }, controller.signal);
       P.identity(this.activeIdentity(), inspected.active);
       if (this.getStore().file !== file) throw fault('COLLECTION_CHANGED', 'The active collection changed.');
-      const current = inspected.rows.find((x: any) => x.itemId === itemId).current;
+      // A missing target is caught by outcome() below.
+      const current = inspected.rows.find((x) => x.itemId === itemId)!.current!;
       if (this.outcome({ ...target, ...inspected.active }, current) !== 'READY')
         throw fault('TARGET_CHANGED', 'The product or picture changed. Create a fresh request.');
-      let currentThumb,
+      let currentThumb: Decoded | undefined,
         currentPreviewNote = '';
       if (current.pictureHash) {
         try {
@@ -662,7 +716,7 @@ class PicturePreviews {
       created.push(source);
       const thumbnail = await this.write(Buffer.from(thumb.bytes), 'thumb', thumb.mime);
       created.push(thumbnail);
-      let currentThumbnail;
+      let currentThumbnail: PictureStagedFile | undefined;
       if (currentThumb) {
         currentThumbnail = await this.write(Buffer.from(currentThumb.bytes), 'thumb', currentThumb.mime);
         created.push(currentThumbnail);
@@ -697,10 +751,10 @@ class PicturePreviews {
         row.status = controller.signal.aborted ? 'needs-download' : 'download-failed';
         row.error = controller.signal.aborted
           ? 'Download stopped or timed out. Retry when ready.'
-          : (error as any).code === 'TARGET_CHANGED' || (error as any).code === 'COLLECTION_CHANGED'
-            ? (error as any).message
+          : (error as Fault).code === 'TARGET_CHANGED' || (error as Fault).code === 'COLLECTION_CHANGED'
+            ? (error as Fault).message
             : 'Picture download failed: ' +
-              ((error as any).code || 'IMAGE_INVALID') +
+              ((error as Fault).code || 'IMAGE_INVALID') +
               '. Check the link and image limits, then retry.';
         row.selected = false;
         this.save(job);
@@ -713,7 +767,7 @@ class PicturePreviews {
       this.reserved -= reservation;
     }
   }
-  async cancel(id: any) {
+  async cancel(id: string) {
     this.generation++;
     const work = this.running.get(id);
     work?.control.abort();
@@ -731,7 +785,7 @@ class PicturePreviews {
     this.closed = true;
     await this.stop();
   }
-  async edit(id: any, itemId: any, imageUrl: any, imagePageUrl: any) {
+  async edit(id: string, itemId: string, imageUrl: string, imagePageUrl: string) {
     this.idle(id);
     this.descriptor(id);
     C.link(imageUrl);
@@ -741,7 +795,7 @@ class PicturePreviews {
     locked(row);
     const old = files(row);
     delete row.attempt;
-    for (const key of ['asset', 'thumbnail', 'currentThumbnail', 'assetHash', 'downloadedAt']) delete row[key];
+    for (const key of ['asset', 'thumbnail', 'currentThumbnail', 'assetHash', 'downloadedAt'] as const) delete row[key];
     Object.assign(row, {
       imageUrl,
       imagePageUrl,
@@ -753,20 +807,20 @@ class PicturePreviews {
     for (const asset of old) this.remove(asset);
     return this.view(id);
   }
-  async select(id: any, itemIds: any, bulk = false) {
+  async select(id: string, itemIds: string[], bulk = false) {
     this.idle(id);
     const view = await this.view(id);
     this.idle(id);
     const job = this.job(id);
-    if (!Array.isArray(itemIds) || new Set<any>(itemIds).size !== itemIds.length || itemIds.length > 100)
+    if (!Array.isArray(itemIds) || new Set<string>(itemIds).size !== itemIds.length || itemIds.length > 100)
       throw Error('Invalid picture selection.');
-    const selected = new Set<any>(itemIds);
+    const selected = new Set<string>(itemIds);
     for (const key of selected) {
-      const row = view.rows.find((x: any) => x.itemId === key);
+      const row = view.rows.find((x) => x.itemId === key);
       if (
         !row ||
         row.status !== 'ready' ||
-        (bulk && !job.rows.find((r: any) => r.itemId === key)?.selected && (row.hasCurrent || row.attention))
+        (bulk && !job.rows.find((r) => r.itemId === key)?.selected && (row.hasCurrent || row.attention))
       )
         throw fault('REVIEW_REQUIRED', 'Select existing-picture replacements and uncertain matches individually.');
     }
@@ -774,18 +828,18 @@ class PicturePreviews {
     this.save(job);
     return this.view(id);
   }
-  async clear(id: any, itemId: any) {
+  async clear(id: string, itemId?: string) {
     this.idle(id);
     this.descriptor(id);
     const job = this.job(id),
-      rows = itemId ? [rowFor(job, itemId)] : job.rows.filter((r: any) => !r.selected && !r.attempt),
+      rows = itemId ? [rowFor(job, itemId)] : job.rows.filter((r) => !r.selected && !r.attempt),
       old = rows.flatMap(files);
     for (const row of rows) {
       locked(row);
       if (row.attempt) throw Error('Keep the completed save record or discard the finished request.');
     }
     for (const row of rows) {
-      for (const key of ['asset', 'thumbnail', 'currentThumbnail', 'assetHash', 'downloadedAt']) delete row[key];
+      for (const key of ['asset', 'thumbnail', 'currentThumbnail', 'assetHash', 'downloadedAt'] as const) delete row[key];
       row.selected = false;
       row.status = row.imageUrl ? 'needs-download' : row.status === 'unreturned' ? 'unreturned' : 'no-image';
       row.error = '';
@@ -794,17 +848,17 @@ class PicturePreviews {
     for (const asset of old) this.remove(asset);
     return this.view(id);
   }
-  async discard(id: any, databaseId: any, updateJournal: any) {
+  async discard(id: string, databaseId: string, updateJournal?: (db: Db) => void) {
     this.application?.assertIdle();
-    const existing = this.all().find((j: any) => j.requestId === id);
+    const existing = this.all().find((j) => j.requestId === id);
     for (const row of existing?.rows || []) locked(row);
     if (this.discarding.has(id)) throw Error('Request is being discarded.');
     this.discarding.add(id);
     try {
       await this.cancel(id);
-      const job = this.all().find((j: any) => j.requestId === id),
+      const job = this.all().find((j) => j.requestId === id),
         old = job ? [...job.rows.flatMap(files), ...(job.cleanupFiles || [])] : [];
-      this.journal.use((db: any) => {
+      this.journal.use((db) => {
         db.exec('BEGIN IMMEDIATE');
         try {
           const r = db
@@ -828,11 +882,11 @@ class PicturePreviews {
   protectedFiles() {
     return fs
       .readdirSync(this.folder)
-      .filter((n: any) => /^[a-f0-9-]{36}\.(bin|thumb)$/.test(n))
-      .map((n: any) => this.file(n));
+      .filter((n) => /^[a-f0-9-]{36}\.(bin|thumb)$/.test(n))
+      .map((n) => this.file(n));
   }
 }
-async function readResponse(file: any) {
+async function readResponse(file: string) {
   const handle = await fs.promises.open(file, 'r');
   try {
     const stat = await handle.stat();

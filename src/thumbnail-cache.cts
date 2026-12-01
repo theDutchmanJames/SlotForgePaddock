@@ -1,19 +1,38 @@
 'use strict';
-const { randomUUID } = require('node:crypto');
+const { randomUUID }: typeof import('node:crypto') = require('node:crypto');
+/** A picture to encode, as load() gives it and send() passes it on. */
+interface SourceImage {
+  bytes: Uint8Array;
+  mime: string;
+}
+/** An encoded thumbnail, as the cache keeps it. */
+interface CachedImage {
+  bytes: Buffer<ArrayBuffer>;
+  mime: string;
+}
+interface CacheJob {
+  id: string;
+  key: string;
+  url: string;
+  promise: Promise<CachedImage | null>;
+  resolve: (value: CachedImage | null) => void;
+  generation: number;
+  timer?: NodeJS.Timeout;
+}
 class ThumbnailCache {
-  declare send: (job: any) => unknown;
-  declare load: (url: string) => Promise<any>;
+  declare send: (job: SourceImage & { id: string }) => unknown;
+  declare load: (url: string) => Promise<SourceImage | null | undefined>;
   declare limit: number;
   declare timeout: number;
-  declare cache: Map<string, any>;
-  declare pending: Map<string, any>;
-  declare active: Map<string, any>;
-  declare queue: any[];
+  declare cache: Map<string, CachedImage>;
+  declare pending: Map<string, CacheJob>;
+  declare active: Map<string, CacheJob>;
+  declare queue: CacheJob[];
   declare bytes: number;
   declare generation: number;
   constructor(
-    send: (job: any) => unknown,
-    load: (url: string) => Promise<any>,
+    send: (job: SourceImage & { id: string }) => unknown,
+    load: (url: string) => Promise<SourceImage | null | undefined>,
     { limit = 16 * 1024 * 1024, timeout = 15000 } = {}
   ) {
     this.send = send;
@@ -29,16 +48,16 @@ class ThumbnailCache {
   }
   get(key: string, url: string) {
     if (this.cache.has(key)) {
-      const v = this.cache.get(key);
+      const v = this.cache.get(key)!;
       this.cache.delete(key);
       this.cache.set(key, v);
       return Promise.resolve(v);
     }
-    if (this.pending.has(key)) return this.pending.get(key).promise;
+    if (this.pending.has(key)) return this.pending.get(key)!.promise;
     if (this.queue.length >= 64) return Promise.resolve(null);
-    let resolve;
-    const promise = new Promise(r => (resolve = r)),
-      job = { id: randomUUID(), key, url, promise, resolve, generation: this.generation };
+    let resolve!: (value: CachedImage | null) => void;
+    const promise = new Promise<CachedImage | null>(r => (resolve = r)),
+      job: CacheJob = { id: randomUUID(), key, url, promise, resolve, generation: this.generation };
     this.pending.set(key, job);
     this.queue.push(job);
     this.pump();
@@ -46,7 +65,7 @@ class ThumbnailCache {
   }
   pump() {
     while (this.active.size < 2 && this.queue.length) {
-      const job = this.queue.shift();
+      const job = this.queue.shift()!;
       this.active.set(job.id, job);
       job.timer = setTimeout(() => this.finish(job, null), this.timeout);
       job.timer.unref?.();
@@ -58,7 +77,7 @@ class ThumbnailCache {
         .catch(() => this.finish(job, null));
     }
   }
-  receive(id: string, result: any) {
+  receive(id: string, result: any) { // any: untrusted IPC payload
     const job = this.active.get(id);
     if (!job) return;
     const valid =
@@ -69,14 +88,14 @@ class ThumbnailCache {
       result.bytes.length <= 4 * 1024 * 1024;
     this.finish(job, valid ? { mime: result.mime, bytes: Buffer.from(result.bytes) } : null);
   }
-  finish(job: any, value: any) {
+  finish(job: CacheJob, value: CachedImage | null) {
     if (!this.active.delete(job.id)) return;
     clearTimeout(job.timer);
     this.pending.delete(job.key);
     if (value && job.generation === this.generation && value.bytes.length <= this.limit) {
       while (this.bytes + value.bytes.length > this.limit && this.cache.size) {
         const key = this.cache.keys().next().value;
-        this.bytes -= this.cache.get(key!).bytes.length;
+        this.bytes -= this.cache.get(key!)!.bytes.length;
         this.cache.delete(key!);
       }
       this.cache.set(job.key, value);

@@ -3,7 +3,7 @@
 // scripts/build-app.cts does, so lines and columns stay where they were. Used by the Paddock Portal,
 // whose page scripts are .ts in the sources. (The app window itself loads from app/; see
 // src/main-process.cts.)
-const { stripTypeScriptTypes } = require('node:module');
+const { stripTypeScriptTypes }: typeof import('node:module') = require('node:module');
 
 function strip(code: string): string {
   const warn = process.emitWarning;

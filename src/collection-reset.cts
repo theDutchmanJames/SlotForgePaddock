@@ -1,8 +1,25 @@
 'use strict';
-const fs = require('node:fs'),
-  path = require('node:path'),
-  { randomUUID } = require('node:crypto');
-async function reset({ store, club, network, backupJobs, protectedFiles = [] }: any, p: any) {
+import type { StoreInstance } from '../types/any-src-services.js';
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  { randomUUID }: typeof import('node:crypto') = require('node:crypto');
+async function reset(
+  {
+    store,
+    club,
+    network,
+    backupJobs,
+    protectedFiles = []
+  }: {
+    store: StoreInstance;
+    club: InstanceType<import('./club.cjs').ClubApi['Club']>;
+    network: InstanceType<import('./network.cjs').NetworkApi['Network']>;
+    backupJobs: Pick<InstanceType<import('./backup-jobs.cjs').BackupJobsApi['BackupJobs']>, 'run'>;
+    protectedFiles?: string[];
+  },
+  // The reset request from the interface: the collection it was reviewed for, and the typed confirmation.
+  p: { databaseId: string; revision: number; confirmation: string }
+) {
   const guard = () => {
     if (club.store !== store || club.active || store.data.club?.replica || (store.data.club && !club.coordinator))
       throw Error('Reset is only available on the personal or authoritative dealership computer.');

@@ -1,9 +1,39 @@
 'use strict';
 // Optional public projections. No internal record envelopes, private fields or
 // Dealership synchronization credentials cross this interface.
-const Q = require('./sqlite-query.cjs'),
-  T = require('./timing-integration.cjs'),
-  lazy = require('./lazy-assets.cjs');
+import type {
+  StoreInstance,
+  TimingActive,
+  TimingLap,
+  TimingParticipant,
+  TimingRecord,
+  TimingSummary,
+  TimingWithdrawal
+} from '../types/any-src-services.js';
+import type { Car, CarTextField } from '../types/domain.js';
+type Reader = InstanceType<import('./sqlite-query.cjs').SqliteQueryApi['Reader']>;
+type Network = InstanceType<import('./network.cjs').NetworkApi['Network']>;
+/** A session record as query_sessions keeps it, with the derived values beside it. */
+interface StoredSession extends TimingRecord {
+  _query: { requiresCorrection: boolean; summaries: TimingSummary[] };
+}
+/** The fields of a session record the result list reads (selected by its SQL). */
+interface ResultRow extends Pick<TimingRecord, 'carIds' | 'lastName' | 'contentHash' | 'receivedAt' | 'warnings'> {
+  payload: { source: { id: string }; sessionId: string; revision: number; state: string; name?: string };
+}
+/** A session's head: its payload without lap arrays. */
+type HeadPayload =
+  | TimingWithdrawal
+  | (Omit<TimingActive, 'participants'> & { participants: (Omit<TimingParticipant, 'laps'> & { laps?: TimingLap[] })[] });
+/** An open notification stream. */
+interface EventClient {
+  res: import('node:http').ServerResponse;
+  code: string;
+  databaseId: string;
+}
+const Q: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs'),
+  T: import('./timing-integration.cjs').TimingIntegrationApi = require('./timing-integration.cjs'),
+  lazy: import('./lazy-assets.cjs').LazyAssetsApi = require('./lazy-assets.cjs');
 const BASE = '/v1/scalable',
   PAGE = 50,
   LAPS = 250,
@@ -22,33 +52,33 @@ const capability = {
   mediaChunkBytes: CHUNK,
   maxResponseBytes: MAX
 };
-const fail = (code: any, message: any, status = 400) => {
+const fail: (code: string, message: string, status?: number) => never = (code, message, status = 400) => {
   throw T.fault(code, message, status);
 };
-function params(url: any, allowed: any) {
-  const seen = new Set<any>();
+function params(url: URL, allowed: string[]) {
+  const seen = new Set<string>();
   for (const k of url.searchParams.keys()) {
     if (!allowed.includes(k) || seen.has(k)) fail('INVALID_QUERY', 'Unknown or repeated query parameter.');
     seen.add(k);
   }
 }
-function number(raw: any, defaultValue = 0) {
+function number(raw: string | null, defaultValue = 0) {
   if (raw === null) return defaultValue;
   if (!/^\d+$/.test(raw) || !Number.isSafeInteger(Number(raw)))
     fail('INVALID_QUERY', 'Expected a non-negative integer.');
   return Number(raw);
 }
-function state(r: any) {
+function state(r: Reader) {
   return {
     epoch: r.epoch,
     after: Number(r.db.prepare("SELECT value FROM state WHERE key='change_sequence'").get().value)
   };
 }
-const encode = (v: any) => Buffer.from(JSON.stringify(v)).toString('base64url');
-function decode(raw: any) {
+const encode = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url');
+function decode(raw: string | null): { databaseId: string; epoch: string; after: number } {
   try {
     if (!raw || raw.length > 512 || !/^[a-zA-Z0-9_-]+$/.test(raw)) throw Error();
-    const v = JSON.parse(Buffer.from(raw, 'base64url') as any);
+    const v = JSON.parse(Buffer.from(raw, 'base64url') as any); // any: JSON.parse reads the Buffer as its text
     if (
       Object.keys(v).sort().join() !== 'after,databaseId,epoch' ||
       typeof v.databaseId !== 'string' ||
@@ -62,10 +92,10 @@ function decode(raw: any) {
     fail('INVALID_CURSOR', 'Invalid cursor.');
   }
 }
-function cursor(r: any) {
+function cursor(r: Reader) {
   return encode({ databaseId: r.id, ...state(r) });
 }
-function checkSnapshot(r: any, url: any, offset: any) {
+function checkSnapshot(r: Reader, url: URL, offset: number) {
   const raw = url.searchParams.get('snapshot');
   if (!raw) {
     if (offset) fail('SNAPSHOT_REQUIRED', 'Continuation pages require the first page snapshot.');
@@ -73,7 +103,7 @@ function checkSnapshot(r: any, url: any, offset: any) {
   }
   if (raw !== cursor(r)) fail('SNAPSHOT_CHANGED', 'The collection changed; restart this listing.', 409);
 }
-function media(car: any) {
+function media(car: Car) {
   const a = lazy.property(car, 'picture');
   if (a)
     return {
@@ -86,19 +116,19 @@ function media(car: any) {
   if (car.picture) fail('MEDIA_UNAVAILABLE', 'Save the collection before requesting media.', 409);
   return null;
 }
-function carValue(car: any) {
+function carValue(car: Car) {
   return {
     id: car.id,
     revision: car.revision,
     name: car.name,
     ...Object.fromEntries(
-      ['maker', 'marque', 'model', 'scale', 'raceClass', 'availability'].map(k => [k, car[k] || ''])
+      ['maker', 'marque', 'model', 'scale', 'raceClass', 'availability'].map(k => [k, car[k as CarTextField] || ''])
     ),
     archived: !!car.archived,
     media: media(car)
   };
 }
-function resultToken(record: any, r: any) {
+function resultToken(record: Pick<TimingRecord, 'contentHash' | 'receivedAt' | 'warnings'>, r: Reader) {
   return T.digest({
     databaseId: r.id,
     epoch: r.epoch,
@@ -107,7 +137,7 @@ function resultToken(record: any, r: any) {
     warnings: record.warnings
   });
 }
-function resultValue(record: any, r: any) {
+function resultValue(record: ResultRow, r: Reader) {
   const p = record.payload;
   return {
     sourceId: p.source.id,
@@ -119,7 +149,7 @@ function resultValue(record: any, r: any) {
     resultToken: resultToken(record, r)
   };
 }
-function readSession(r: any, source: any, id: any, lapsOnly: any) {
+function readSession(r: Reader, source: string, id: string, lapsOnly: boolean) {
   // Lap pages do not reconstruct every driver's configuration/stint metadata.
   const projection = lapsOnly
     ? `json_object('contentHash',json_extract(json,'$.contentHash'),'receivedAt',json_extract(json,'$.receivedAt'),'warnings',json_extract(json,'$.warnings'),
@@ -136,7 +166,7 @@ function readSession(r: any, source: any, id: any, lapsOnly: any) {
     fail('RESULT_REQUIRES_SHARED_HISTORY', 'Read this session through the shared-history API.', 409);
   return row;
 }
-function bounded(value: any) {
+function bounded<T>(value: T) {
   if (Buffer.byteLength(JSON.stringify(value)) > MAX)
     fail(
       'RESPONSE_TOO_LARGE',
@@ -145,14 +175,14 @@ function bounded(value: any) {
     );
   return value;
 }
-function changes(r: any, url: any) {
+function changes(r: Reader, url: URL) {
   params(url, ['kind', 'cursor']);
   const kind = url.searchParams.get('kind');
-  if (!['cars', 'results'].includes(kind)) fail('INVALID_QUERY', 'Choose cars or results.');
+  if (!(['cars', 'results'] as (string | null)[]).includes(kind)) fail('INVALID_QUERY', 'Choose cars or results.');
   const since = decode(url.searchParams.get('cursor')),
     now = state(r);
   if (since.databaseId !== r.id) fail('DATABASE_MISMATCH', 'This cursor belongs to another database.', 409);
-  const reset = (reason: any) => ({
+  const reset = (reason: string) => ({
     version: 1,
     databaseId: r.id,
     kind,
@@ -168,7 +198,7 @@ function changes(r: any, url: any) {
     .prepare('SELECT sequence FROM change_log WHERE sequence>? ORDER BY sequence LIMIT 32')
     .all(since.after);
   if (since.after < now.after && (!rows.length || rows[0].sequence !== since.after + 1)) return reset('expired');
-  if (rows.some((row: any, i: any) => row.sequence !== since.after + i + 1)) return reset('expired');
+  if (rows.some((row: { sequence: number }, i: number) => row.sequence !== since.after + i + 1)) return reset('expired');
   const next = rows.at(-1)?.sequence ?? since.after;
   // Extract keys only inside SQLite; never send internal deltas or private values.
   const entries = r.db
@@ -179,7 +209,7 @@ function changes(r: any, url: any) {
     )
     .all(since.after, next, kind === 'cars' ? '["cars",%' : '["timing","sessions",%');
   if (entries.length > 512) return reset('batch-size');
-  const selected = new Map<any, any>();
+  const selected = new Map<string, Record<string, string>>();
   if (kind === 'cars')
     for (const row of r.db
       .prepare(
@@ -220,7 +250,13 @@ function changes(r: any, url: any) {
     more: next < now.after
   };
 }
-function handle(store: any, method: any, url: any, access: any, expected: any) {
+function handle(
+  store: StoreInstance,
+  method: string | undefined,
+  url: URL,
+  access: { browse?: boolean; timingResults?: boolean },
+  expected: string | string[] | undefined
+) {
   if (method !== 'GET') fail('METHOD_NOT_ALLOWED', 'This extension is read-only.', 405);
   if (!expected) fail('DATABASE_REQUIRED', 'Send X-SlotForge-Database.');
   if (expected !== store.data.id) fail('DATABASE_MISMATCH', 'A different database is at this address.', 409);
@@ -243,11 +279,11 @@ function handle(store: any, method: any, url: any, access: any, expected: any) {
     return bounded({
       version: 1,
       profile: value,
-      media: Q.read(store, null, (r: any) => media(r.one('cars', profile[1]))).value
+      media: Q.read(store, null, (r: Reader) => media(r.one('cars', profile[1]))).value
     });
   }
   return bounded(
-    Q.read(store, null, (r: any): any => {
+    Q.read(store, null, (r: Reader) => {
       const base = { version: 1, databaseId: r.id };
       if (route === '' || route === '/') {
         params(url, []);
@@ -316,7 +352,7 @@ function handle(store: any, method: any, url: any, access: any, expected: any) {
           ...base,
           snapshot: cursor(r),
           cursor: cursor(r),
-          results: rows.map((v: any) => resultValue(JSON.parse(v.json), r)),
+          results: rows.map((v: { json: string }) => resultValue(JSON.parse(v.json), r)),
           nextOffset: offset + rows.length < total ? offset + rows.length : null
         };
       }
@@ -327,7 +363,7 @@ function handle(store: any, method: any, url: any, access: any, expected: any) {
         params(url, session[3] ? ['offset', 'token'] : ['token']);
         const row = readSession(r, session[1], session[2], !!session[3]);
         if (!row) fail('SESSION_NOT_FOUND', 'Session no longer exists.', 404);
-        const record = JSON.parse(row.json),
+        const record: StoredSession = JSON.parse(row.json),
           token = resultToken(record, r),
           requested = url.searchParams.get('token');
         if (session[3] && !requested) fail('TOKEN_REQUIRED', 'Read the session metadata before requesting laps.');
@@ -339,7 +375,7 @@ function handle(store: any, method: any, url: any, access: any, expected: any) {
           );
         if (session[3]) {
           if (record.payload.state !== 'active') fail('SESSION_WITHDRAWN', 'This session has been withdrawn.', 409);
-          if (!record.payload.participants.some((p: any) => p.id === session[3]))
+          if (!record.payload.participants.some((p: { id: string }) => p.id === session[3]))
             fail('PARTICIPANT_NOT_FOUND', 'Participant no longer exists.', 404);
           const offset = number(url.searchParams.get('offset')),
             total = r.db
@@ -349,7 +385,7 @@ function handle(store: any, method: any, url: any, access: any, expected: any) {
           const laps = r.db
             .prepare('SELECT json FROM query_laps WHERE key=? AND participant=? ORDER BY position LIMIT ? OFFSET ?')
             .all(row.key, session[3], LAPS, offset)
-            .map((l: any) => JSON.parse(l.json));
+            .map((l: { json: string }) => JSON.parse(l.json));
           return {
             ...base,
             sourceId: session[1],
@@ -361,8 +397,11 @@ function handle(store: any, method: any, url: any, access: any, expected: any) {
             nextOffset: offset + laps.length < total ? offset + laps.length : null
           };
         }
-        const payload: Record<string, any> = { ...record.payload };
-        if (payload.state === 'active') payload.participants = payload.participants.map(({ laps, ...p }: any) => p);
+        const payload: HeadPayload = { ...record.payload };
+        if (payload.state === 'active')
+          payload.participants = payload.participants.map(
+            ({ laps, ...p }: Omit<TimingParticipant, 'laps'> & { laps?: TimingLap[] }) => p
+          );
         return {
           ...base,
           resultToken: token,
@@ -380,17 +419,17 @@ function handle(store: any, method: any, url: any, access: any, expected: any) {
   );
 }
 class Events {
-  declare network: any;
-  declare clients: any;
-  declare closed: any;
-  declare pending: any;
-  declare running: any;
-  declare unsubscribe: any;
-  declare heartbeat: any;
-  declare timer: any;
-  constructor(network: any) {
+  declare network: Network;
+  declare clients: Set<EventClient>;
+  declare closed: boolean;
+  declare pending: boolean;
+  declare running: boolean;
+  declare unsubscribe: () => void;
+  declare heartbeat: NodeJS.Timeout;
+  declare timer: NodeJS.Timeout | null | undefined;
+  constructor(network: Network) {
     this.network = network;
-    this.clients = new Set<any>();
+    this.clients = new Set<EventClient>();
     this.closed = false;
     this.pending = false;
     this.running = false;
@@ -398,17 +437,22 @@ class Events {
     this.heartbeat = setInterval(() => this.queue(), 15000);
     this.heartbeat.unref();
   }
-  valid(c: any) {
+  valid(c: EventClient) {
     return this.network.store.data.id === c.databaseId && this.network.access(c.code)?.browse;
   }
-  end(c: any) {
+  end(c: EventClient) {
     this.clients.delete(c);
     if (!c.res.writableEnded && !c.res.destroyed) c.res.end();
   }
   revalidate() {
     for (const c of this.clients) if (!this.valid(c)) this.end(c);
   }
-  async open(req: any, res: any, url: any, code: any) {
+  async open(
+    req: import('node:http').IncomingMessage,
+    res: import('node:http').ServerResponse,
+    url: URL,
+    code: string
+  ) {
     params(url, []);
     const network = this.network;
     const value = await network.store.withIdle(() =>
@@ -422,7 +466,7 @@ class Events {
     );
     if (this.closed) fail('HOST_STOPPED', 'Host stopped.', 503);
     if (this.clients.size >= 10) fail('STREAM_LIMIT', 'Maximum 10 scalable notification connections.', 429);
-    const c: Record<string, any> = { res, code, databaseId: value.databaseId };
+    const c: EventClient = { res, code, databaseId: value.databaseId };
     this.clients.add(c);
     res.once('close', () => this.clients.delete(c));
     res.once('error', () => this.clients.delete(c));
@@ -433,7 +477,7 @@ class Events {
     });
     this.write(c, value);
   }
-  write(c: any, value: any) {
+  write(c: EventClient, value: unknown) {
     if (!this.valid(c)) {
       this.end(c);
       return;
@@ -468,7 +512,7 @@ class Events {
     this.running = true;
     try {
       const value = await this.network.store.withIdle(
-        () => Q.read(this.network.store, null, (r: any) => ({ version: 1, databaseId: r.id, cursor: cursor(r) })).value
+        () => Q.read(this.network.store, null, (r: Reader) => ({ version: 1, databaseId: r.id, cursor: cursor(r) })).value
       );
       if (!this.closed) for (const c of this.clients) this.write(c, value);
     } catch {
@@ -481,7 +525,7 @@ class Events {
   close() {
     this.closed = true;
     this.unsubscribe();
-    clearTimeout(this.timer);
+    clearTimeout(this.timer as NodeJS.Timeout | undefined); // (Node's clearTimeout ignores null too)
     clearInterval(this.heartbeat);
     for (const c of [...this.clients]) this.end(c);
   }

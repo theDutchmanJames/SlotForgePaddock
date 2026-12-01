@@ -1,30 +1,38 @@
 'use strict';
 // Only the same-account engine calls this path. Public historical imports do
 // not acquire native Timing semantics from a payload flag or application name.
-const Q = require('./sqlite-query.cjs'),
-  T = require('./timing-integration.cjs'),
+import type {
+  LibraryError,
+  LibraryInput,
+  LibraryOrigin,
+  LibraryReader,
+  LibraryStore,
+  RawOriginal
+} from '../types/any-src-services.js';
+const Q: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs'),
+  T: import('./timing-integration.cjs').TimingIntegrationApi = require('./timing-integration.cjs'),
   P = require('./timing-legacy/project.cjs');
 const VERSION = 2;
-function project(store: any, sourceId: any, raw: any) {
+function project(store: LibraryStore, sourceId: string, raw: RawOriginal | null | undefined) {
   if (!raw?.session || !Array.isArray(raw.laps)) return null;
-  const carIds = Q.read(store, null, (r: any) =>
+  const carIds = Q.read(store, null, (r: LibraryReader) =>
     Object.fromEntries(
       r.db
         .prepare(
           `SELECT json_extract(o.json,'$') originalId,json_extract(c.json,'$') carId FROM records x JOIN record_fields s ON s.record=x.key AND s.path='["sourceId"]' JOIN record_fields e ON e.record=x.key AND e.path='["entity"]' JOIN record_fields o ON o.record=x.key AND o.path='["originalId"]' JOIN record_fields c ON c.record=x.key AND c.path='["carId"]' WHERE x.bucket='["libraryOrigins"]' AND s.json=? AND e.json='"car"'`
         )
         .all(JSON.stringify(sourceId))
-        .map((x: any) => [x.originalId, x.carId])
+        .map((x: { originalId: string; carId: string }) => [x.originalId, x.carId])
     )
   ).value;
   return P.session(raw.session, raw.laps, { databaseId: store.data.id, carIds }).bundle;
 }
-function verified(store: any, input: any, { adoption = false }: Record<string, any> = {}) {
+function verified(store: LibraryStore, input: LibraryInput, { adoption = false }: { adoption?: boolean } = {}) {
   if (input.bundle?.format !== 'history-v1' || !input.rawOriginal) return false;
   if (input.rawOriginal.session?.id !== input.sessionId) return false;
   if (!adoption) {
     const originalId = input.rawOriginal.session?.id,
-      origin = Q.read(store, null, (r: any) =>
+      origin = Q.read(store, null, (r: LibraryReader) =>
         r.record(JSON.stringify(['libraryOrigins', 'id:origin-' + T.digest([input.sourceId, 'session', originalId])]))
       ).value;
     if (!origin || origin.existing || origin.sessionId !== input.sessionId) return false;
@@ -32,24 +40,24 @@ function verified(store: any, input: any, { adoption = false }: Record<string, a
   const bundle = project(store, input.sourceId, input.rawOriginal);
   return !!bundle && T.digest(bundle) === T.digest(input.bundle);
 }
-async function repair(file: any, root: any) {
-  const { Store } = require('./store.cjs'),
-    fs = require('node:fs'),
-    path = require('node:path'),
-    E = require('./shared-library-engine.cjs');
+async function repair(file: string, root: string) {
+  const { Store }: import('./store.cjs').StoreApi = require('./store.cjs'),
+    fs: typeof import('node:fs') = require('node:fs'),
+    path: typeof import('node:path') = require('node:path'),
+    E: import('./shared-library-engine.cjs').SharedLibraryEngineApi = require('./shared-library-engine.cjs');
   const initial = new Store(file, { deferred: true }),
     identity = require('./shared-history.cjs').status(initial);
-  const keys = Q.read(initial, null, (r: any) =>
+  const keys: string[] = Q.read(initial, null, (r: LibraryReader) =>
     r.db
       .prepare(
         `SELECT x.key FROM records x JOIN record_fields e ON e.record=x.key AND e.path='["entity"]' WHERE x.bucket='["libraryOrigins"]' AND e.json='"session"' AND NOT EXISTS(SELECT 1 FROM record_fields v WHERE v.record=x.key AND v.path='["projectionVersion"]' AND v.json=?) ORDER BY x.key`
       )
       .all(String(VERSION))
-      .map((x: any) => x.key)
+      .map((x: { key: string }) => x.key)
   ).value;
   let repaired = 0,
     skipped = 0,
-    backup = null;
+    backup: string | null = null;
   for (const key of keys) {
     const store = new Store(file, { deferred: true }),
       state = require('./shared-history.cjs').status(store);
@@ -57,7 +65,7 @@ async function repair(file: any, root: any) {
       throw Object.assign(Error('Library recovery changed during native history repair.'), {
         code: 'RECOVERY_CHANGED'
       });
-    const origin = Q.read(store, null, (r: any) => r.record(key)).value;
+    const origin: LibraryOrigin | null = Q.read(store, null, (r: LibraryReader) => r.record(key)).value;
     if (
       !origin ||
       origin.existing ||
@@ -69,7 +77,7 @@ async function repair(file: any, root: any) {
       skipped++;
       continue;
     }
-    const evidence = Q.read(store, null, (r: any) => ({
+    const evidence = Q.read(store, null, (r: LibraryReader) => ({
       current: r.record(
         JSON.stringify(['timing', 'sessions', 'session:' + JSON.stringify([origin.sourceId, origin.sessionId])])
       ),
@@ -100,8 +108,8 @@ async function repair(file: any, root: any) {
       skipped++;
       continue;
     }
-    const missing = Q.read(store, null, (r: any) =>
-      bundle.race.participants.some((p: any) => p.carId && !r.one('cars', p.carId))
+    const missing = Q.read(store, null, (r: LibraryReader) =>
+      bundle.race.participants.some((p: { carId?: string }) => p.carId && !r.one('cars', p.carId))
     ).value;
     if (missing) {
       skipped++;
@@ -133,7 +141,7 @@ async function repair(file: any, root: any) {
       );
       repaired++;
     } catch (e) {
-      if (['REVISION_CONFLICT', 'QUERY_CHANGED'].includes((e as any).code || (e as any).apiCode)) {
+      if (['REVISION_CONFLICT', 'QUERY_CHANGED'].includes((e as LibraryError).code || (e as LibraryError).apiCode!)) {
         skipped++;
         continue;
       }

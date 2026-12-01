@@ -1,14 +1,51 @@
 'use strict';
-const http = require('node:http'),
-  os = require('node:os'),
-  fs = require('node:fs'),
-  path = require('node:path'),
-  crypto = require('node:crypto');
-const { WorkGate } = require('./work-gate.cjs'),
-  { fault, fields } = require('./portal-store.cjs');
+import type { ApiFault, PortalExpected, StoreInstance } from '../types/any-src-services.js';
+type IncomingMessage = import('node:http').IncomingMessage;
+type ServerResponse = import('node:http').ServerResponse;
+interface PortalOptions {
+  getStore: () => StoreInstance;
+  available?: (store?: StoreInstance) => boolean;
+  validatePhoto: (bytes: Buffer) => unknown;
+  makeThumbnail?: (picture: string) => unknown;
+  onStatus?: () => void;
+  onChange?: (change: { kind: string; carId?: string }) => void;
+  interfaces?: () => string[];
+  host?: string;
+}
+/** An enabled Portal: its listener, access codes and the work in progress. */
+interface PortalSession extends PortalExpected {
+  store: StoreInstance;
+  name: string;
+  code: string;
+  join: string;
+  /** session token → when it expires */
+  sessions: Map<string, number>;
+  /** remote address → recent attempt times */
+  attempts: Map<string | undefined, number[]>;
+  globalAttempts: number[];
+  work: InstanceType<import('./work-gate.cjs').WorkGateApi['WorkGate']>;
+  reading: Set<IncomingMessage>;
+  uploads: number;
+  photoUpload: boolean;
+  thumbnails: number;
+  thumbCache: Map<string, unknown>;
+  addresses: string[];
+  port: number;
+  /** Set in open() right after the session is made. */
+  server: import('node:http').Server;
+  links: { url: string; qr: string }[];
+  timer: NodeJS.Timeout;
+}
+const http: typeof import('node:http') = require('node:http'),
+  os: typeof import('node:os') = require('node:os'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  crypto: typeof import('node:crypto') = require('node:crypto');
+const { WorkGate }: import('./work-gate.cjs').WorkGateApi = require('./work-gate.cjs'),
+  { fault, fields }: import('./portal-store.cjs').PortalStoreApi = require('./portal-store.cjs');
 const MAX_BODY = 12 * 1024 * 1024 + 4096,
   MAX_PHOTOS_BODY = 60 * 1024 * 1024 + 8192;
-function privateIP(ip: any) {
+function privateIP(ip: unknown) {
   const parts = String(ip)
     .replace(/^::ffff:/, '')
     .split('.')
@@ -25,14 +62,14 @@ function privateIP(ip: any) {
 }
 function addresses() {
   return [
-    ...new Set<any>(
-      (Object.values(os.networkInterfaces()).flat() as any[])
+    ...new Set<string>(
+      (Object.values(os.networkInterfaces()).flat() as import('node:os').NetworkInterfaceInfo[])
         .filter(i => i.family === 'IPv4' && !i.internal && privateIP(i.address))
         .map(i => i.address)
     )
   ];
 }
-const equal = (a: any, b: any) =>
+const equal = (a: unknown, b: unknown) =>
   typeof a === 'string' &&
   typeof b === 'string' &&
   Buffer.byteLength(a) === Buffer.byteLength(b) &&
@@ -45,18 +82,18 @@ const staticFiles = {
   '/icon.png': ['../icon.png', 'image/png']
 };
 class PaddockPortal {
-  declare available: any;
-  declare getStore: any;
-  declare interfaces: any;
-  declare host: any;
-  declare makeThumbnail: any;
-  declare validatePhoto: any;
-  declare onChange: any;
-  declare onStatus: any;
-  declare active: any;
-  declare starting: any;
-  declare stopping: any;
-  declare reason: any;
+  declare available: (store?: StoreInstance) => boolean;
+  declare getStore: () => StoreInstance;
+  declare interfaces: () => string[];
+  declare host: string;
+  declare makeThumbnail: (picture: string) => unknown;
+  declare validatePhoto: (bytes: Buffer) => unknown;
+  declare onChange: (change: { kind: string; carId?: string }) => void;
+  declare onStatus: () => void;
+  declare active: PortalSession | null;
+  declare starting: Promise<ReturnType<PaddockPortal['status']>> | null;
+  declare stopping: Promise<void> | null;
+  declare reason: string;
   constructor({
     getStore,
     available = () => true,
@@ -66,7 +103,7 @@ class PaddockPortal {
     onChange = () => {},
     interfaces = addresses,
     host = '0.0.0.0'
-  }: any) {
+  }: PortalOptions) {
     Object.assign(this, { getStore, available, validatePhoto, makeThumbnail, onStatus, onChange, interfaces, host });
     this.active = null;
     this.starting = null;
@@ -89,18 +126,18 @@ class PaddockPortal {
       this.onStatus();
     } catch {}
   }
-  guard(s: any) {
+  guard(s: PortalSession) {
     const stopped = () =>
       fault('PORTAL_STOPPED', 'Paddock Portal is off or the collection changed. Enable it again on the computer.', 409);
     if (this.active !== s || this.getStore() !== s.store) throw stopped();
-    const validate = (store: any) => {
+    const validate = (store: StoreInstance) => {
       if (!this.available(store)) throw stopped();
       require('./portal-store.cjs').identity(store, s);
     };
     try {
       validate(s.store);
     } catch (error) {
-      if ((error as any).code !== 'QUERY_CHANGED') throw error;
+      if ((error as ApiFault).code !== 'QUERY_CHANGED') throw error;
       // Validate all the same protections against a fresh read-only generation.
       // The worker independently refreshes and revalidates before any write.
       validate(new (require('./store.cjs').Store)(s.store.file, { deferred: true }));
@@ -123,27 +160,27 @@ class PaddockPortal {
     const token = await store.withIdle(() => require('./sqlite-storage.cjs').syncState(store.file));
     if (!this.available() || this.getStore() !== store)
       throw Error('The collection changed. Enable Paddock Portal again.');
-    const s: Record<string, any> = {
+    const s = {
       store,
       databaseId: store.data.id,
       recoveryId: token.epoch,
       name: store.data.settings.name,
       code: String(crypto.randomInt(100000, 1000000)),
       join: crypto.randomBytes(24).toString('hex'),
-      sessions: new Map<any, any>(),
-      attempts: new Map<any, any>(),
-      globalAttempts: [],
+      sessions: new Map<string, number>(),
+      attempts: new Map<string | undefined, number[]>(),
+      globalAttempts: [] as number[],
       work: new WorkGate(),
-      reading: new Set<any>(),
+      reading: new Set<IncomingMessage>(),
       uploads: 0,
       photoUpload: false,
       thumbnails: 0,
-      thumbCache: new Map<any, any>(),
+      thumbCache: new Map<string, unknown>(),
       addresses: this.interfaces(),
       port: 0
-    };
+    } as PortalSession;
     this.reason = '';
-    s.server = http.createServer((req: any, res: any) => {
+    s.server = http.createServer((req: IncomingMessage, res: ServerResponse) => {
       void s.work
         .run(() => this.handle(s, req, res))
         .catch(() => {
@@ -155,15 +192,15 @@ class PaddockPortal {
     s.server.keepAliveTimeout = 3000;
     s.server.maxConnections = 32;
     try {
-      await new Promise<any>((resolve, reject) => {
+      await new Promise<void>((resolve, reject) => {
         s.server.once('error', reject);
         s.server.listen(0, this.host, resolve);
       });
       if (!this.available() || this.getStore() !== store)
         throw Error('The collection changed while starting the Portal.');
-      s.port = s.server.address().port;
+      s.port = (s.server.address() as import('node:net').AddressInfo).port;
       this.active = s;
-      s.links = s.addresses.map((ip: any) => {
+      s.links = s.addresses.map((ip: string) => {
         const url = `http://${ip}:${s.port}/`;
         return {
           url,
@@ -205,7 +242,7 @@ class PaddockPortal {
       s.work.stop();
       s.sessions.clear();
       for (const req of s.reading) req.destroy();
-      const closed = new Promise<any>(resolve => s.server.close(resolve));
+      const closed = new Promise<unknown>(resolve => s.server.close(resolve));
       s.server.closeIdleConnections();
       await s.work.idle();
       s.server.closeAllConnections();
@@ -217,7 +254,7 @@ class PaddockPortal {
       this.stopping = null;
     }
   }
-  async body(s: any, req: any, limit: any) {
+  async body(s: PortalSession, req: IncomingMessage, limit: number) {
     if (!/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type'] || ''))
       throw fault('INVALID_CONTENT_TYPE', 'Send JSON data.', 415);
     if (req.headers['content-encoding'] || Number(req.headers['content-length']) > limit)
@@ -227,7 +264,7 @@ class PaddockPortal {
     timer.unref();
     try {
       let size = 0;
-      const chunks = [];
+      const chunks: Buffer[] = [];
       for await (const chunk of req.iterator({ destroyOnReturn: false })) {
         size += chunk.length;
         if (size > limit) throw fault('UPLOAD_TOO_LARGE', 'Upload is too large. Choose a smaller photo.', 413);
@@ -244,7 +281,7 @@ class PaddockPortal {
       s.reading.delete(req);
     }
   }
-  authenticate(s: any, req: any) {
+  authenticate(s: PortalSession, req: IncomingMessage) {
     const token = (req.headers.authorization || '').replace(/^Bearer /, '');
     const until = s.sessions.get(token);
     if (!until || until < Date.now()) {
@@ -252,8 +289,8 @@ class PaddockPortal {
       throw fault('ACCESS_REQUIRED', 'Enter the code shown in Paddock or scan its QR code.', 401);
     }
   }
-  async handle(s: any, req: any, res: any) {
-    const send = (status: any, value: any, type = 'application/json; charset=utf-8') => {
+  async handle(s: PortalSession, req: IncomingMessage, res: ServerResponse) {
+    const send = (status: number, value: unknown, type = 'application/json; charset=utf-8') => {
       if (res.destroyed) return;
       res.writeHead(status, {
         'Content-Type': type,
@@ -270,7 +307,7 @@ class PaddockPortal {
       this.guard(s);
       const host = req.headers.host,
         allowed = ['127.0.0.1', ...s.addresses].map(ip => ip + ':' + s.port);
-      if (!privateIP(req.socket.remoteAddress) || !allowed.includes(host))
+      if (!privateIP(req.socket.remoteAddress) || !(allowed as (string | undefined)[]).includes(host))
         throw fault('INVALID_HOST', 'Use the local address displayed in Paddock.', 403);
       const origin = 'http://' + host;
       if (
@@ -279,18 +316,18 @@ class PaddockPortal {
         (req.method === 'POST' && req.headers.origin !== origin)
       )
         throw fault('INVALID_ORIGIN', 'Open Paddock Portal directly from its QR code or local address.', 403);
-      const url = new URL(req.url, origin);
+      const url = new URL(req.url!, origin);
       if (url.search) throw fault('INVALID_ROUTE', 'Unknown Portal address.', 404);
       if (req.method === 'GET' && Object.hasOwn(staticFiles, url.pathname)) {
-        const [file, type] = (staticFiles as any)[url.pathname];
+        const [file, type] = (staticFiles as Record<string, string[]>)[url.pathname];
         return send(200, portalFile(file), type);
       }
       if (req.method === 'POST' && url.pathname === '/api/session') {
         const now = Date.now(),
           ip = req.socket.remoteAddress;
-        s.globalAttempts = s.globalAttempts.filter((t: any) => now - t < 60000);
+        s.globalAttempts = s.globalAttempts.filter((t: number) => now - t < 60000);
         for (const [key, tries] of s.attempts) if (now - (tries.at(-1) || 0) > 60000) s.attempts.delete(key);
-        const tries = (s.attempts.get(ip) || []).filter((t: any) => now - t < 60000);
+        const tries = (s.attempts.get(ip) || []).filter((t: number) => now - t < 60000);
         if (tries.length >= 8 || s.globalAttempts.length >= 60)
           throw fault('TOO_MANY_ATTEMPTS', 'Too many attempts. Wait a minute and try again.', 429);
         tries.push(now);
@@ -335,7 +372,7 @@ class PaddockPortal {
         )
           throw fault('INVALID_QUERY', 'Invalid car selection.');
         const expected = { databaseId: s.databaseId, recoveryId: s.recoveryId },
-          run = (input: any) =>
+          run = (input: Record<string, unknown>) =>
             require('./domain-tasks.cjs').run(s.store, { kind: 'portal-read', input, expected }, () => this.guard(s));
         if (url.pathname === '/api/car-list') return send(200, await run({ ...input, kind: 'list' }));
         if (s.thumbnails >= 2) throw fault('PORTAL_BUSY', 'Retry the thumbnail shortly.', 503);
@@ -347,7 +384,7 @@ class PaddockPortal {
             const value = await run({ ...input, kind: 'thumbnail' });
             thumbnail = await this.makeThumbnail(value.picture);
             this.guard(s);
-            if (s.thumbCache.size >= 24) s.thumbCache.delete(s.thumbCache.keys().next().value);
+            if (s.thumbCache.size >= 24) s.thumbCache.delete(s.thumbCache.keys().next().value!);
             s.thumbCache.set(key, thumbnail);
           }
           return send(200, { thumbnail });
@@ -361,7 +398,7 @@ class PaddockPortal {
         s.photoUpload = true;
         try {
           const input = await this.body(s, req, MAX_PHOTOS_BODY),
-            P = require('./portal-store.cjs');
+            P: import('./portal-store.cjs').PortalStoreApi = require('./portal-store.cjs');
           P.batch(input);
           for (const photo of input.photos) await this.validatePhoto(P.photo(photo.data));
           this.guard(s);
@@ -410,7 +447,7 @@ class PaddockPortal {
       if (
         !req.complete &&
         !req.destroyed &&
-        (e as any).httpStatus !== 413 &&
+        (e as ApiFault).httpStatus !== 413 &&
         Number(req.headers['content-length'] || 0) <= MAX_PHOTOS_BODY
       )
         await new Promise<void>(resolve => {
@@ -427,11 +464,11 @@ class PaddockPortal {
           req.resume();
         }).finally(() => s.reading.delete(req));
       const known = ['COMMAND_CONFLICT', 'COMMAND_EPOCH_CHANGED', 'QUERY_CHANGED', 'WRITE_UNCERTAIN', 'WORKER_BUSY'];
-      send((e as any).httpStatus || (known.includes((e as any).code) ? 409 : 500), {
-        code: (e as any).code || 'UPLOAD_FAILED',
-        error: (e as any).httpStatus
-          ? (e as any).message
-          : (e as any).code === 'COMMAND_CONFLICT'
+      send((e as ApiFault).httpStatus || ((known as (string | undefined)[]).includes((e as ApiFault).code) ? 409 : 500), {
+        code: (e as ApiFault).code || 'UPLOAD_FAILED',
+        error: (e as ApiFault).httpStatus
+          ? (e as ApiFault).message
+          : (e as ApiFault).code === 'COMMAND_CONFLICT'
             ? 'This upload was already saved with different details. Check Paddock before adding another car.'
             : 'Paddock could not confirm the save. Keep this page open and retry; the same upload will not create another car.'
       });

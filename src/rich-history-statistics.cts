@@ -1,10 +1,28 @@
 'use strict';
 // SQL over one participant's indexed laps; null timing/eligibility stays unknown.
-function participant(db: any, key: any, id: any, { lane, driverId }: Record<string, any> = {}) {
+/** One participant's lap totals; a best lap is null when no lap qualifies. */
+type LapTotals = {
+  n: number;
+  measuredLaps: number;
+  validLaps: number;
+  measuredTimeMs: number;
+  personalRecordLaps: number;
+  trackRecordLaps: number;
+  bestPersonalLapMs: number | null;
+  bestTrackLapMs: number | null;
+  distanceM: number;
+  unknownDistanceLaps: number;
+};
+function participant(
+  db: import('node:sqlite').DatabaseSync,
+  key: string,
+  id: string,
+  { lane, driverId }: { lane?: number; driverId?: string } = {}
+) {
   const valid = 'duration IS NOT NULL AND valid=1 AND pit=0';
-  const eligible = (kind: any) => valid + ' AND ' + kind + '_eligible=1';
+  const eligible = (kind: string) => valid + ' AND ' + kind + '_eligible=1';
   const where = ['key=?', 'participant=?'],
-    args = [key, id];
+    args: (string | number)[] = [key, id];
   if (lane !== undefined) {
     where.push('lane=?');
     args.push(lane);
@@ -27,7 +45,7 @@ function participant(db: any, key: any, id: any, { lane, driverId }: Record<stri
  coalesce(sum(counts_distance=1 AND distance IS NULL),0) unknownDistanceLaps
  FROM query_lap_values WHERE ${where.join(' AND ')}`
     )
-    .get(...args);
+    .get(...args)! as LapTotals; // an aggregate without GROUP BY always answers one row
   return row;
 }
 const api = { participant };

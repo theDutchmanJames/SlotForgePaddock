@@ -1,25 +1,39 @@
-const { createHash } = require('node:crypto');
-const { validatePackage } = require('./store.cjs');
+/** A car as converted from a Timing export, before validatePackage() checks it. */
+interface TimingCar {
+  id: string;
+  name?: string;
+  maker?: string;
+  marque?: string;
+  model?: string;
+  scale?: string;
+  raceClass?: string;
+  picture?: string;
+  photos?: { id: string; name: string; data: unknown }[];
+  technical: Record<string, string>;
+  [field: string]: unknown;
+}
+const { createHash }: typeof import('node:crypto') = require('node:crypto');
+const { validatePackage }: import('./store.cjs').StoreApi = require('./store.cjs');
 
-const digest = (value: any) => createHash('sha256').update(value).digest('hex');
-const record = (value: any) => value && typeof value === 'object' && !Array.isArray(value);
-function assert(ok: any, message: any) {
+const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+const record = (value: unknown) => value && typeof value === 'object' && !Array.isArray(value);
+function assert(ok: unknown, message: string): asserts ok {
   if (!ok) throw Error(message);
 }
-function text(value: any, label: any, max = 20000) {
+function text(value: unknown, label: string, max = 20000) {
   if (value === undefined || value === null) return '';
   assert(['string', 'number', 'boolean'].includes(typeof value), `Invalid Timing ${label}.`);
   const result = String(value).trim();
   assert(result.length <= max, `Timing ${label} is too long.`);
   return result;
 }
-function timingCarId(id: any) {
+function timingCarId(id: unknown) {
   assert(typeof id === 'string' && id.trim() && id.length <= 200, 'A Timing car needs an ID.');
   return 'timing-' + digest(id);
 }
 
 // Convert file imports into the existing selective review flow. Never mutate a collection here.
-function timingPackage(input: any) {
+function timingPackage(input: any) { // any: imported file, checked here
   assert(record(input) && input.format === 'slotforge-timing-export', 'Choose a SlotForge Timing export.');
   assert(input.fileVersion === 1, 'Unsupported Timing export version. This app supports file version 1.');
   assert(
@@ -29,8 +43,8 @@ function timingPackage(input: any) {
       input.items.slotcars.length <= 1000,
     'The Timing export must contain 1–1,000 slotcars.'
   );
-  const classes = new Map<any, any>(),
-    seen = new Set<any>();
+  const classes = new Map<string, string>(),
+    seen = new Set<string>();
   if (input.items.raceclasses !== undefined) {
     assert(
       Array.isArray(input.items.raceclasses) && input.items.raceclasses.length <= 10000,
@@ -46,15 +60,20 @@ function timingPackage(input: any) {
   }
   const definitions = input.customFields?.slotcars;
   assert(definitions === undefined || Array.isArray(definitions), 'Invalid Timing custom field definitions.');
-  const customLabels = new Map<any, any>(
-    (definitions || []).filter(record).map((f: any) => [f.id, text(f.label || f.id, 'custom field label', 200)])
+  const customLabels = new Map<unknown, string>(
+    (definitions || [])
+      .filter(record)
+      .map((f: { id: unknown; label?: unknown }): [unknown, string] => [
+        f.id,
+        text(f.label || f.id, 'custom field label', 200)
+      ])
   );
-  const cars = input.items.slotcars.map((row: any, index: any) => {
+  const cars = input.items.slotcars.map((row: any, index: number) => { // any: imported file, checked here
     assert(record(row), `Invalid Timing car ${index + 1}.`);
     const id = timingCarId(row.id);
     assert(!seen.has(id), 'Duplicate Timing car ID.');
     seen.add(id);
-    const car: Record<string, any> = { id, technical: {} },
+    const car: TimingCar = { id, technical: {} },
       notes = [`SlotForge Timing reference · car ID: ${row.id}`];
     for (const [from, to] of [
       ['brand', 'maker'],
@@ -119,7 +138,7 @@ function timingPackage(input: any) {
         'Maximum 40 additional Timing photos per car.'
       );
       if (row.extraPictures.length)
-        car.photos = row.extraPictures.map((data: any, i: any) => ({
+        car.photos = row.extraPictures.map((data: unknown, i: number) => ({
           id: 'timing-photo-' + digest(row.id + '|' + i),
           name: 'Timing photo ' + (i + 1),
           data

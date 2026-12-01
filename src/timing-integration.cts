@@ -1,33 +1,49 @@
-const crypto = require('node:crypto');
-const contract = require('./timing-schema.cjs');
-const results = require('../renderer/timing-results-model.js');
+import type {
+  ApiFault,
+  StoreInstance,
+  TimingActive,
+  TimingComponent,
+  TimingConfiguration,
+  TimingLap,
+  TimingPayload,
+  TimingParticipant,
+  TimingRecord,
+  TimingResultsModel,
+  TimingStatistics,
+  TimingSummary
+} from '../types/any-src-services.js';
+import type { Car, Collection, Installation, Part } from '../types/domain.js';
+type Reader = InstanceType<import('./sqlite-query.cjs').SqliteQueryApi['Reader']>;
+const crypto: typeof import('node:crypto') = require('node:crypto');
+const contract: import('./timing-schema.cjs').TimingSchemaApi = require('./timing-schema.cjs');
+const results: TimingResultsModel = require('../renderer/timing-results-model.js');
 const MAX_BYTES = 8 * 1024 * 1024,
   MAX_LAPS = 50000,
   MAX_SESSIONS = 10000;
-function fault(code: any, message: any, status = 400) {
-  const e: any = Error(message);
+function fault(code: string, message: string, status = 400) {
+  const e: ApiFault = Error(message);
   e.apiCode = code;
   e.httpStatus = status;
   return e;
 }
-function check(ok: any, message: any) {
+function check(ok: unknown, message: string): asserts ok {
   if (!ok) throw fault('INVALID_PAYLOAD', message);
 }
-function canonical(value: any): any {
+function canonical(value: unknown): string {
   if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
   if (value && typeof value === 'object')
     return (
       '{' +
       Object.keys(value)
         .sort()
-        .map((k): any => JSON.stringify(k) + ':' + canonical(value[k]))
+        .map((k): string => JSON.stringify(k) + ':' + canonical((value as Record<string, unknown>)[k]))
         .join(',') +
       '}'
     );
   return JSON.stringify(value);
 }
-const digest = (value: any) => crypto.createHash('sha256').update(canonical(value)).digest('hex');
-const sign = (key: any, value: any) => crypto.createHmac('sha256', key).update(canonical(value)).digest('hex');
+const digest = (value: unknown) => crypto.createHash('sha256').update(canonical(value)).digest('hex');
+const sign = (key: string, value: unknown) => crypto.createHmac('sha256', key).update(canonical(value)).digest('hex');
 function capabilities() {
   return {
     timing: {
@@ -46,11 +62,11 @@ function capabilities() {
     }
   };
 }
-function profile(store: any, carId: any, { includePicture = true }: Record<string, any> = {}) {
+function profile(store: StoreInstance, carId: string, { includePicture = true }: { includePicture?: boolean } = {}) {
   const car =
     store.file && store.expectedIdentity !== null
-      ? require('./sqlite-query.cjs').read(store, null, (r: any) => r.one('cars', carId)).value
-      : store.data.cars.find((c: any) => c.id === carId);
+      ? require('./sqlite-query.cjs').read(store, null, (r: Reader) => r.one('cars', carId)).value
+      : store.data.cars.find((c: Car) => c.id === carId);
   if (!car) throw fault('CAR_NOT_FOUND', 'The requested car does not exist.', 404);
   require('./car-membership.cjs').physical(car);
   if (car.rebuild?.to) {
@@ -60,13 +76,13 @@ function profile(store: any, carId: any, { includePicture = true }: Record<strin
   }
   // A capture must remain verifiable after restart, even for a previously unsaved collection.
   if (!store.data.timing.key)
-    store.scopedTransact('@timing-key', (db: any) => {
+    store.scopedTransact('@timing-key', (db: Collection) => {
       db.timing.key = crypto.randomBytes(32).toString('hex');
     });
   const db =
       store.file && store.expectedIdentity !== null
-        ? require('./sqlite-query.cjs').read(store, null, (r: any) => {
-            const installations = [];
+        ? require('./sqlite-query.cjs').read(store, null, (r: Reader) => {
+            const installations: Installation[] = [];
             let offset = 0;
             for (;;) {
               const page = r.list('installations', { carId, offset, limit: 200 });
@@ -74,7 +90,7 @@ function profile(store: any, carId: any, { includePicture = true }: Record<strin
               if (page.nextOffset === null) break;
               offset = page.nextOffset;
             }
-            const parts = [...new Set<any>(installations.filter(i => !i.removed).map(i => i.partId))].map(id =>
+            const parts = [...new Set<string>(installations.filter(i => !i.removed).map(i => i.partId))].map(id =>
               r.one('parts', id)
             );
             return {
@@ -87,19 +103,19 @@ function profile(store: any, carId: any, { includePicture = true }: Record<strin
           }).value
         : store.data,
     technical = Object.fromEntries(
-      contract.fields.filter((k: any) => Object.hasOwn(car.technical, k)).map((k: any) => [k, car.technical[k]])
+      contract.fields.filter((k: string) => Object.hasOwn(car.technical, k)).map((k: string) => [k, car.technical[k]])
     );
   const components = db.installations
-    .filter((i: any) => i.carId === carId && !i.removed)
-    .map((i: any) => ({
+    .filter((i: Installation) => i.carId === carId && !i.removed)
+    .map((i: Installation) => ({
       partId: i.partId,
-      name: db.parts.find((p: any) => p.id === i.partId).name,
+      name: db.parts.find((p: Part) => p.id === i.partId).name,
       quantity: i.quantity,
       field: i.field,
       position: i.position,
       assemblyId: i.assemblyId || null
     }))
-    .sort((a: any, b: any) => canonical(a).localeCompare(canonical(b), 'en'));
+    .sort((a: TimingComponent, b: TimingComponent) => canonical(a).localeCompare(canonical(b), 'en'));
   const revision = digest({ databaseId: db.id, carId, kind: 'current', technical, components });
   const unsigned = {
     databaseId: db.id,
@@ -133,7 +149,11 @@ function profile(store: any, carId: any, { includePicture = true }: Record<strin
   contract.validate(value, contract.schema.$defs.profile);
   return value;
 }
-function verifyConfiguration(db: any, carId: any, configuration: any) {
+function verifyConfiguration(
+  db: Pick<Collection, 'id' | 'timing'>,
+  carId: string,
+  configuration: TimingConfiguration | null
+) {
   if (!configuration || configuration.databaseId !== db.id || configuration.carId !== carId)
     throw fault('CONFIGURATION_MISMATCH', 'The captured configuration belongs to another car or database.', 409);
   const { signature, ...unsigned } = configuration;
@@ -144,15 +164,15 @@ function verifyConfiguration(db: any, carId: any, configuration: any) {
   if (configurationId !== revision || revision !== digest({ databaseId, carId, kind, technical, components }))
     throw fault('CONFIGURATION_INVALID', 'Configuration content and revision disagree.', 409);
 }
-function unique(rows: any, key: any, label: any) {
-  const map = new Map<any, any>();
+function unique<T, K extends keyof T>(rows: T[], key: K, label: string) {
+  const map = new Map<T[K], T>();
   for (const row of rows) {
     check(!map.has(row[key]), 'Duplicate ' + label + ': ' + row[key]);
     map.set(row[key], row);
   }
   return map;
 }
-function validatePayload(payload: any, { stored = false }: Record<string, any> = {}) {
+function validatePayload(payload: TimingPayload, { stored = false }: { stored?: boolean } = {}) {
   if (payload?.integrationVersion !== 1)
     throw fault('UNSUPPORTED_VERSION', 'Supported Timing integration versions: 1.', 422);
   contract.validate(payload, contract.schema.$defs[payload.state === 'withdrawn' ? 'withdrawal' : 'active']);
@@ -166,8 +186,8 @@ function validatePayload(payload: any, { stored = false }: Record<string, any> =
   for (const h of heats.values())
     check(h.startedAtMs <= h.endedAtMs && h.endedAtMs <= duration, 'Heat times fall outside the session.');
   let lapCount = 0;
-  const cars = new Set<any>(),
-    lapIds = new Set<any>();
+  const cars = new Set<string>(),
+    lapIds = new Set<string>();
   for (const p of participants.values()) {
     check(
       (p.carId === null) === (p.configuration === null),
@@ -180,8 +200,8 @@ function validatePayload(payload: any, { stored = false }: Record<string, any> =
     }
     const drivers = unique(p.drivers, 'id', 'driver'),
       stints = unique(p.stints, 'id', 'stint'),
-      sequences = new Set<any>(),
-      lastLap = new Map<any, any>();
+      sequences = new Set<string>(),
+      lastLap = new Map<string, TimingLap>();
     let previousEnd = -1,
       previousLapEnd = -1;
     for (const s of [...stints.values()].sort((a, b) => a.startedAtMs - b.startedAtMs)) {
@@ -207,7 +227,7 @@ function validatePayload(payload: any, { stored = false }: Record<string, any> =
       check(
         l.endedAtMs >= s.startedAtMs &&
           l.endedAtMs <= s.endedAtMs &&
-          l.durationMs <= l.endedAtMs - heats.get(s.heatId).startedAtMs,
+          l.durationMs <= l.endedAtMs - heats.get(s.heatId)!.startedAtMs,
         'Lap times fall outside the heat/stint.'
       );
       if (!stored)
@@ -237,7 +257,7 @@ function validatePayload(payload: any, { stored = false }: Record<string, any> =
     for (const p of participants.values())
       if (p.summary) {
         const expected = results.statistics(payload, p, true);
-        for (const key of Object.keys(expected))
+        for (const key of Object.keys(expected) as (keyof TimingStatistics)[])
           if (
             typeof expected[key] === 'number' && typeof p.summary[key] === 'number'
               ? Math.abs(expected[key] - p.summary[key]) > 0.000001
@@ -246,10 +266,16 @@ function validatePayload(payload: any, { stored = false }: Record<string, any> =
             throw fault('SUMMARY_MISMATCH', 'Participant ' + p.id + ' summary disagrees with measured laps: ' + key);
       }
 }
-function formatReceipt(db: any, record: any, duplicate: any, requiresCorrection: any, summaries: any) {
+function formatReceipt(
+  db: { id: string },
+  record: TimingRecord,
+  duplicate: boolean,
+  requiresCorrection: boolean,
+  summaries: TimingSummary[]
+) {
   const warnings = [...record.warnings];
   if (requiresCorrection)
-    for (const p of record.payload.participants)
+    for (const p of (record.payload as TimingActive).participants)
       if (p.carId) warnings.push({ code: 'SESSION_REQUIRES_CORRECTION', carId: p.carId });
   return {
     ok: true,
@@ -266,7 +292,7 @@ function formatReceipt(db: any, record: any, duplicate: any, requiresCorrection:
     summaries
   };
 }
-function receipt(db: any, record: any, duplicate = false) {
+function receipt(db: { id: string }, record: TimingRecord, duplicate = false) {
   if (record.format === 'history-v1')
     throw fault('RESULT_REQUIRES_SHARED_HISTORY', 'Read this session through the shared-history API.', 409);
   return formatReceipt(
@@ -277,14 +303,14 @@ function receipt(db: any, record: any, duplicate = false) {
     results.summaries(record.payload)
   );
 }
-function receive(store: any, input: any, { guarded = false }: Record<string, any> = {}) {
+function receive(store: StoreInstance, input: TimingPayload, { guarded = false }: { guarded?: boolean } = {}) {
   validatePayload(input);
   if (input.databaseId !== store.data.id)
     throw fault('DATABASE_MISMATCH', 'This session targets a different Paddock database.', 409);
   if (store.deferredState) return require('./scoped-write.cjs').receiveTiming(store, input, { guarded });
   const contentHash = digest(input),
     existing = store.data.timing.sessions.find(
-      (s: any) => s.payload.source.id === input.source.id && s.payload.sessionId === input.sessionId
+      (s: TimingRecord) => s.payload.source.id === input.source.id && s.payload.sessionId === input.sessionId
     );
   if (existing?.format === 'history-v1')
     throw fault(
@@ -317,16 +343,18 @@ function receive(store: any, input: any, { guarded = false }: Record<string, any
   if (input.state === 'active')
     for (const p of input.participants) {
       if (!p.carId) continue;
-      const car = store.data.cars.find((c: any) => c.id === p.carId);
+      const car = store.data.cars.find((c: Car) => c.id === p.carId);
       if (!car) throw fault('CAR_NOT_FOUND', 'Car ' + p.carId + ' does not exist in this database.', 404);
       require('./car-membership.cjs').physical(car);
       verifyConfiguration(store.data, p.carId, p.configuration);
       if (car.archived) warnings.push({ code: 'CAR_ARCHIVED', carId: car.id });
     }
   const carIds = [
-    ...new Set<any>([
+    ...new Set<string>([
       ...(existing?.carIds || []),
-      ...(input.state === 'active' ? input.participants.map((p: any) => p.carId).filter(Boolean) : [])
+      ...(input.state === 'active'
+        ? (input.participants.map((p: TimingParticipant) => p.carId).filter(Boolean) as string[])
+        : [])
     ])
   ];
   const history = [
@@ -343,7 +371,7 @@ function receive(store: any, input: any, { guarded = false }: Record<string, any
       : [])
   ];
   if (history.length >= 1000) throw fault('CAPACITY_EXCEEDED', 'Maximum 1,000 accepted revisions per session.', 507);
-  const record: Record<string, any> = {
+  const record: TimingRecord = {
     payload: structuredClone(input),
     contentHash,
     receivedAt: new Date().toISOString(),
@@ -358,33 +386,33 @@ function receive(store: any, input: any, { guarded = false }: Record<string, any
     record.lastActive = { startedAt: active.startedAt, trackId: active.track.id, trackName: active.track.name };
   else if (existing?.lastActive) record.lastActive = structuredClone(existing.lastActive);
   try {
-    store.transact((db: any) => {
+    store.transact((db: Collection) => {
       const index = db.timing.sessions.findIndex(
-        (s: any) => s.payload.source.id === input.source.id && s.payload.sessionId === input.sessionId
+        (s: TimingRecord) => s.payload.source.id === input.source.id && s.payload.sessionId === input.sessionId
       );
       if (index < 0) db.timing.sessions.push(record);
       else db.timing.sessions[index] = record;
     });
   } catch (e) {
-    if ((e as any).apiCode) throw e;
+    if ((e as ApiFault).apiCode) throw e;
     throw fault(
-      (e as any).code === 'COLLECTION_LIMIT' ? 'CAPACITY_EXCEEDED' : 'STORAGE_FAILED',
-      (e as any).code === 'COLLECTION_LIMIT'
+      (e as ApiFault).code === 'COLLECTION_LIMIT' ? 'CAPACITY_EXCEEDED' : 'STORAGE_FAILED',
+      (e as ApiFault).code === 'COLLECTION_LIMIT'
         ? 'Database metadata exceeds its working limit. Archive unneeded records before retrying.'
         : 'Paddock could not save this session. Retry after checking host storage.',
-      (e as any).code === 'COLLECTION_LIMIT' ? 507 : 500
+      (e as ApiFault).code === 'COLLECTION_LIMIT' ? 507 : 500
     );
   }
   return receipt(store.data, record);
 }
-function validateStored(db: any, previous: any = null) {
+function validateStored(db: Collection, previous: Collection | null = null) {
   const t = db.timing;
   check(t && typeof t === 'object' && !Array.isArray(t), 'Missing Timing storage.');
   check(t.key === null || (typeof t.key === 'string' && /^[a-f0-9]{64}$/.test(t.key)), 'Invalid Timing capture key.');
   check(Array.isArray(t.sessions) && t.sessions.length <= MAX_SESSIONS, 'Invalid Timing sessions.');
   // Only a validated immutable predecessor supplied by Store may be reused.
   // Key, identity or replica-policy changes require signature validation again.
-  const unchanged = new Set<any>(
+  const unchanged = new Set<TimingRecord>(
       previous &&
       previous.id === db.id &&
       previous.timing.key === t.key &&
@@ -392,7 +420,7 @@ function validateStored(db: any, previous: any = null) {
         ? previous.timing.sessions
         : []
     ),
-    ids = new Set<any>();
+    ids = new Set<string>();
   for (const r of t.sessions) {
     check(r.format === undefined || r.format === 'history-v1', 'Unsupported stored session format.');
     if (r.format === 'history-v1') {
@@ -410,7 +438,7 @@ function validateStored(db: any, previous: any = null) {
     if (unchanged.has(r)) continue;
     check(r.contentHash === digest(r.payload), 'Stored session hash mismatch.');
     if (Object.hasOwn(r, 'guard')) {
-      const s = require('./shared-history-schema.cjs');
+      const s: import('./shared-history-schema.cjs').SharedHistorySchemaApi = require('./shared-history-schema.cjs');
       s.validate(r.guard, s.guard);
       check(r.guard.adoptedRevision <= r.payload.revision, 'Invalid guarded adoption revision.');
     }
@@ -418,8 +446,8 @@ function validateStored(db: any, previous: any = null) {
     check(
       Array.isArray(r.carIds) &&
         r.carIds.length <= 10000 &&
-        new Set<any>(r.carIds).size === r.carIds.length &&
-        r.carIds.every((id: any) => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id)),
+        new Set<unknown>(r.carIds).size === r.carIds.length &&
+        r.carIds.every((id: unknown) => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id)),
       'Invalid session car references.'
     );
     if (Object.hasOwn(r, 'lastActive')) {
@@ -468,7 +496,7 @@ function validateStored(db: any, previous: any = null) {
   require('./shared-history.cjs').validateAudit(db, previous);
   require('./history-imports.cjs').validateStored(db, previous);
 }
-async function receiveAsync(store: any, bytes: any, guard = () => {}) {
+async function receiveAsync(store: StoreInstance, bytes: Uint8Array, guard = () => {}) {
   if (!store.file || store.expectedIdentity === null) {
     await store.whenIdle();
     guard();

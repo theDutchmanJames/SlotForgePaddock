@@ -1,29 +1,62 @@
 'use strict';
 // Read-only desktop projections. Called in the domain worker; public contracts
 // and mutation capabilities are unchanged. Every response uses one read snapshot.
-const Q = require('./sqlite-query.cjs'),
-  H = require('./shared-history-read.cjs'),
-  T = require('./timing-integration.cjs');
-const fail = (code: any, message: any) => {
+import type {
+  HistoryIdentity,
+  HistoryParticipant,
+  LibraryReader,
+  LibraryStore,
+  TimingParticipant
+} from '../types/any-src-services.js';
+import type { HistoryListing, HistorySessionHead } from './shared-history-read.cjs';
+const Q: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs'),
+  H: import('./shared-history-read.cjs').SharedHistoryReadApi = require('./shared-history-read.cjs'),
+  T: import('./timing-integration.cjs').TimingIntegrationApi = require('./timing-integration.cjs');
+/** A history view request from the page (sf:history-view), checked by read(). */
+interface HistoryViewInput {
+  operation: string;
+  databaseId?: string;
+  recoveryId?: string;
+  carId?: string;
+  sourceId?: string;
+  sessionId?: string;
+  participantId?: string;
+  driverId?: string;
+  lane?: number;
+  page?: string;
+  offset?: number;
+  resultToken?: string;
+}
+/** Which laps a consistency figure counts. */
+interface LapFilter {
+  sourceId?: string;
+  sessionId?: string;
+  participantId?: string;
+  driverId?: string;
+  lane?: number;
+}
+/** A participant of either result format. */
+type Participant = TimingParticipant | HistoryParticipant;
+const fail: (code: string, message: string) => never = (code, message) => {
   throw T.fault(code, message, 409);
 };
-const owner = require('./car-merge-query.cjs').owner;
-const resultJoin = (r: any) => (r.merges.active ? '' : ' JOIN query_car_results c ON c.key=s.key AND c.car_id=?');
-const url = (route: any, values: Record<string, any> = {}) =>
+const owner: import('./car-merge-query.cjs').CarMergeQueryApi['owner'] = require('./car-merge-query.cjs').owner;
+const resultJoin = (r: LibraryReader) => (r.merges.active ? '' : ' JOIN query_car_results c ON c.key=s.key AND c.car_id=?');
+const url = (route: string, values: Record<string, any> = {}) => // any: URLSearchParams takes text only in its typings; numbers become text
   'http://localhost/v1/shared-history/' +
   route +
   '?' +
   new URLSearchParams(Object.entries(values).filter(([, v]) => v !== undefined));
 // The car's participants are selected first (one pass over the sessions), then their laps are found by index;
 // joining laps to every session's participant list made this grow with the whole history.
-function consistency(r: any, carId: any, { sourceId, sessionId, participantId, driverId, lane }: Record<string, any> = {}) {
+function consistency(r: LibraryReader, carId: string, { sourceId, sessionId, participantId, driverId, lane }: LapFilter = {}) {
   const conditions = [
       "json_extract(p.value,'$.kind')='physical'",
       owner() + '=?',
       "coalesce(json_extract(s.json,'$._query.requiresCorrection'),0)=0",
       "json_extract(s.json,'$.payload.state')='active'"
     ],
-    args = [carId];
+    args: (string | number)[] = [carId];
   if (sourceId) {
     conditions.push('s.source=?');
     args.push(sourceId);
@@ -64,7 +97,7 @@ function consistency(r: any, carId: any, { sourceId, sessionId, participantId, d
     slowestValidMs: row.slowest
   };
 }
-function linked(r: any, id: any) {
+function linked(r: LibraryReader, id: string | null | undefined) {
   if (!id) return null;
   const row = r.db
     .prepare(
@@ -73,7 +106,7 @@ function linked(r: any, id: any) {
     .get(JSON.stringify(['cars', 'id:' + id]));
   return row ? { id, ...row } : null;
 }
-function laneRecords(r: any, carId: any, offset = 0) {
+function laneRecords(r: LibraryReader, carId: string, offset = 0) {
   const rows = r.db
     .prepare(
       `WITH parts AS MATERIALIZED (
@@ -107,13 +140,13 @@ function laneRecords(r: any, carId: any, offset = 0) {
     nextOffset: rows.length && offset + rows.length < rows[0].total ? offset + rows.length : null
   };
 }
-function read(store: any, input: any) {
+function read(store: LibraryStore, input: HistoryViewInput) {
   if (['originals', 'original'].includes(input?.operation))
     return require('./shared-library-originals.cjs').read(store, input);
   if (input?.operation?.startsWith?.('pace-')) return require('./history-pace.cjs').read(store, input);
   if (!input || typeof input !== 'object' || !['car', 'records', 'session', 'laps'].includes(input.operation))
     fail('INVALID_QUERY', 'Choose a history view.');
-  const allowed = new Set<any>([
+  const allowed = new Set<string>([
     'operation',
     'databaseId',
     'recoveryId',
@@ -128,17 +161,17 @@ function read(store: any, input: any) {
     'resultToken'
   ]);
   if (Object.keys(input).some(k => !allowed.has(k))) fail('INVALID_QUERY', 'Unknown history view option.');
-  for (const k of ['databaseId', 'recoveryId', 'carId', 'sourceId', 'sessionId', 'participantId', 'driverId'])
+  for (const k of ['databaseId', 'recoveryId', 'carId', 'sourceId', 'sessionId', 'participantId', 'driverId'] as const)
     if (input[k] !== undefined && (typeof input[k] !== 'string' || !/^[\w-]{1,100}$/.test(input[k])))
       fail('INVALID_QUERY', 'Invalid ' + k + '.');
   if (input.lane !== undefined && (!Number.isInteger(input.lane) || input.lane < 1 || input.lane > 64))
     fail('INVALID_QUERY', 'Invalid lane.');
   if (input.offset !== undefined && (!Number.isSafeInteger(input.offset) || input.offset < 0))
     fail('INVALID_QUERY', 'Invalid lap offset.');
-  for (const k of ['page', 'resultToken'])
+  for (const k of ['page', 'resultToken'] as const)
     if (input[k] !== undefined && (typeof input[k] !== 'string' || input[k].length > 4000))
       fail('INVALID_QUERY', 'Invalid page token.');
-  return Q.read(store, null, (r: any) => {
+  return Q.read(store, null, (r: LibraryReader) => {
     if (input.databaseId !== r.id) fail('DATABASE_MISMATCH', 'The collection changed. Reopen its history.');
     if (input.recoveryId !== r.epoch) fail('RECOVERY_CHANGED', 'The collection was restored. Reopen its history.');
     let value;
@@ -149,8 +182,8 @@ function read(store: any, input: any) {
           fail('SNAPSHOT_CHANGED', 'History changed. Refresh its lane records.');
         return { databaseId: r.id, recoveryId: r.epoch, ...laneRecords(r, input.carId, input.offset || 0) };
       }
-      const list = H.readWith(r, url('sessions', { carId: input.carId, limit: 10, page: input.page }));
-      const entries = list.entries.map((e: any) => {
+      const list = H.readWith(r, url('sessions', { carId: input.carId, limit: 10, page: input.page })) as HistoryListing;
+      const entries = list.entries.map((e: { sourceId: string; sessionId: string }) => {
         const row = r.db
           .prepare(
             `SELECT json_extract(json,'$.receivedAt') receivedAt,json_array_length(json,'$.history') corrections,json_extract(json,'$.payload.reason') reason,json_extract(json,'$._query.requiresCorrection') quarantined,
@@ -177,7 +210,7 @@ function read(store: any, input: any) {
           url(route + '/laps/' + input.participantId, { token: input.resultToken, offset: input.offset })
         );
       } else {
-        const head = H.readWith(r, url(route));
+        const head = H.readWith(r, url(route)) as HistorySessionHead;
         if (input.resultToken && head.resultToken !== input.resultToken)
           fail('RESULT_CHANGED', 'This session changed. Reload its current revision.');
         const row = r.db
@@ -188,28 +221,31 @@ function read(store: any, input: any) {
         const history = JSON.parse(row.history),
           race = head.body?.race || head.body?.payload,
           participants = race?.participants || [];
-        if (input.participantId && !participants.some((p: any) => p.id === input.participantId))
+        if (input.participantId && !participants.some((p: Participant) => p.id === input.participantId))
           fail('PARTICIPANT_NOT_FOUND', 'This participant is no longer in the session.');
-        const resolved = (p: any) =>
+        const resolved = (p: Participant | undefined) =>
           p?.carId
-            ? r.merges.contribution(input.sourceId, input.sessionId, p.id, p.carId, head.body?.format || 'timing-v1')
+            ? // The session was checked above.
+              r.merges.contribution(input.sourceId!, input.sessionId!, p.id, p.carId, head.body?.format || 'timing-v1')
             : null;
-        const matches = (p: any) => {
+        const matches = (p: Participant) => {
           const v = resolved(p);
           return v?.status === 'included' && v.canonicalCarId === input.carId;
         };
-        const p = participants.find((p: any) => p.id === input.participantId) || participants.find(matches) || participants[0],
+        const p: Participant | undefined =
+            participants.find((p: Participant) => p.id === input.participantId) || participants.find(matches) || participants[0],
           ownership = resolved(p),
           car =
             p?.kind === 'physical'
               ? linked(r, ownership?.status === 'included' ? ownership.canonicalCarId : p.carId)
               : null;
-        if (input.driverId && !p?.drivers.some((d: any) => d.id === input.driverId)) fail('INVALID_QUERY', 'Unknown driver.');
+        if (input.driverId && !p?.drivers.some((d: HistoryIdentity) => d.id === input.driverId)) fail('INVALID_QUERY', 'Unknown driver.');
         const filter = {
           sourceId: input.sourceId,
           sessionId: input.sessionId,
           lane: input.lane,
-          ...(input.driverId ? { participantId: p.id, driverId: input.driverId } : {})
+          // A driver is only accepted for a participant that has it (checked above).
+          ...(input.driverId ? { participantId: p!.id, driverId: input.driverId } : {})
         };
         const statistics = car
           ? H.statistics(r, new URL(url('cars/' + car.id + '/statistics', filter)), car.id, { sessionScope: true })
@@ -223,8 +259,8 @@ function read(store: any, input: any) {
           requestedCarAbsent: !!input.carId && !participants.some(matches),
           linkedCars: Object.fromEntries(
             participants
-              .filter((p: any) => p.carId)
-              .map((p: any) => [p.carId, linked(r, resolved(p)?.status === 'included' ? resolved(p).canonicalCarId : p.carId)])
+              .filter((p: Participant) => p.carId)
+              .map((p: Participant) => [p.carId, linked(r, resolved(p)?.status === 'included' ? resolved(p)!.canonicalCarId : p.carId)])
           ),
           statistics,
           consistency: car ? consistency(r, car.id, filter) : null

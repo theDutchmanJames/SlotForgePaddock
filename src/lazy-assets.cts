@@ -1,22 +1,26 @@
 'use strict';
 // Internal accessors are never accepted from JSON or exposed on the wire.
 // Normal JSON serialization still materializes the exact original string.
-const crypto = require('node:crypto'),
-  path = require('node:path');
-const getters = new WeakMap<any, any>(),
-  sources = new Map<any, any>(),
-  cache = new Map<any, any>(),
-  handles = new WeakSet<any>();
+import type { AssetMeta, LazyAsset } from '../types/any-src-services.js';
+const crypto: typeof import('node:crypto') = require('node:crypto'),
+  path: typeof import('node:path') = require('node:path');
+// A getter's asset. Looked up with whatever a property descriptor holds (undefined for a plain value,
+// which a WeakMap answers with undefined).
+const getters: { get(getter: unknown): LazyAsset | undefined; set(getter: () => string, a: LazyAsset): unknown } =
+    new WeakMap<() => string, LazyAsset>(),
+  sources = new Map<string, Map<string, WeakRef<LazyAsset>>>(),
+  cache = new Map<string, string>(),
+  handles = new WeakSet<object>();
 let cacheBytes = 0,
   reads = 0;
 const LIMIT = 32 * 1024 * 1024;
-const digest = (value: any) => crypto.createHash('sha256').update(value).digest('hex');
-function metadata(value: any) {
+const digest = (value: import('node:crypto').BinaryLike) => crypto.createHash('sha256').update(value).digest('hex');
+function metadata(value: string): AssetMeta {
   const image = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(value),
     body = image ? image[2] : value,
     bytes = Buffer.from(body, 'base64');
-  let width = null,
-    height = null;
+  let width: number | null = null,
+    height: number | null = null;
   if (
     image?.[1] === 'image/png' &&
     bytes.length >= 24 &&
@@ -76,7 +80,7 @@ function metadata(value: any) {
     head: bytes.subarray(0, 16).toString('hex')
   };
 }
-function valid(meta: any, hash: any, size: any) {
+function valid(meta: any, hash: string, size: unknown): unknown { // any: parsed JSON, checked below
   return (
     meta &&
     meta.hash === hash &&
@@ -91,7 +95,7 @@ function valid(meta: any, hash: any, size: any) {
     typeof meta.head === 'string' &&
     /^[a-f0-9]{0,32}$/.test(meta.head) &&
     (!meta.photo || ['image/png', 'image/jpeg', 'image/webp'].includes(meta.mime)) &&
-    ['width', 'height'].every(k => meta[k] === null || (Number.isSafeInteger(meta[k]) && meta[k] > 0))
+    (['width', 'height'] as const).every(k => meta[k] === null || (Number.isSafeInteger(meta[k]) && meta[k] > 0))
   );
 }
 // Verified attachment descriptions, remembered per collection file and change epoch.
@@ -101,26 +105,26 @@ function valid(meta: any, hash: any, size: any) {
 // photo, on every page that shows cars. An attachment is identified by the hash of its
 // content, so a description that passed the integrity check stays true for that hash. The
 // caller still checks that the attachment exists, which only touches the index.
-const verified = new Map<any, any>(),
+const verified = new Map<string, AssetMeta>(),
   VERIFIED_LIMIT = 50000;
-const verifiedKey = (file: any, epoch: any, hash: any) => sourceKey(file) + '|' + epoch + '|' + hash;
-function remembered(file: any, epoch: any, hash: any) {
+const verifiedKey = (file: string, epoch: string, hash: string) => sourceKey(file) + '|' + epoch + '|' + hash;
+function remembered(file: string, epoch: unknown, hash: string) {
   return typeof epoch === 'string' && epoch ? verified.get(verifiedKey(file, epoch, hash)) : undefined;
 }
-function remember(file: any, epoch: any, hash: any, meta: any) {
+function remember(file: string, epoch: unknown, hash: string, meta: AssetMeta) {
   if (typeof epoch !== 'string' || !epoch) return meta;
-  if (verified.size >= VERIFIED_LIMIT) verified.delete(verified.keys().next().value);
+  if (verified.size >= VERIFIED_LIMIT) verified.delete(verified.keys().next().value!);
   verified.set(verifiedKey(file, epoch, hash), Object.freeze(meta));
   return meta;
 }
-function sourceKey(file: any) {
+function sourceKey(file: string) {
   const full = path.resolve(file);
   return process.platform === 'win32' ? full.toLowerCase() : full;
 }
-function asset(file: any, meta: any) {
+function asset(file: string, meta: AssetMeta): LazyAsset {
   const source = sourceKey(file);
   let table = sources.get(source);
-  if (!table) sources.set(source, (table = new Map<any, any>()));
+  if (!table) sources.set(source, (table = new Map<string, WeakRef<LazyAsset>>()));
   let a = table.get(meta.hash)?.deref();
   if (a) return a;
   const key = source + '|' + meta.hash;
@@ -135,13 +139,13 @@ function asset(file: any, meta: any) {
         cache.set(key, value);
         return value;
       }
-      value = require('./sqlite-storage.cjs').readAsset(file, meta.hash);
+      value = require('./sqlite-storage.cjs').readAsset(file, meta.hash) as string;
       reads++;
       const cost = value.length * 2;
       if (cost <= LIMIT) {
         while (cacheBytes + cost > LIMIT && cache.size) {
-          const first = cache.keys().next().value;
-          cacheBytes -= cache.get(first).length * 2;
+          const first = cache.keys().next().value!;
+          cacheBytes -= cache.get(first)!.length * 2;
           cache.delete(first);
         }
         cache.set(key, value);
@@ -154,40 +158,52 @@ function asset(file: any, meta: any) {
   table.set(meta.hash, new WeakRef(a));
   return a;
 }
-function attach(object: any, key: any, a: any) {
+function attach<T extends object>(object: T, key: PropertyKey, a: LazyAsset): T {
   const get = () => a.read();
   getters.set(get, a);
   Object.defineProperty(object, key, {
     enumerable: true,
     configurable: true,
     get,
-    set(value) {
+    set(value: unknown) {
       Object.defineProperty(object, key, { enumerable: true, configurable: true, writable: true, value });
     }
   });
   return object;
 }
-function property(object: any, key: any) {
+// The asset behind a property, if it is one (nothing for a missing object or a plain value).
+function property(object: {} | null | undefined, key: PropertyKey): LazyAsset | null | undefined {
   return object && getters.get(Object.getOwnPropertyDescriptor(object, key)?.get);
 }
-function copyProperty(target: any, key: any, source: any, from = key) {
+function copyProperty<T extends object>(
+  target: T,
+  key: string | number,
+  source: { [key: string]: unknown },
+  from: string | number = key
+): T {
   const a = property(source, from);
   if (a) attach(target, key, a);
   else
     Object.defineProperty(target, key, { enumerable: true, configurable: true, writable: true, value: source[from] });
   return target;
 }
-function copyPhoto(target: any, key: any, source: any, validator: any, from = key) {
+function copyPhoto<T extends { [key: string]: unknown }>(
+  target: T,
+  key: string | number,
+  source: { [key: string]: unknown },
+  validator: (value: unknown) => unknown,
+  from: string | number = key
+): T {
   const a = property(source, from);
   if (a) {
     if (!a.meta.photo || a.meta.chars > 12 * 1024 * 1024) throw Error('Invalid stored photograph metadata.');
     attach(target, key, a);
-  } else target[key] = validator(source[from]);
+  } else (target as { [key: string]: unknown })[key] = validator(source[from]);
   return target;
 }
-function pins(file: any) {
+function pins(file: string) {
   const table = sources.get(sourceKey(file)),
-    result = [];
+    result: string[] = [];
   if (table)
     for (const [hash, ref] of table) {
       if (ref.deref()) result.push(hash);
@@ -204,11 +220,11 @@ function clearCache() {
   cacheBytes = 0;
   reads = 0;
 }
-function adopt(data: any, file: any, packed: any, metadata: any) {
-  const byHash = new Map<any, any>(metadata.map((m: any) => [m.hash, m]));
+function adopt(data: object, file: string, packed: { records: { key: string; json: string }[] }, metadata: AssetMeta[]) {
+  const byHash = new Map<string, AssetMeta>(metadata.map((m): [string, AssetMeta] => [m.hash, m]));
   for (const row of packed.records) {
     const route = JSON.parse(row.key);
-    let parent = data;
+    let parent: any = data; // any: walked along a route parsed from the collection file
     for (let i = 0; i < route.length - 1; i++) parent = parent[route[i]];
     const last = route.at(-1),
       index = Array.isArray(parent)
@@ -241,7 +257,7 @@ const api = {
   remembered,
   remember,
   asset,
-  isAsset: (value: any) => !!value && typeof value === 'object' && handles.has(value),
+  isAsset: (value: unknown): value is LazyAsset => !!value && typeof value === 'object' && handles.has(value),
   attach,
   property,
   copyProperty,

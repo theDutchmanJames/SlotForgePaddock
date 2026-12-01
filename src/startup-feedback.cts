@@ -1,6 +1,15 @@
 'use strict';
-const path = require('node:path');
-function create({ BrowserWindow, quit, visible = true }: any) {
+type Electron = typeof import('electron');
+const path: typeof import('node:path') = require('node:path');
+function create({
+  BrowserWindow,
+  quit,
+  visible = true
+}: {
+  BrowserWindow: Electron['BrowserWindow'];
+  quit: () => void;
+  visible?: boolean;
+}) {
   const win = new BrowserWindow({
     width: 500,
     height: 340,
@@ -17,8 +26,8 @@ function create({ BrowserWindow, quit, visible = true }: any) {
   });
   let disposed = false,
     ready = false,
-    settle: any;
-  const painted = new Promise<any>(resolve => {
+    settle: (painted: boolean) => void;
+  const painted = new Promise<boolean>(resolve => {
     settle = resolve;
   });
   // Do not let a missing splash asset block opening the actual collection.
@@ -30,8 +39,8 @@ function create({ BrowserWindow, quit, visible = true }: any) {
     settle(true);
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.webContents.on('will-navigate', (event: any) => event.preventDefault());
-  win.on('close', (event: any) => {
+  win.webContents.on('will-navigate', event => event.preventDefault());
+  win.on('close', event => {
     if (!disposed) {
       event.preventDefault();
       win.setTitle('Finishing collection preparation…');
@@ -59,15 +68,26 @@ function create({ BrowserWindow, quit, visible = true }: any) {
   };
 }
 // Loading HTML is not the same as having rendered the first database view.
-function waitForPage({ ipcMain, window, trusted, timeout = 30000 }: any) {
+type PageResult = 'ready' | 'cancelled' | 'failed' | 'timeout';
+function waitForPage({
+  ipcMain,
+  window,
+  trusted,
+  timeout = 30000
+}: {
+  ipcMain: Electron['ipcMain'];
+  window: import('electron').BrowserWindow;
+  trusted: (event: import('electron').IpcMainEvent) => boolean;
+  timeout?: number;
+}) {
   const contents = window.webContents;
   let done = false,
-    resolve: any,
-    timer: any;
-  const ready = new Promise<any>(r => {
+    resolve: (result: PageResult) => void,
+    timer: NodeJS.Timeout;
+  const ready = new Promise<PageResult>(r => {
     resolve = r;
   });
-  const finish = (result: any) => {
+  const finish = (result: PageResult) => {
     if (done) return;
     done = true;
     clearTimeout(timer);
@@ -76,7 +96,7 @@ function waitForPage({ ipcMain, window, trusted, timeout = 30000 }: any) {
     contents.removeListener('render-process-gone', onFailed);
     resolve(result);
   };
-  const onReady = (event: any) => {
+  const onReady = (event: import('electron').IpcMainEvent) => {
       if (trusted(event)) finish('ready');
     },
     onClosed = () => finish('cancelled'),

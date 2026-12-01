@@ -1,6 +1,14 @@
-const dgram = require('node:dgram');
-const crypto = require('node:crypto');
-const os = require('node:os');
+const dgram: typeof import('node:dgram') = require('node:dgram');
+const crypto: typeof import('node:crypto') = require('node:crypto');
+const os: typeof import('node:os') = require('node:os');
+/** A host found on the local network. */
+export interface DiscoveredHost {
+  id: string;
+  name: string;
+  address: string;
+}
+/** What a sharing host announces about itself; null while it is not sharing. */
+type HostInfo = () => { id: string; name: string; port: number } | null;
 const GROUP = '239.255.47.77',
   PORT = 47778;
 const interfaces = () => [
@@ -10,15 +18,15 @@ const interfaces = () => [
       .map(i => i.address)
   )
 ];
-function privateIP(ip: any) {
+function privateIP(ip: string) {
   const a = ip.split('.').map(Number);
   return (
     a.length === 4 &&
-    a.every((n: any) => Number.isInteger(n) && n >= 0 && n <= 255) &&
+    a.every((n: number) => Number.isInteger(n) && n >= 0 && n <= 255) &&
     (a[0] === 10 || a[0] === 127 || (a[0] === 192 && a[1] === 168) || (a[0] === 172 && a[1] >= 16 && a[1] <= 31))
   );
 }
-function decode(bytes: any) {
+function decode(bytes: Buffer) {
   if (bytes.length > 2048) return null;
   try {
     return JSON.parse(bytes.toString());
@@ -26,7 +34,7 @@ function decode(bytes: any) {
     return null;
   }
 }
-function advertisement(bytes: any, peer: any, nonce: any) {
+function advertisement(bytes: Buffer, peer: import('node:dgram').RemoteInfo, nonce: string): DiscoveredHost | null {
   const p = decode(bytes);
   if (
     !p ||
@@ -46,10 +54,10 @@ function advertisement(bytes: any, peer: any, nonce: any) {
     return null;
   return { id: p.id, name: p.name, address: peer.address + ':' + p.port };
 }
-async function advertise(info: any) {
+async function advertise(info: HostInfo) {
   const socket = dgram.createSocket({ type: 'udp4', reuseAddr: true });
   try {
-    await new Promise((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
       socket.once('error', reject);
       socket.bind(PORT, '0.0.0.0', resolve);
     });
@@ -64,8 +72,8 @@ async function advertise(info: any) {
     if (!joined) socket.addMembership(GROUP);
     socket.setMulticastTTL(1);
     socket.on('error', () => {});
-    const limits = new Map();
-    socket.on('message', (bytes: any, peer: any) => {
+    const limits = new Map<string, number>();
+    socket.on('message', (bytes: Buffer, peer: import('node:dgram').RemoteInfo) => {
       const p = decode(bytes);
       if (
         !p ||
@@ -109,16 +117,16 @@ async function advertise(info: any) {
 async function scan({ duration = 1800, signal }: { duration?: number; signal?: AbortSignal } = {}) {
   const socket = dgram.createSocket('udp4'),
     nonce = crypto.randomBytes(16).toString('hex'),
-    found = new Map();
-  let timer: any, abort: any;
+    found = new Map<string, DiscoveredHost>();
+  let timer: NodeJS.Timeout | undefined, abort!: () => void;
   try {
-    return await new Promise((resolve, reject) => {
+    return await new Promise<DiscoveredHost[]>((resolve, reject) => {
       const finish = () => resolve([...found.values()].sort((a, b) => a.name.localeCompare(b.name)));
       abort = finish;
       if (signal?.aborted) return finish();
       signal?.addEventListener('abort', abort, { once: true });
       socket.on('error', reject);
-      socket.on('message', (bytes: any, peer: any) => {
+      socket.on('message', (bytes: Buffer, peer: import('node:dgram').RemoteInfo) => {
         const item = advertisement(bytes, peer, nonce);
         if (item && found.size < 100) found.set(item.id + '@' + item.address, item);
       });

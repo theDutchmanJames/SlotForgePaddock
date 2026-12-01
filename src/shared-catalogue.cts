@@ -1,9 +1,16 @@
 'use strict';
 // One snapshot and one IPC reply for a bounded overview. No photo bodies or galleries.
-const Q = require('./sqlite-query.cjs'),
-  C = require('./shared-car-library.cjs'),
-  T = require('./timing-integration.cjs');
-function read(store: any, options: any, input: Record<string, any> = {}) {
+const Q: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs'),
+  C: import('./shared-car-library.cjs').SharedCarLibraryApi = require('./shared-car-library.cjs'),
+  T: import('./timing-integration.cjs').TimingIntegrationApi = require('./timing-integration.cjs');
+type Store = InstanceType<import('./store.cjs').StoreApi['Store']>;
+type Reader = InstanceType<import('./sqlite-query.cjs').SqliteQueryApi['Reader']>;
+type Car = import('../types/domain.js').Car;
+function read(
+  store: Store,
+  options: { installationId: string },
+  input: Record<string, any> = {} // any: untrusted IPC payload
+) {
   if (
     Object.keys(input).some(k => !['search', 'limit', 'offset', 'token'].includes(k)) ||
     !Number.isSafeInteger(input.limit) ||
@@ -12,7 +19,7 @@ function read(store: any, options: any, input: Record<string, any> = {}) {
     (input.offset && !input.token)
   )
     throw Error('Invalid overview page.');
-  return Q.read(store, input.token, (r: any) => {
+  return Q.read(store, input.token, (r: Reader) => {
     const page = r.list('cars', {
       collectionStatus: 'collection',
       offset: input.offset || 0,
@@ -22,7 +29,7 @@ function read(store: any, options: any, input: Record<string, any> = {}) {
       archived: false
     });
     const definitions = store.data.customFields;
-    const cars = page.rows.map((car: any) => {
+    const cars = page.rows.map((car: Car) => {
       const binding = require('./car-merge-settings-store.cjs').load(r, {
         carId: car.id,
         sourceId: options.installationId
