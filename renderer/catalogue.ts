@@ -125,9 +125,9 @@
     Fasteners: ['Screws & fixings', 'Screw'],
     Other: ['Other & custom parts', 'Other']
   };
-  function classify(category: any, type = '') {
+  function classify(category: string, type = '') {
     if (Object.hasOwn(parts, category)) return { category, partType: type };
-    const pair = Object.hasOwn(aliases, category) ? (aliases as any)[category] : ['Other & custom parts', category || 'Other'];
+    const pair = Object.hasOwn(aliases, category) ? (aliases as Record<string, string[]>)[category] : ['Other & custom parts', category || 'Other'];
     return { category: pair[0], partType: type || pair[1] };
   }
   const value = { parts, supplies, classify };

@@ -1,12 +1,12 @@
 'use strict';
 // Additional photos share the Portal's authentication and durable operation IDs.
-let chosenCar: any = null,
-  extraPhotos: any[] = [],
-  listOffset: any = null,
-  listRevision: any = null,
+let chosenCar: PortalCar | null = null,
+  extraPhotos: { name: string; url: string; data: string; resized: boolean }[] = [],
+  listOffset: number | null = null,
+  listRevision: number | null = null,
   listGeneration = 0,
   listBusy = false;
-function element(tag: any, text?: any, className?: any) {
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string | null, className?: string) {
   const e = document.createElement(tag);
   if (text) e.textContent = text;
   if (className) e.className = className;
@@ -17,8 +17,8 @@ function clearExtras() {
   extraPhotos = [];
   chosenCar = null;
   $('extra-previews')!.replaceChildren();
-  $('extra-gallery')!.value = '';
-  $('extra-camera')!.value = '';
+  $<HTMLInputElement>('extra-gallery')!.value = '';
+  $<HTMLInputElement>('extra-camera')!.value = '';
   $('extra-progress')!.hidden = true;
   $('extra-progress-text')!.textContent = '';
 }
@@ -35,7 +35,7 @@ function portalHome() {
   showScreen('welcome');
 }
 $('add-home')!.onclick = $('picker-home')!.onclick = portalHome;
-function identifyCar(c: any) {
+function identifyCar(c: PortalCar) {
   const box = element('div', null, 'car-identity');
   box.append(element('strong', c.name), element('small', [c.maker, c.model, c.reference].filter(Boolean).join(' · ')));
   return box;
@@ -49,11 +49,11 @@ async function browseCars(reset = true) {
     listRevision = null;
     $('car-list')!.replaceChildren();
   }
-  const query = $('car-query')!.value.trim();
+  const query = $<HTMLInputElement>('car-query')!.value.trim();
   $('car-list-status')!.textContent = 'Loading cars…';
-  $('car-more')!.disabled = true;
+  $<HTMLButtonElement>('car-more')!.disabled = true;
   try {
-    const page = await request('/api/car-list', {
+    const page = await request<{ revision: number; nextOffset: number | null; total: number; cars: PortalCar[] }>('/api/car-list', {
       offset: listOffset || 0,
       query,
       ...(listRevision !== null ? { revision: listRevision } : {})
@@ -82,7 +82,7 @@ async function browseCars(reset = true) {
     for (const { c, image } of images) {
       if (generation !== listGeneration) return;
       try {
-        const result = await request('/api/thumbnail', { carId: c.id, revision: c.revision });
+        const result = await request<{ thumbnail?: string }>('/api/thumbnail', { carId: c.id, revision: c.revision });
         if (generation !== listGeneration) return;
         if (result.thumbnail) {
           image.src = result.thumbnail;
@@ -100,7 +100,7 @@ async function browseCars(reset = true) {
   } finally {
     if (generation === listGeneration) {
       listBusy = false;
-      $('car-more')!.disabled = false;
+      $<HTMLButtonElement>('car-more')!.disabled = false;
     }
   }
 }
@@ -117,7 +117,7 @@ $('car-search')!.onsubmit = e => {
 $('car-more')!.onclick = () => {
   void browseCars(false);
 };
-function selectExisting(c: any) {
+function selectExisting(c: PortalCar) {
   listGeneration++;
   listBusy = false;
   clearExtras();
@@ -131,7 +131,7 @@ function extraUpdate() {
   const locked = busy || successTimer !== null,
     limit = Math.min(5, chosenCar?.remaining ?? 5),
     expected = pending?.kind === 'photos' ? pending.names.length : 0;
-  $('extra-send')!.disabled =
+  $<HTMLButtonElement>('extra-send')!.disabled =
     locked ||
     !chosenCar ||
     !extraPhotos.length ||
@@ -140,9 +140,9 @@ function extraUpdate() {
     (!!expected && extraPhotos.length !== expected);
   $('extra-send')!.textContent = pending ? 'Retry same upload' : 'Send to Paddock';
   $('extra-check')!.hidden = !pending;
-  $('extra-check')!.disabled = locked;
-  $('photos-back')!.disabled = locked;
-  $('extra-gallery-button')!.disabled = $('extra-camera-button')!.disabled =
+  $<HTMLButtonElement>('extra-check')!.disabled = locked;
+  $<HTMLButtonElement>('photos-back')!.disabled = locked;
+  $<HTMLButtonElement>('extra-gallery-button')!.disabled = $<HTMLButtonElement>('extra-camera-button')!.disabled =
     locked || extraPhotos.length >= limit || (!!pending && extraPhotos.length >= expected);
   $('photo-count')!.textContent = limit
     ? `${extraPhotos.length} / ${limit} photos selected · ${chosenCar?.remaining ?? 40} gallery spaces available`
@@ -194,7 +194,7 @@ function renderExtras() {
           p.data = canvas.toDataURL('image/jpeg', 0.88);
           p.resized = true;
         } catch (error) {
-          message((error as any).message, true);
+          message((error as Error).message, true);
         } finally {
           busy = false;
           renderExtras();
@@ -212,10 +212,10 @@ function renderExtras() {
   });
   extraUpdate();
 }
-async function chooseExtras(files: any) {
+async function chooseExtras(files: File[]) {
   if (busy || !chosenCar) return;
-  const selected: any[] = Array.from(files),
-    limit = Math.min(5, chosenCar.remaining ?? 5, pending?.names.length ?? 5);
+  const selected: File[] = Array.from(files),
+    limit = Math.min(5, chosenCar.remaining ?? 5, (pending as PortalPhotoUpload | null)?.names.length ?? 5);
   if (extraPhotos.length + selected.length > limit) {
     message(`Choose at most ${limit - extraPhotos.length} more photo(s). None of this selection were added.`, true);
     return;
@@ -248,13 +248,13 @@ async function chooseExtras(files: any) {
           Math.max(image.naturalWidth, image.naturalHeight) > 20000;
       const data = large ? '' : await dataURL(blob),
         name =
-          pending?.names[extraPhotos.length] ||
+          (pending as PortalPhotoUpload | null)?.names[extraPhotos.length] ||
           (file.name || 'Photograph').replace(/[\x00-\x1f\x7f]/g, '').slice(0, 200) ||
           'Photograph';
       extraPhotos.push({ name, url, data, resized: false });
     } catch (error) {
       if (url) URL.revokeObjectURL(url);
-      errors.push(`${file.name}: ${(error as any).message}`);
+      errors.push(`${file.name}: ${(error as Error).message}`);
     }
   }
   busy = false;
@@ -265,8 +265,8 @@ $('extra-gallery-button')!.onclick = () => $('extra-gallery')!.click();
 $('extra-camera-button')!.onclick = () => $('extra-camera')!.click();
 for (const id of ['extra-gallery', 'extra-camera'])
   $(id)!.onchange = e => {
-    const files: any[] = Array.from(e.target!.files);
-    e.target!.value = '';
+    const files: File[] = Array.from((e.target as HTMLInputElement).files!);
+    (e.target as HTMLInputElement).value = '';
     void chooseExtras(files);
   };
 $('photos-back')!.onclick = () => {
@@ -280,7 +280,7 @@ $('photos-back')!.onclick = () => {
   showScreen('car-picker');
   void browseCars();
 };
-function photosSuccess(name: any, count: any) {
+function photosSuccess(name: string, count: number) {
   pending = null;
   stored.set('pending', null);
   busy = false;
@@ -297,17 +297,17 @@ function photosSuccess(name: any, count: any) {
   }, 2400);
   extraUpdate();
 }
-async function recoverPhotos(record: any) {
+async function recoverPhotos(record: PortalPhotoUpload) {
   pending = record;
   chosenCar = record.car;
   $('selected-car')!.replaceChildren(identifyCar(chosenCar));
   showScreen('photo-editor');
   extraUpdate();
-  if (record.databaseId !== session.databaseId || record.recoveryId !== session.recoveryId) {
+  if (record.databaseId !== session!.databaseId || record.recoveryId !== session!.recoveryId) {
     message('The collection changed since this upload. Check Paddock before choosing another car.', true);
     return true;
   }
-  const receipt = await request('/api/receipts/' + record.id);
+  const receipt = await request<{ found?: boolean; count?: number }>('/api/receipts/' + record.id);
   if (receipt.found) {
     photosSuccess(record.car.name, receipt.count || record.names.length);
     return true;
@@ -323,7 +323,7 @@ $('extra-check')!.onclick = async () => {
   busy = true;
   extraUpdate();
   try {
-    await recoverPhotos(pending);
+    await recoverPhotos(pending as PortalPhotoUpload);
   } catch (error) {
     requireAccess(error);
   } finally {
@@ -332,17 +332,17 @@ $('extra-check')!.onclick = async () => {
   }
 };
 $('extra-send')!.onclick = async () => {
-  if (busy || $('extra-send')!.disabled) return;
-  if (pending && (pending.databaseId !== session.databaseId || pending.recoveryId !== session.recoveryId)) {
+  if (busy || $<HTMLButtonElement>('extra-send')!.disabled) return;
+  if (pending && (pending.databaseId !== session!.databaseId || pending.recoveryId !== session!.recoveryId)) {
     message('The collection changed. Check Paddock before selecting another car.', true);
     return;
   }
   pending ??= {
     kind: 'photos',
     id: uuid(),
-    databaseId: session.databaseId,
-    recoveryId: session.recoveryId,
-    car: chosenCar,
+    databaseId: session!.databaseId,
+    recoveryId: session!.recoveryId,
+    car: chosenCar!,
     names: extraPhotos.map(p => p.name)
   };
   if (!stored.set('pending', pending)) {
@@ -354,19 +354,19 @@ $('extra-send')!.onclick = async () => {
   extraUpdate();
   message('');
   $('extra-progress')!.hidden = false;
-  $('extra-progress')!.value = 0;
+  $<HTMLProgressElement>('extra-progress')!.value = 0;
   try {
-    const result = await upload(
+    const result = await upload<{ count: number }>(
       {
         operationId: pending.id,
-        carId: pending.car.id,
-        revision: pending.car.revision,
+        carId: (pending as PortalPhotoUpload).car.id,
+        revision: (pending as PortalPhotoUpload).car.revision,
         photos: extraPhotos.map(p => ({ name: p.name, data: p.data }))
       },
       '/api/photos',
       'extra-'
     );
-    photosSuccess(pending.car.name, result.count);
+    photosSuccess((pending as PortalPhotoUpload).car.name, result.count);
   } catch (error) {
     busy = false;
     extraUpdate();

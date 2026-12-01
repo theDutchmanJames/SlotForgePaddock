@@ -3,8 +3,9 @@
 // track, lane and driver with the ones you used before, switches for direction and magnets, the configuration as
 // a short list, and the car's earlier tests on the same track and lane beside it. The form keeps its field names
 // (setupId, track, lane, driver, voltage, direction, magnetStatus, laps, best, average, notes).
-let manualTestCar: any = null;
-const mtNumber = (v: any) => {
+/** The car the Record a manual test window is open for, and its earlier tests. */
+let manualTestCar: { id: string | undefined; tests: import('../types/domain.js').Test[] } | null = null;
+const mtNumber = (v: unknown) => {
   const n = Number(
     String(v ?? '')
       .trim()
@@ -12,45 +13,47 @@ const mtNumber = (v: any) => {
   );
   return String(v ?? '').trim() && Number.isFinite(n) ? n : null;
 };
-const mtSame = (a: any, b: any) =>
+const mtSame = (a: unknown, b: unknown) =>
   String(a || '')
     .trim()
     .toLowerCase() ===
   String(b || '')
     .trim()
     .toLowerCase();
-function mtChips(name: any, values: any, current: any) {
+function mtChips(name: string, values: unknown[], current: string) {
   return values.length
     ? `<span class="mt-sugg">${values
         .slice(0, 6)
         .map(
-          (v: any) =>
+          v =>
             `<button type="button" class="${mtSame(v, current) ? 'on' : ''}" data-action="mt-pick" data-id="${esc(name + '|' + v)}">${esc(v)}</button>`
         )
         .join('')}</span>`
     : '';
 }
-function mtSeg(name: any, label: any, options: any) {
+function mtSeg(name: string, label: string, options: [value: string, text: string][]) {
   return `<div class="mt-segw"><span>${label}</span><input type="hidden" name="${name}" value="Unknown"><span class="mt-seg" role="group" aria-label="${label}">${options
     .map(
-      ([value, text]: any) =>
+      ([value, text]) =>
         `<button type="button" class="${value === 'Unknown' ? 'on' : ''}" data-action="mt-seg" data-id="${esc(name + '|' + value)}" aria-pressed="${value === 'Unknown'}">${esc(text)}</button>`
     )
     .join('')}</span></div>`;
 }
-function mtScore(name: any, label: any, unit: any, extra = '') {
+function mtScore(name: string, label: string, unit: string, extra = '') {
   return `<label class="mt-score" data-score="${name}"><span class="eye">${label}</span><span class="mt-v"><input name="${name}" inputmode="decimal" autocomplete="off" placeholder="—">${unit ? `<small>${unit}</small>` : ''}</span>${extra}</label>`;
 }
-function addTest(id: any) {
-  const c = db.cars.find((c: any) => c.id === id),
-    setups = db.setups.filter((s: any) => s.carId === id),
-    tests = (db.tests || []).filter((t: any) => t.carId === id),
+function addTest(id?: string) {
+  const c = db.cars.find(c => c.id === id),
+    setups = db.setups.filter(s => s.carId === id),
+    tests = (db.tests || []).filter(t => t.carId === id),
     all = db.tests || [],
     t = c?.technical || {},
-    recent = (key: any) => [...new Set<any>(all.map((x: any) => x[key]).filter((v: any) => typeof v === 'string' && v.trim()))],
+    recent = (key: string) => [
+      ...new Set<string>(all.map(x => x[key]).filter((v: unknown) => typeof v === 'string' && v.trim()))
+    ],
     tracks = choiceSuggestions('track', recent('track')),
     drivers = choiceSuggestions('driver', recent('driver')),
-    lanes = [...new Set<any>([...recent('lane'), '1', '2', '3', '4'])].sort((a, b) =>
+    lanes = [...new Set<string>([...recent('lane'), '1', '2', '3', '4'])].sort((a, b) =>
       a.localeCompare(b, undefined, { numeric: true })
     ),
     now = [
@@ -61,9 +64,9 @@ function addTest(id: any) {
       .filter(Boolean)
       .join(' · ');
   manualTestCar = { id, tests };
-  const configs = [
+  const configs: string[][] = [
     ['', 'The car as it is now', 'Including unfinished work' + (now ? ' · ' + now : ''), 'Now'],
-    ...setups.map((s: any) => [s.id, s.name, 'Saved snapshot · ' + date(s.date), 'Snapshot'])
+    ...setups.map(s => [s.id, s.name, 'Saved snapshot · ' + date(s.date), 'Snapshot'])
   ];
   modal(
     'Record a manual test',
@@ -79,7 +82,7 @@ function addTest(id: any) {
       ['Unknown', 'Unknown'],
       ['With magnets', 'With magnets'],
       ['Without magnets', 'Without']
-    ])}</div><div class="mt-grp">Car configuration</div><select name="setupId" hidden><option value="">Actual current car (including unfinished work)</option>${setups.map((s: any) => `<option value="${s.id}">Saved historical snapshot: ${esc(s.name)} · ${date(s.date)}</option>`).join('')}</select><div class="mt-cfg" role="radiogroup" aria-label="Car configuration">${configs
+    ])}</div><div class="mt-grp">Car configuration</div><select name="setupId" hidden><option value="">Actual current car (including unfinished work)</option>${setups.map(s => `<option value="${s.id}">Saved historical snapshot: ${esc(s.name)} · ${date(s.date)}</option>`).join('')}</select><div class="mt-cfg" role="radiogroup" aria-label="Car configuration">${configs
       .map(
         ([value, name, sub, tag], i) =>
           `<button type="button" class="mt-cf ${i ? '' : 'on'}" role="radio" aria-checked="${!i}" data-action="mt-setup" data-id="${esc(value)}"><span class="mt-rd" aria-hidden="true"></span><span><b>${esc(name)}</b><small>${esc(sub)}</small></span><span class="mt-tag">${tag}</span></button>`
@@ -87,7 +90,7 @@ function addTest(id: any) {
       .join(
         ''
       )}</div><div class="mt-grp">Observations</div><textarea name="notes" class="mt-notes" placeholder="How did it feel? Grip, braking, anything to change next time…"></textarea></div><aside class="mt-side"><div class="mt-car"><span class="mt-car-pic">${c ? photo(c, true) : ''}</span><div><b>${esc(c?.name || 'Car')}</b><small>${esc([c?.maker, c?.scale].filter(Boolean).join(' · '))}</small></div></div><div class="mt-grp" id="mt-hist-title">Earlier tests</div><div class="mt-hist" id="mt-hist"></div><p class="mt-hint" id="mt-compare"></p><div class="mt-grp">Do not double count</div><p class="mt-hint">Races from SlotForge Timing are recorded automatically. Record only tests that Timing did not measure.</p></aside></div>`,
-    async (values: any) => {
+    async (values: Record<string, FormDataEntryValue>) => {
       for (const k of ['best', 'average', 'laps', 'voltage'])
         values[k] = String(values[k] || '')
           .trim()
@@ -100,24 +103,24 @@ function addTest(id: any) {
   mtSync();
 }
 function mtSync() {
-  const form = $('#modal-form');
+  const form = $<HTMLFormElement>('#modal-form');
   if (!manualTestCar || !form?.querySelector('.mt-win')) return;
-  const v = (name: any) => form.querySelector(`[name="${name}"]`)?.value || '',
+  const v = (name: string) => form.querySelector<HTMLInputElement>(`[name="${name}"]`)?.value || '',
     track = v('track'),
     lane = v('lane'),
     best = mtNumber(v('best')),
-    same = manualTestCar.tests.filter((t: any) => (!track || mtSame(t.track, track)) && (!lane || mtSame(t.lane, lane))),
+    same = manualTestCar.tests.filter(t => (!track || mtSame(t.track, track)) && (!lane || mtSame(t.lane, lane))),
     rows = [...same].sort((a, b) => (mtNumber(a.best) ?? 1e9) - (mtNumber(b.best) ?? 1e9)).slice(0, 6),
     earlierBest =
       same
-        .map((t: any) => mtNumber(t.best))
-        .filter((n: any) => n !== null)
-        .sort((a: any, b: any) => a - b)[0] ?? null;
+        .map(t => mtNumber(t.best))
+        .filter(n => n !== null)
+        .sort((a, b) => a - b)[0] ?? null;
   // Suggestion chips follow what is typed.
   for (const name of ['track', 'lane', 'driver'])
     form
-      .querySelectorAll(`[data-action="mt-pick"][data-id^="${name}|"]`)
-      .forEach((b: any) => b.classList.toggle('on', mtSame(b.dataset.id.slice(name.length + 1), v(name))));
+      .querySelectorAll<HTMLElement>(`[data-action="mt-pick"][data-id^="${name}|"]`)
+      .forEach(b => b.classList.toggle('on', mtSame(b.dataset.id!.slice(name.length + 1), v(name))));
   const where = [track, lane && 'lane ' + lane].filter(Boolean).join(', ');
   $('#mt-hist-title').textContent = 'Earlier tests' + (where ? ' · ' + where : '');
   $('#mt-hist').innerHTML =
@@ -142,7 +145,7 @@ function mtSync() {
   d.textContent = track && lane ? deltaText : '';
   d.dataset.tone = delta === null ? '' : delta < 0 ? 'faster' : delta > 0 ? 'slower' : '';
   form
-    .querySelector('[data-score="best"]')
+    .querySelector('[data-score="best"]')!
     .classList.toggle('faster', !!(track && lane) && delta !== null && delta < 0);
   $('#mt-compare').textContent =
     track && lane && delta !== null
@@ -161,28 +164,29 @@ function mtSync() {
       : 'Type the result and where you tested';
 }
 document.addEventListener('input', e => {
-  if (e.target!.closest?.('.mt-win')) mtSync();
+  if ((e.target as Element).closest?.('.mt-win')) mtSync();
 });
-function manualTestAction(action: any, id: any) {
+function manualTestAction(action: string, id?: string) {
   if (!['mt-pick', 'mt-seg', 'mt-setup'].includes(action)) return false;
-  const form = $('#modal-form');
+  const form = $<HTMLFormElement>('#modal-form');
   if (!form?.querySelector('.mt-win')) return true;
   if (action === 'mt-pick' || action === 'mt-seg') {
-    const at = id.indexOf('|'),
-      name = id.slice(0, at),
-      value = id.slice(at + 1),
-      input = form.querySelector(`[name="${name}"]`);
+    // Each chip and switch carries "name|value".
+    const at = id!.indexOf('|'),
+      name = id!.slice(0, at),
+      value = id!.slice(at + 1),
+      input = form.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
     input.value = value;
     if (action === 'mt-seg')
-      form.querySelectorAll(`[data-action="mt-seg"][data-id^="${name}|"]`).forEach((b: any) => {
+      form.querySelectorAll<HTMLElement>(`[data-action="mt-seg"][data-id^="${name}|"]`).forEach(b => {
         b.classList.toggle('on', b.dataset.id === id);
         b.setAttribute('aria-pressed', String(b.dataset.id === id));
       });
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }
   if (action === 'mt-setup') {
-    form.querySelector('[name="setupId"]').value = id;
-    form.querySelectorAll('.mt-cf').forEach((b: any) => {
+    form.querySelector<HTMLSelectElement>('[name="setupId"]')!.value = id!;
+    form.querySelectorAll<HTMLElement>('.mt-cf').forEach(b => {
       b.classList.toggle('on', b.dataset.id === id);
       b.setAttribute('aria-checked', String(b.dataset.id === id));
     });

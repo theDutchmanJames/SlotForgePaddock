@@ -1,23 +1,25 @@
 'use strict';
+/** What the image workers post back: the job's ID and its result, passed on to the main process. */
+type MediaWorkerReply = MessageEvent<{ id: string; result: unknown }>;
 (() => {
-  let photoWorker: any = null,
-    photoJob: any = null;
+  let photoWorker: Worker | null = null,
+    photoJob: string | null = null;
   const stopPhoto = () => {
     photoWorker?.terminate();
     photoWorker = null;
     photoJob = null;
   };
-  window.slotforge.onAssemblyPhoto(job => {
+  window.slotforge.onAssemblyPhoto((job: { id: string }) => {
     stopPhoto();
     photoJob = job.id;
     photoWorker = new Worker('assembly-photo-worker.js');
-    photoWorker.onmessage = ({ data }: any) => {
+    photoWorker.onmessage = ({ data }: MediaWorkerReply) => {
       if (data.id !== photoJob) return;
       window.slotforge.assemblyPhotoResult(data.id, data.result);
       stopPhoto();
     };
     photoWorker.onerror = () => {
-      window.slotforge.assemblyPhotoResult(photoJob, { ok: false });
+      window.slotforge.assemblyPhotoResult(photoJob!, { ok: false });
       stopPhoto();
     };
     photoWorker.postMessage(job);
@@ -26,15 +28,15 @@
     if (id === photoJob) stopPhoto();
   });
   const worker = new Worker('media-thumbnail-worker.js');
-  window.slotforge.onThumbnail(job => worker.postMessage(job));
-  worker.onmessage = ({ data }) => window.slotforge.thumbnailResult(data.id, data.result);
-  let sharedWorker: any,
+  window.slotforge.onThumbnail((job: unknown) => worker.postMessage(job));
+  worker.onmessage = ({ data }: MediaWorkerReply) => window.slotforge.thumbnailResult(data.id, data.result);
+  let sharedWorker: Worker | null,
     sharedRestarts = 0;
   function startSharedWorker() {
     sharedWorker?.terminate();
     sharedWorker = new Worker('shared-thumbnail-worker.js');
     const currentWorker = sharedWorker;
-    sharedWorker.onmessage = ({ data }: any) => window.slotforge.sharedThumbnailResult(data.id, data.result);
+    sharedWorker.onmessage = ({ data }: MediaWorkerReply) => window.slotforge.sharedThumbnailResult(data.id, data.result);
     const failed = () => {
       if (sharedWorker !== currentWorker) return;
       window.slotforge.sharedThumbnailFailed();
@@ -46,9 +48,9 @@
     sharedWorker.onmessageerror = failed;
     window.slotforge.sharedThumbnailReady();
   }
-  window.slotforge.onSharedThumbnail(job => {
+  window.slotforge.onSharedThumbnail((job: unknown) => {
     if (!sharedWorker) startSharedWorker();
-    sharedWorker.postMessage(job);
+    sharedWorker!.postMessage(job);
   });
   startSharedWorker();
   // One lease covers the application dialogs, including nested viewer/editor

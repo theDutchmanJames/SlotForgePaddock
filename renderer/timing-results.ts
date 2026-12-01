@@ -1,17 +1,83 @@
+// A Timing v1 session record as stored in db.timing.sessions or returned by the session query
+// (src/timing-integration.cts, src/query-timing.cts): the fields these pages show.
+interface TimingSessionParticipant extends PaceModelParticipant {
+  displayName: string;
+  laps: (PaceModelLap & { reason?: string })[];
+  stints: (PaceModelParticipant['stints'][number] & { startedAtMs: number | null; endedAtMs: number | null })[];
+  configuration: {
+    technical: Record<string, unknown>;
+    components: { name: string; quantity: number; position: string }[];
+    revision: string;
+    capturedAt: string;
+    carRevision: number;
+  };
+}
+interface TimingSessionPayload extends PaceModelSession {
+  participants: TimingSessionParticipant[];
+  revision: number;
+  reason?: string;
+  notes?: string;
+  standings: (TimingResultsModelSession['standings'][number] & {
+    classifiedLaps: number;
+    classifiedElapsedMs: number | null;
+    points: number;
+  })[];
+  adjustments: { participantId: string; kind: string; amount: number; reason: string }[];
+}
+interface TimingSessionRecord {
+  format?: string;
+  lastName: string;
+  receivedAt: string;
+  contentHash: string;
+  carIds: string[];
+  history: { revision: number; state: string; receivedAt: string }[];
+  payload: TimingSessionPayload;
+  _query?: { requiresCorrection?: boolean; summaries: TimingResultsModelSummary[] };
+}
+/** The session query's reply: one page of the participant's laps. */
+interface TimingSessionQuery {
+  record: TimingSessionRecord;
+  total: number;
+  token: unknown;
+}
+/** Original Timing history kept with a car (src/shared-library-originals.cts). */
+interface OriginalHistoryOrigin {
+  id: string;
+  name: string;
+  state?: string;
+  changeReason?: string;
+  reason: string;
+  lapCount: number;
+}
+interface OriginalHistoryResult {
+  nextOffset: number | null;
+  /** The 'original' operation: one session and a page of its laps. */
+  origin: OriginalHistoryOrigin;
+  laps: { number: unknown; lane: unknown; driver: unknown; time: unknown; valid: boolean | null; pit: boolean | null }[];
+  /** The 'originals' operation: a page of sessions. */
+  rows: OriginalHistoryOrigin[];
+}
+interface OriginalHistoryState {
+  carId: string | undefined;
+  originId: string | null | undefined;
+  offset: number;
+  context: string;
+  result?: OriginalHistoryResult;
+}
 let timingListPage = 0,
-  timingDetail: any = null,
+  timingDetail: { record: TimingSessionRecord; carId: string | null | undefined; query?: TimingSessionQuery } | null = null,
   timingLapPage = 0;
-let originalHistoryState: any = null;
-async function openOriginalHistory(id: any, originId: any = null, offset = 0) {
+let originalHistoryState: OriginalHistoryState | null = null;
+async function openOriginalHistory(id: string | undefined, originId: string | null | undefined = null, offset = 0) {
   const context = historyContext(),
-    state: Record<string, any> = { carId: id, originId, offset, context };
+    state: OriginalHistoryState = { carId: id, originId, offset, context };
   originalHistoryState = state;
   modal(
     'Original Timing history',
     '<p id="original-history-loading" role="status">Loading preserved history…</p>',
     null
   );
-  const result = await api('historyView', {
+  const result: OriginalHistoryResult = await api('historyView', {
     ...historyIdentity(),
     operation: originId ? 'original' : 'originals',
     carId: id,
@@ -21,20 +87,20 @@ async function openOriginalHistory(id: any, originId: any = null, offset = 0) {
   if (
     originalHistoryState !== state ||
     historyContext() !== context ||
-    !$('#dialog').open ||
+    !$<HTMLDialogElement>('#dialog').open ||
     !$('#original-history-loading')
   )
     return;
   state.result = result;
   const nav = `<div class="actions mt">${offset ? btn('Previous', 'original-history-prev') : ''}${result.nextOffset !== null ? btn('Next', 'original-history-next') : ''}${originId ? btn('Back to sessions', 'original-history-list', 'outline', id) : ''}</div>`;
-  const status = (o: any) =>
+  const status = (o: OriginalHistoryOrigin) =>
     o.state === 'withdrawn'
       ? `<p class="note">Withdrawn · original evidence retained. ${esc(o.changeReason || '')}</p>`
       : '';
   const content = originId
     ? `<h3>${esc(result.origin.name)}</h3>${status(result.origin)}<p class="note">${esc(result.origin.reason)} These original values are preserved without inventing missing configuration, validity or record eligibility.</p>${historyTable(
         ['Lap', 'Lane', 'Driver', 'Recorded time (ms)', 'Validity', 'Pit'],
-        result.laps.map((l: any) => [
+        result.laps.map(l => [
           l.number,
           l.lane,
           l.driver,
@@ -44,7 +110,7 @@ async function openOriginalHistory(id: any, originId: any = null, offset = 0) {
         ])
       )}`
     : result.rows
-        .map((o: any) =>
+        .map(o =>
           panel(
             o.name,
             `${status(o)}<p class="muted">${esc(o.reason)}</p><p>${o.lapCount} original lap(s)</p>${btn('View original laps', 'original-history-open', '', o.id)}`
@@ -53,22 +119,24 @@ async function openOriginalHistory(id: any, originId: any = null, offset = 0) {
         .join('');
   modal('Original Timing history', content + nav, null);
 }
-async function changeOriginalHistory(delta: any) {
+async function changeOriginalHistory(delta: number) {
   const s = originalHistoryState;
   if (!s || historyContext() !== s.context) return;
   await openOriginalHistory(
     s.carId,
     s.originId,
-    delta > 0 ? s.result.nextOffset : Math.max(0, s.offset - (s.originId ? 100 : 20))
+    // Next is offered only while there is a next page.
+    delta > 0 ? s.result!.nextOffset! : Math.max(0, s.offset - (s.originId ? 100 : 20))
   );
 }
-const timingCount = (n: any, label: any) => n + ' ' + label + (n === 1 ? '' : 's');
-const timingKey = (r: any) => r.payload.source.id + ':' + r.payload.sessionId;
-const timingSeconds = (value: any) =>
+const timingCount = (n: number, label: string) => n + ' ' + label + (n === 1 ? '' : 's');
+const timingKey = (r: TimingSessionRecord) => r.payload.source.id + ':' + r.payload.sessionId;
+// Pace and the car comparison pass run fields read by key.
+const timingSeconds = (value: unknown) =>
   value === null
     ? '—'
-    : (value / 1000).toLocaleString('en-GB', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' s';
-function timingStatistics(s: any) {
+    : ((value as number) / 1000).toLocaleString('en-GB', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' s';
+function timingStatistics(s: TimingResultsModelStatistics) {
   return dl([
     ['Valid measured laps', String(s.validLaps)],
     ['Record-eligible laps', String(s.recordEligibleLaps)],
@@ -83,7 +151,7 @@ function timingStatistics(s: any) {
     ]
   ]);
 }
-function renderTimingResults(car: any) {
+function renderTimingResults(car: import('../types/domain.js').Car) {
   if (typeof renderSharedHistory === 'function' && local() && db._view?.token && (window.slotforge as Partial<typeof window.slotforge>).historyView)
     return (
       renderSharedHistory(car) +
@@ -94,23 +162,23 @@ function renderTimingResults(car: any) {
           )
         : '')
     );
-  const records = (db.timing?.sessions || [])
-    .filter((r: any) => r.carIds.includes(car.id))
-    .sort((a: any, b: any) => b.receivedAt.localeCompare(a.receivedAt));
+  const records = ((db.timing?.sessions || []) as TimingSessionRecord[])
+    .filter(r => r.carIds.includes(car.id))
+    .sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
   const count = db._view?.timing?.total ?? records.length,
-    total = db._view?.timing?.aggregate || TimingResultsModel.aggregate(records, car.id);
+    total: TimingResultsModelAggregate = db._view?.timing?.aggregate || TimingResultsModel.aggregate(records, car.id);
   timingListPage = Math.min(timingListPage, Math.max(0, Math.ceil(count / 10) - 1));
   return `<section class="timing-results"><div class="page-head"><div><h2>SlotForge Timing sessions</h2><p class="muted">Reviewed results received from Timing, with the configuration captured before racing.</p></div>${badge(timingCount(count, 'session'))}</div><p class="tiny muted">${timingCount(total.sessions, 'contributing session')} · ${timingCount(total.validLaps, 'valid lap')} · ${total.distanceM.toLocaleString('en-GB', { maximumFractionDigits: 2 })} m${total.distanceComplete ? '' : ' known distance (some distances missing)'} · ${timingCount(total.wins, 'classified win')}. Manual records remain separate.</p>${
     records.length
       ? (db._view?.timing ? records : records.slice(timingListPage * 10, timingListPage * 10 + 10))
-          .map((r: any) => {
+          .map(r => {
             if (r.format === 'history-v1')
               return panel(
                 r.lastName,
                 `${badge('Shared racing history', 'info')}${badge(r.payload.state === 'withdrawn' ? 'Withdrawn' : 'Stored')}<p class="note mt">This expanded history is preserved in the library and available through shared-history reads. Detailed display is awaiting the coordinated client update. It is excluded from the legacy totals and comparisons shown here.</p>`
               );
             const s = r.payload,
-              p = s.state === 'active' ? s.participants.find((p: any) => p.carId === car.id) : null,
+              p = s.state === 'active' ? s.participants.find(p => p.carId === car.id) : null,
               needsCorrection = r._query?.requiresCorrection ?? TimingResultsModel.requiresCorrection(s),
               status =
                 s.state === 'withdrawn'
@@ -124,7 +192,7 @@ function renderTimingResults(car: any) {
                         : 'Received';
             return panel(
               r.lastName,
-              `<div class="actions">${badge('SlotForge Timing', 'info')}${badge(status, s.state === 'active' && p && !needsCorrection ? 'good' : '')}<span class="tiny muted">Revision ${s.revision} · ${esc(s.source.name)}</span></div>${needsCorrection ? timingCorrectionNotice() : ''}${p ? `<p class="mt">${esc(s.track.name)} · ${date(s.startedAt)} · ${esc(s.type)}</p><p class="muted">${p.drivers.map((d: any) => esc(d.name)).join(', ')}</p>${timingStatistics(r._query?.summaries.find((x: any) => x.participantId === p.id)?.statistics || TimingResultsModel.statistics(s, p))}<p class="tiny muted">Captured configuration ${esc(p.configuration.revision.slice(0, 12))} · ${esc(connectionTime(p.configuration.capturedAt))}</p>` : `<p class="note mt">${esc(s.state === 'withdrawn' ? s.reason : 'This car was removed from the corrected session.')} This session contributes no statistics for this car.</p>`}${btn('Session details', 'timing-session', 'small', timingKey(r))}`
+              `<div class="actions">${badge('SlotForge Timing', 'info')}${badge(status, s.state === 'active' && p && !needsCorrection ? 'good' : '')}<span class="tiny muted">Revision ${s.revision} · ${esc(s.source.name)}</span></div>${needsCorrection ? timingCorrectionNotice() : ''}${p ? `<p class="mt">${esc(s.track.name)} · ${date(s.startedAt)} · ${esc(s.type)}</p><p class="muted">${p.drivers.map(d => esc(d.name)).join(', ')}</p>${timingStatistics(r._query?.summaries.find(x => x.participantId === p.id)?.statistics || TimingResultsModel.statistics(s, p))}<p class="tiny muted">Captured configuration ${esc(p.configuration.revision.slice(0, 12))} · ${esc(connectionTime(p.configuration.capturedAt))}</p>` : `<p class="note mt">${esc(s.state === 'withdrawn' ? s.reason : 'This car was removed from the corrected session.')} This session contributes no statistics for this car.</p>`}${btn('Session details', 'timing-session', 'small', timingKey(r))}`
             );
           })
           .join('')
@@ -134,32 +202,32 @@ function renderTimingResults(car: any) {
 function timingCorrectionNotice() {
   return '<p class="note mt">This earlier import contains overlapping measured laps. Its original results are preserved for review, but it contributes no statistics. Correct or withdraw the session in Timing and send a higher revision.</p>';
 }
-async function openTimingSession(key: any) {
+async function openTimingSession(key: string | undefined) {
   if (local() && db._view?.token && (window.slotforge as Partial<typeof window.slotforge>).historyView) {
-    const [sourceId, sessionId] = key.split(':');
+    const [sourceId, sessionId] = key!.split(':');
     return openSharedHistory(sourceId, sessionId, carId);
   }
   if (db._view?.timing) {
-    const [sourceId, sessionId] = key.split(':'),
+    const [sourceId, sessionId] = key!.split(':'),
       id = carId,
       context = db.id;
-    const result = await api('query', 'session', { sourceId, sessionId, carId: id, offset: 0, token: db._view.token });
+    const result: TimingSessionQuery = await api('query', 'session', { sourceId, sessionId, carId: id, offset: 0, token: db._view.token });
     if (context !== db.id || id !== carId) return;
     timingDetail = { record: result.record, carId: id, query: result };
   } else {
-    const r = db.timing?.sessions.find((r: any) => timingKey(r) === key);
+    const r = db.timing?.sessions.find((r: TimingSessionRecord) => timingKey(r) === key);
     if (!r) return;
     timingDetail = { record: structuredClone(r), carId };
   }
   timingLapPage = 0;
   showTimingSession();
 }
-async function changeLapPage(direction: any) {
+async function changeLapPage(direction: number) {
   const next = Math.max(0, timingLapPage + direction),
-    detail = timingDetail;
+    detail = timingDetail!;
   if (detail.query) {
     const s = detail.record.payload,
-      result = await api('query', 'session', {
+      result: TimingSessionQuery = await api('query', 'session', {
         sourceId: s.source.id,
         sessionId: s.sessionId,
         carId: detail.carId,
@@ -173,7 +241,7 @@ async function changeLapPage(direction: any) {
   showTimingSession();
 }
 function showTimingSession() {
-  if (timingDetail.record.format === 'history-v1') {
+  if (timingDetail!.record.format === 'history-v1') {
     modal(
       'Shared racing history',
       '<p class="note">Expanded session details require the coordinated history update. The original evidence remains stored unchanged.</p>',
@@ -181,9 +249,9 @@ function showTimingSession() {
     );
     return;
   }
-  const { record: r, carId: id } = timingDetail,
+  const { record: r, carId: id } = timingDetail!,
     s = r.payload,
-    p = s.state === 'active' ? s.participants.find((p: any) => p.carId === id) : null;
+    p = s.state === 'active' ? s.participants.find(p => p.carId === id) : null;
   const audit = `<details class="mt"><summary>Delivery and revision history</summary>${dl([
     ['Timing installation', s.source.name],
     ['Source ID', s.source.id],
@@ -191,7 +259,7 @@ function showTimingSession() {
     ['Current revision', s.revision],
     ['Received', connectionTime(r.receivedAt)],
     ['Content hash', r.contentHash]
-  ])}<p class="tiny muted">${r.history.length ? r.history.map((h: any) => `Revision ${h.revision}: ${esc(h.state)} · ${esc(connectionTime(h.receivedAt))}`).join('<br>') : 'First accepted delivery.'}</p></details>`;
+  ])}<p class="tiny muted">${r.history.length ? r.history.map(h => `Revision ${h.revision}: ${esc(h.state)} · ${esc(connectionTime(h.receivedAt))}`).join('<br>') : 'First accepted delivery.'}</p></details>`;
   if (!p) {
     modal(
       'Timing session · ' + r.lastName,
@@ -201,14 +269,14 @@ function showTimingSession() {
     return;
   }
   const laps = [...p.laps].sort((a, b) => a.endedAtMs - b.endedAtMs),
-    lapCount = timingDetail.query?.total ?? laps.length,
-    page = timingDetail.query ? laps : laps.slice(timingLapPage * 100, timingLapPage * 100 + 100);
-  const table = (headers: any, rows: any) =>
-    `<div class="table-wrap"><table><thead><tr>${headers.map((h: any) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((row: any) => `<tr>${row.map((v: any) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+    lapCount = timingDetail!.query?.total ?? laps.length,
+    page = timingDetail!.query ? laps : laps.slice(timingLapPage * 100, timingLapPage * 100 + 100);
+  const table = (headers: string[], rows: unknown[][]) =>
+    `<div class="table-wrap"><table><thead><tr>${headers.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const standings = table(
     ['Participant', 'Position', 'Status', 'Classified laps', 'Classified time', 'Points'],
-    s.standings.map((row: any) => [
-      s.participants.find((p: any) => p.id === row.participantId).displayName,
+    s.standings.map(row => [
+      s.participants.find(p => p.id === row.participantId)!.displayName,
       row.position ?? '—',
       row.status,
       row.classifiedLaps,
@@ -220,15 +288,15 @@ function showTimingSession() {
     p.configuration.components.length
       ? table(
           ['Installed part', 'Quantity', 'Position'],
-          p.configuration.components.map((c: any) => [c.name, c.quantity, c.position])
+          p.configuration.components.map(c => [c.name, c.quantity, c.position])
         )
       : ''
   }</details>`;
   const drivers = table(
     ['Heat', 'Driver', 'Lane', 'Start offset', 'End offset'],
-    p.stints.map((st: any) => [
-      s.heats.find((h: any) => h.id === st.heatId).name,
-      p.drivers.find((d: any) => d.id === st.driverId).name,
+    p.stints.map(st => [
+      s.heats.find(h => h.id === st.heatId)!.name,
+      p.drivers.find(d => d.id === st.driverId)!.name,
       st.lane,
       timingSeconds(st.startedAtMs),
       timingSeconds(st.endedAtMs)
@@ -237,12 +305,12 @@ function showTimingSession() {
   const lapTable = table(
     ['Lap', 'Heat / driver / lane', 'Measured', 'Validity', 'Record eligible', 'Distance'],
     page.map(l => {
-      const st = p.stints.find((st: any) => st.id === l.stintId);
+      const st = p.stints.find(st => st.id === l.stintId)!;
       return [
         l.number,
-        s.heats.find((h: any) => h.id === st.heatId).name +
+        s.heats.find(h => h.id === st.heatId)!.name +
           ' / ' +
-          p.drivers.find((d: any) => d.id === st.driverId).name +
+          p.drivers.find(d => d.id === st.driverId)!.name +
           ' / ' +
           st.lane,
         timingSeconds(l.durationMs),
@@ -254,12 +322,12 @@ function showTimingSession() {
   );
   modal(
     'Timing session · ' + s.name,
-    `<div class="timing-session-details">${(r._query?.requiresCorrection ?? TimingResultsModel.requiresCorrection(s)) ? timingCorrectionNotice() : ''}<p>${esc(s.track.name)} · ${date(s.startedAt)} · ${badge('Revision ' + s.revision)}</p>${timingStatistics(r._query?.summaries.find((x: any) => x.participantId === p.id)?.statistics || TimingResultsModel.statistics(s, p))}<details class="mt"><summary>Final classification and adjustments</summary><p class="tiny muted">Timing’s reviewed classification is independent of measured lap records. Adjustments shown below are already included in the classification.</p>${standings}${
+    `<div class="timing-session-details">${(r._query?.requiresCorrection ?? TimingResultsModel.requiresCorrection(s)) ? timingCorrectionNotice() : ''}<p>${esc(s.track.name)} · ${date(s.startedAt)} · ${badge('Revision ' + s.revision)}</p>${timingStatistics(r._query?.summaries.find(x => x.participantId === p.id)?.statistics || TimingResultsModel.statistics(s, p))}<details class="mt"><summary>Final classification and adjustments</summary><p class="tiny muted">Timing’s reviewed classification is independent of measured lap records. Adjustments shown below are already included in the classification.</p>${standings}${
       s.adjustments.length
         ? table(
             ['Participant', 'Adjustment', 'Amount', 'Reason'],
-            s.adjustments.map((a: any) => [
-              s.participants.find((p: any) => p.id === a.participantId).displayName,
+            s.adjustments.map(a => [
+              s.participants.find(p => p.id === a.participantId)!.displayName,
               a.kind,
               a.amount,
               a.reason

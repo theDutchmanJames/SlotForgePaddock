@@ -1,17 +1,23 @@
 (function (root) {
   const domain = typeof module === 'object' && module.exports ? require('./domain.js') : root.slotforgeDomain;
-  function summary(db: any, day = domain.today()) {
+  function summary(db: import('../types/domain.js').Collection, day = domain.today()) {
+    // Submissions are club packages kept as received (Collection.submissions is not typed yet).
     const incoming = db.submissions
-      .filter((s: any) => s.status === 'pending')
-      .flatMap((s: any) => s.package.cars.filter((c: any) => !s.outcomes[c.id]));
-    const jobs = db.jobs.filter((j: any) => j.status === 'active');
-    const maintenance = domain.reminders(db.events).filter((e: any) => db.cars.some((c: any) => c.id === e.carId && !c.archived));
-    const due = maintenance.filter((e: any) => domain.reminderDue(e, day)),
-      upcoming = maintenance.filter((e: any) => !domain.reminderDue(e, day));
+      .filter(s => s.status === 'pending')
+      .flatMap((s): import('../types/domain.js').Car[] =>
+        s.package.cars.filter((c: import('../types/domain.js').Car) => !s.outcomes[c.id])
+      );
+    const jobs = db.jobs.filter(j => j.status === 'active');
+    const maintenance = domain.reminders(db.events).filter(e => db.cars.some(c => c.id === e.carId && !c.archived));
+    const due = maintenance.filter(e => domain.reminderDue(e, day)),
+      upcoming = maintenance.filter(e => !domain.reminderDue(e, day));
     return { incoming, jobs, maintenance, due, upcoming, attention: incoming.length + due.length, day };
   }
   // Technical values are independent choices, not one all-or-nothing object.
-  function incomingFields(incoming: any, existing: any) {
+  function incomingFields(
+    incoming: import('../types/domain.js').Car,
+    existing: import('../types/domain.js').Car | null | undefined
+  ): ReviewModelIncomingField[] {
     return Object.keys(incoming)
       .filter(k => !['id', 'sharedSetups'].includes(k))
       .flatMap(k =>
@@ -26,11 +32,11 @@
       )
       .filter(r => JSON.stringify(r.before ?? '') !== JSON.stringify(r.after));
   }
-  function selection(incoming: any, fields: any) {
+  function selection(incoming: import('../types/domain.js').Car, fields?: string[] | null) {
     const allowed = Object.keys(incoming).filter(k => !['id', 'sharedSetups'].includes(k)),
-      out: Record<string, any> = {};
+      out: { technical?: import('../types/domain.js').Specifications; [key: string]: unknown } = {};
     fields ??= allowed;
-    if (!Array.isArray(fields) || fields.length > 256 || new Set<any>(fields).size !== fields.length)
+    if (!Array.isArray(fields) || fields.length > 256 || new Set<string>(fields).size !== fields.length)
       throw Error('Invalid submitted fields.');
     for (const key of fields) {
       if (typeof key !== 'string') throw Error('Invalid submitted field.');
@@ -45,22 +51,29 @@
     }
     return out;
   }
-  function stockConflicts(db: any, car: any, technical: Record<string, any> = {}) {
+  function stockConflicts(
+    db: Pick<import('../types/domain.js').Collection, 'installations' | 'parts'>,
+    car: import('../types/domain.js').Car | null | undefined,
+    technical: Record<string, unknown> = {}
+  ) {
     if (!car) return [];
     return db.installations.filter(
-      (i: any) =>
+      i =>
         i.carId === car.id &&
         !i.removed &&
         i.field &&
         Object.hasOwn(technical, i.field) &&
         technical[i.field] !== car.technical[i.field] &&
-        technical[i.field] !== db.parts.find((p: any) => p.id === i.partId)?.name
+        technical[i.field] !== db.parts.find(p => p.id === i.partId)?.name
     );
   }
-  function proposalContext(db: any, proposal: any) {
+  function proposalContext(
+    db: import('../types/domain.js').Collection,
+    proposal: { action?: string; payload?: ReviewModelProposalPayload }
+  ): ReviewModelProposalContext {
     if (proposal.action === 'catalogue.picture') {
       const i = proposal.payload?.intent,
-        r = (i?.kind === 'part' ? db.parts : db.supplies)?.find((r: any) => r.id === i?.recordId);
+        r = (i?.kind === 'part' ? db.parts : db.supplies)?.find(r => r.id === i?.recordId);
       return {
         carId: '',
         name: r?.name || 'Catalogue picture',
@@ -73,23 +86,23 @@
       action = proposal.action || '',
       record =
         action === 'job.start' && p.setupId
-          ? (db.setups || []).find((r: any) => r.id === p.setupId)
+          ? (db.setups || []).find(r => r.id === p.setupId)
           : action.startsWith('job.') || action.startsWith('planning.job.')
-            ? (db.jobs || []).find((r: any) => r.id === (action.startsWith('planning.job.') ? p.jobId : p.id))
+            ? (db.jobs || []).find(r => r.id === (action.startsWith('planning.job.') ? p.jobId : p.id))
             : action.startsWith('setup.')
-              ? (db.setups || []).find((r: any) => r.id === p.id)
+              ? (db.setups || []).find(r => r.id === p.id)
               : action.startsWith('document.') || action.startsWith('guide.')
-                ? (db.documents || []).find((r: any) => r.id === p.id)
+                ? (db.documents || []).find(r => r.id === p.id)
                 : action === 'part.remove'
-                  ? (db.installations || []).find((r: any) => r.id === p.id)
+                  ? (db.installations || []).find(r => r.id === p.id)
                   : action.startsWith('assembly.')
-                    ? (db.assemblies || []).find((r: any) => r.id === p.id)
+                    ? (db.assemblies || []).find(r => r.id === p.id)
                     : null;
     const carId = p.carId || (action.startsWith('car.') ? p.id : record?.carId),
-      car = (db.cars || []).find((c: any) => c.id === carId);
+      car = (db.cars || []).find(c => c.id === carId);
     const name = car?.name || (action === 'car.save' ? p.data?.name : action === 'build.create' ? p.name : '') || '';
     const part = action.startsWith('part.')
-      ? (db.parts || []).find((r: any) => r.id === (action === 'part.remove' ? record?.partId : p.partId || p.id))
+      ? (db.parts || []).find(r => r.id === (action === 'part.remove' ? record?.partId : p.partId || p.id))
       : null;
     return {
       carId: car?.id || '',

@@ -1,7 +1,7 @@
 'use strict';
 // The groups and labels of a car's technical specification, used by the app and the printed reports.
 (function (root) {
-  const groups = {
+  const groups: TechGroupsApi = {
     'Motor & transmission': [
       ['motor', 'Motor'],
       ['motorLayout', 'Motor layout'],

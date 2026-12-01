@@ -7,25 +7,45 @@
 const PALETTE_DEBOUNCE_MS = 120;
 const PALETTE_MAX = 200;
 let paletteSerial = 0;
-let paletteTimer: any = null;
-let paletteItems: any[] = [];
+/** One row in the palette: a command, a page or a search hit. */
+interface PaletteItem {
+  label: string;
+  detail?: string;
+  icon?: string;
+  keys?: string;
+  run: () => unknown;
+}
+interface PaletteGroup {
+  title: string;
+  entries: PaletteItem[];
+}
+/** One search hit as the main process's search returns it. */
+interface PaletteHit {
+  id: string;
+  label: string;
+  detail?: string;
+  owned?: boolean;
+  category?: string;
+}
+let paletteTimer: number | null = null;
+let paletteItems: PaletteItem[] = [];
 let paletteIndex = 0;
-let paletteShown: any = null; // The query the listed items belong to.
-let paletteRunning: any = null; // The search in progress, so Enter can wait for it.
+let paletteShown: string | null = null; // The query the listed items belong to.
+let paletteRunning: Promise<void> | null = null; // The search in progress, so Enter can wait for it.
 
 const isMac = /Mac/.test(navigator.platform);
 const MOD = isMac ? '⌘' : 'Ctrl';
 const PALETTE_SPECIAL = { ø: 'o', ł: 'l', æ: 'ae', œ: 'oe', ß: 'ss', đ: 'd', þ: 'th' };
 
 /** Same matching as the collection search: every word, any order, no accents. */
-function paletteFold(value: any) {
+function paletteFold(value: unknown) {
   return String(value || '')
     .toLowerCase()
-    .replace(/[øłæœßđþ]/g, ch => (PALETTE_SPECIAL as any)[ch])
+    .replace(/[øłæœßđþ]/g, ch => (PALETTE_SPECIAL as Record<string, string>)[ch])
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '');
 }
-function paletteMatches(textValue: any, query: any) {
+function paletteMatches(textValue: unknown, query: string) {
   const hay = paletteFold(textValue);
   return paletteFold(query)
     .split(/\s+/)
@@ -33,7 +53,7 @@ function paletteMatches(textValue: any, query: any) {
     .every(w => hay.includes(w));
 }
 
-const PALETTE_COMMANDS = [
+const PALETTE_COMMANDS: PaletteItem[] = [
   { label: 'Add car', detail: 'New car in your collection', keys: `${MOD} N`, run: () => paletteRunAction('add-car') },
   {
     label: 'Create backup',
@@ -60,7 +80,7 @@ function paletteBusy() {
 }
 
 /** Opens one of the app's actions exactly as a click on its button would. */
-function paletteRunAction(action: any, id?: any) {
+function paletteRunAction(action: string, id?: string) {
   if (paletteBusy()) return;
   const button = document.createElement('button');
   button.type = 'button';
@@ -78,7 +98,7 @@ function paletteLeavePage() {
   carId = null;
 }
 
-function paletteGo(targetPage: any, targetSection: any) {
+function paletteGo(targetPage: string, targetSection: string) {
   if (paletteBusy()) return;
   if (targetPage === 'Settings' && !local()) switchCollection('local');
   paletteLeavePage();
@@ -88,7 +108,7 @@ function paletteGo(targetPage: any, targetSection: any) {
   paletteFocusPage();
 }
 
-function paletteOpenPart(item: any) {
+function paletteOpenPart(item: PaletteHit) {
   if (paletteBusy()) return;
   paletteLeavePage();
   page = 'Parts';
@@ -108,7 +128,7 @@ function paletteOpenPart(item: any) {
 function paletteFocusPage() {
   window.scrollTo(0, 0);
   setTimeout(() => {
-    const heading = document.querySelector('#main h1, #main h2');
+    const heading = document.querySelector<HTMLElement>('#main h1, #main h2');
     if (!heading) return;
     if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
     heading.focus({ preventScroll: true });
@@ -116,7 +136,7 @@ function paletteFocusPage() {
 }
 
 function paletteDialog() {
-  let dialog = document.querySelector('#palette');
+  let dialog = document.querySelector<HTMLDialogElement>('#palette');
   if (dialog) return dialog;
   dialog = document.createElement('dialog');
   dialog.id = 'palette';
@@ -131,9 +151,9 @@ function paletteDialog() {
     <p class="palette-help tiny muted">↑ ↓ to choose · Enter to open · ${MOD} K to search from anywhere · ? for all shortcuts</p>
   </div>`;
   document.body.append(dialog);
-  const input = dialog.querySelector('#palette-query');
+  const input = dialog.querySelector<HTMLInputElement>('#palette-query');
   input!.addEventListener('input', () => {
-    clearTimeout(paletteTimer);
+    clearTimeout(paletteTimer!);
     paletteTimer = setTimeout(() => {
       paletteTimer = null;
       void paletteSearch(input!.value);
@@ -145,12 +165,12 @@ function paletteDialog() {
       dialog.close();
       return;
     } // Click outside the box.
-    const row = event.target!.closest('[data-palette-index]');
+    const row = (event.target as HTMLElement).closest<HTMLElement>('[data-palette-index]');
     if (row) void paletteChoose(Number(row.dataset.paletteIndex));
   });
   dialog.addEventListener('close', () => {
     paletteSerial++;
-    clearTimeout(paletteTimer);
+    clearTimeout(paletteTimer!);
     paletteTimer = null;
   });
   return dialog;
@@ -158,9 +178,9 @@ function paletteDialog() {
 
 function openPalette(initial = '') {
   if (typeof db === 'undefined' || !db) return; // Still starting.
-  if (document.querySelector('#dialog')?.open || document.querySelector('#showroom-viewer')?.open) return;
+  if (document.querySelector<HTMLDialogElement>('#dialog')?.open || document.querySelector<HTMLDialogElement>('#showroom-viewer')?.open) return;
   const dialog = paletteDialog();
-  const input = dialog.querySelector('#palette-query');
+  const input = dialog.querySelector<HTMLInputElement>('#palette-query');
   input!.value = initial;
   if (!dialog.open) dialog.showModal();
   input!.focus();
@@ -168,11 +188,11 @@ function openPalette(initial = '') {
   void paletteSearch(input!.value);
 }
 
-function paletteGroup(title: any, entries: any) {
+function paletteGroup(title: string, entries: PaletteItem[]): PaletteGroup | null {
   return entries.length ? { title, entries } : null;
 }
 
-function paletteSearch(query: any) {
+function paletteSearch(query: string) {
   const job = paletteLookup(query);
   paletteRunning = job;
   return job.finally(() => {
@@ -180,7 +200,7 @@ function paletteSearch(query: any) {
   });
 }
 
-async function paletteLookup(query: any) {
+async function paletteLookup(query: string) {
   const serial = ++paletteSerial;
   const q = query.trim();
   const commands = PALETTE_COMMANDS.filter(c => !q || paletteMatches(c.label + ' ' + c.detail, q));
@@ -189,7 +209,7 @@ async function paletteLookup(query: any) {
     detail: 'Go to page',
     run: () => paletteRunAction('nav', n)
   }));
-  let groups: any[] = [];
+  let groups: (PaletteGroup | null)[] = [];
   let note = '';
   if (q) {
     if (!local()) {
@@ -201,7 +221,7 @@ async function paletteLookup(query: any) {
         groups = [
           paletteGroup(
             'Cars',
-            r.cars.items.map((c: any) => ({
+            r.cars.items.map((c: PaletteHit) => ({
               label: c.label,
               detail: c.detail,
               icon: 'car',
@@ -210,22 +230,22 @@ async function paletteLookup(query: any) {
           ),
           paletteGroup(
             'Parts',
-            r.parts.items.map((p: any) => ({ label: p.label, detail: p.detail, icon: 'box', run: () => paletteOpenPart(p) }))
+            r.parts.items.map((p: PaletteHit) => ({ label: p.label, detail: p.detail, icon: 'box', run: () => paletteOpenPart(p) }))
           ),
           paletteGroup(
             'Workshop jobs',
-            r.jobs.items.map((j: any) => ({
+            r.jobs.items.map((j: PaletteHit) => ({
               label: j.label,
               detail: j.detail,
               icon: 'tool',
-              run: (): any => {
+              run: (): Promise<void> | void => {
                 if (!paletteBusy()) return openJob(j.id);
               }
             }))
           ),
           paletteGroup(
             'Manuals and part guides',
-            r.guides.items.map((g: any) => ({
+            r.guides.items.map((g: PaletteHit) => ({
               label: g.label,
               detail: g.detail,
               icon: 'list',
@@ -240,28 +260,28 @@ async function paletteLookup(query: any) {
         if (more) note = `${more} more ${more === 1 ? 'match' : 'matches'}. Type more to narrow it down.`;
       } catch (e) {
         if (serial !== paletteSerial) return;
-        note = (e as any).message;
+        note = (e as Error).message;
       }
     }
   }
   if (serial !== paletteSerial) return;
   groups.push(paletteGroup('Pages', pages), paletteGroup(q ? 'Commands' : 'Quick commands', commands));
-  paletteRender(groups.filter(Boolean), q, note);
+  paletteRender(groups.filter(Boolean) as PaletteGroup[], q, note);
 }
 
-function paletteRender(groups: any, query: any, note: any) {
+function paletteRender(groups: PaletteGroup[], query: string, note: string) {
   const out = document.querySelector('#palette-results');
   if (!out) return;
-  paletteItems = groups.flatMap((g: any) => g.entries);
+  paletteItems = groups.flatMap(g => g.entries);
   paletteIndex = 0;
   paletteShown = query;
   let index = 0,
     group = 0;
   out.innerHTML = groups
-    .map((g: any) => {
+    .map(g => {
       const headingId = `palette-group-${group++}`;
       return `<div class="palette-group" role="group" aria-labelledby="${headingId}"><h3 id="${headingId}" role="presentation">${esc(g.title)}</h3>${g.entries
-        .map((e: any) => {
+        .map(e => {
           const i = index++;
           return `<div class="palette-row" id="palette-row-${i}" role="option" data-palette-index="${i}" aria-selected="${i === 0}">${e.icon ? icon(e.icon) : ''}<span><strong>${esc(e.label)}</strong>${e.detail ? `<small>${esc(e.detail)}</small>` : ''}</span>${e.keys ? `<kbd aria-hidden="true">${esc(e.keys)}</kbd>` : ''}</div>`;
         })
@@ -278,7 +298,7 @@ function paletteRender(groups: any, query: any, note: any) {
 }
 
 function paletteHighlight() {
-  for (const row of document.querySelectorAll('#palette-results .palette-row')) {
+  for (const row of document.querySelectorAll<HTMLElement>('#palette-results .palette-row')) {
     const active = Number(row.dataset.paletteIndex) === paletteIndex;
     row.classList.toggle('active', active);
     row.setAttribute('aria-selected', String(active));
@@ -290,11 +310,11 @@ function paletteHighlight() {
   else input.removeAttribute('aria-activedescendant');
 }
 
-function paletteKeys(event: any) {
+function paletteKeys(event: KeyboardEvent) {
   if (event.isComposing || event.keyCode === 229) return; // Typing with an input method (Japanese, Chinese…).
   if (event.key === 'Escape') {
     event.preventDefault();
-    document.querySelector('#palette')?.close();
+    document.querySelector<HTMLDialogElement>('#palette')?.close();
   } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
     event.preventDefault();
     if (!paletteItems.length) return;
@@ -303,15 +323,15 @@ function paletteKeys(event: any) {
     paletteHighlight();
   } else if (event.key === 'Enter') {
     event.preventDefault();
-    void paletteEnter(event.target.value);
+    void paletteEnter((event.target as HTMLInputElement).value);
   }
 }
 
 /** Enter opens the highlighted item, but only from the results for what is typed now. */
-async function paletteEnter(value: any) {
+async function paletteEnter(value: string) {
   const q = value.trim();
   if (paletteShown !== q || paletteTimer || paletteRunning) {
-    clearTimeout(paletteTimer);
+    clearTimeout(paletteTimer!);
     paletteTimer = null;
     await paletteSearch(value);
     if (paletteShown !== q) return; // Still not up to date (typed again): ignore this Enter.
@@ -319,15 +339,15 @@ async function paletteEnter(value: any) {
   await paletteChoose(paletteIndex);
 }
 
-async function paletteChoose(index: any) {
+async function paletteChoose(index: number) {
   const item = paletteItems[index];
   if (!item) return;
   if (paletteBusy()) return;
-  document.querySelector('#palette')?.close();
+  document.querySelector<HTMLDialogElement>('#palette')?.close();
   try {
     await item.run();
   } catch (e) {
-    toast((e as any).message, true);
+    toast((e as Error).message, true);
   }
 }
 
@@ -354,7 +374,7 @@ function paletteButtonHtml() {
   return `<button type="button" class="palette-button" data-action="palette-open" title="Search everything (${MOD} K)">${icon('search')}<span>Search…</span><kbd aria-hidden="true">${MOD} K</kbd></button>`;
 }
 
-async function paletteAction(action: any) {
+async function paletteAction(action: string) {
   if (action === 'palette-open') {
     openPalette();
     return true;
@@ -362,8 +382,8 @@ async function paletteAction(action: any) {
   return false;
 }
 
-function typingInField(target: any) {
-  return !!target?.closest?.('input,textarea,select,[contenteditable="true"]');
+function typingInField(target: EventTarget | null) {
+  return !!(target as Element | null)?.closest?.('input,textarea,select,[contenteditable="true"]');
 }
 
 document.addEventListener('keydown', event => {
@@ -372,20 +392,20 @@ document.addEventListener('keydown', event => {
   // AltGr on European keyboards arrives as Ctrl+Alt, so every Ctrl shortcut requires no Alt.
   const mod = (isMac ? event.metaKey : event.ctrlKey) && !event.altKey && !event.shiftKey;
   const key = event.key.toLowerCase();
-  const palette = document.querySelector('#palette');
+  const palette = document.querySelector<HTMLDialogElement>('#palette');
   if (mod && key === 'k') {
     event.preventDefault();
     if (palette?.open) palette.close();
     else openPalette();
     return;
   }
-  if (palette?.open || document.querySelector('#dialog')?.open || document.querySelector('#showroom-viewer')?.open)
+  if (palette?.open || document.querySelector<HTMLDialogElement>('#dialog')?.open || document.querySelector<HTMLDialogElement>('#showroom-viewer')?.open)
     return;
   const typing = typingInField(event.target);
   if (mod && key === 'f') {
     // Focus this page's own search box if it has one, otherwise search everything.
     event.preventDefault();
-    const own = document.querySelector(
+    const own = document.querySelector<HTMLInputElement>(
       '#car-search, #main input[type="search"], #main input[placeholder^="Search" i], #main input[placeholder^="Find" i]'
     );
     if (own) {

@@ -1,37 +1,37 @@
 (function (root) {
   'use strict';
-  const canonical = (v: any): any =>
+  const canonical = (v: unknown): unknown =>
     v && typeof v === 'object'
       ? Array.isArray(v)
         ? v.map(canonical)
         : Object.fromEntries(
             Object.keys(v)
               .sort()
-              .map((k): any => [k, canonical(v[k])])
+              .map((k): [string, unknown] => [k, canonical((v as Record<string, unknown>)[k])])
           )
       : v;
-  const present = (v: any) => v !== null && v !== undefined && v !== '';
-  const text = (v: any) => (!present(v) ? 'Unknown' : typeof v === 'object' ? JSON.stringify(canonical(v)) : String(v));
-  function differences(left: any, right: any) {
-    const a = left?.technical || {},
-      b = right?.technical || {},
-      rows = [...new Set<any>([...Object.keys(a), ...Object.keys(b)])].sort().map(key => ({
+  const present = (v: unknown) => v !== null && v !== undefined && v !== '';
+  const text = (v: unknown) => (!present(v) ? 'Unknown' : typeof v === 'object' ? JSON.stringify(canonical(v)) : String(v));
+  function differences(left: SharedPaceModelConfiguration | null | undefined, right: SharedPaceModelConfiguration | null | undefined) {
+    const a: Record<string, unknown> = left?.technical || {},
+      b: Record<string, unknown> = right?.technical || {},
+      rows = [...new Set<string>([...Object.keys(a), ...Object.keys(b)])].sort().map(key => ({
         key,
         left: text(a[key]),
         right: text(b[key]),
         status: !present(a[key]) || !present(b[key]) ? 'unknown' : text(a[key]) === text(b[key]) ? 'same' : 'different'
       }));
-    const components = (c: any) =>
+    const components = (c: SharedPaceModelConfiguration | null | undefined) =>
       c?.components
-        ? JSON.stringify(c.components.map(canonical).sort((x: any, y: any) => JSON.stringify(x).localeCompare(JSON.stringify(y))))
+        ? JSON.stringify(c.components.map(canonical).sort((x, y) => JSON.stringify(x).localeCompare(JSON.stringify(y))))
         : null;
-    const describe = (c: any) =>
+    const describe = (c: SharedPaceModelConfiguration | null | undefined) =>
       !c?.components
         ? 'Unknown'
         : c.components.length
           ? c.components
               .map(
-                (x: any) =>
+                x =>
                   (x.position ? x.position + ': ' : '') + (x.name || 'Unnamed part') + ' × ' + (x.quantity ?? 'Unknown')
               )
               .sort()
@@ -47,7 +47,7 @@
     });
     return rows;
   }
-  function warnings(a: any, b: any) {
+  function warnings(a: SharedPaceModelSide, b: SharedPaceModelSide) {
     const notes = [];
     if (!a.track.id || !b.track.id)
       notes.push('Track identity is missing. Matching names do not establish the same circuit.');
@@ -63,9 +63,9 @@
     else if (am.lanes[0] !== bm.lanes[0]) notes.push('Different lanes are selected.');
     if (
       am.lanes.some(
-        (lane: any) =>
+        lane =>
           bm.lanes.includes(lane) &&
-          a.track.lanes.find((l: any) => l.lane === lane)?.lengthM !== b.track.lanes.find((l: any) => l.lane === lane)?.lengthM
+          a.track.lanes.find(l => l.lane === lane)?.lengthM !== b.track.lanes.find(l => l.lane === lane)?.lengthM
       )
     )
       notes.push('Recorded lane lengths differ. The circuit may have changed between these sessions.');

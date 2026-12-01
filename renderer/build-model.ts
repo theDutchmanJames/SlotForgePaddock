@@ -1,6 +1,6 @@
 (function (root) {
   // One inventory assignment per technical position; paired positions have editable quantities.
-  const slots = [
+  const slots = ([
     ['guideScrew', 'Guide screw', '', 1, ['Screw']],
     ['guide', 'Guide', 'guide', 1, ['Guide', 'Guide holder']],
     ['braids', 'Pickup braids', 'braids', 2, ['Braids', 'Pickup shoe']],
@@ -25,47 +25,47 @@
     ['magnets', 'Traction magnets', 'magnets', 1, ['Traction magnet']],
     ['ballast', 'Ballast', 'ballast', 1, ['Ballast']],
     ['suspension', 'Suspension', 'suspension', 1, ['Suspension kit', 'Suspension spring']]
-  ].map(([id, label, field, quantity, types]) => ({ id, label, field, quantity, types }));
+  ] as [string, string, string, number, string[]][]).map(([id, label, field, quantity, types]) => ({ id, label, field, quantity, types }));
   const blank = () => ({
     name: '',
     maker: '',
     scale: '',
     notes: '',
-    usage: [],
+    usage: [] as string[],
     saveSetup: true,
-    parts: [],
-    assemblies: [],
+    parts: [] as BuildModelRow[],
+    assemblies: [] as BuildModelBlank['assemblies'],
     gearing: { pinion: '', gear: '' }
   });
-  const signature = (a: any) => JSON.stringify(a.components.map((c: any) => [c.partId, c.quantity, c.field, c.position]));
-  const toothCount = (value: any) =>
+  const signature = (a: import('../types/domain.js').Assembly) => JSON.stringify(a.components.map((c: BuildModelComponent) => [c.partId, c.quantity, c.field, c.position]));
+  const toothCount = (value: unknown) =>
     typeof value === 'string' && /^\d+$/.test(value.trim()) && Number.isSafeInteger(Number(value)) && Number(value) > 0
       ? String(Number(value))
       : '';
-  function partTeeth(part: any) {
-    const specs = (part?.catalogue?.product?.specifications || part?.catalogue?.specifications || []).filter((s: any) =>
+  function partTeeth(part: import('../types/domain.js').Part | null | undefined) {
+    const specs = (part?.catalogue?.product?.specifications || part?.catalogue?.specifications || []).filter((s: BuildModelSpecification) =>
       ['teeth', 'tooth count', 'number of teeth'].includes(s.name.trim().toLowerCase())
     );
     if (
       !specs.length ||
-      specs.some((s: any) => !toothCount(s.value) || !['', 't', 'tooth', 'teeth'].includes(s.unit.trim().toLowerCase()))
+      specs.some((s: BuildModelSpecification) => !toothCount(s.value) || !['', 't', 'tooth', 'teeth'].includes(s.unit.trim().toLowerCase()))
     )
       return '';
-    const counts = [...new Set<any>(specs.map((s: any) => toothCount(s.value)))];
+    const counts = [...new Set<string>(specs.map((s: BuildModelSpecification) => toothCount(s.value)))];
     return counts.length === 1 ? counts[0] : '';
   }
-  function gearing(data: any, db: any) {
+  function gearing(data: Parameters<BuildModelApi['gearing']>[0], db: Pick<Snapshot, 'assemblies' | 'parts'>) {
     return Object.fromEntries(
       [
         ['pinion', 'pinionPart'],
         ['gear', 'gearPart']
       ].map(([key, field]) => {
-        const ids = data.parts.filter((r: any) => r.slot === field).map((r: any) => r.partId);
+        const ids = data.parts.filter(r => r.slot === field).map(r => r.partId);
         for (const chosen of data.assemblies) {
-          const a = db.assemblies.find((a: any) => a.id === chosen.id && !a.dismantled);
-          if (a) ids.push(...a.components.filter((c: any) => c.field === field).map((c: any) => c.partId));
+          const a = db.assemblies.find(a => a.id === chosen.id && !a.dismantled);
+          if (a) ids.push(...a.components.filter((c: BuildModelComponent) => c.field === field).map((c: BuildModelComponent) => c.partId));
         }
-        const part = ids.length === 1 ? db.parts.find((p: any) => p.id === ids[0]) : null,
+        const part = ids.length === 1 ? db.parts.find(p => p.id === ids[0]) : null,
           automatic = partTeeth(part),
           manual = data.gearing?.[key] || '';
         return [

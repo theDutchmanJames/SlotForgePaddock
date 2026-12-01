@@ -1,20 +1,31 @@
 'use strict';
 // One active page, no collection-sized renderer cache. Legacy multi-record
 // editors request their working context explicitly and release it on close.
+/** A page of a long list in db._view (list, history, reminders, partHistory; src/view-query.cts). */
+interface QueryPager {
+  offset: number;
+  limit: number;
+  total: number;
+  nextOffset: number | null;
+  /** The data-id the pager buttons carry: which list of the page they turn. */
+  pager?: string;
+}
+/** A failed read: api() copies the main process's error code onto the Error. */
+type QueryViewError = Error & { code?: string };
 let viewOffset = 0,
   viewSequence = 0,
   viewPendingKey = '',
   viewFilterKey = '',
-  viewTimer: any = null,
+  viewTimer: number | null = null,
   reviewHistory = false,
   closedJobs = false;
-const detailOffsets: Record<string, any> = { reminders: 0, partHistory: 0 };
+const detailOffsets: Record<string, number> = { reminders: 0, partHistory: 0 };
 function desiredView() {
   if (db) {
     libraryContext();
     showroomContext();
   }
-  const request: Record<string, any> = {
+  const request: import('../types/view.js').ViewRequest = {
     page,
     collectionStatus: page === 'Cars' ? carListStatus() : undefined,
     historyView: page === 'Cars' && section === 'Performance' && !!window.slotforge.historyView,
@@ -72,11 +83,11 @@ function desiredView() {
       types: buildSlotInfo()?.types || [],
       all: buildAll,
       query: buildSearch,
-      partIds: buildState.parts.map((p: any) => p.partId),
-      assemblyIds: buildState.assemblies.map((a: any) => a.id)
+      partIds: buildState.parts.map(p => p.partId),
+      assemblyIds: buildState.assemblies.map(a => a.id)
     };
   }
-  const filter: Record<string, any> = { ...request, partId: null };
+  const filter: import('../types/view.js').ViewRequest = { ...request, partId: null };
   if (filter.showroom)
     filter.showroom = {
       query: showroom.query,
@@ -99,23 +110,23 @@ async function readScreen() {
   try {
     return await api('read', { queryView: db?._view?.editor ? db._view.request : desiredView() });
   } catch (e) {
-    if ((e as any).code !== 'CAR_NOT_FOUND') throw e;
+    if ((e as QueryViewError).code !== 'CAR_NOT_FOUND') throw e;
     return api('read', { queryView: { page: 'Overview' } });
   }
 }
-function viewKey(value: any) {
+function viewKey(value: unknown) {
   return JSON.stringify(value);
 }
 function queryGate() {
-  if (!local() || !db || !db._view || $('#dialog').open) return false;
+  if (!local() || !db || !db._view || $<HTMLDialogElement>('#dialog').open) return false;
   const request = desiredView(),
     key = viewKey(request);
   if (!db._view.editor && viewKey(db._view?.request) === key) return false;
   if (viewPendingKey !== key) void loadView(request);
   return true;
 }
-async function loadView(request = desiredView(), token?: any) {
-  if ($('#dialog').open) return;
+async function loadView(request = desiredView(), token?: import('../types/view.js').ViewToken) {
+  if ($<HTMLDialogElement>('#dialog').open) return;
   const serial = ++viewSequence,
     key = viewKey(request),
     origin = dataPath;
@@ -144,7 +155,7 @@ async function loadView(request = desiredView(), token?: any) {
     viewPendingKey = '';
     const buildScroller = $('.build-diagram-scroll'),
       buildPosition = buildScroller && [buildScroller.scrollLeft, buildScroller.scrollTop];
-    const active = document.activeElement,
+    const active = document.activeElement as HTMLInputElement | null,
       hotspot = active?.matches('.build-hotspot') ? active.dataset.id : null,
       focus = [
         'car-search',
@@ -166,29 +177,29 @@ async function loadView(request = desiredView(), token?: any) {
       el.scrollTop = buildPosition[1];
     }
     if (hotspot)
-      document.querySelector('.build-hotspot[data-id="' + CSS.escape(hotspot) + '"]')?.focus({ preventScroll: true });
+      document.querySelector<HTMLElement>('.build-hotspot[data-id="' + CSS.escape(hotspot) + '"]')?.focus({ preventScroll: true });
     if (focus) {
-      const input = document.getElementById(focus.id);
+      const input = document.getElementById(focus.id) as HTMLInputElement | null;
       input?.focus({ preventScroll: true });
       input?.setSelectionRange(focus.start, focus.end);
     }
     window.scrollTo(0, scroll);
   } catch (e) {
     if (serial === viewSequence) {
-      if ((e as any).code === 'QUERY_CHANGED') {
+      if ((e as QueryViewError).code === 'QUERY_CHANGED') {
         viewOffset = 0;
         detailOffsets.reminders = 0;
         detailOffsets.partHistory = 0;
         toast('The collection changed. Showing the first page.');
         return loadView();
       }
-      if ((e as any).code === 'CAR_NOT_FOUND') {
+      if ((e as QueryViewError).code === 'CAR_NOT_FOUND') {
         carId = null;
         viewOffset = 0;
-        toast((e as any).message, true);
+        toast((e as QueryViewError).message, true);
         return loadView();
       }
-      toast((e as any).message, true);
+      toast((e as QueryViewError).message, true);
     }
   } finally {
     if (serial === viewSequence) {
@@ -198,20 +209,20 @@ async function loadView(request = desiredView(), token?: any) {
   }
 }
 function scheduleView() {
-  clearTimeout(viewTimer);
+  clearTimeout(viewTimer!);
   viewTimer = setTimeout(() => loadView(), 120);
 }
-function viewPager(info: any) {
+function viewPager(info: QueryPager | undefined) {
   if (!info || info.total <= info.limit) return '';
   return `<div class="actions mt query-pagination">${pagerBtn('prev', 'Previous page', 'query-prev', info.pager || '', !info.offset)}<span>${info.offset + 1}–${Math.min(info.total, info.offset + info.limit)} of ${info.total}</span>${pagerBtn('next', 'Next page', 'query-next', info.pager || '', info.nextOffset === null)}</div>`;
 }
-async function queryAction(action: any, id: any) {
+async function queryAction(action: string, id: string | undefined) {
   if (action.startsWith('original-history-')) return false;
   // These buttons already have the identifier/current row they need. The
   // revision-checked save returns a fresh screen; no editor context is required.
   if (['shop-quick-add', 'shop-delete', 'shop-undo', 'shop-reopen', 'shop-plus', 'shop-minus'].includes(action)) {
-    clearTimeout(viewTimer);
-    clearTimeout(finderTimer);
+    clearTimeout(viewTimer!);
+    clearTimeout(finderTimer!);
     ++finderSerial;
     ++viewSequence;
     viewPendingKey = '';
@@ -242,12 +253,12 @@ async function queryAction(action: any, id: any) {
       const offset = action === 'query-next' ? info.nextOffset : Math.max(0, info.offset - info.limit);
       if (id) detailOffsets[id] = offset;
       else viewOffset = offset;
-      await loadView(desiredView(), db._view.token);
+      await loadView(desiredView(), db._view!.token);
       if (page === 'Cars' && !carId && !id) $('.cars-results-bar')?.scrollIntoView({ block: 'start' });
     }
     return true;
   }
-  const browsing = new Set<any>([
+  const browsing = new Set<string>([
     'palette-open',
     'update-open',
     'update-skip',
@@ -368,13 +379,13 @@ async function queryAction(action: any, id: any) {
     'build-performance-reference',
     'build-performance-clear'
   ]);
-  if (local() && browsing.has(action) && !db._view) db._view = { request: null };
+  if (local() && browsing.has(action) && !db._view) db._view = { request: null! }; // View.request does not allow null yet (types/view.d.ts)
   if (local() && db._view && !browsing.has(action)) {
-    clearTimeout(viewTimer);
+    clearTimeout(viewTimer!);
     ++viewSequence;
     viewPendingKey = '';
     if (
-      !$('#dialog').open ||
+      !$<HTMLDialogElement>('#dialog').open ||
       !db._view.editor ||
       ['build-load-draft', 'catalogue-product', 'test-snapshot', 'edit-part', 'edit-supply', 'reports'].includes(action)
     ) {
@@ -383,7 +394,7 @@ async function queryAction(action: any, id: any) {
         origin = dataPath,
         databaseId = db.id,
         serial = viewSequence;
-      const request: Record<string, any> = {
+      const request: import('../types/view.js').ViewRequest = {
         ...desired,
         editor: {
           action,
@@ -391,7 +402,7 @@ async function queryAction(action: any, id: any) {
           selected: [...selected],
           matchIds:
             action === 'catalogue-product'
-              ? (catalogueReview?.preview.rows[Number(id)]?.matches || []).map((m: any) => m.id)
+              ? (catalogueReview?.preview.rows[Number(id)]?.matches || []).map(m => m.id)
               : []
         }
       };
@@ -413,7 +424,7 @@ async function queryAction(action: any, id: any) {
 
 document.getElementById('dialog')!.addEventListener('close', () => {
   setTimeout(() => {
-    if (!$('#dialog').open) {
+    if (!$<HTMLDialogElement>('#dialog').open) {
       paceState = null;
       render();
       if (pendingDatabaseChange) scheduleDatabaseChange();

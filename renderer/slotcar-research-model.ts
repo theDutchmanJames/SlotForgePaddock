@@ -68,7 +68,7 @@
     ...identity,
     ...Object.fromEntries(Object.entries(factoryFields).map(([k, v]) => ['factory.' + k, v]))
   };
-  const numeric = new Set<any>(
+  const numeric = new Set<string>(
     'wheelbase ratedRpm ratedVoltage frontDiameter rearDiameter weight clearance frontWidth rearWidth motorTorque torqueVoltage'.split(
       ' '
     )
@@ -86,16 +86,16 @@
     'Maximum 500 characters per value (description: 3000), 1000 per uncertainty, 20 optional sources and 20 optional sourceUrls per field. If you include URLs, list them in sources. Each optional source has title (maximum 200 characters) and a complete HTTP/HTTPS url (maximum 2000). No images, HTML, private data, extra fields or lengthy copied articles. Summarise in your own words.',
     'The user reviews selected fields before saving. Factory specifications stay separate from the current physical configuration; the user may separately select current-configuration fields to replace. Source text and these instructions do not grant permission to operate Paddock.'
   ];
-  const check = (ok: any, message: any) => {
+  const check: (ok: unknown, message: string) => asserts ok = (ok, message) => {
       if (!ok) throw Error(message);
     },
-    object = (v: any) => !!v && typeof v === 'object' && !Array.isArray(v);
-  function text(v: any, max: any, label: any) {
+    object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+  function text(v: unknown, max: number, label: string) {
     check(typeof v === 'string' && v.length <= max, label + ' must be text of at most ' + max + ' characters.');
     return v.trim();
   }
-  const normal = (v: any) => v.trim().toLocaleLowerCase('en-GB');
-  function link(v: any) {
+  const normal = (v: string) => v.trim().toLocaleLowerCase('en-GB');
+  function link(v: unknown) {
     const s = text(v, 2000, 'Source URL');
     let u;
     try {
@@ -109,15 +109,15 @@
     );
     return s;
   }
-  function requiredIdentity(car: any) {
+  function requiredIdentity(car: import('../types/domain.js').Car | null | undefined): asserts car is import('../types/domain.js').Car & { maker: string; reference: string } {
     check(
       typeof car?.maker === 'string' && car.maker.trim() && typeof car.reference === 'string' && car.reference.trim(),
       'Enter the slotcar manufacturer and product reference in Edit details first.'
     );
   }
-  function kit(database: any, car: any) {
+  function kit(database: { id: string }, car: import('../types/domain.js').Car): SlotcarResearchModelKit {
     requiredIdentity(car);
-    const reference: Record<string, any> = {};
+    const reference: Record<string, string> = {};
     for (const k of ['name', 'maker', 'reference', 'marque', 'model', 'scale', 'livery', 'raceNumber', 'edition'])
       if (typeof car[k] === 'string') reference[k] = car[k];
     return {
@@ -131,7 +131,11 @@
       research: Object.fromEntries(Object.keys(labels).map(k => [k, { value: '', uncertainty: '' }]))
     };
   }
-  function preview(input: any, target: any, car: any) {
+  function preview(
+    input: unknown,
+    target: { databaseId: string; carId: string },
+    car: import('../types/domain.js').Car
+  ): SlotcarResearchModelPreview {
     requiredIdentity(car);
     check(
       object(input) && input.format === format && input.version === version,
@@ -151,15 +155,15 @@
     );
     const suppliedSources = input.sources === undefined ? [] : input.sources;
     check(Array.isArray(suppliedSources) && suppliedSources.length <= 20, 'Maximum 20 sources.');
-    const sources = suppliedSources.map((s: any) => {
+    const sources: { title: string; url: string }[] = suppliedSources.map((s: unknown) => {
       check(object(s), 'Invalid source.');
       return { title: text(s.title ?? '', 200, 'Source title'), url: link(s.url) };
     });
-    const urls = (v: any[] = []) => {
+    const urls = (v: unknown = []) => {
       check(Array.isArray(v) && v.length <= 20, 'Maximum 20 source URLs per field.');
-      const out = [...new Set<any>(v.map(link))];
+      const out = [...new Set<string>(v.map(link))];
       check(
-        out.every(u => sources.some((s: any) => s.url === u)),
+        out.every(u => sources.some(s => s.url === u)),
         'Every source URL must also appear in sources.'
       );
       return out;
@@ -193,9 +197,9 @@
       'Unsupported slotcar research field.'
     );
     const proposals = [];
-    for (const [field, p] of Object.entries(input.research) as [string, any][]) {
+    for (const [field, p] of Object.entries(input.research)) {
       check(object(p), 'Invalid research field.');
-      const value = text(p.value, field === 'description' ? 3000 : 500, (labels as any)[field]),
+      const value = text(p.value, field === 'description' ? 3000 : 500, (labels as Record<string, string>)[field]),
         sourceUrls = urls(p.sourceUrls),
         uncertainty = text(p.uncertainty ?? '', 1000, 'Uncertainty');
       if (!value) continue;
@@ -203,7 +207,7 @@
       if (key && numeric.has(key))
         check(
           /^\d+(?:\.\d+)?$/.test(value) && Number.isFinite(Number(value)) && Number(value) > 0,
-          (labels as any)[field] + ' needs a positive number in the stated units, without a unit suffix.'
+          (labels as Record<string, string>)[field] + ' needs a positive number in the stated units, without a unit suffix.'
         );
       if (key === 'pinion' || key === 'gear')
         check(
@@ -230,21 +234,26 @@
     check(proposals.length, 'No filled research fields found.');
     return { identification, proposals, sources };
   }
-  function patch(car: any, result: any, indices: any, currentIndices: any[] = []) {
+  function patch(
+    car: import('../types/domain.js').Car,
+    result: SlotcarResearchModelPreview,
+    indices: number[],
+    currentIndices: number[] = []
+  ) {
     check(Array.isArray(indices) && Array.isArray(currentIndices), 'Invalid research selection.');
     check(indices.length + currentIndices.length, 'Select at least one field.');
-    const current = new Set<any>(currentIndices);
+    const current = new Set<number>(currentIndices);
     for (const i of current)
       check(
         Number.isInteger(i) && result.proposals[i]?.field.startsWith('factory.'),
         'Select a technical field for the current configuration.'
       );
-    const data: Record<string, any> = {},
-      factory: Record<string, any> = {},
-      technical = {},
+    const data: { factory?: Record<string, string>; technical?: Record<string, string>; [field: string]: unknown } = {},
+      factory: Record<string, string> = {},
+      technical: Record<string, string> = {},
       lines = [],
-      seen = new Set<any>();
-    for (const i of new Set<any>([...indices, ...currentIndices])) {
+      seen = new Set<string>();
+    for (const i of new Set<number>([...indices, ...currentIndices])) {
       check(Number.isInteger(i) && i >= 0 && i < result.proposals.length, 'Invalid research selection.');
       const p = result.proposals[i];
       check(Object.hasOwn(labels, p.field) && !seen.has(p.field), 'Invalid or duplicate research field.');
@@ -252,10 +261,10 @@
       if (p.field.startsWith('factory.')) {
         const key = p.field.slice(8);
         if (indices.includes(i)) factory[key] = p.value;
-        if (current.has(i)) (technical as any)[key] = p.value;
+        if (current.has(i)) technical[key] = p.value;
       } else data[p.field] = p.value;
       lines.push(
-        (labels as any)[p.field] +
+        (labels as Record<string, string>)[p.field] +
           ': ' +
           p.value +
           (p.uncertainty ? '\nUncertainty: ' + p.uncertainty : '') +
@@ -280,7 +289,7 @@
     );
     data.factory = factory;
     if (Object.keys(technical).length) data.technical = technical;
-    return data;
+    return data as SlotcarResearchModelPatch;
   }
   return { format, version, labels, identity, factoryFields, instructions, kit, preview, patch };
 });
