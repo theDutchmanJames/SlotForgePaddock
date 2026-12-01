@@ -54,7 +54,7 @@ async function run(count: number) {
   reopen.value = null;
   const originalsReadOnOpen = lazy.stats().reads;
   const media = new RendererMedia(),
-    projection = measure(() => (media.project as (value: unknown, key?: unknown, literal?: boolean) => ReturnType<typeof media.project>)(store.snapshot())),
+    projection = measure(() => media.project(store.snapshot())),
     payloadBytes = Buffer.byteLength(JSON.stringify(projection.value));
   projection.value = null;
   const start = performance.now();

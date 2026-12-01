@@ -62,7 +62,7 @@ async function active(file: string) {
     cc = new Club(cs, cn, clientFolder);
   try {
     await club.enableAsync('Large host', '1234');
-    await (net.start as (token?: unknown) => ReturnType<typeof net.start>)();
+    await net.start();
     const address = '127.0.0.1:' + net.port;
     const general = await club.mutate(
       'work.add',

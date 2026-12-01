@@ -65,7 +65,7 @@ test('car edits leave raced configurations and stored performance untouched; onl
  const f=fixture(t),p=structuredClone(f.multi);T.receive(f.s,p);const before=page(f.s),receipt=Q.read(f.s,null,(r: Reader)=>QT.receipt(r,p.source.id,p.sessionId)).value;
  const db=new DatabaseSync(f.s.file);db.exec("CREATE TRIGGER forbid_other_car_summary BEFORE UPDATE ON query_performance WHEN NEW.car_id='car-b' BEGIN SELECT RAISE(ABORT,'Unrelated car rebuilt'); END");db.close();
  f.s.mutate('car.save',{id:'car-a',revision:f.s.data.cars[0].revision,data:{name:'Renamed',technical:{motor:'Different motor',pinion:'13'}}} as MutatePayloads['car.save']);f.s.mutate('car.archive',{id:'car-a',revision:f.s.data.cars[0].revision} as MutatePayloads['car.archive']);
- assert.deepEqual(page(f.s),before);assert.deepEqual(Q.read(f.s,null,(r: Reader)=>QT.receipt(r,p.source.id,p.sessionId)).value,receipt);assert.equal((page(f.s).records[0].payload.participants![0].configuration as TimingConfiguration).technical.pinion,'9');
+ assert.deepEqual(page(f.s),before);assert.deepEqual(Q.read(f.s,null,(r: Reader)=>QT.receipt(r,p.source.id,p.sessionId)).value,receipt);assert.equal(((page(f.s).records[0].payload as TimingActive).participants![0].configuration as TimingConfiguration).technical.pinion,'9');
  T.receive(f.s,f.normal);compare(f.s);const check=new DatabaseSync(f.s.file);assert.equal(check.prepare('SELECT count(*) n FROM query_performance_dirty').get()!.n,0);check.close();
 });
 test('correction, withdrawal, missing distances, car reassignment, deletion and restore preserve totals',(t)=>{

@@ -20,7 +20,7 @@ async function measure(file: string) {
     overview = view(store, { page: 'Overview' }),
     firstViewMs = ms(first),
     originalReadsOnOpen = lazy.stats().reads,
-    projected = (new ((require('../src/renderer-media.cjs') as import('../src/media-registry.cjs').MediaRegistryApi).RendererMedia)().project as (value: unknown, key?: unknown, literal?: boolean) => unknown)(overview),
+    projected = new ((require('../src/renderer-media.cjs') as import('../src/media-registry.cjs').MediaRegistryApi).RendererMedia)().project(overview),
     samples = [],
     sync = [];
   lazy.clearCache();
