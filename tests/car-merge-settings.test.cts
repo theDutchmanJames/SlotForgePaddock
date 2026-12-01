@@ -3,7 +3,7 @@ const test: typeof import('node:test')=require('node:test'),assert: typeof impor
 const {open}=require(process.env.SLOTFORGE_MERGE_TEST_ENGINE||'../packages/shared-library/index.cjs'),S: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs'),M: import('../src/car-merge-model.cjs').CarMergeModelApi=require('../src/car-merge-model.cjs');
 const schema: typeof import('./fixtures/contracts/car-merges-v1/timing-settings.schema.json')=require('./fixtures/contracts/car-merges-v1/timing-settings.schema.json'),validate=(require('../src/timing-schema.cjs') as import('../src/timing-schema.cjs').TimingSchemaApi).validate;
 async function fixture(t: any): Promise<any>{
- const root=require('./support/temp-dir.cjs')('merge-settings-'),h=await open({application:'Timing',installationId:'timing-test',sharedRoot:root});
+ const root=(require('./support/temp-dir.cjs') as import('./support/temp-dir.cjs').TempDir)('merge-settings-'),h=await open({application:'Timing',installationId:'timing-test',sharedRoot:root});
  t.after(async()=>{await h.close();fs.rmSync(root,{recursive:true,force:true});});
  const status=await h.status(),identity={databaseId:status.databaseId,recoveryId:status.recoveryId},sourceId='timing-test';
  const main=await h.adoptCar({...identity,operationId:'main',sourceId,originalId:'main-original',data:{name:'Main car'},rawOriginal:{damageFactor:2,tyreCompound:'M',picture:'preserve unchanged'}});

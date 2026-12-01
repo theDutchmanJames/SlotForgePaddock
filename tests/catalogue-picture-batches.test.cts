@@ -1,7 +1,7 @@
 'use strict';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),os: typeof import('node:os')=require('node:os');
 const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),P: import('../src/catalogue-picture-requests.cjs').CataloguePictureRequestsApi=require('../src/catalogue-picture-requests.cjs'),{PicturePreviews}: import('../src/catalogue-picture-previews.cjs').CataloguePicturePreviewsApi=require('../src/catalogue-picture-previews.cjs'),{PictureApplication}: import('../src/catalogue-picture-application.cjs').CataloguePictureApplicationApi=require('../src/catalogue-picture-application.cjs'),{PictureBatches}: import('../src/catalogue-picture-batches.cjs').CataloguePictureBatchesApi=require('../src/catalogue-picture-batches.cjs');
-const picture=require('./support/thumbnail-images.cjs')(24,16,80),bytes=Buffer.from(picture.split(',')[1],'base64');
+const picture=(require('./support/thumbnail-images.cjs') as import('./support/thumbnail-images.cjs').Png)(24,16,80),bytes=Buffer.from(picture.split(',')[1],'base64');
 function fixture(t: any,count=8): any{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-combined-')),store=new Store(path.join(dir,'library.sqlite')),profile=path.join(dir,'profile');let calls=0,service: any,batch: any,app: any;const files=[];
  const options={profile,getStore:()=>store,decode:async()=>({bytes,mime:'image/png',width:24,height:16}),download:async()=>{calls++;return {picture,bytes,mime:'image/png'};}};

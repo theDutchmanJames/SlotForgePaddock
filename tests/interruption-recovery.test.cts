@@ -56,7 +56,7 @@ test('a member start removes photo staging left by a cut-off copy', async (t: an
 
 test('a staging folder in use by a running copy survives a cleanup pass', async (t: any) => {
   const root = tmp(t),
-    png = require('./support/thumbnail-images.cjs');
+    png: import('./support/thumbnail-images.cjs').Png = require('./support/thumbnail-images.cjs');
   const make = (name: any) => {
     const dir = path.join(root, name),
       store = new Store(path.join(dir, 'db.sqlite'));

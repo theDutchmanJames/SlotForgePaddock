@@ -4,9 +4,10 @@
 const fs: typeof import('node:fs') = require('node:fs'),
   path: typeof import('node:path') = require('node:path');
 const { strip } = require('../../scripts/build-app.cts');
-module.exports = (name: any) => {
+module.exports = (name: string): string => {
   const file = path.join(__dirname, '..', '..', 'renderer', name);
   if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8');
   const typed = file.replace(/\.js$/, '.ts');
   return strip(fs.readFileSync(typed, 'utf8'), typed);
 };
+export type RendererSource = (name: string) => string;

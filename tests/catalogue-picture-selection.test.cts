@@ -7,7 +7,7 @@ function screen(rows: any,options={}){
  const context=vm.createContext({URL,Set,clearTimeout:()=>{},setTimeout:(fn: any)=>{timers.push(fn);return timers.length;},local:()=>true,esc:(value: any)=>String(value??''),badge:()=>'',document:{addEventListener:()=>{}},$:(selector: any)=>(options as any).inputs?.[selector]||(selector==='#dialog'?dialog:selector==='#dialog .dialog-footer'?footer:root),dataPath:'profile/library.sqlite',db:{id:'library'},net:{},clubState:{},collectionMeta:{},toast:(message: any,error: any)=>messages.push({message,error}),readScreen:async()=>{refreshed++;if((options as any).refreshError)throw Error('offline');return {data:{id:'library'},network:{}};},acceptSnapshot:()=>{},render:()=>{},
   api:async(_type: any,action: any,p: any)=>{calls.push({action,p});if((options as any).onApi)await (options as any).onApi(action,data,p);if(action==='pictures.preview.select')for(const row of rows)row.selected=p.itemIds.includes(row.itemId);return data;}
  });
- vm.runInContext(require('./support/renderer-source.cjs')('catalogue-picture-previews.js'),context);
+ vm.runInContext((require('./support/renderer-source.cjs') as import('./support/renderer-source.cjs').RendererSource)('catalogue-picture-previews.js'),context);
  context.data=data;vm.runInContext("cataloguePreview={data,query:'visible',category:'Motor',offset:8,error:''};previewDraw()",context);
  return {root,footer,calls,data,messages,timers,closed:()=>closed,refreshed:()=>refreshed,run:(code: any)=>vm.runInContext(code,context),action:(name: any)=>vm.runInContext('picturePreviewAction('+JSON.stringify('illustrated-'+name)+')',context)};
 }

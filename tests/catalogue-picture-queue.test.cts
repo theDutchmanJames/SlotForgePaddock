@@ -2,7 +2,7 @@
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path'),zlib: typeof import('node:zlib')=require('node:zlib');
 const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),P: import('../src/catalogue-picture-requests.cjs').CataloguePictureRequestsApi=require('../src/catalogue-picture-requests.cjs'),C: import('../src/catalogue-pictures-contract.cjs').CataloguePicturesContractApi=require('../src/catalogue-pictures-contract.cjs');
 const {PicturePreviews}: import('../src/catalogue-picture-previews.cjs').CataloguePicturePreviewsApi=require('../src/catalogue-picture-previews.cjs'),{PictureApplication}: import('../src/catalogue-picture-application.cjs').CataloguePictureApplicationApi=require('../src/catalogue-picture-application.cjs');
-const png=require('./support/thumbnail-images.cjs'),thumb=Buffer.from(png(24,16,80).split(',')[1],'base64');
+const png: import('./support/thumbnail-images.cjs').Png=require('./support/thumbnail-images.cjs'),thumb=Buffer.from(png(24,16,80).split(',')[1],'base64');
 // A valid, poorly compressible 512px PNG: real staging usage, not a mocked quota.
 function largePng(seed: any): any{
  const chunk=(type: any,data: any): any=>{const b=Buffer.alloc(data.length+12);b.writeUInt32BE(data.length);b.write(type,4);data.copy(b,8);b.writeUInt32BE(zlib.crc32(b.subarray(4,-4)),b.length-4);return b;};

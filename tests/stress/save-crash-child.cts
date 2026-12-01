@@ -6,7 +6,7 @@ const fs: typeof import('node:fs') = require('node:fs'),
   path: typeof import('node:path') = require('node:path');
 const SRC = path.join(__dirname, '../../src');
 const { Store } = require(SRC + '/store.cjs'),
-  png = require('../support/thumbnail-images.cjs');
+  png: import('../support/thumbnail-images.cjs').Png = require('../support/thumbnail-images.cjs');
 const [file, ackFile, mode, seedText] = process.argv.slice(2);
 let s = Number(seedText) || 1;
 const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;

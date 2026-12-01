@@ -23,7 +23,7 @@ async function seed(): Promise<any>{
 }
 async function measure(): Promise<any>{
  const copy=path.join(profile,'measurement-'+crypto.randomUUID()+'.sqlite');fs.copyFileSync(file,copy);file=copy;
- const timings={},lazy: import('../../src/lazy-assets.cjs').LazyAssetsApi=require('../../src/lazy-assets.cjs'),{RendererMedia}=require('../../src/renderer-media.cjs'),media=new RendererMedia(),view: import('../../src/view-query.cjs').ViewQueryApi=require('../../src/view-query.cjs'),results={};let last=performance.now(),maxGap=0,ticks=0;
+ const timings={},lazy: import('../../src/lazy-assets.cjs').LazyAssetsApi=require('../../src/lazy-assets.cjs'),{RendererMedia}: import('../../src/renderer-media.cjs').RendererMediaApi=require('../../src/renderer-media.cjs'),media=new RendererMedia(),view: import('../../src/view-query.cjs').ViewQueryApi=require('../../src/view-query.cjs'),results={};let last=performance.now(),maxGap=0,ticks=0;
  const timer=setInterval(()=>{const now=performance.now();maxGap=Math.max(maxGap,now-last);last=now;ticks++;},5),timed=async(name: any,fn: any)=>{const start=performance.now(),value=await fn();(timings as any)[name]=+(performance.now()-start).toFixed(2);await new Promise(r=>setTimeout(r,10));return value;};let service: any,inbox;
  try{
   const store=await timed('openMs',()=>Store.open(file));inbox=new ((require('../../src/result-inbox.cjs') as import('../../src/result-inbox.cjs').ResultInboxApi).ResultInbox)(profile);store.resultInbox=inbox;
