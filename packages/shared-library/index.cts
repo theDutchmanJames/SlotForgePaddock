@@ -31,5 +31,5 @@ async function open(options: OpenOptions): Promise<Handle>{
  try{const bootstrap=await invoke('open');handle.bootstrapInfo=async()=>structuredClone(bootstrap);return handle as unknown as Handle;}catch(e){await worker.terminate();throw e;}
 }
 const api={open,version:'1.1.0'};
-module!.exports=api;
+module.exports=api;
 export type SharedLibraryApi=typeof api;

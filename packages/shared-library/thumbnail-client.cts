@@ -15,7 +15,7 @@ module.exports=function(invoke: Invoke,encode?: Encoder,{timeout=20000}: Options
   });
  }
  function wait(){return new Promise<void>(resolve=>{const finish=()=>{clearTimeout(timer);cancellations.delete(finish);resolve();},timer=setTimeout(finish,1000);cancellations.add(finish);});}
- async function get(input: unknown): Promise<any>{
+ async function get(input: unknown){
   if(closed)throw fault('LIBRARY_CLOSED','Library handle is closed.');
   input=structuredClone(input);
   const key=JSON.stringify(input);if(flights.has(key))return flights.get(key);
