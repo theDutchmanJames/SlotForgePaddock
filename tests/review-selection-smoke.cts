@@ -1,6 +1,6 @@
 'use strict';
-const assert=require('node:assert/strict');
-module.exports=async({store,js,wait,click}: any)=>{
+const assert: typeof import('node:assert/strict')=require('node:assert/strict');
+module.exports=async({store,js,wait,click}: import('../types/any-tests-a.js').SmokeContext)=>{
  const checks=[],saved=store.snapshot();
  try{
   const id=store.mutate('car.save',{data:{name:'Selection review car',maker:'Example',reference:'GT-1'}}).result;
@@ -28,7 +28,7 @@ module.exports=async({store,js,wait,click}: any)=>{
   // Render an actual incoming-car review with a fitted motor conflict.
   const part=store.mutate('part.save',{data:{name:'Fitted motor',quantity:1,tracking:'individual'}}).result;
   store.mutate('part.install',{carId:id,partId:part,quantity:1,field:'motor'});
-  const {makePackage}=require('../src/store.cjs'),pack=makePackage(store.data,[id]);pack.cars[0].raceClass='GT3';pack.cars[0].technical.motor='Incoming motor';
+  const {makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),pack=makePackage(store.data,[id]);pack.cars[0].raceClass='GT3';pack.cars[0].technical.motor='Incoming motor';
   store.mutate('submission.add',{package:pack});
   await js(`(async()=>{page='Review';reviewTab='Incoming cars';await loadView();})()`);await wait('!viewPendingKey&&!actionBusy');
   await click('[data-review-bulk="none"]');await click('[data-review-bulk="all"]');

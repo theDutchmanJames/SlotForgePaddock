@@ -1,11 +1,11 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
+module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
  const originalSize=win.getSize(),checks=[];
  store.mutate('car.save',{data:{name:'Seed',maker:'NSR'}});
- store.transact((db: any)=>{const seed=db.cars[0];db.events=[];db.cars=Array.from({length:99},(_,i)=>({...seed,id:'browser-'+i,name:'Car '+String(i+1).padStart(3,'0'),reference:'REF-'+i,usage:[i%2?'Home racing':'Collection / Display']}));db.cars.push({...seed,id:'wish-1',name:'Wishlist car',collectionStatus:'wishlist',ownership:'Wanted'},{...seed,id:'archived-1',name:'Archived car',archived:true});});
- const idle=(): any=>wait('!viewPendingKey&&!actionBusy&&!modalSaving');
- const change=async(selector: any,value: any): Promise<any>=>{await js(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('change',{bubbles:true}));})()`);await idle();};
+ store.transact((db: import('../types/domain.js').Collection)=>{const seed=db.cars[0];db.events=[];db.cars=Array.from({length:99},(_,i)=>({...seed,id:'browser-'+i,name:'Car '+String(i+1).padStart(3,'0'),reference:'REF-'+i,usage:[i%2?'Home racing':'Collection / Display']}));db.cars.push({...seed,id:'wish-1',name:'Wishlist car',collectionStatus:'wishlist',ownership:'Wanted'},{...seed,id:'archived-1',name:'Archived car',archived:true});});
+ const idle=()=>wait('!viewPendingKey&&!actionBusy&&!modalSaving');
+ const change=async(selector: string,value: unknown)=>{await js(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('change',{bubbles:true}));})()`);await idle();};
  await js("UiScale.apply(100);sort='name';sortDirection='asc';switchCarScope('collection')");
  await click('[data-action="nav"][data-id="Cars"]');await wait('db._view?.list?.total===99&&!viewPendingKey');
  assert.equal(await js('document.querySelectorAll(".cars-pagination").length'),2);
@@ -41,6 +41,6 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
  await click('[data-action="cars-filters"]');await js(`document.querySelector('#archived').click()`);await idle();assert.equal(await js('db.cars[0].name'),'Archived car');await click('[data-action="cars-clear-filters"]');await idle();
  for(const width of [800,520]){win.setSize(width,950);await new Promise(r=>setTimeout(r,120));assert.equal(await js('document.querySelector(".cars-browser").scrollWidth<=document.querySelector(".cars-browser").clientWidth+1'),true);}
  await js("document.documentElement.dataset.theme='light';document.documentElement.dataset.tone='light'");assert.equal(await js(`getComputedStyle(document.querySelector('[data-action="cars-tab"][data-id="wishlist"]')).backgroundColor===getComputedStyle(document.querySelector('[data-action="cars-filters"]')).backgroundColor`),true);
- win.setSize(...originalSize);
+ win.setSize(...originalSize as [number, number]);
  checks.push('Compact header, neutral inactive tabs and active Wishlist','Top/bottom numbered paging and scroll to results','Page-only versus all-matching selection','Owned and Wishlist export dialogs','Search, removable usage filters and archived scope','Combined sorting and saved-view restoration','Gallery/table, narrow layouts and light theme');return checks;
 };

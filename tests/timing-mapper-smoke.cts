@@ -1,8 +1,8 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-module.exports=async({win,store,js,wait,click,qa}: any)=>{
- const {Store}=require('../src/store.cjs'),H=require('../src/shared-history.cjs'),R=require('../src/rich-history.cjs'),I=require('../src/history-imports.cjs'),T=require('../src/timing-integration.cjs');
- store.replace(require('./support/timing-fixtures.cjs').fixtures().store.snapshot());const writer=new Store(store.file,{deferred:true});
+const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
+module.exports=async({win,store,js,wait,click,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
+ const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),H: import('../src/shared-history.cjs').SharedHistoryApi=require('../src/shared-history.cjs'),R: import('../src/rich-history.cjs').RichHistoryApi=require('../src/rich-history.cjs'),I: import('../src/history-imports.cjs').HistoryImportsApi=require('../src/history-imports.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs');
+ store.replace((require('./support/timing-fixtures.cjs') as typeof import('./support/timing-fixtures.cjs')).fixtures().store.snapshot());const writer=new Store(store.file,{deferred:true});
  const f=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/timing-production-mapper/heats-finals.json')));
  const op={version:1,databaseId:'paddock-demo',recoveryId:H.status(writer).recoveryId,operationId:'native-mapper',editor:{installationId:'timing-mapper',application:'SlotForge Timing',name:'Synthetic native test'},sourceId:'timing-mapper',sessionId:f.evidence.session.id,action:'create',expected:null,reason:'Qualification only',bundle:f.bundle};R.receiveQualified(writer,op);
  // A separately identified synthetic historical variant exercises the same display
@@ -11,7 +11,7 @@ module.exports=async({win,store,js,wait,click,qa}: any)=>{
  b.context.classification[0].effects=[{kind:'other',amount:0,reason:'<img src=x onerror="globalThis.mapperInjected=true">'}];
  b.context.classification[0].gap={value:1250,unit:'ms'};b.context.classification[0].incomplete=true;b.context.classification[0].estimated=false;
  const batch={version:1,databaseId:op.databaseId,recoveryId:op.recoveryId,operationId:'native-history',editor:op.editor,items:[{itemId:'native-evidence',sourceId:'historical-mapper',sessionId:op.sessionId,originHash:T.digest(f.evidence),bundle:b}]};I.receive(writer,batch);
- await require('../src/domain-tasks.cjs').run(store,{kind:'refresh',databaseId:store.data.id});
+ await (require('../src/domain-tasks.cjs') as import('../src/domain-tasks.cjs').DomainTasksApi).run(store,{kind:'refresh',databaseId:store.data.id});
  await js("page='Cars';carId='car-a';section='Performance';loadView()");await wait("!!document.querySelector('[data-action=history-view-open]')");
  await click('[data-action="history-view-open"]');await wait('!!historySessionState?.head');await click('[data-action="history-view-tab"][data-id="Classification"]');
  assert.deepEqual(await js("Array.from(document.querySelectorAll('#shared-history-session tbody tr')).map(r=>[r.cells[7].textContent,r.cells[8].textContent])"),[['30','20 points'],['10','Unknown'],['10','Unknown'],['10','Unknown']]);

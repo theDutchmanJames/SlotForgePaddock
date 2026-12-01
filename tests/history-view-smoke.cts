@@ -1,15 +1,15 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-module.exports=async({win,store,js,wait,click,qa}: any)=>{
- const {Store}=require('../src/store.cjs'),H=require('../src/shared-history.cjs'),R=require('../src/rich-history.cjs'),I=require('../src/history-imports.cjs'),f=require('./support/timing-fixtures.cjs').fixtures();
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
+module.exports=async({win,store,js,wait,click,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
+ const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),H: import('../src/shared-history.cjs').SharedHistoryApi=require('../src/shared-history.cjs'),R: import('../src/rich-history.cjs').RichHistoryApi=require('../src/rich-history.cjs'),I: import('../src/history-imports.cjs').HistoryImportsApi=require('../src/history-imports.cjs'),f=(require('./support/timing-fixtures.cjs') as typeof import('./support/timing-fixtures.cjs')).fixtures();
  store.replace(f.store.snapshot());let writer=new Store(store.file,{deferred:true});
- const read=(name: any)=>JSON.parse(fs.readFileSync(path.join(__dirname,'./fixtures/contracts/shared-racing-history-v1/'+name+'.json'))),op=read('qualified/create');op.recoveryId=H.status(writer).recoveryId;
+ const read=(name: string)=>JSON.parse(fs.readFileSync(path.join(__dirname,'./fixtures/contracts/shared-racing-history-v1/'+name+'.json'))),op=read('qualified/create');op.recoveryId=H.status(writer).recoveryId;
  op.bundle.race.name='Club championship <img src=x onerror="globalThis.historyInjected=true">';R.receiveQualified(writer,op);
  H.receive(writer,{...op,operationId:'ui-legacy',sessionId:f.normal.sessionId,bundle:{format:'timing-v1',payload:f.normal}});
  const old=read('fixtures/historical-import').items[0].bundle;old.race.name='Historic 501-lap endurance';old.race.participants[0].laps=Array.from({length:501},(_,i)=>({...old.race.participants[0].laps[0],id:'old-lap-'+i,number:i+1}));old.context.classification=[];
  R.receiveQualified(writer,{...op,operationId:'ui-historical',sessionId:'ui-historical',bundle:old});
  const batch=read('fixtures/historical-import');batch.recoveryId=op.recoveryId;batch.items[0].sessionId='ui-pending';I.receive(writer,batch);
- await require('../src/domain-tasks.cjs').run(store,{kind:'refresh',databaseId:store.data.id});
+ await (require('../src/domain-tasks.cjs') as import('../src/domain-tasks.cjs').DomainTasksApi).run(store,{kind:'refresh',databaseId:store.data.id});
  await js("page='Cars';carId='car-a';section='Performance';loadView()");await wait("!!document.querySelector('[data-action=history-view-open]')");
  assert.equal(await js('!!globalThis.historyInjected'),false);assert.equal(await js('historyCarState.result.entries.length'),3);assert.equal(await js('historyCarState.result.statistics.classWins'),1);
  await js('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');await js('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(resolve,150))))');fs.writeFileSync(path.join(qa,'shared-history-performance.png'),(await win.webContents.capturePage()).toPNG());
@@ -25,7 +25,7 @@ module.exports=async({win,store,js,wait,click,qa}: any)=>{
  await click('[data-action="history-view-tab"][data-id="Laps"]');await wait('historySessionState.laps?.laps.length===250');await click('[data-action="history-view-laps-next"]');assert.equal(await js('historySessionState.laps.offset'),250);await click('[data-action="history-view-laps-next"]');assert.equal(await js('historySessionState.laps.laps.length'),1);
  // A correction while the dialog is open must discard old pages, not blend them.
  const accepted=await js('historySessionState.head.accepted');writer=new Store(store.file,{deferred:true});const withdrawal={...op,operationId:'ui-withdraw',sessionId:'ui-historical',action:'withdraw',expected:accepted,withdrawalReason:'Reviewed duplicate evidence'};delete withdrawal.bundle;R.receiveQualified(writer,withdrawal);
- await require('../src/domain-tasks.cjs').run(store,{kind:'refresh',databaseId:store.data.id});await click('[data-action="history-view-laps-prev"]');await wait("!!document.querySelector('[data-action=history-view-reload]')");assert.equal(await js("document.querySelectorAll('#shared-history-session tbody tr').length"),0);
+ await (require('../src/domain-tasks.cjs') as import('../src/domain-tasks.cjs').DomainTasksApi).run(store,{kind:'refresh',databaseId:store.data.id});await click('[data-action="history-view-laps-prev"]');await wait("!!document.querySelector('[data-action=history-view-reload]')");assert.equal(await js("document.querySelectorAll('#shared-history-session tbody tr').length"),0);
  await click('[data-action="history-view-reload"]');await wait("document.querySelector('#shared-history-session')?.textContent.includes('Withdrawn')");assert.equal(await js('historySessionState.head.body'),null);
  await click('[data-action="close-modal"]');await js("openReview('Historical imports')");await wait("!!document.querySelector('[data-action=history-import-inspect]')");await click('[data-action="history-import-inspect"]');await wait("!!document.querySelector('#historical-evidence')");
  assert.equal(await js("document.querySelector('#historical-evidence button[disabled]').textContent"),'Approve (not yet available)');await js("document.querySelector('#history-reject-note').value='Preserve this note'");await click('[data-action="history-evidence-tab"][data-id="Laps"]');assert.equal(await js("document.querySelector('#history-reject-note').value"),'Preserve this note');
@@ -34,8 +34,8 @@ module.exports=async({win,store,js,wait,click,qa}: any)=>{
  assert.equal(await js('document.documentElement.scrollWidth<=window.innerWidth'),true);
  await click('[data-action="history-evidence-tab"][data-id="Configuration"]');
  assert.equal(store.data.timing.imports[0].status,'pending');
- writer=new Store(store.file,{deferred:true});I.cancel(writer,batch.editor.installationId,batch.operationId,{version:1,databaseId:batch.databaseId,recoveryId:batch.recoveryId,operationId:batch.operationId,itemIds:batch.items.map((i: any)=>i.itemId)});
- await require('../src/domain-tasks.cjs').run(store,{kind:'refresh',databaseId:store.data.id});await click('[data-action="history-evidence-tab"][data-id="Laps"]');
+ writer=new Store(store.file,{deferred:true});I.cancel(writer,batch.editor.installationId,batch.operationId,{version:1,databaseId:batch.databaseId,recoveryId:batch.recoveryId,operationId:batch.operationId,itemIds:batch.items.map((i: {itemId: string})=>i.itemId)});
+ await (require('../src/domain-tasks.cjs') as import('../src/domain-tasks.cjs').DomainTasksApi).run(store,{kind:'refresh',databaseId:store.data.id});await click('[data-action="history-evidence-tab"][data-id="Laps"]');
  assert.equal(await js("document.querySelector('#dialog button[type=submit]')===null&&modalSubmit===null"),true);assert.equal(await js("document.querySelector('#historical-evidence').textContent.includes('Cancelled')"),true);
  await click('[data-action="close-modal"]');
  return ['mixed accepted formats and independent statistics','escaped race title','lane filter and configuration snapshot','classification separate from measured laps','250/250/1 lap paging','historical unknown configuration','stale lap page discarded and current withdrawal reloaded','historical inspection with approval disabled','review note survives tab changes','light theme at narrower window without page overflow','cancellation while inspecting removes stale rejection action'];

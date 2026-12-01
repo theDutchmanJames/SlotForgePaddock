@@ -1,18 +1,18 @@
-const test=require('node:test'),assert=require('node:assert/strict');
-const {Store,migrate,makePackage}=require('../src/store.cjs');
-const C=require('../src/catalogue-import.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {Store,migrate,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
+const C=require('../src/catalogue-import.cjs');// any: src catalogue-import kit marks an optional parameter required (cross-session fix)
 const taxonomy=require('../renderer/catalogue.js');
-const product=(extra: Record<string, any>={}): any=>({kind:'part',name:'King motor',manufacturer:'Example Racing',reference:'M-01',category:'Motors & motor parts',partType:'Motor',supplyKind:'',packSize:1,packUnit:'piece',packDescription:'Single motor',sourceUrl:'https://example.com/motor',checkedDate:'2026-10-31',reviewNotes:'',specifications:[{name:'RPM',value:'21500',unit:'rpm'}],...extra});
+const product=(extra: Record<string, unknown>={})=>({kind:'part',name:'King motor',manufacturer:'Example Racing',reference:'M-01',category:'Motors & motor parts',partType:'Motor',supplyKind:'',packSize:1,packUnit:'piece',packDescription:'Single motor',sourceUrl:'https://example.com/motor',checkedDate:'2026-10-31',reviewNotes:'',specifications:[{name:'RPM',value:'21500',unit:'rpm'}],...extra});
 const input=(products=[product()])=>({format:'slotforge-catalogue',version:1,products});
-const act=(s: any,a: any,p: Record<string, any>={}): any=>s.mutate(a,{revision:s.data.revision,...p}).result;
-const apply=(s: any,pack: any,selections: any): any=>act(s,'catalogue.apply',{input:pack,selections,confirmed:true});
+const act=(s: import('../types/any-tests-a.js').Store,a: import('../types/mutate.js').MutateAction,p: Record<string, unknown>={})=>s.mutate(a,{revision:s.data.revision,...p}).result;
+const apply=(s: import('../types/any-tests-a.js').Store,pack: ReturnType<typeof input>,selections: {index: number; create?: boolean; targetId?: string}[])=>act(s,'catalogue.apply',{input:pack,selections,confirmed:true});
 test('the kit includes all categories, instructions and isolated fictional examples',()=>{
   const kit=C.kit();assert.deepEqual(kit.reference.parts,taxonomy.parts);assert.deepEqual(kit.reference.supplies,taxonomy.supplies);assert.deepEqual(kit.products,[]);assert.match(kit.instructions,/do not invent/i);assert.throws(()=>C.parse(kit),/empty template/);
 });
 
 test('AI classification guidance uses only supported pairs and the downloadable template stays current',()=>{
   const kit=C.kit(),options=kit.reference.classificationOptions;
-  const expected=Object.entries({part:taxonomy.parts,supply:taxonomy.supplies}).flatMap(([kind,groups])=>Object.entries(groups).flatMap(([category,types])=>(types as any).map((partType: any)=>({kind,category,partType}))));
+  const expected=Object.entries({part:taxonomy.parts,supply:taxonomy.supplies}).flatMap(([kind,groups])=>Object.entries(groups).flatMap(([category,types])=>(types as string[]).map((partType)=>({kind,category,partType}))));
   assert.deepEqual(options,expected);
   for(const example of kit.reference.classificationGuide.examples){
     const r=C.parse(input([product({...example,name:example.description})]))[0];assert.deepEqual(r.errors,[],example.description);
@@ -20,12 +20,12 @@ test('AI classification guidance uses only supported pairs and the downloadable 
   assert.match(kit.instructions,/Generate the entire product list in English/);
   assert.match(kit.instructions,/Do not refresh checkedDate unless you actually recheck/);
   assert.match(kit.instructions,/Retain genuinely unresolved rows/);
-  assert.deepEqual(JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname,'../docs/templates/slotforge-catalogue-kit.json'),'utf8')),kit);
+  assert.deepEqual(JSON.parse((require('node:fs') as typeof import('node:fs')).readFileSync((require('node:path') as typeof import('node:path')).join(__dirname,'../docs/templates/slotforge-catalogue-kit.json'),'utf8')),kit);
 });
 
 test('additional catalogue types import as zero-stock items and survive backup validation',()=>{
   const examples=C.kit().reference.classificationGuide.examples;
-  const pack=input(examples.map((e: any,i: any)=>product({...e,name:e.description,reference:'GUIDE-'+i})));
+  const pack=input(examples.map((e: {description: string},i: number)=>product({...e,name:e.description,reference:'GUIDE-'+i})));
   const store=new Store();const result=apply(store,pack,pack.products.map((_,index)=>({index,create:true})));
   assert.deepEqual(result,{created:examples.length,updated:0});
   assert.ok([...store.data.parts,...store.data.supplies].every(p=>p.quantity===0));
@@ -33,7 +33,7 @@ test('additional catalogue types import as zero-stock items and survive backup v
 });
 test('selected products create zero-owned parts and supplies with packaging and units intact',()=>{
   const s=new Store(),pack=input([product({packSize:4,packUnit:'pieces'}),product({kind:'supply',name:'Oil',reference:'OIL',category:'Cleaning & lubrication',partType:'Bearing oil',supplyKind:'Consumable',specifications:[{name:'Capacity',value:'20',unit:'ml'}]}),product({name:'Not selected',reference:'SKIP'})]);
-  const before=s.snapshot(),preview=s.plan('catalogue.preview',{input:pack});assert.deepEqual(s.snapshot(),before);assert.ok(preview.rows.every((r: any)=>r.status==='new'));
+  const before=s.snapshot(),preview=s.plan('catalogue.preview',{input:pack});assert.deepEqual(s.snapshot(),before);assert.ok(preview.rows.every((r: {status: string})=>r.status==='new'));
   assert.deepEqual(apply(s,pack,[{index:0,create:true},{index:1,create:true}]),{created:2,updated:0});
   assert.equal(s.data.parts.length,1);assert.equal(s.data.parts[0].quantity,0);assert.equal(s.data.parts[0].catalogue.product.packSize,4);assert.equal(s.data.parts[0].catalogue.product.specifications[0].unit,'rpm');
   assert.equal(s.data.supplies.length,1);assert.equal(s.data.supplies[0].quantity,0);assert.equal(s.data.supplies[0].remaining,null);
@@ -47,7 +47,7 @@ test('approved metadata updates preserve installed stock, local notes, fields, i
   const s=new Store(),pack=input();apply(s,pack,[{index:0,create:true}]);const p=s.data.parts[0];act(s,'part.save',{id:p.id,data:{...p,name:'Personal motor name',quantity:2,notes:'Private notes',location:'Drawer',iconColour:'blue'}});
   const car=act(s,'car.save',{data:{name:'Car'}});act(s,'part.install',{partId:p.id,carId:car,field:'motor',quantity:1});act(s,'setup.save',{carId:car,name:'Before import'});const before=s.snapshot();
   const changed=input([product({name:'Revised official name',specifications:[{name:'RPM',value:'22000',unit:'rpm'}]})]);assert.equal(C.preview(s.data,changed).rows[0].status,'update');
-  apply(s,changed,[{index:0,targetId:p.id}]);assert.deepEqual(s.data.parts.map(({catalogue,updated,...v}: any)=>v),before.parts.map(({catalogue,updated,...v}: any)=>v));
+  apply(s,changed,[{index:0,targetId:p.id}]);assert.deepEqual(s.data.parts.map(({catalogue,updated,...v}: import('../types/domain.js').Part)=>v),before.parts.map(({catalogue,updated,...v}: import('../types/domain.js').Part)=>v));
   for(const key of ['cars','installations','setups','events','jobs','assemblies'])assert.deepEqual(s.data[key],before[key]);assert.equal(s.data.parts[0].catalogue.product.name,'Revised official name');
   assert.equal(JSON.stringify(makePackage(s.data,[car],{setups:true})).includes('https://example.com'),false);
 });
@@ -72,7 +72,7 @@ test('missing facts remain unknown, while malformed numbers, dates, quantities a
   for(const changes of [{packSize:0},{packSize:'2'},{quantity:99},{checkedDate:'2026-02-30'},{sourceUrl:'file:///secret'},{sourceUrl:'https://user:password@example.com'},{specifications:[{name:'RPM',value:21000,unit:'rpm'}]}])assert.ok(C.parse(input([product(changes)]))[0].errors.length);
 });
 test('duplicate source products and repeated target updates are rejected',()=>{
-  for(const pack of [input([product(),product({reference:' m-01 '})]),input([product({reference:''}),product({reference:''})])])assert.ok(C.parse(pack).every((r: any)=>r.errors.some((e: any)=>e.includes('Repeated'))));
+  for(const pack of [input([product(),product({reference:' m-01 '})]),input([product({reference:''}),product({reference:''})])])assert.ok(C.parse(pack).every((r: {errors: string[]})=>r.errors.some((e)=>e.includes('Repeated'))));
   const s=new Store();apply(s,input(),[{index:0,create:true}]);const p=input([product({reference:'OTHER',name:'King motor'}),product({reference:'THIRD',name:'King motor'})]);const id=s.data.parts[0].id;
   assert.throws(()=>apply(s,p,[{index:0,targetId:id},{index:1,targetId:id}]),/same stock/);
 });
@@ -100,7 +100,7 @@ test('reference-free catalogue products are recognized on reimport, including sh
 
 test('manufacturer and reference keys cannot collide through delimiter characters',()=>{
   const s=new Store(),a=product({manufacturer:'Brand|Racing',reference:'M1'}),b=product({manufacturer:'Brand',reference:'Racing|M1'});
-  const pack=input([a,b]);assert.ok(C.parse(pack).every((r: any)=>r.errors.length===0));
+  const pack=input([a,b]);assert.ok(C.parse(pack).every((r: {errors: string[]})=>r.errors.length===0));
   apply(s,input([a]),[{index:0,create:true}]);assert.equal(C.preview(s.data,input([b])).rows[0].status,'new');
   apply(s,input([b]),[{index:0,create:true}]);assert.equal(s.data.parts.length,2);
 });

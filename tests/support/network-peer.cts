@@ -1,20 +1,21 @@
-const {Store}=require('../../src/store.cjs');
-const {Network}=require('../../src/network.cjs');
+const {Store}: import('../../src/store.cjs').StoreApi=require('../../src/store.cjs');
+const {Network}=require('../../src/network.cjs'); // any: src network Network.start marks an optional parameter required (cross-session fix)
+type Command={id: number; action: string; name?: string; address?: string; code?: string; dropAck?: boolean; carId?: string; options?: unknown};
 const store=new Store(),network=new Network(store);let dropAck=false;
-const request=network.request.bind(network);network.request=async(...args: any[])=>{const result=await request(...args);if(dropAck&&args[2]==='/v1/submissions'){dropAck=false;throw Error('Simulated lost acknowledgement');}return result;};
+const request=network.request.bind(network);network.request=async(...args: unknown[])=>{const result=await request(...args);if(dropAck&&args[2]==='/v1/submissions'){dropAck=false;throw Error('Simulated lost acknowledgement');}return result;};
 process.on('message',async message=>{try{let value;
-  switch((message as any).action){
+  switch((message as Command).action){
     case 'start':value=await network.start();break;
     case 'discover':value=await network.discover();break;
-    case 'add':value=store.mutate('car.save',{data:{name:(message as any).name,privateNotes:'Private test data'}}).result;break;
-    case 'connect':value=await network.connect((message as any).address,(message as any).code);break;
+    case 'add':value=store.mutate('car.save',{data:{name:(message as Command).name,privateNotes:'Private test data'}}).result;break;
+    case 'connect':value=await network.connect((message as Command).address,(message as Command).code);break;
     case 'poll':network.nextPoll=0;await network.poll();value={status:network.status(),data:network.cached};break;
-    case 'submit':dropAck=!!(message as any).dropAck;value=await network.submit([(message as any).carId]);break;
+    case 'submit':dropAck=!!(message as Command).dropAck;value=await network.submit([(message as Command).carId]);break;
     case 'retry':value=await network.retrySubmission();break;
-    case 'controls':value=network.controls((message as any).options);break;
+    case 'controls':value=network.controls((message as Command).options);break;
     case 'inspect':value={database:store.snapshot(),status:network.status()};break;
     case 'stop':await network.stop();network.disconnect();value=true;break;
     default:throw Error('Unknown test operation');
-  }process.send!({id:(message as any).id,value});
-}catch(e){process.send!({id:(message as any).id,error:(e as any).message});}});
+  }process.send!({id:(message as Command).id,value});
+}catch(e){process.send!({id:(message as Command).id,error:(e as Error).message});}});
 process.on('disconnect',()=>{network.close();process.exit(0);});

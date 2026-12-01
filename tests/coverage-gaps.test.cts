@@ -2,20 +2,20 @@
 // Everyday paths the rest of the suite never reached (found with a coverage map, November 2026):
 // adding a document from a file, phone and assembly photos in JPEG and WebP, leaving a club, and
 // removing a spreadsheet import.
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  os = require('node:os'),
-  path = require('node:path');
-const { Store } = require('../src/store.cjs');
-const tmp = (t: any) => {
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  os: typeof import('node:os') = require('node:os'),
+  path: typeof import('node:path') = require('node:path');
+const { Store } = require('../src/store.cjs'); // any: src store persist marks an optional parameter required (cross-session fix)
+const tmp = (t: import('node:test').TestContext) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-gaps-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 };
 
-test('a document chosen from disk is read, typed by its extension and checked against its content', (t: any) => {
-  const { readDocument } = require('../src/documents.cjs'),
+test('a document chosen from disk is read, typed by its extension and checked against its content', (t) => {
+  const { readDocument }: import('../src/documents.cjs').DocumentsApi = require('../src/documents.cjs'),
     dir = tmp(t);
   const pdf = path.join(dir, 'Receipt.PDF');
   fs.writeFileSync(pdf, '%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
@@ -36,7 +36,7 @@ test('a document chosen from disk is read, typed by its extension and checked ag
 });
 
 // Minimal image headers: only the parts a dimension reader looks at.
-function jpeg(width: any, height: any, { progressive = false, padding = false }: Record<string, any> = {}): any {
+function jpeg(width: number, height: number, { progressive = false, padding = false }: { progressive?: boolean; padding?: boolean } = {}): Buffer {
   const app0 = Buffer.from([0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]);
   const sof = Buffer.alloc(19);
   sof[0] = 0xff;
@@ -54,7 +54,7 @@ function jpeg(width: any, height: any, { progressive = false, padding = false }:
     Buffer.from([0xff, 0xd9])
   ]);
 }
-function webp(kind: any, width: any, height: any): any {
+function webp(kind: string, width: number, height: number): Buffer {
   const b = Buffer.alloc(40);
   b.write('RIFF', 0);
   b.writeUInt32LE(32, 4);
@@ -76,7 +76,7 @@ function webp(kind: any, width: any, height: any): any {
   return b;
 }
 test('phone and assembly photos report width and height for JPEG and every WebP kind', () => {
-  const P = require('../src/portal-photo.cjs');
+  const P: import('../src/portal-photo.cjs').PortalPhoto = require('../src/portal-photo.cjs');
   assert.deepEqual(P.dimensions(jpeg(4000, 3000)), [4000, 3000]);
   assert.deepEqual(P.dimensions(jpeg(1200, 1600, { progressive: true, padding: true })), [1200, 1600]);
   assert.deepEqual(P.dimensions(webp('VP8X', 1920, 1080)), [1920, 1080]);
@@ -90,11 +90,11 @@ test('phone and assembly photos report width and height for JPEG and every WebP 
   assert.throws(() => P.dimensions(jpeg(10, 10).subarray(0, 12)), /could not be read/);
 });
 
-test('leaving a club keeps a backup of the copy and forgets the pairing', async (t: any) => {
-  const { Network } = require('../src/network.cjs'),
-    { Club } = require('../src/club.cjs'),
+test('leaving a club keeps a backup of the copy and forgets the pairing', async (t) => {
+  const { Network } = require('../src/network.cjs'), // any: src network start marks an optional parameter required (cross-session fix)
+    { Club }: import('../src/club.cjs').ClubApi = require('../src/club.cjs'),
     root = tmp(t),
-    all: any[] = [];
+    all: { club: InstanceType<typeof Club>; net: { stop(): Promise<unknown>; close(): void } }[] = [];
   t.after(async () => {
     for (const x of all) {
       x.club.close();
@@ -102,7 +102,7 @@ test('leaving a club keeps a backup of the copy and forgets the pairing', async 
       x.net.close();
     }
   });
-  const make = (name: any) => {
+  const make = (name: string) => {
     const dir = path.join(root, name),
       store = new Store(path.join(dir, 'db.sqlite'));
     store.mutate('car.save', { data: { name } });
@@ -123,26 +123,26 @@ test('leaving a club keeps a backup of the copy and forgets the pairing', async 
   assert.equal(c.club.device.pair, null);
   assert.match(path.basename(c.club.backupPath), /^leaving-club-\d+-[0-9a-f-]{36}\.sfpbackup$/);
   const staged = path.join(root, 'restored.sqlite');
-  require('../src/portable-backup.cjs').stageBackup(c.club.backupPath, staged);
+  (require('../src/portable-backup.cjs') as import('../src/portable-backup.cjs').PortableBackupApi).stageBackup(c.club.backupPath, staged);
   assert.equal(new Store(staged).data.revision, copyRevision, 'the backup holds the copy as it was');
   assert.equal(c.store.data.cars[0].name, 'member', 'the computer’s own collection is untouched');
 });
 
-test('a finished spreadsheet import can be removed from the list; others stay', async (t: any) => {
-  const SpreadsheetImports = require('../src/spreadsheet-import.cjs').SpreadsheetImports,
+test('a finished spreadsheet import can be removed from the list; others stay', async (t) => {
+  const SpreadsheetImports = (require('../src/spreadsheet-import.cjs') as import('../src/spreadsheet-import.cjs').SpreadsheetImportApi).SpreadsheetImports,
     dir = tmp(t);
   const store = new Store(path.join(dir, 'cars.sqlite'));
   store.persist(store.data);
   const service = new SpreadsheetImports({ profile: path.join(dir, 'profile'), getStore: () => store });
   t.after(() => service.close());
-  const pick = (name: any, text: any): any => {
+  const pick = (name: string, text: string) => {
     const file = path.join(dir, name);
     fs.writeFileSync(file, text);
     return service.pick(file);
   };
   const a = await pick('a.csv', 'Name\nFirst car\n'),
     b = await pick('b.csv', 'Name\nSecond car\n');
-  const ids = service.list ? service.list().map((j: any) => j.id) : null;
+  const ids = service.list ? service.list().map((j: { id: string }) => j.id) : null;
   if (ids) assert.ok(ids.includes(a.id) && ids.includes(b.id));
   assert.deepEqual(service.discard(a.id), { removed: true });
   assert.throws(() => service.get(a.id));

@@ -1,11 +1,11 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-module.exports=async(win: any,store: any,root: any)=>{
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
+module.exports=async(win: import('electron').BrowserWindow,store: import('../types/any-tests-a.js').Store,root: string)=>{
  const config=JSON.parse(fs.readFileSync(path.join(root,'joint.json'),'utf8'));assert.equal(store.data.id,config.databaseId);
- const revision=store.data.revision,errors: any[]=[],checks=[];win.webContents.setBackgroundThrottling(false);
- win.webContents.on('console-message',(_e: any,...args: any[])=>{for(const a of args)if(typeof a==='string'&&/Uncaught|ReferenceError|TypeError/.test(a))errors.push(a);});
- const js=(code: any)=>win.webContents.executeJavaScript(code,true),wait=async (expression: any)=>{for(let i=0;i<180;i++){if(await js(expression))return;await new Promise(r=>setTimeout(r,50));}throw Error('Joint app wait failed: '+expression+'\n'+await js('document.body.innerText'));};
- const click=async (selector: any)=>{await wait(`!!document.querySelector(${JSON.stringify(selector)})`);await js(`document.querySelector(${JSON.stringify(selector)}).click()`);await wait('!actionBusy&&!viewPendingKey');};
+ const revision=store.data.revision,errors: string[]=[],checks=[];win.webContents.setBackgroundThrottling(false);
+ win.webContents.on('console-message',(_e,...args)=>{for(const a of args)if(typeof a==='string'&&/Uncaught|ReferenceError|TypeError/.test(a))errors.push(a);});
+ const js=(code: string)=>win.webContents.executeJavaScript(code,true),wait=async (expression: string)=>{for(let i=0;i<180;i++){if(await js(expression))return;await new Promise(r=>setTimeout(r,50));}throw Error('Joint app wait failed: '+expression+'\n'+await js('document.body.innerText'));};
+ const click=async (selector: string)=>{await wait(`!!document.querySelector(${JSON.stringify(selector)})`);await js(`document.querySelector(${JSON.stringify(selector)}).click()`);await wait('!actionBusy&&!viewPendingKey');};
  await wait("document.body.textContent.includes('On the workbench')");
  const cars=store.data.cars,records=store.data.timing.sessions;assert.ok(cars.length);assert.ok(records.length);
  await click('[data-action="nav"][data-id="Cars"]');
@@ -30,7 +30,7 @@ module.exports=async(win: any,store: any,root: any)=>{
  assert.ok(measured>0);assert.ok(originals>0);checks.push('Timing finalized measured laps open in Paddock Performance','Timing finalized token laps visible as original evidence');
  assert.equal(store.data.revision,revision);assert.equal(store.pendingClubReviews(),0);assert.deepEqual(errors,[]);checks.push('Viewing shared results creates no Review or database edits');
  if(config.live){
-  const exchange=config.exchange,pause=()=>new Promise(r=>setTimeout(r,100)),receive=async (name: any)=>{for(let n=0;n<1000;n++){if(fs.existsSync(path.join(exchange,'failure.json')))throw Error(fs.readFileSync(path.join(exchange,'failure.json'),'utf8'));if(fs.existsSync(path.join(exchange,name)))return JSON.parse(fs.readFileSync(path.join(exchange,name),'utf8'));await pause();}throw Error('Timing handshake timeout: '+name);},publish=(name: any,value: any)=>{const file=path.join(exchange,name);fs.writeFileSync(file+'.tmp',JSON.stringify(value));fs.renameSync(file+'.tmp',file);};
+  const exchange=config.exchange,pause=()=>new Promise(r=>setTimeout(r,100)),receive=async (name: string)=>{for(let n=0;n<1000;n++){if(fs.existsSync(path.join(exchange,'failure.json')))throw Error(fs.readFileSync(path.join(exchange,'failure.json'),'utf8'));if(fs.existsSync(path.join(exchange,name)))return JSON.parse(fs.readFileSync(path.join(exchange,name),'utf8'));await pause();}throw Error('Timing handshake timeout: '+name);},publish=(name: string,value: unknown)=>{const file=path.join(exchange,name);fs.writeFileSync(file+'.tmp',JSON.stringify(value));fs.renameSync(file+'.tmp',file);};
   const ready=await receive('ready.json'),car=cars[0];assert.equal(ready.status.databaseId,config.databaseId);
   await click('[data-action="nav"][data-id="Cars"]');publish('go.json',{databaseId:config.databaseId,carId:car.id,name:'Timing native joint edit'});
   const written=await receive('written.json');await wait("document.body.textContent.includes('Timing native joint edit')");checks.push('Timing normal editor save refreshes Paddock Cars automatically');
@@ -40,7 +40,7 @@ module.exports=async(win: any,store: any,root: any)=>{
   publish('finish.json',{carId:car.id,name:'Paddock native joint edit'});assert.equal((await receive('result.json')).passed,true);checks.push('Paddock normal editor save refreshes Timing normal Slotcars automatically');assert.equal(store.pendingClubReviews(),0);assert.deepEqual(errors,[]);
  }
  if(config.restore){
-  const peer=await require('../packages/shared-library/index.cjs').open({application:'Timing QA',installationId:'native-joint-restore',sharedRoot:path.join(root,'shared')});
+  const peer=await (require('../packages/shared-library/index.cjs') as import('../packages/shared-library/index.cjs').SharedLibraryApi).open({application:'Timing QA',installationId:'native-joint-restore',sharedRoot:path.join(root,'shared')});
   try{
    const status=await peer.status(),car=cars[0],destination=path.join(root,'before-peer-restore.sfpbackup');
    await peer.backup({databaseId:status.databaseId,recoveryId:status.recoveryId,revision:status.revision,destination});

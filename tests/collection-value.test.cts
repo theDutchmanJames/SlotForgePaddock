@@ -1,12 +1,12 @@
 'use strict';
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
+const test: typeof import('node:test') = require('node:test');
+const assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const fs: typeof import('node:fs') = require('node:fs');
+const os: typeof import('node:os') = require('node:os');
+const path: typeof import('node:path') = require('node:path');
 const M = require('../renderer/collection-value-model.js');
-const V = require('../src/collection-value.cjs');
-const { Store } = require('../src/store.cjs');
+const V: import('../src/collection-value.cjs').CollectionValue = require('../src/collection-value.cjs');
+const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs');
 
 test('amounts are read the way people type them', () => {
   const cases = [['49.95', 49.95], ['49,95', 49.95], ['1250', 1250], ['1 250', 1250], ['1,250', 1250],
@@ -40,7 +40,7 @@ test('value uses the valuation, else the purchase price; spending is per purchas
     { year: 2025, spent: 0, cars: 0 }, // Gaps are filled so every year has a bar.
     { year: 2026, spent: 80, cars: 1 },
   ]);
-  assert.deepEqual(s.currencies.map((c: any) => c.currency), ['EUR', 'GBP'], 'currencies are never added together');
+  assert.deepEqual(s.currencies.map((c: {currency: string}) => c.currency), ['EUR', 'GBP'], 'currencies are never added together');
   assert.deepEqual(s.counts, { active: 6, valued: 1, priceOnly: 4, unknown: 1, unreadable: 0 });
 });
 
@@ -75,19 +75,19 @@ test('an empty collection has nothing to show', () => {
   assert.deepEqual(M.summarize([]), { currencies: [], counts: { active: 0, valued: 0, priceOnly: 0, unknown: 0, unreadable: 0 } });
 });
 
-test('the database summary matches the in-memory one and loads no car records', (t: any) => {
+test('the database summary matches the in-memory one and loads no car records', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-value-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const s = new Store(path.join(dir, 'db.sqlite'));
-  const save = (data: any) => s.mutate('car.save', { revision: s.data.revision, data }, { snapshot: false }).result;
+  const save = (data: import('../types/mutate.js').CarData) => s.mutate('car.save', { revision: s.data.revision, data }, { snapshot: false }).result;
   save({ name: 'A', price: '100', currency: 'EUR', acquired: '2024-03-01', valuation: '120', privateNotes: 'x' });
   save({ name: 'B', price: '50,50', currency: 'EUR', acquired: '2025-03-01' });
   save({ name: 'C', price: '30', currency: 'EUR', acquired: '2025-04-01', collectionStatus: 'wishlist' });
   const d = new Store(s.file, { deferred: true });
-  const fromDb = require('../src/sqlite-query.cjs').read(d, null, (r: any) => V.summary(r)).value;
+  const fromDb = (require('../src/sqlite-query.cjs') as import('../src/sqlite-query.cjs').SqliteQueryApi).read(d, null, (r: InstanceType<import('../src/sqlite-query.cjs').SqliteQueryApi['Reader']>) => V.summary(r)).value;
   assert.deepEqual(fromDb, V.fromData(s.data));
   assert.equal(fromDb.currencies[0].value, 170.5);
   assert.ok(!d.deferredState.stats.loadedSections.includes('cars'), 'cars were not loaded into memory');
-  const view = require('../src/view-query.cjs').view(d, { page: 'Overview' });
+  const view = (require('../src/view-query.cjs') as import('../src/view-query.cjs').ViewQueryApi).view(d, { page: 'Overview' });
   assert.deepEqual(view._view.value, fromDb, 'the Overview page receives it');
 });

@@ -1,14 +1,14 @@
 'use strict';
-const fs = require('node:fs'),
-  path = require('node:path'),
-  assert = require('node:assert/strict'),
-  { focusWindow } = require('./support/window-focus.cts');
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  { focusWindow }: import('./support/window-focus.cjs').WindowFocusApi = require('./support/window-focus.cts');
 // Showroom presentation, TV broadcast look: caption, timing tower or spec sheet, controls that
 // appear on mouse movement, the progress line, the red wipe to the next car, and a correct hint.
 // Uses the preview photos in .qa/showroom-preview when present (git-ignored); otherwise a plain picture.
-module.exports = async ({ win, store, js, wait, click, fill, qa }: any) => {
+module.exports = async ({ win, store, js, wait, click, fill, qa }: import('../types/any-tests-a.js').SmokeContext) => {
   const checks = [];
-  const capture = async (name: any) => {
+  const capture = async (name: string) => {
     win.webContents.invalidate();
     await new Promise(r => setTimeout(r, 500));
     fs.writeFileSync(
@@ -16,7 +16,7 @@ module.exports = async ({ win, store, js, wait, click, fill, qa }: any) => {
       (await win.webContents.capturePage(undefined, { stayHidden: true, stayAwake: true })).toPNG()
     );
   };
-  const picture = (file: any) => {
+  const picture = (file: string) => {
     const full = path.join(qa, 'showroom-preview', file);
     return fs.existsSync(full)
       ? 'data:image/jpeg;base64,' + fs.readFileSync(full).toString('base64')
@@ -117,7 +117,7 @@ module.exports = async ({ win, store, js, wait, click, fill, qa }: any) => {
   checks.push('the Showroom cover fills the banner with the photo and shows the broadcast caption');
   // Full screen and keyboard focus need a focused window (see support/window-focus.cts).
   await focusWindow(win);
-  const key = (keyCode: any) => {
+  const key = (keyCode: string) => {
     win.webContents.sendInputEvent({ type: 'keyDown', keyCode });
     if (keyCode === 'Enter') win.webContents.sendInputEvent({ type: 'char', keyCode: String.fromCharCode(13) });
     win.webContents.sendInputEvent({ type: 'keyUp', keyCode });
@@ -135,7 +135,7 @@ module.exports = async ({ win, store, js, wait, click, fill, qa }: any) => {
   await wait('!!showroom.viewer&&document.querySelector("#showroom-viewer.broadcast")');
   // The presentation lists cars by name: the BMW first, then the Viper.
   assert.deepEqual(await js('showroomSequence().map(c=>c.id)'), [ids[1], ids[0]]);
-  const text = (sel: any) => js(`document.querySelector('#showroom-viewer ${sel}')?.textContent||''`);
+  const text = (sel: string) => js<string>(`document.querySelector('#showroom-viewer ${sel}')?.textContent||''`);
   assert.equal(await text('.tvb-name'), 'BMW M1');
   assert.equal(await text('.tvb-num'), '2');
   assert.match(await text('.tvb-when'), /1988 · Spezial/);
@@ -182,7 +182,7 @@ module.exports = async ({ win, store, js, wait, click, fill, qa }: any) => {
   assert.match(await text('.tvb-live'), /Paused/);
   assert.equal(await js('showroom.timer'), null);
   // The presentation may already have moved on by itself, so work out the next car from where it is.
-  const next = await js(
+  const next = await js<{ id: string; name: string }>(
     '(()=>{const l=showroomSequence(),i=l.findIndex(c=>c.id===showroom.viewer.id);return l[(i+1)%l.length]})()'
   );
   const moving = js(`showroomAction('showroom-next')`);
@@ -214,7 +214,7 @@ module.exports = async ({ win, store, js, wait, click, fill, qa }: any) => {
       id,
       revision: store.data.revision,
       confirmed: true,
-      confirmName: store.data.cars.find((c: any) => c.id === id).name
+      confirmName: store.data.cars.find((c: import('../types/domain.js').Car) => c.id === id).name
     });
   await js("(async()=>{await loadView();page='Overview';render()})()");
   win.setSize(1440, 980);

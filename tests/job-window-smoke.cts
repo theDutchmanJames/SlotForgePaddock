@@ -1,10 +1,10 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 // New workshop job after docs/ui-reference/new-job-2026-11 option A: car photo cards, kind tiles, plan cards and
 // quick-pick names that set the same hidden form controls as before.
-module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
- const capture=async (name: any)=>{win.webContents.invalidate();await new Promise(r=>setTimeout(r,400));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
- const val=(sel: any)=>js(`document.querySelector(${JSON.stringify(sel)}).value`);
+module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
+ const capture=async (name: string)=>{win.webContents.invalidate();await new Promise(r=>setTimeout(r,400));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
+ const val=(sel: string)=>js(`document.querySelector(${JSON.stringify(sel)}).value`);
  const ids=['Job QA Alpha','Job QA Bravo','Job QA Charlie'].map(name=>store.mutate('car.save',{data:{name,maker:'NSR',scale:'1:32'}}).result);
  store.mutate('job.start',{revision:store.data.revision,carId:ids[2],category:'general',kind:'general',name:'Busy already'});
  store.mutate('setup.save',{carId:ids[1],name:'Club night gearing'});
@@ -29,6 +29,6 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
  await js(`document.documentElement.dataset.theme='light';document.documentElement.dataset.tone='light'`);await capture('job-window-light.png');await js(`document.documentElement.dataset.theme='dark';document.documentElement.dataset.tone='dark'`);
  win.setSize(860,720);await capture('job-window-narrow.png');assert.equal(await js('document.querySelector(".dialog-body").scrollWidth<=document.querySelector(".dialog-body").clientWidth+1'),true);win.setSize(1440,980);
  await fill({notes:'Both rears'});await submit();
- const job=store.data.jobs.find((j: any)=>j.name==='True and glue tyres');assert.ok(job);assert.equal(job.carId,ids[1]);assert.equal(job.category,'tyres');assert.equal(job.notes,'Both rears');
+ const job=store.data.jobs.find((j: import('../types/domain.js').Job)=>j.name==='True and glue tyres');assert.ok(job);assert.equal(job.carId,ids[1]);assert.equal(job.category,'tyres');assert.equal(job.notes,'Both rears');
  return ['Car photo cards with busy cars shown but locked, and search','Kind tiles, quick-pick names and the summary line','Plan cards for saved setups and rebuilds keep the category in step','The job saves with the chosen car, kind, name and notes'];
 };

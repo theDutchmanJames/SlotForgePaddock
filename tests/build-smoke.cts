@@ -1,10 +1,12 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {initial}=require('../src/store.cjs');
-module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
+type Installation=import('../types/domain.js').Installation;
+type Part=import('../types/domain.js').Part;
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
+const {initial}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
+module.exports=async({win,store,js,wait,click,fill,submit,qa}: Omit<import('../types/any-tests-a.js').SmokeContext,'store'>&{store: any})=>{// any: src store persist marks an optional parameter required (cross-session fix)
   const debug=win.webContents.debugger;debug.attach('1.3');await debug.sendCommand('Emulation.setFocusEmulationEnabled',{enabled:true});
-  const move=async (p: any)=>debug.sendCommand('Input.dispatchMouseEvent',{type:'mouseMoved',...p});
+  const move=async (p: {x: number; y: number})=>debug.sendCommand('Input.dispatchMouseEvent',{type:'mouseMoved',...p});
   const checks=[];store.data=initial();store.persist(store.data);
-  const act=(a: any,p: any): any=>store.mutate(a,{revision:store.data.revision,...p}).result;
+  const act=(a: import('../types/mutate.js').MutateAction,p: Record<string, unknown>)=>store.mutate(a,{revision:store.data.revision,...p}).result;
   const motor=act('part.save',{data:{name:'King Evo 21.5k <literal>',tracking:'quantity',quantity:2,category:'Motors & motor parts',partType:'Motor',location:'Drawer A'}});
   const tyres=act('part.save',{data:{name:'Supergrip tyres',tracking:'quantity',quantity:4,category:'Wheels & tyres',partType:'Tyre'}});
   const axle=act('part.save',{data:{name:'Hollow rear axle',tracking:'individual',quantity:1,category:'Axles & bearings',partType:'Axle'}});
@@ -17,7 +19,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
   assert.equal(await js(`document.querySelectorAll('.build-hotspot > rect,.build-hotspot[style]').length`),0);
   assert.match(await js(`getComputedStyle(document.querySelector('.build-hotspot.selected .build-part-art')).filter`),/build-outline-motor/);
   win.setSize(1440,1500);await js('window.scrollTo(0,0)');await new Promise(r=>setTimeout(r,120));
-  const point=async(x: any,y: any): Promise<any>=>js(`(()=>{const p=new DOMPoint(${x},${y}).matrixTransform(document.querySelector('.build-diagram').getScreenCTM());return {x:Math.round(p.x),y:Math.round(p.y)};})()`);
+  const point=async(x: number,y: number)=>js<{x: number; y: number}>(`(()=>{const p=new DOMPoint(${x},${y}).matrixTransform(document.querySelector('.build-diagram').getScreenCTM());return {x:Math.round(p.x),y:Math.round(p.y)};})()`);
   // Actual pointer targeting follows the artwork: cavities and surrounding whitespace are inert.
   assert.deepEqual(await js(`(()=>{const svg=document.querySelector('.build-diagram');return [[350,775],[800,800],[225,750],[220,310],[1380,310],[370,310],[800,310]].map(([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(svg.getScreenCTM());return document.elementFromPoint(p.x,p.y)?.closest('.build-hotspot')?.dataset.id||null;});})()`),[null,null,null,'frontTyres','frontTyres','frontWheels','frontAxle']);
   for(const theme of ['dark','light']){
@@ -49,7 +51,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
   await fill({'build-name':'Unsaved idea'});await click('[data-action="build-new"]');await click('[data-action="close-modal"]');assert.equal(await js('buildState.name'),'Unsaved idea');
   await click('[data-action="build-drafts"]');await click(`[data-action="build-load-draft"][data-id="${draft.id}"]`);await submit();assert.equal(await js('buildState.name'),'Club special');
   checks.push('diagram positions assign filtered inventory, editable pair quantities and complete stored assemblies without moving stock');
-  for(const [width,theme]of [[1440,'dark'],[960,'light']]){
+  for(const [width,theme]of [[1440,'dark'],[960,'light']] as [number, string][]){
     win.setSize(width,1000);await js(`db.settings.theme='${theme}';render();window.scrollTo(0,0)`);await new Promise(r=>setTimeout(r,220));
     assert.equal(await js('document.documentElement.scrollWidth<=innerWidth'),true,await js(`[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,5).map(e=>e.tagName+'.'+e.className+':'+Math.round(e.getBoundingClientRect().right)).join(' | ')`));
     fs.writeFileSync(path.join(qa,`build-from-scratch-${width}.png`),(await win.webContents.capturePage()).toPNG());
@@ -64,7 +66,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
   await js(`document.querySelector('[name=confirmed]').checked=true;document.querySelector('#modal-form').requestSubmit()`);await wait(`!document.querySelector('#form-error').hidden`);
   assert.equal(store.data.cars.length,0);assert.equal(store.data.buildDrafts.length,1);await click('[data-action="close-modal"]');
   await click('[data-action="build-review"]');await js(`document.querySelector('[name=confirmed]').checked=true`);await submit();
-  assert.equal(store.data.cars.length,1);assert.equal(store.data.installations.filter((i: any)=>!i.removed).length,3);assert.equal(store.data.parts.find((p: any)=>p.id===motor).quantity,2);
+  assert.equal(store.data.cars.length,1);assert.equal(store.data.installations.filter((i: Installation)=>!i.removed).length,3);assert.equal(store.data.parts.find((p: Part)=>p.id===motor).quantity,2);
   assert.equal(store.data.assemblies[0].carId,store.data.cars[0].id);assert.equal(store.data.buildDrafts.length,0);assert.equal(store.data.setups[0].name,'As built');
   assert.equal(await js('page'),'Cars');assert.equal(store.data.cars[0].technical.chassis,undefined);
   assert.equal(store.data.cars[0].technical.pinion,'9');assert.equal(store.data.cars[0].technical.gear,'27');assert.equal(store.data.setups[0].technical.gear,'27');

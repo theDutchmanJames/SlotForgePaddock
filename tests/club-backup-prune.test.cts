@@ -1,18 +1,18 @@
 'use strict';
-const test = require('node:test'),
-  assert = require('node:assert'),
-  fs = require('node:fs'),
-  os = require('node:os'),
-  path = require('node:path'),
-  crypto = require('node:crypto');
-const { Club } = require('../src/club.cjs');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert') = require('node:assert'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  os: typeof import('node:os') = require('node:os'),
+  path: typeof import('node:path') = require('node:path'),
+  crypto: typeof import('node:crypto') = require('node:crypto');
+const { Club }: import('../src/club.cjs').ClubApi = require('../src/club.cjs');
 
-test('automatic Dealership backups keep the newest three; one-off backups are never removed', (t: any) => {
+test('automatic Dealership backups keep the newest three; one-off backups are never removed', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'club-prune-')),
     folder = path.join(dir, 'club-backups');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.mkdirSync(folder);
-  const make = (label: any, time: any): any => {
+  const make = (label: string, time: number) => {
     const file = path.join(folder, label + '-' + time + '-' + crypto.randomUUID() + '.sfpbackup');
     fs.writeFileSync(file, 'x');
     return file;
@@ -29,7 +29,7 @@ test('automatic Dealership backups keep the newest three; one-off backups are ne
     Club.prototype.pruneBackups.call(club, label);
   const left = fs
     .readdirSync(folder)
-    .map((n: any) => n.replace(/-[0-9a-f-]{36}\.sfpbackup$/, ''))
+    .map((n) => n.replace(/-[0-9a-f-]{36}\.sfpbackup$/, ''))
     .sort();
   assert.deepEqual(left, [
     'before-joining-1',

@@ -9,10 +9,10 @@ const L: import('../../src/local-library-launcher.cjs').LocalLibraryLauncherApi=
 const isLaunch=process.argv.some(a=>a.startsWith(L.PREFIX)),errors: {title: string; message: string}[]=[];dialog.showErrorBox=(title,message)=>errors.push({title,message});
 const show=BrowserWindow.prototype.show;BrowserWindow.prototype.show=function(this: Electron.BrowserWindow){this.setOpacity(0);const result=show.call(this);return result;};
 // Set by the start hook below before the window is ready; the loop below waits for it.
-let service!: LocalLibrary;const Local: import('../../src/local-library.cjs').LocalLibraryApi['LocalLibrary']=require('../../src/local-library.cjs').LocalLibrary,start=Local.prototype.start;Local.prototype.start=function(this: LocalLibrary){service=this;return start.call(this);};
+let service!: LocalLibrary;const Local: import('../../src/local-library.cjs').LocalLibraryApi['LocalLibrary']=(require('../../src/local-library.cjs') as import('../../src/local-library.cjs').LocalLibraryApi).LocalLibrary,start=Local.prototype.start;Local.prototype.start=function(this: LocalLibrary){service=this;return start.call(this);};
 const wait=(ms: number)=>new Promise(r=>setTimeout(r,ms));
 const deadline=setTimeout(()=>{console.error('Shared launch test timed out',errors);app.exit(1);},60000);
-require('../../src/main.cjs');
+(require('../../src/main.cjs') as typeof import('../../src/main.cjs'));
 (async()=>{
  // Found by the loop below, which throws unless it finds the window.
  let win!: Electron.BrowserWindow;for(let n=0;n<500;n++){win=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('/index.html'))!;if(win&&service?.status().available&&fs.existsSync(service.launcher.file)&&await win.webContents.executeJavaScript("typeof db!=='undefined'&&!!db?._view?.token"))break;if(n===499)throw Error('Desktop/library unavailable: '+JSON.stringify(errors));await wait(30);}await wait(150);assert.deepEqual(errors,[]);

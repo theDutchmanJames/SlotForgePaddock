@@ -1,16 +1,16 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 // The shared car picker after docs/ui-reference/car-picker-2026-11: Compare cars (A and B on photo cards) and
 // New / Edit showroom group (cards with order badges and a drag-and-drop order list).
-module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
- const capture=async (name: any)=>{win.webContents.invalidate();await new Promise(r=>setTimeout(r,400));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
- const shoot=async (name: any)=>{{const [w,h]=win.getSize();win.setSize(w,h+1);await new Promise(r=>setTimeout(r,300));win.setSize(w,h);}const was=await js('db.settings.theme');await js("db.settings.theme='light';applyTheme()");await capture(name+'-light.png');await js(`db.settings.theme=${JSON.stringify(was)};applyTheme()`);await capture(name+'.png');};
- const act=(a: any,p: Record<string, any>={}): any=>store.mutate(a,{revision:store.data.revision,...p}).result,idle=()=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
+module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
+ const capture=async (name: string)=>{win.webContents.invalidate();await new Promise(r=>setTimeout(r,400));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
+ const shoot=async (name: string)=>{{const [w,h]=win.getSize();win.setSize(w,h+1);await new Promise(r=>setTimeout(r,300));win.setSize(w,h);}const was=await js('db.settings.theme');await js("db.settings.theme='light';applyTheme()");await capture(name+'-light.png');await js(`db.settings.theme=${JSON.stringify(was)};applyTheme()`);await capture(name+'.png');};
+ const act=(a: import('../types/mutate.js').MutateAction,p={})=>store.mutate(a,{revision:store.data.revision,...p}).result,idle=()=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
  const ids=['Picker QA Porsche 917','Picker QA Ford GT40','Picker QA Lancia LC2','Picker QA Mazda 787B'].map((name,i)=>act('car.save',{data:{name,maker:['Slot.it','NSR','Racer','Scaleauto'][i],scale:'1:32'}}));
  await js(`(async()=>{source='local';page='Cars';carId='';section='Overview';await loadView()})()`);await idle();
  // Compare cars: the first click sets A, the next B, a chosen car clears on a second click.
  await click('[data-action="car-compare"]');await wait(`!!document.querySelector('[data-picker="compare"]')`);
- const pressEnter=async (sel: any)=>{await js('document.querySelector('+JSON.stringify(sel)+').focus()');win.webContents.sendInputEvent({type:'keyDown',keyCode:'Enter'});win.webContents.sendInputEvent({type:'char',keyCode:String.fromCharCode(13)});win.webContents.sendInputEvent({type:'keyUp',keyCode:'Enter'});await new Promise(r=>setTimeout(r,250));};
+ const pressEnter=async (sel: string)=>{await js('document.querySelector('+JSON.stringify(sel)+').focus()');win.webContents.sendInputEvent({type:'keyDown',keyCode:'Enter'});win.webContents.sendInputEvent({type:'char',keyCode:String.fromCharCode(13)});win.webContents.sendInputEvent({type:'keyUp',keyCode:'Enter'});await new Promise(r=>setTimeout(r,250));};
  await pressEnter("#cp-search");assert.equal(await js('document.querySelector("[data-picker=compare]")!==null&&document.querySelector("#dialog").open'),true);
  await js(`document.querySelector('[name="compare-0"]').value='';document.querySelector('[name="compare-1"]').value='';compareSync()`);
  assert.equal(await js('document.querySelector("#cp-summary").textContent'),'Pick two cars');
@@ -43,6 +43,6 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
  await fill({name:'Picker QA endurance'});assert.equal(await js('document.querySelector("#cp-shelf-title").textContent'),'Picker QA endurance');
  await shoot('car-picker-group');
  await submit();await idle();
- const shelf=store.data.planning.shelves.find((s: any)=>s.name==='Picker QA endurance');assert.ok(shelf);assert.deepEqual(shelf.carIds,[ids[3],ids[1]]);
+ const shelf=store.data.planning.shelves.find((s: {name: string; carIds: string[]})=>s.name==='Picker QA endurance');assert.ok(shelf);assert.deepEqual(shelf.carIds,[ids[3],ids[1]]);
  return ['Compare cars: first click A, next B, again clears; swap; search narrows','Compare cars still opens the comparison','Showroom group: clicks add in order with numbered cards','Showroom group: drag and arrows reorder, Picked filter, second click removes','Showroom group saves the name and order'];
 };

@@ -1,7 +1,7 @@
-const test=require('node:test');
-const assert=require('node:assert/strict');
-const {Store}=require('../src/store.cjs');
-const {Network}=require('../src/network.cjs');
+const test: typeof import('node:test')=require('node:test');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
+const {Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs');
 
 test('part edits reject missing or coerced quantities without losing existing stock',()=>{
   const s=new Store(),id=s.mutate('part.save',{data:{name:'Spare tyres',quantity:4,tracking:'quantity'}}).result;

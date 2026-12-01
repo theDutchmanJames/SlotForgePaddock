@@ -1,13 +1,13 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 // The six touch-ups after docs/ui-reference/touch-ups-2026-11: Record work, Print & PDF, Cover options,
 // AI instructions, Start a rebuild and Plan & checklist.
-module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
- const capture=async (name: any)=>{{const [w,h]=win.getSize();win.setSize(w,h+1);await new Promise(r=>setTimeout(r,300));win.setSize(w,h);}win.webContents.invalidate();await new Promise(r=>setTimeout(r,400));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
- const act=(a: any,p: Record<string, any>={}): any=>store.mutate(a,{revision:store.data.revision,...p}).result,idle=()=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
+module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
+ const capture=async (name: string)=>{{const [w,h]=win.getSize();win.setSize(w,h+1);await new Promise(r=>setTimeout(r,300));win.setSize(w,h);}win.webContents.invalidate();await new Promise(r=>setTimeout(r,400));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
+ const act=<A extends import('../types/mutate.js').MutateAction>(a: A,p={})=>store.mutate(a,{revision:store.data.revision,...p} as import('../types/mutate.js').MutatePayload<A>).result,idle=()=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
  const image='data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'../assets/icon.png')).toString('base64');
  const car=act('car.save',{data:{name:'Touch QA BMW Z4',maker:'NSR',scale:'1:32',picture:image}});act('car.save',{data:{name:'Touch QA Porsche 962',maker:'Slot.it',scale:'1:32'}});
- const open=(): any=>js(`(async()=>{source='local';page='Cars';carId=${JSON.stringify(car)};section='Overview';await loadView()})()`);
+ const open=()=>js(`(async()=>{source='local';page='Cars';carId=${JSON.stringify(car)};section='Overview';await loadView()})()`);
  await open();await idle();
  // Record work: tiles set the category; quick dates and intervals; the reminder only saves when switched on.
  await click('[data-action="add-work"]');await wait('!!document.querySelector(".tu-work")');
@@ -18,7 +18,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
  await click('[data-action="rw-laps"][data-id="500"]');await fill({title:'Trued rear tyres',task:'Tyre check'});
  await capture('touch-record-work.png');
  await js(`(()=>{const e=document.querySelector('#rw-remind');e.checked=false;e.dispatchEvent(new Event('change',{bubbles:true}))})()`);
- await submit();await idle();const e=store.data.events.find((x: any)=>x.title==='Trued rear tyres');assert.ok(e);assert.equal(e.workCategory,'tyres');assert.equal(e.nextDue||'','');assert.equal(e.nextDueLaps||'','');
+ await submit();await idle();const e=store.data.events.find((x: import('../types/domain.js').CarEvent)=>x.title==='Trued rear tyres');assert.ok(e);assert.equal(e.workCategory,'tyres');assert.equal(e.nextDue||'','');assert.equal(e.nextDueLaps||'','');
  // Print & PDF: report cards drive the preview.
  await js(`openReports([${JSON.stringify(car)}])`);await wait('!!document.querySelector(".tu-print .report-preview *")');
  await click('[data-action="report-pick"][data-id="inventory"]');await wait(`document.querySelector('#report-preview').textContent.includes('Collection inventory')`);
@@ -41,7 +41,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
  await capture('touch-plan.png');
  // A step typed but not added with Enter is kept when saving.
  await js("document.querySelector('#tu-new-step').value='Typed, not added'");
- await submit();await idle();const plan=store.data.planning.jobs.find((j: any)=>j.jobId===job);assert.equal(plan.priority,'High');assert.deepEqual(plan.checklist.map((s: any)=>[s.text,s.done]),[['Strip the chassis',true],['Fit the new motor',false],['Test on the club track',false],['Typed, not added',false]]);
+ await submit();await idle();const plan=store.data.planning.jobs.find((j: {jobId: string})=>j.jobId===job);assert.equal(plan.priority,'High');assert.deepEqual(plan.checklist.map((s: {text: string; done: boolean})=>[s.text,s.done]),[['Strip the chassis',true],['Fit the new motor',false],['Test on the club track',false],['Typed, not added',false]]);
  // AI instructions: large box and a Copy button.
  await js("(async()=>{page='Import & Export';acceptSnapshot((await api('read',{queryView:{page}})).data);render()})()");await idle();
  await click('[data-action="catalogue-instructions"]');await wait('!!document.querySelector(".tu-prompt")');
