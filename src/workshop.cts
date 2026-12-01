@@ -1,53 +1,62 @@
-const { randomUUID } = require('node:crypto');
-const { cloneJSON: clone } = require('./json-data.cjs');
+import type { Assembly, Car, Collection, Installation, Part } from '../types/domain.js';
+const { randomUUID }: typeof import('node:crypto') = require('node:crypto');
+const { cloneJSON: clone }: import('./json-data.cjs').JsonData = require('./json-data.cjs');
 const now = () => new Date().toISOString();
-function check(ok: any, message: any) {
+function check(ok: unknown, message: string): asserts ok {
   if (!ok) throw new Error(message);
 }
-function label(value: any, max = 200) {
+function label(value: unknown, max = 200): string {
   check(typeof value === 'string' && value.trim() && value.length <= max, 'Enter a valid name or location.');
   return value.trim();
 }
-const active = (db: any) => db.installations.filter((i: any) => !i.removed);
-const liveAssemblies = (db: any) => (db.assemblies || []).filter((a: any) => !a.dismantled);
-const partLabel = (p: any) =>
+const active = (db: Pick<Collection, 'installations'>): Installation[] => db.installations.filter((i) => !i.removed);
+const liveAssemblies = (db: Pick<Collection, 'assemblies'>): Assembly[] => (db.assemblies || []).filter((a) => !a.dismantled);
+const partLabel = (p: Part): string =>
   p.name + (p.reference ? ' [' + p.reference + ']' : p.tracking === 'individual' ? ' [' + p.id.slice(0, 8) + ']' : '');
-const assemblyForPart = (db: any, id: any) => liveAssemblies(db).find((a: any) => a.components.some((c: any) => c.partId === id));
-function available(db: any, part: any) {
+const assemblyForPart = (db: Pick<Collection, 'assemblies'>, id: string) => liveAssemblies(db).find((a) => a.components.some((c: AssemblyComponent) => c.partId === id));
+function available(db: Pick<Collection, 'assemblies' | 'installations'>, part: Part): number {
   const reserved = liveAssemblies(db)
-    .filter((a: any) => !a.carId)
-    .flatMap((a: any) => a.components)
-    .filter((c: any) => c.partId === part.id)
-    .reduce((n: any, c: any) => n + c.quantity, 0);
+    .filter((a) => !a.carId)
+    .flatMap((a): AssemblyComponent[] => a.components)
+    .filter((c) => c.partId === part.id)
+    .reduce((n, c) => n + c.quantity, 0);
   return (
     part.quantity -
     reserved -
     active(db)
-      .filter((i: any) => i.partId === part.id)
-      .reduce((n: any, i: any) => n + i.quantity, 0)
+      .filter((i) => i.partId === part.id)
+      .reduce((n: number, i) => n + i.quantity, 0)
   );
 }
-function touch(db: any, id: any) {
-  const c = db.cars.find((c: any) => c.id === id);
+function touch(db: Pick<Collection, 'cars'>, id: string): Car {
+  const c = db.cars.find((c) => c.id === id);
   check(c, 'Car not found.');
   c.revision++;
   c.updated = now();
   return c;
 }
-function event(db: any, carId: any, title: any, notes = '', extra: Record<string, any> = {}) {
+function event(db: Pick<Collection, 'events'>, carId: string, title: string, notes = '', extra: Record<string, unknown> = {}) {
   db.events.unshift({ id: randomUUID(), carId, type: 'modification', title, notes, date: now(), ...extra });
 }
-function addInstallation(db: any, carId: any, partId: any, quantity: any, field: any, position: any, assemblyId?: any) {
-  const c = db.cars.find((c: any) => c.id === carId),
-    part = db.parts.find((p: any) => p.id === partId);
+function addInstallation(
+  db: Pick<Collection, 'cars' | 'parts' | 'installations'>,
+  carId: string,
+  partId: string,
+  quantity: number,
+  field: string,
+  position: string,
+  assemblyId?: string
+): Installation {
+  const c = db.cars.find((c) => c.id === carId),
+    part = db.parts.find((p) => p.id === partId);
   check(c && part, 'Car or component no longer exists.');
-  require('./car-membership.cjs').physical(c);
-  check(!c.rebuild?.to, 'This original was rebuilt. Fit parts to its successor car.');
+  (require('./car-membership.cjs') as import('./car-membership.cjs').CarMembership).physical(c);
+  check(!(c.rebuild as RebuildLinks | undefined)?.to, 'This original was rebuilt. Fit parts to its successor car.');
   check(
-    !field || !active(db).some((i: any) => i.carId === carId && i.field === field),
+    !field || !active(db).some((i) => i.carId === carId && i.field === field),
     'The ' + field + ' position is already occupied.'
   );
-  const i: Record<string, any> = {
+  const i: Installation = {
     id: randomUUID(),
     carId,
     partId,
@@ -63,15 +72,15 @@ function addInstallation(db: any, carId: any, partId: any, quantity: any, field:
   if (field) c.technical[field] = part.name;
   return i;
 }
-function endInstallation(db: any, i: any, destination: any) {
+function endInstallation(db: Pick<Collection, 'cars'>, i: Installation, destination: string) {
   i.removed = now();
   i.destination = destination;
-  const c = db.cars.find((c: any) => c.id === i.carId);
+  const c = db.cars.find((c) => c.id === i.carId)!;
   if (i.field) c.technical[i.field] = '';
 }
-function returnPart(db: any, i: any, location = 'Used spares') {
+function returnPart(db: Pick<Collection, 'cars' | 'parts'>, i: Installation, location = 'Used spares') {
   check(!i.assemblyId, 'Remove the complete assembly or dismantle it first.');
-  const part = db.parts.find((p: any) => p.id === i.partId);
+  const part = db.parts.find((p) => p.id === i.partId)!;
   endInstallation(db, i, 'spares');
   if (part.tracking === 'individual') {
     part.condition = 'Used';
@@ -91,12 +100,12 @@ function returnPart(db: any, i: any, location = 'Used spares') {
     });
   }
 }
-function detachAssembly(db: any, a: any, location: any) {
+function detachAssembly(db: Pick<Collection, 'cars' | 'parts' | 'installations' | 'events'>, a: Assembly, location: string) {
   const from = a.carId;
   check(from, 'Assembly is already in storage.');
-  for (const i of active(db).filter((i: any) => i.assemblyId === a.id)) endInstallation(db, i, 'assembly storage');
+  for (const i of active(db).filter((i) => i.assemblyId === a.id)) endInstallation(db, i, 'assembly storage');
   for (const component of a.components) {
-    const p = db.parts.find((p: any) => p.id === component.partId);
+    const p = db.parts.find((p) => p.id === component.partId)!;
     p.condition = 'Used';
     p.location = location;
     p.updated = now();
@@ -109,11 +118,11 @@ function detachAssembly(db: any, a: any, location: any) {
 }
 // A reviewed replacement releases just this component. Other assembly members
 // remain fitted; the old installation keeps its assembly identity for history.
-function returnReviewedPart(db: any, i: any) {
-  const a = i.assemblyId ? liveAssemblies(db).find((a: any) => a.id === i.assemblyId) : null;
+function returnReviewedPart(db: Collection, i: Installation) {
+  const a = i.assemblyId ? liveAssemblies(db).find((a) => a.id === i.assemblyId) : null;
   if (a) {
     const before = clone(a.components),
-      remaining = a.components.filter((c: any) => c.partId !== i.partId);
+      remaining = a.components.filter((c: AssemblyComponent) => c.partId !== i.partId);
     check(before.length !== remaining.length, 'Assembly component no longer exists.');
     if (remaining.length) {
       a.components = remaining;
@@ -121,7 +130,7 @@ function returnReviewedPart(db: any, i: any) {
         date: now(),
         before,
         after: clone(remaining),
-        removedName: db.parts.find((p: any) => p.id === i.partId).name,
+        removedName: db.parts.find((p) => p.id === i.partId)!.name,
         installedName: 'Returned to used stock'
       });
     } else {
@@ -136,17 +145,17 @@ function returnReviewedPart(db: any, i: any) {
   event(
     db,
     i.carId,
-    'Review override: returned ' + (i.name || db.parts.find((p: any) => p.id === i.partId).name) + ' to stock',
+    'Review override: returned ' + (i.name || db.parts.find((p) => p.id === i.partId)!.name) + ' to stock',
     `${i.quantity} piece(s) returned to Used spares${a ? ' from ' + a.name + (a.dismantled ? '; assembly dismantled' : '; other components stay fitted') : ''}. Incoming value is an untracked specification.`
   );
 }
-function installAssembly(db: any, a: any, carId: any) {
+function installAssembly(db: Pick<Collection, 'cars' | 'parts' | 'installations' | 'events'>, a: Assembly, carId: string) {
   const from = a.carId;
   check(from !== carId, 'Assembly is already installed on this car.');
   if (from) {
-    for (const i of active(db).filter((i: any) => i.assemblyId === a.id)) endInstallation(db, i, 'transfer');
+    for (const i of active(db).filter((i) => i.assemblyId === a.id)) endInstallation(db, i, 'transfer');
     touch(db, from);
-    event(db, from, 'Transferred assembly: ' + a.name, 'To ' + db.cars.find((c: any) => c.id === carId)?.name);
+    event(db, from, 'Transferred assembly: ' + a.name, 'To ' + db.cars.find((c) => c.id === carId)?.name);
   }
   for (const c of a.components) addInstallation(db, carId, c.partId, c.quantity, c.field, c.position, a.id);
   a.carId = carId;
@@ -156,24 +165,24 @@ function installAssembly(db: any, a: any, carId: any) {
     db,
     carId,
     'Installed assembly: ' + a.name,
-    from ? 'Transferred from ' + db.cars.find((c: any) => c.id === from)?.name : 'From ' + a.location
+    from ? 'Transferred from ' + db.cars.find((c) => c.id === from)?.name : 'From ' + a.location
   );
 }
-function validateWorkshop(db: any, techFields: any) {
+function validateWorkshop(db: Collection, techFields: string[]) {
   check(Array.isArray(db.assemblies) && db.assemblies.length <= 10000, 'Invalid assemblies.');
-  const ids = new Set<any>(),
-    reserved = new Map<any, any>(),
-    reservedQuantities = new Map<any, any>(),
-    used = new Map<any, any>(),
-    installedByPart = new Map<any, any>();
-  const parts = new Map<any, any>(db.parts.map((p: any) => [p.id, p])),
-    cars = new Set<any>(db.cars.map((c: any) => c.id)),
+  const ids = new Set<string>(),
+    reserved = new Map<string, string>(),
+    reservedQuantities = new Map<string, number>(),
+    used = new Map<string, number>(),
+    installedByPart = new Map<string, Installation[]>();
+  const parts = new Map<string, Part>(db.parts.map((p) => [p.id, p])),
+    cars = new Set<string>(db.cars.map((c) => c.id)),
     installed = active(db),
-    assemblies = new Map<any, any>(liveAssemblies(db).map((a: any) => [a.id, a]));
+    assemblies = new Map<string, Assembly>(liveAssemblies(db).map((a) => [a.id, a]));
   for (const i of installed) {
     used.set(i.partId, (used.get(i.partId) || 0) + i.quantity);
     if (!installedByPart.has(i.partId)) installedByPart.set(i.partId, []);
-    installedByPart.get(i.partId).push(i);
+    installedByPart.get(i.partId)!.push(i);
   }
   for (const a of db.assemblies) {
     check(
@@ -241,7 +250,7 @@ function validateWorkshop(db: any, techFields: any) {
       continue;
     }
     check(!a.carId || cars.has(a.carId), 'Assembly car is missing.');
-    const positions = new Set<any>();
+    const positions = new Set<string>();
     for (const c of a.components) {
       const part = parts.get(c.partId);
       check(
@@ -269,7 +278,7 @@ function validateWorkshop(db: any, techFields: any) {
       );
     }
   }
-  const slots = new Set<any>();
+  const slots = new Set<string>();
   for (const i of installed) {
     if (i.assemblyId) {
       const a = assemblies.get(i.assemblyId);
@@ -288,9 +297,9 @@ function validateWorkshop(db: any, techFields: any) {
       'Installed or reserved stock exceeds owned quantity.'
     );
 }
-function requirements(setup: any) {
-  const result = [],
-    groups = new Map<any, any>();
+function requirements(setup: { id: string; installations?: SetupInstallation[] }): Requirement[] {
+  const result: Requirement[] = [],
+    groups = new Map<string, AssemblyRequirement>();
   for (const [index, i] of (setup.installations || []).entries()) {
     if (i.assemblyId) {
       let r = groups.get(i.assemblyId);
@@ -306,56 +315,59 @@ function requirements(setup: any) {
         result.push(r);
       }
       r.components.push(i);
-    } else result.push({ key: String(index), kind: 'part', name: i.name, ...i });
+    } else result.push({ key: String(index), kind: 'part', name: i.name, ...(i as Omit<SetupInstallation, 'name'>) });
   }
   return result;
 }
-function compatible(a: any, r: any) {
-  const shape = (components: any) =>
+function compatible(a: Assembly, r: { components: AssemblyComponent[] }) {
+  const shape = (components: AssemblyComponent[]) =>
     components
-      .map((c: any) => JSON.stringify([c.field || '', c.quantity, c.field ? '' : c.position]))
+      .map((c) => JSON.stringify([c.field || '', c.quantity, c.field ? '' : c.position]))
       .sort()
       .join('|');
   return shape(a.components) === shape(r.components);
 }
-function setupOptions(db: any, id: any) {
-  const setup = db.setups.find((s: any) => s.id === id);
+function setupOptions(
+  db: Pick<Collection, 'cars' | 'parts' | 'assemblies' | 'installations' | 'setups'> & { revision?: number },
+  id: string
+) {
+  const setup = db.setups.find((s) => s.id === id);
   check(setup, 'Setup not found.');
-  const preferredInstallations = new Set<any>();
+  const preferredInstallations = new Set<string>();
   const rows = requirements(setup).map(r => {
-    let choices = [],
+    let choices: Choice[] = [],
       selected = '';
     if (r.kind === 'assembly') {
       choices = liveAssemblies(db)
-        .filter((a: any) => compatible(a, r))
-        .map((a: any) => ({
+        .filter((a) => compatible(a, r))
+        .map((a) => ({
           value: 'a:' + a.id,
-          label: a.name + ' · ' + (a.carId ? 'on ' + db.cars.find((c: any) => c.id === a.carId).name : a.location || 'Storage')
+          label: a.name + ' · ' + (a.carId ? 'on ' + db.cars.find((c) => c.id === a.carId)!.name : a.location || 'Storage')
         }));
-      if (choices.some((c: any) => c.value === 'a:' + r.assemblyId)) selected = 'a:' + r.assemblyId;
+      if (choices.some((c) => c.value === 'a:' + r.assemblyId)) selected = 'a:' + r.assemblyId;
     } else {
       choices = db.parts
-        .filter((p: any) => available(db, p) >= r.quantity)
-        .map((p: any) => ({
+        .filter((p) => available(db, p) >= r.quantity)
+        .map((p) => ({
           value: 'p:' + p.id,
           label:
             partLabel(p) + ' · ' + p.condition + ' · ' + available(db, p) + ' free · ' + (p.location || 'No location')
         }));
       choices.push(
         ...active(db)
-          .filter((i: any) => !i.assemblyId && i.quantity === r.quantity)
-          .map((i: any) => ({
+          .filter((i) => !i.assemblyId && i.quantity === r.quantity)
+          .map((i) => ({
             value: 'i:' + i.id,
             label:
-              partLabel(db.parts.find((p: any) => p.id === i.partId)) +
+              partLabel(db.parts.find((p) => p.id === i.partId)!) +
               ' · on ' +
-              db.cars.find((c: any) => c.id === i.carId).name +
+              db.cars.find((c) => c.id === i.carId)!.name +
               ' · ' +
               (i.field || i.position)
           }))
       );
       const installed = active(db).find(
-        (i: any) =>
+        (i) =>
           !preferredInstallations.has(i.id) &&
           i.carId === setup.carId &&
           !i.assemblyId &&
@@ -367,26 +379,26 @@ function setupOptions(db: any, id: any) {
       if (installed) {
         selected = 'i:' + installed.id;
         preferredInstallations.add(installed.id);
-      } else if (choices.some((c: any) => c.value === 'p:' + r.partId)) selected = 'p:' + r.partId;
+      } else if (choices.some((c) => c.value === 'p:' + r.partId)) selected = 'p:' + r.partId;
     }
     return { ...r, choices, selected };
   });
   return { revision: db.revision, setup: clone(setup), rows };
 }
 // This runs on a disposable draft for previews, and inside Store.transact for commits.
-function applySetup(db: any, p: any, preview = false) {
+function applySetup(db: Collection, p: ApplySetupPayload, preview = false) {
   check(p.revision === db.revision, 'The database changed. Reopen Apply setup to review fresh stock.');
-  const setup = db.setups.find((s: any) => s.id === p.id);
+  const setup = db.setups.find((s) => s.id === p.id);
   check(setup, 'Setup not found.');
-  const car = db.cars.find((c: any) => c.id === setup.carId),
+  const car = db.cars.find((c) => c.id === setup.carId)!,
     before = clone(car.technical);
-  require('./car-membership.cjs').physical(car);
-  check(!car.rebuild?.to, 'This original was rebuilt. Apply new configurations to its successor car.');
+  (require('./car-membership.cjs') as import('./car-membership.cjs').CarMembership).physical(car);
+  check(!(car.rebuild as RebuildLinks | undefined)?.to, 'This original was rebuilt. Apply new configurations to its successor car.');
   const reqs = requirements(setup),
-    usedSources = new Set<any>(),
-    picked: any[] = [];
-  const changes = [],
-    transfers = [];
+    usedSources = new Set<string>(),
+    picked: (AssemblyPick | PartPick)[] = [];
+  const changes: string[] = [],
+    transfers: string[] = [];
   for (const r of reqs) {
     const value = p.selections?.[r.key];
     check(typeof value === 'string' && value, 'Choose a component for ' + r.name + '.');
@@ -394,20 +406,20 @@ function applySetup(db: any, p: any, preview = false) {
     check(type === 'p' || !usedSources.has(value), 'The same installed component or assembly was selected twice.');
     usedSources.add(value);
     if (r.kind === 'assembly') {
-      const a = liveAssemblies(db).find((a: any) => a.id === id);
+      const a = liveAssemblies(db).find((a) => a.id === id);
       check(type === 'a' && a && compatible(a, r), 'Choose a compatible assembly for ' + r.name + '.');
-      if (a.carId && a.carId !== car.id) transfers.push(a.name + ' from ' + db.cars.find((c: any) => c.id === a.carId).name);
+      if (a.carId && a.carId !== car.id) transfers.push(a.name + ' from ' + db.cars.find((c) => c.id === a.carId)!.name);
       picked.push({ r, a });
     } else {
-      const i = type === 'i' ? active(db).find((i: any) => i.id === id && !i.assemblyId) : null;
-      const part = db.parts.find((part: any) => part.id === (i ? i.partId : id));
+      const i = type === 'i' ? active(db).find((i) => i.id === id && !i.assemblyId) : null;
+      const part = db.parts.find((part) => part.id === (i ? i.partId : id));
       check(part && (type === 'p' || i), 'Component no longer available.');
       check(
-        type === 'p' ? available(db, part) >= r.quantity : i.quantity === r.quantity,
+        type === 'p' ? available(db, part) >= r.quantity : i!.quantity === r.quantity,
         'Insufficient stock for ' + r.name + '.'
       );
       if (i && i.carId !== car.id)
-        transfers.push(partLabel(part) + ' from ' + db.cars.find((c: any) => c.id === i.carId).name);
+        transfers.push(partLabel(part) + ' from ' + db.cars.find((c) => c.id === i.carId)!.name);
       picked.push({ r, i, part });
     }
   }
@@ -415,24 +427,24 @@ function applySetup(db: any, p: any, preview = false) {
     check(p.confirmed === true, 'Confirm that you have made the physical changes.');
     check(!transfers.length || p.allowTransfers === true, 'Confirm the listed transfers from other cars.');
   }
-  const keepAssemblies = new Set<any>(picked.filter(x => x.a).map(x => x.a.id));
-  for (const a of liveAssemblies(db).filter((a: any) => a.carId === car.id && !keepAssemblies.has(a.id))) {
+  const keepAssemblies = new Set<string>(picked.filter(x => x.a).map(x => x.a!.id));
+  for (const a of liveAssemblies(db).filter((a) => a.carId === car.id && !keepAssemblies.has(a.id))) {
     changes.push('Return assembly ' + a.name + ' to Used spares (kept together)');
     detachAssembly(db, a, 'Used spares');
   }
-  const keepInstalls = new Set<any>(picked.filter(x => x.i).map(x => x.i.id));
-  for (const i of active(db).filter((i: any) => i.carId === car.id && !i.assemblyId && !keepInstalls.has(i.id))) {
-    changes.push('Return ' + i.quantity + ' × ' + db.parts.find((p: any) => p.id === i.partId).name + ' to Used spares');
+  const keepInstalls = new Set<string>(picked.filter(x => x.i).map(x => x.i!.id));
+  for (const i of active(db).filter((i) => i.carId === car.id && !i.assemblyId && !keepInstalls.has(i.id))) {
+    changes.push('Return ' + i.quantity + ' × ' + db.parts.find((p) => p.id === i.partId)!.name + ' to Used spares');
     returnPart(db, i);
   }
   // End selected loose installations first so swapping positions is atomic.
-  for (const x of picked.filter(x => x.i)) {
+  for (const x of picked.filter(x => x.i) as (PartPick & { i: Installation })[]) {
     x.from = x.i.carId;
     x.keep = x.from === car.id && x.i.field === x.r.field && x.i.position === x.r.position;
     if (!x.keep) endInstallation(db, x.i, x.from === car.id ? 'setup reposition' : 'transfer');
     if (x.from !== car.id) {
-      touch(db, x.from);
-      event(db, x.from, 'Transferred ' + x.part.name, 'To ' + car.name);
+      touch(db, x.from!);
+      event(db, x.from!, 'Transferred ' + x.part.name, 'To ' + car.name);
     }
   }
   car.technical = clone(setup.technical);
@@ -444,7 +456,7 @@ function applySetup(db: any, p: any, preview = false) {
           (x.a.id !== x.r.assemblyId ? ' (substitute for ' + x.r.name + ')' : '')
       );
       if (x.a.carId !== car.id) installAssembly(db, x.a, car.id);
-      for (const c of x.a.components) if (c.field) car.technical[c.field] = db.parts.find((p: any) => p.id === c.partId).name;
+      for (const c of x.a.components) if (c.field) car.technical[c.field] = db.parts.find((p) => p.id === c.partId)!.name;
     } else {
       if (x.keep) {
         if (x.r.field) car.technical[x.r.field] = x.part.name;
@@ -461,7 +473,7 @@ function applySetup(db: any, p: any, preview = false) {
       );
     }
   }
-  const fields = [...new Set<any>([...Object.keys(before), ...Object.keys(car.technical)])]
+  const fields = [...new Set<string>([...Object.keys(before), ...Object.keys(car.technical)])]
     .filter(k => (before[k] || '') !== (car.technical[k] || ''))
     .map(key => ({ key, before: before[key] || '', after: car.technical[key] || '' }));
   const summary = changes.join('\n') || 'Restored recorded settings.';
@@ -472,13 +484,13 @@ function applySetup(db: any, p: any, preview = false) {
     technical: clone(car.technical),
     installations: clone(
       active(db)
-        .filter((i: any) => i.carId === car.id)
-        .map((i: any) => ({ ...i, name: db.parts.find((p: any) => p.id === i.partId).name }))
+        .filter((i) => i.carId === car.id)
+        .map((i) => ({ ...i, name: db.parts.find((p) => p.id === i.partId)!.name }))
     )
   });
   return { revision: p.revision, changes, transfers, fields, carName: car.name, setupName: setup.name };
 }
-function mutateWorkshop(db: any, action: any, p: any, techFields: any) {
+function mutateWorkshop(db: Collection, action: string, p: any, techFields: string[]): ReturnType<typeof applySetup> | string | void { // any: untrusted IPC payload
   check(p.revision === db.revision, 'The database changed. Reopen this workshop action before saving.');
   if (action === 'setup.apply') return applySetup(db, p);
   if (action === 'assembly.create') {
@@ -486,7 +498,7 @@ function mutateWorkshop(db: any, action: any, p: any, techFields: any) {
       Array.isArray(p.components) && p.components.length > 0 && p.components.length <= 100,
       'Choose 1–100 components.'
     );
-    const a: Record<string, any> = {
+    const a: Assembly = {
       id: randomUUID(),
       name: label(p.name),
       location: label(p.location || 'Assembly storage'),
@@ -497,12 +509,12 @@ function mutateWorkshop(db: any, action: any, p: any, techFields: any) {
       updated: now()
     };
     if (Object.hasOwn(p, 'picture')) {
-      if (p.picture !== '') require('./assembly-photo.cjs').admission(p.picture);
+      if (p.picture !== '') (require('./assembly-photo.cjs') as import('./assembly-photo.cjs').AssemblyPhotoApi).admission(p.picture);
       a.picture = p.picture;
     }
-    const used = new Set<any>();
+    const used = new Set<string>();
     for (const c of p.components) {
-      const part = db.parts.find((x: any) => x.id === c.partId),
+      const part = db.parts.find((x) => x.id === c.partId),
         quantity = Number(c.quantity);
       check(
         part && (part.tracking === 'quantity' || !used.has(part.id)),
@@ -539,28 +551,28 @@ function mutateWorkshop(db: any, action: any, p: any, techFields: any) {
     db.assemblies.push(a);
     return a.id;
   }
-  const a = liveAssemblies(db).find((a: any) => a.id === p.id);
+  const a = liveAssemblies(db).find((a) => a.id === p.id);
   check(a, 'Assembly not found or already dismantled.');
   if (action === 'assembly.install') {
     check(
-      db.cars.some((c: any) => c.id === p.carId && require('./car-membership.cjs').active(c)),
+      db.cars.some((c) => c.id === p.carId && (require('./car-membership.cjs') as import('./car-membership.cjs').CarMembership).active(c)),
       'Choose an active car.'
     );
     check(!a.carId || p.allowTransfer === true, 'Confirm the transfer from the current car.');
     installAssembly(db, a, p.carId);
   } else if (action === 'assembly.replace') {
     check(p.confirmed === true, 'Confirm the physical component replacement.');
-    const index = a.components.findIndex((c: any) => c.partId === p.componentId);
+    const index = a.components.findIndex((c: AssemblyComponent) => c.partId === p.componentId);
     check(index >= 0, 'Assembly component no longer exists.');
     const old = clone(a.components[index]),
-      part = db.parts.find((x: any) => x.id === p.partId);
+      part = db.parts.find((x) => x.id === p.partId);
     check(
       part && part.id !== old.partId && available(db, part) >= old.quantity,
       'Choose sufficient available replacement stock.'
     );
-    const previous = db.parts.find((x: any) => x.id === old.partId),
+    const previous = db.parts.find((x) => x.id === old.partId)!,
       before = clone(a.components);
-    for (const i of active(db).filter((i: any) => i.assemblyId === a.id && i.partId === old.partId))
+    for (const i of active(db).filter((i) => i.assemblyId === a.id && i.partId === old.partId))
       endInstallation(db, i, 'assembly replacement');
     // The old dedicated lot is released intact; it must not be counted as new stock.
     previous.condition = 'Used';
@@ -601,7 +613,7 @@ function mutateWorkshop(db: any, action: any, p: any, techFields: any) {
     }
   } else if (action === 'assembly.remove') detachAssembly(db, a, label(p.location || 'Used spares'));
   else if (action === 'assembly.dismantle') {
-    for (const i of active(db).filter((i: any) => i.assemblyId === a.id)) delete i.assemblyId;
+    for (const i of active(db).filter((i) => i.assemblyId === a.id)) delete i.assemblyId;
     if (a.carId) {
       touch(db, a.carId);
       event(db, a.carId, 'Dismantled assembly: ' + a.name, 'Components remain installed separately.');
@@ -610,6 +622,42 @@ function mutateWorkshop(db: any, action: any, p: any, techFields: any) {
     a.updated = now();
   } else throw new Error('Unknown workshop operation.');
 }
+/** One component of an assembly: a dedicated part lot in a position (Assembly.components). */
+export type AssemblyComponent = { partId: string; quantity: number; field: string; position: string };
+/** A component replacement (Assembly.history). */
+export type AssemblyHistoryEntry = {
+  date: string;
+  before: AssemblyComponent[];
+  after: AssemblyComponent[];
+  removedName: string;
+  installedName: string;
+};
+/** A part fitted when a setup was saved (Setup.installations); assembly members name their assembly. */
+export type SetupInstallation = AssemblyComponent & { name: string; assemblyId?: string; assemblyName?: string };
+export type AssemblyRequirement = {
+  key: string;
+  kind: 'assembly';
+  assemblyId: string;
+  name: string;
+  components: SetupInstallation[];
+};
+export type PartRequirement = SetupInstallation & { key: string; kind: 'part' };
+/** What a setup needs fitted: one row per loose part or saved assembly. */
+export type Requirement = AssemblyRequirement | PartRequirement;
+/** A stock option for a requirement: `a:`, `p:` or `i:` and the assembly, part or installation id. */
+export type Choice = { value: string; label: string };
+/** A car's rebuild links (src/rebuild.cjs validateCar). */
+export type RebuildLinks = { from?: { id: string; name: string; date: string }; to?: { id: string; name: string; date: string } };
+/** setup.apply and setup.preview: the chosen stock for each requirement, by requirement key. */
+export type ApplySetupPayload = {
+  revision: number;
+  id: string;
+  selections?: Record<string, unknown>;
+  confirmed?: boolean;
+  allowTransfers?: boolean;
+};
+type AssemblyPick = { r: AssemblyRequirement; a: Assembly; i?: undefined };
+type PartPick = { r: PartRequirement; a?: undefined; i: Installation | null | undefined; part: Part; from?: string; keep?: boolean };
 const api = {
   available,
   assemblyForPart,
