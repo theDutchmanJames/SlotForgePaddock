@@ -24,7 +24,7 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
   const f = fixtures(),
     s0 = new Store(file);
   s0.replace(f.store.snapshot());
-  T.receive(s0, f.normal);
+  T.receive(s0, f.normal as import('../../types/any-src-services.js').TimingPayload /* the JavaScript fixtures infer plain strings */);
   s0.mutate('part.save', { data: { name: 'Stock motor', quantity: 30, tracking: 'quantity' } });
   const problems = [];
   let kills = 0,

@@ -22,7 +22,7 @@ test('staging resumes out of order across restart and accepts exactly once',asyn
  ok(await u.begin());ok(await u.put(2));ok(await u.put(0));assert.deepEqual(ok(await u.get()).received,[0,2]);assert.equal(f.store.data.timing.sessions.length,0);assert.deepEqual((require('../src/sqlite-storage.cjs') as import('../src/sqlite-storage.cjs').SqliteStorageApi).syncState(f.file),initial);
  assert.equal((await u.commit()).value.code,'UPLOAD_INCOMPLETE');await f.restart();assert.deepEqual(ok(await u.get()).received,[0,2]);ok(await u.put(1));const result=ok(await u.commit());assert.equal(result.state,'committed');assert.equal(result.receipt.accepted.contentHash,T.digest(op.bundle.payload));assert.equal(f.store.data.timing.sessions.length,1);
  for(const response of [await u.commit(),await u.get(),await u.begin(),await u.put(1)]){const v=ok(response);assert.equal(v.receipt.duplicate,true);assert.equal(v.receipt.accepted.revision,1);}
- assert.equal(f.store.data.timing.audit.length,1);assert.equal((await u.cancel()).value.code,'UPLOAD_COMMITTED');
+ assert.equal((f.store.data.timing as import('../types/domain.js').Collection['timing'] & {audit: unknown[]} /* src Collection type lacks timing.audit */).audit.length,1);assert.equal((await u.cancel()).value.code,'UPLOAD_COMMITTED');
  const {DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite'),db=new DatabaseSync(f.file+'.history-staging.sqlite');assert.equal((db.prepare('SELECT count(*) n FROM chunks WHERE bytes IS NOT NULL').get() as {n: number}).n,0);db.close();
 });
 test('chunks and manifests are immutable and malformed data cannot change history',async (t)=>{
@@ -36,8 +36,8 @@ test('chunks and manifests are immutable and malformed data cannot change histor
 });
 test('CAS conflicts, corrections, withdrawals and duplicate operations use the existing authority',async (t)=>{
  const f=await fixture(t),u=upload(f);await u.stage();const first=ok(await f.post(f.input()));assert.equal(ok(await u.commit()).receipt.duplicate,true);
- const edit=f.input(f.data.correction,{operationId:'correction',action:'replace',expected:first.accepted}),a=upload(f,edit,'edit'),b=upload(f,{...edit,operationId:'competing'},'competing');await a.stage();await b.stage();const next=ok(await a.commit());assert.equal((await b.commit()).value.code,'REVISION_CONFLICT');assert.equal(f.store.data.timing.audit.length,2);
- ok(await b.cancel());const withdraw={...f.input(),action:'withdraw',operationId:'withdraw',expected:next.receipt.accepted,withdrawalReason:'Review'};delete (withdraw as {bundle?: unknown}).bundle;const w=upload(f,withdraw,'withdraw');await w.stage();ok(await w.commit());assert.equal(ok(await u.get()).receipt.current.state,'withdrawn');assert.equal(f.store.data.timing.audit.length,3);
+ const edit=f.input(f.data.correction,{operationId:'correction',action:'replace',expected:first.accepted}),a=upload(f,edit,'edit'),b=upload(f,{...edit,operationId:'competing'},'competing');await a.stage();await b.stage();const next=ok(await a.commit());assert.equal((await b.commit()).value.code,'REVISION_CONFLICT');assert.equal((f.store.data.timing as import('../types/domain.js').Collection['timing'] & {audit: unknown[]} /* src Collection type lacks timing.audit */).audit.length,2);
+ ok(await b.cancel());const withdraw={...f.input(),action:'withdraw',operationId:'withdraw',expected:next.receipt.accepted,withdrawalReason:'Review'};delete (withdraw as {bundle?: unknown}).bundle;const w=upload(f,withdraw,'withdraw');await w.stage();ok(await w.commit());assert.equal(ok(await u.get()).receipt.current.state,'withdrawn');assert.equal((f.store.data.timing as import('../types/domain.js').Collection['timing'] & {audit: unknown[]} /* src Collection type lacks timing.audit */).audit.length,3);
  assert.equal(ok(await f.request('/v1/shared-history/cars/car-a/statistics')).measuredLaps,0);
 });
 test('cancellation, expiry, recovery and staging quotas cannot resurrect pending work',async (t)=>{
@@ -60,7 +60,7 @@ test('upload HTTP enforces local auth, strict parameters, methods and transport 
 test('failure to publish staging completion preserves the authoritative receipt',async (t)=>{
  const f=await fixture(t),u=upload(f);await u.stage();const {DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite'),db=new DatabaseSync(f.file+'.history-staging.sqlite');db.exec("CREATE TRIGGER fail_completion BEFORE UPDATE ON uploads WHEN NEW.state='committed' BEGIN SELECT RAISE(ABORT,'test completion failure'); END");db.close();
  assert.equal((await u.commit()).status,503);assert.equal(f.store.data.timing.sessions.length,1);assert.equal(ok(await f.lookup(f.input())).accepted.revision,1);
- const repair=new DatabaseSync(f.file+'.history-staging.sqlite');repair.exec('DROP TRIGGER fail_completion');repair.close();await f.restart();assert.equal(ok(await u.get()).state,'committed');assert.equal(ok(await u.commit()).receipt.duplicate,true);assert.equal(f.store.data.timing.audit.length,1);
+ const repair=new DatabaseSync(f.file+'.history-staging.sqlite');repair.exec('DROP TRIGGER fail_completion');repair.close();await f.restart();assert.equal(ok(await u.get()).state,'committed');assert.equal(ok(await u.commit()).receipt.duplicate,true);assert.equal((f.store.data.timing as import('../types/domain.js').Collection['timing'] & {audit: unknown[]} /* src Collection type lacks timing.audit */).audit.length,1);
 });
 test('8 MiB staging ceiling is bounded and chunk rollback cannot expose partial data',async (t)=>{
  const f=await fixture(t),op=f.input(),json=JSON.stringify(op),u=upload(f,op,'maximum',Buffer.from(json+' '.repeat(U.MAX-Buffer.byteLength(json))));ok(await u.begin());
@@ -69,7 +69,7 @@ test('8 MiB staging ceiling is bounded and chunk rollback cannot expose partial 
 });
 test('split UTF-8 characters are decoded only after complete byte verification',async (t)=>{
  const f=await fixture(t),op={...f.input(),reason:'🏁'},json=JSON.stringify(op),before=Buffer.byteLength(json.slice(0,json.indexOf('🏁'))),bytes=Buffer.from(' '.repeat(U.CHUNK-before-2)+json),u=upload(f,op,'unicode',bytes);
- assert.equal(bytes[U.CHUNK-2],0xf0);await u.stage();const committed=ok(await u.commit());assert.equal(committed.receipt.requestHash,T.digest(op));assert.equal(f.store.data.timing.audit[0].operation.reason,'🏁');
+ assert.equal(bytes[U.CHUNK-2],0xf0);await u.stage();const committed=ok(await u.commit());assert.equal(committed.receipt.requestHash,T.digest(op));assert.equal((f.store.data.timing as import('../types/domain.js').Collection['timing'] & {audit: {operation: {reason: string}}[]} /* src Collection type lacks timing.audit */).audit[0].operation.reason,'🏁');
 });
 test('unexpected staging files fail closed and low-space preflight creates no upload',async (t)=>{
  const f=await fixture(t),u=upload(f),{DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite'),file=f.file+'.history-staging.sqlite',db=new DatabaseSync(file);db.exec('CREATE TABLE unrelated(value TEXT); INSERT INTO unrelated VALUES (\'keep\');');db.close();const before=fs.readFileSync(file);assert.equal((await u.begin()).status,503);assert.deepEqual(fs.readFileSync(file),before);fs.unlinkSync(file);

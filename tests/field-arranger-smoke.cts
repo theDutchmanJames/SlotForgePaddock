@@ -48,6 +48,6 @@ module.exports=async({win,store,js,wait,click,submit,qa}: import('../types/any-t
  await click('[data-action="fa-add"][data-id="reference"]');await dragTo('reference',0);
  const panel=await chips();assert.equal(panel[0],'reference');
  await shoot('field-arranger-panel');
- await submit();await idle();assert.deepEqual(store.data.settings.overviewLayout.details,panel);
+ await submit();await idle();assert.deepEqual(store.data.settings.overviewLayout!/* just saved */.details,panel);
  return ['Table columns: chips and preview follow the same order','Fields are added from the tray by click or drag, and search narrows the tray','Chips reorder by drag and by the arrows; Name stays','Columns save in the chosen order; Restore defaults','Choose fields previews the current car and saves the order'];
 };

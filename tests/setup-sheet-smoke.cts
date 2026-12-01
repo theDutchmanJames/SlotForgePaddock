@@ -30,7 +30,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/
  win.setSize(860,720);await capture('setup-sheet-narrow.png');assert.equal(await js('document.querySelector(".dialog-body").scrollWidth<=document.querySelector(".dialog-body").clientWidth+1'),true);win.setSize(1440,980);
  await submit();await idle();
  const setup=store.data.setups.find((s: import('../types/domain.js').Setup)=>s.name==='Sheet QA plan');assert.ok(setup);assert.equal(setup.technical.motor,'Shark 25K EVO');assert.equal(setup.technical.pinion,'12');assert.equal(setup.technical.weight,'78');assert.equal(setup.technical.guide,'Sheet QA wood guide');
- assert.equal(setup.installations.length,1);assert.equal(setup.installations[0].partId,guide);assert.equal(setup.plan.source,'factory');
+ assert.equal(setup.installations.length,1);assert.equal(setup.installations[0].partId,guide);assert.equal(setup.plan!.source,'factory'); // !: the step created these
  // The snapshot keeps working and shows its own explanation instead of positions.
  await click('[data-action="save-setup"]');await wait('!!document.querySelector(".ss-row")');await click('[data-action="ss-source"][data-id="snapshot"]');assert.equal(await js('document.querySelector("#ss-snapshot").hidden'),false);assert.equal(await js('document.querySelector("#setup-suggestions").textContent'),'');await click('[data-action="close-modal"]');
  return ['Specifications can be typed over and are marked as your own','Empty positions can be added','Parts found by search link to a position; Escape closes the search','The sheet lists what will be saved, including values kept from the source','Saving keeps typed values, kept values and the linked part'];

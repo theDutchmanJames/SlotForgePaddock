@@ -7,7 +7,7 @@ const test: typeof import('node:test') = require('node:test'),
   os: typeof import('node:os') = require('node:os'),
   path: typeof import('node:path') = require('node:path');
 const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs'),
-  { Network } = require('../src/network.cjs'), // any: src network Network.start marks an optional parameter required (cross-session fix)
+  { Network }: import('../src/network.cjs').NetworkApi = require('../src/network.cjs'),
   { Club }: import('../src/club.cjs').ClubApi = require('../src/club.cjs'),
   Sync: import('../src/club-sync.cjs').ClubSyncApi = require('../src/club-sync.cjs'),
   B: import('../src/portable-backup.cjs').PortableBackupApi = require('../src/portable-backup.cjs');
@@ -23,7 +23,7 @@ const age = (file: string, days: number) => {
 
 test('a backup clears day-old leftovers of cut-off backups in its folder, and keeps recent ones', (t) => {
   const dir = tmp(t),
-    store = new Store(path.join(dir, 'db.sqlite'));
+    store = new Store(path.join(dir, 'db.sqlite')) as import('../types/any-tests-a.js').Store & { file: string }; // made with a file
   store.mutate('car.save', { data: { name: 'Backed up' } });
   const folder = path.join(dir, 'backups');
   fs.mkdirSync(folder);
@@ -124,12 +124,12 @@ test('a quiet transfer left by a member that went away makes room for a new join
   // Both are being downloaded right now: a third join must wait.
   assert.throws(() => snaps.create(), /Two snapshot transfers/);
   // One member went away mid-copy 20 seconds ago.
-  snaps.sessions.get(a.id).used = Date.now() - 20000;
+  snaps.sessions.get(a.id)!.used = Date.now() - 20000; // !: the fixture has these
   const c = snaps.create();
   assert.equal(snaps.sessions.has(a.id), false, 'the quiet transfer gave way');
   assert.ok(snaps.sessions.has(b.id) && snaps.sessions.has(c.id));
   // A transfer that keeps asking for pieces stays protected.
-  snaps.sessions.get(b.id).used = Date.now() - 20000;
+  snaps.sessions.get(b.id)!.used = Date.now() - 20000; // !: the fixture has these
   snaps.get(b.id);
   assert.throws(() => snaps.create(), /Two snapshot transfers/);
   for (const id of [b.id, c.id]) snaps.release(id);

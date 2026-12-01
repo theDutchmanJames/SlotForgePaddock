@@ -1,7 +1,8 @@
 const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 const {fixtures}: typeof import('./support/timing-fixtures.cjs')=require('./support/timing-fixtures.cjs');
 const integration: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs');
-module.exports=async({win,store,network,js,wait,click,qa}: Omit<import('../types/any-tests-a.js').SmokeContext,'store'>&{store: any})=>{ // any: src store Store.persist marks an optional parameter required (cross-session fix)
+module.exports=async({win,store,network,js,wait,click,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
+  type TimingPayload=import('../types/any-src-services.js').TimingPayload; // timing-fixtures.cjs is plain JS: its states widen to string
   await network.stop();const f=fixtures();store.data=f.store.snapshot();store.persist(store.data);
   store.mutate('test.add',{carId:'car-a',track:'Independent manual test',best:'9.5'});
   const reload=async()=>{await js(`(async()=>{const r=await api('read');db=r.data;net=r.network;collectionMeta=r.collection;switchCollection('local');page='Cars';carId='car-a';section='Performance';render();})()`);};
@@ -13,7 +14,7 @@ module.exports=async({win,store,network,js,wait,click,qa}: Omit<import('../types
   await click('[data-action="timing-session"]');await wait(`document.querySelector('#dialog').textContent.includes('Measured laps')`);await js(`document.querySelectorAll('#dialog details').forEach(d=>d.open=true)`);
   assert.match(await js(`document.querySelector('#dialog').innerText`),/Configuration actually raced/i);assert.match(await js(`document.querySelector('#dialog').innerText`),/Heat 1 \/ Sam Example \/ 1/i);assert.ok(!(await js<string>(`document.querySelector('#dialog').textContent`)).includes('private technical note'));
   fs.writeFileSync(path.join(qa,'timing-session-detail.png'),(await win.webContents.capturePage()).toPNG());await js(`document.querySelector('#dialog').close()`);
-  await store.whenIdle();integration.receive(store,f.normal);await store.whenIdle();integration.receive(store,f.correction);await reload();assert.match(await js('document.body.innerText'),/Corrected/i);await store.whenIdle();integration.receive(store,f.withdrawal);await reload();assert.match(await js('document.body.innerText'),/Withdrawn/i);assert.match(await js('document.body.innerText'),/1 contributing session/i);
+  await store.whenIdle();integration.receive(store,f.normal as TimingPayload);await store.whenIdle();integration.receive(store,f.correction as TimingPayload);await reload();assert.match(await js('document.body.innerText'),/Corrected/i);await store.whenIdle();integration.receive(store,f.withdrawal as TimingPayload);await reload();assert.match(await js('document.body.innerText'),/Withdrawn/i);assert.match(await js('document.body.innerText'),/1 contributing session/i);
   win.setSize(1440,980);await js(`new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))`);fs.writeFileSync(path.join(qa,'timing-performance-dark.png'),(await win.webContents.capturePage()).toPNG());
   await js(`db.settings.theme='light';render()`);win.setSize(960,900);await js(`new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))`);assert.equal(await js('document.documentElement.scrollWidth<=window.innerWidth'),true);fs.writeFileSync(path.join(qa,'timing-performance-light.png'),(await win.webContents.capturePage()).toPNG());
   await js(`db.settings.theme='dark';render()`);win.setSize(1440,980);await network.stop();

@@ -18,13 +18,13 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/
  assert.match(await js('document.querySelector("#bulk-preview .bk-big").textContent'),/3cars change/);
  assert.match(await js('document.querySelector("#bulk-preview").textContent'),/Location → Display cabinet 2[\s\S]*Packaging cleared[\s\S]*Usage labels \+ Club racing/);
  assert.match(await js('document.querySelector("#dialog .dialog-footer [type=submit]").textContent'),/Apply to 3 cars/);
- assert.equal(store.data.cars.find((c: import('../types/domain.js').Car)=>c.id===ids[0]).location,'Shelf A');
+ assert.equal(store.data.cars.find((c: import('../types/domain.js').Car)=>c.id===ids[0])!.location,'Shelf A'); // !: the step created these
  // Keep undoes a change.
  await click('[data-action="bk-act"][data-id="packaging|keep"]');await wait('document.querySelectorAll("#bulk-preview .bk-chg").length===2');await click('[data-action="bk-act"][data-id="packaging|clear"]');await wait('document.querySelectorAll("#bulk-preview .bk-chg").length===3');
 
  await js(`document.documentElement.dataset.theme='light';document.documentElement.dataset.tone='light'`);await capture('bulk-edit-light.png');await js(`document.documentElement.dataset.theme='dark';document.documentElement.dataset.tone='dark'`);await capture('bulk-edit.png');
  win.setSize(860,720);await capture('bulk-edit-narrow.png');assert.equal(await js('document.querySelector(".dialog-body").scrollWidth<=document.querySelector(".dialog-body").clientWidth+1'),true);win.setSize(1440,980);
  await js('document.querySelector("[name=confirmed]").checked=true');await submit();
- const cars=store.data.cars.filter((c: import('../types/domain.js').Car)=>ids.includes(c.id));assert.ok(cars.every((c: import('../types/domain.js').Car)=>c.location==='Display cabinet 2'&&!c.packaging&&c.usage.includes('Club racing')));assert.ok(cars.find((c: import('../types/domain.js').Car)=>c.id===ids[0]).usage.includes('Home racing'));assert.ok(cars.every((c: import('../types/domain.js').Car)=>c.owner==='James'));
+ const cars=store.data.cars.filter((c: import('../types/domain.js').Car)=>ids.includes(c.id));assert.ok(cars.every((c: import('../types/domain.js').Car)=>c.location==='Display cabinet 2'&&!c.packaging&&c.usage.includes('Club racing')));assert.ok(cars.find((c: import('../types/domain.js').Car)=>c.id===ids[0])!.usage.includes('Home racing'));assert.ok(cars.every((c: import('../types/domain.js').Car)=>c.owner==='James')); // !: the step created these
  return ['Each field shows its current values across the selection','Set to…, Clear and label actions drive a live preview of what will change','Keep undoes a change before applying','One confirm and Apply saves exactly the chosen changes'];
 };

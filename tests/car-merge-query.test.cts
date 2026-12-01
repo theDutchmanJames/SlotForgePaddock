@@ -1,27 +1,36 @@
 'use strict';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
 const M: import('../src/car-merge-model.cjs').CarMergeModelApi=require('../src/car-merge-model.cjs'),A: import('../src/car-merge-archive.cjs').CarMergeArchiveApi=require('../src/car-merge-archive.cjs'),S=require('../src/sqlite-storage.cjs'),Q: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),H: import('../src/shared-history-read.cjs').SharedHistoryReadApi=require('../src/shared-history-read.cjs'),V: import('../src/history-view.cjs').HistoryViewApi=require('../src/history-view.cjs'); // any: src sqlite-storage packChanges marks an optional parameter required (cross-session fix)
-/** The collection as the merge tests use it: the domain data plus the merge records. */
-type MergeDb=import('../types/domain.js').Collection&{mergeInclusions: {id: string; key: string; status: string}[]; mergeMeta: {version: number; revision: number}; mergeMappings: unknown[]; mergeArchives: unknown[]};
-/** The part of the query reader these tests call. */
-type MergeReader={merges: {identity: (id: string)=>unknown; mappings: (input: {limit?: number; cursor?: string})=>unknown}};
+type Store=import('../types/any-tests-a.js').Store;
+/** A Timing session payload as these tests edit it: a fixture session, or a withdrawal (which has no participants). */
+type SessionPayload={sessionId: string; revision: number; state: string; name?: string; participants?: {id: string; carId: string; laps: unknown[]; stints: {lane: number}[]; [key: string]: unknown}[]; [key: string]: unknown};
+/** A received Timing session record (collection.timing.sessions) as these tests edit it. */
+type Session={payload: SessionPayload; contentHash: string; lastName?: string; [key: string]: unknown};
+/** The collection as the merge tests use it: the merge model's collection, with the Timing sessions the tests edit. */
+type MergeDb=Omit<import('../types/any-src-services.js').MergeDb,'timing'>&{timing: {key: string | null; sessions: Session[]}};
+/** The query reader once src/car-merge-query.cjs install() has added the merge queries. */
+type MergeReader=import('../types/any-src-services.js').LibraryReader;
+/** What these tests read from src/shared-library-timing-read.cjs read(), whose result is a union over the query kind. */
+type TimingView={summary: {acceptedSessions: number; recordedLaps: number; distanceM: number}; topWinners: unknown; rows: {carId: string; sourceId: string; sessionId: string; trackId: string; driverId: string}[]; total: number; nextOffset: number | null; token: import('../src/sqlite-query.cjs').RevisionToken; row: {state: string}};
+/** What these tests read from src/history-pace.cjs read(), whose result is a union over the operation. */
+type PaceView={total: number; rows: {participantId: string}[]; snapshot: string; left: {metrics: {validLaps: number}; configuration: unknown}};
 function setup(t: import('node:test').TestContext,{include=true}: {include?: boolean}={}){
- const f=(require('./support/timing-fixtures.cjs') as typeof import('./support/timing-fixtures.cjs')).fixtures();T.receive(f.store,f.normal);T.receive(f.store,f.endurance);
+ const f=(require('./support/timing-fixtures.cjs') as typeof import('./support/timing-fixtures.cjs')).fixtures();T.receive(f.store,f.normal as import('../types/any-src-services.js').TimingPayload);T.receive(f.store,f.endurance as import('../types/any-src-services.js').TimingPayload);
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'sf-merge-query-')),file=path.join(root,'data.sqlite');t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
- let db: MergeDb=f.store.data;M.init(db);let seq=0;
- function command(action: string,payload: object){const result=M.prepare(db,{databaseId:db.id,recoveryId:'test-recovery',sourceId:'reviewer',operationId:'op-'+ ++seq,action,payload},{recoveryId:'test-recovery',backup:{verified:true,path:'fixture',digest:'a'.repeat(64),databaseId:db.id,recoveryId:'test-recovery',dependencyToken:action==='approve'?M.token(db,'car-b','car-a'):undefined}});db=result.data;return result.result;}
+ let db=f.store.data as unknown as MergeDb /* M.init below adds the merge records */;M.init(db);let seq=0;
+ function command(action: string,payload: object){const result=M.prepare(db,{databaseId:db.id,recoveryId:'test-recovery',sourceId:'reviewer',operationId:'op-'+ ++seq,action,payload},{recoveryId:'test-recovery',backup:{verified:true,path:'fixture',digest:'a'.repeat(64),databaseId:db.id,recoveryId:'test-recovery',dependencyToken:(action==='approve'?M.token(db,'car-b','car-a'):undefined) as string /* src MergeBackup marks dependencyToken required; only approve reads it (cross-session) */}});db=result.data as MergeDb;return result.result as import('../types/any-src-services.js').MergeProposal;}
  let p=command('create',{mainCarId:'car-b',retiredCarId:'car-a'});const choices=structuredClone(p.choices);choices.history[M.historyKey('timing-demo','session-endurance','entry-1')]=include;p=command('save',{id:p.id,expectedRevision:p.revision,choices});command('approve',{id:p.id,expectedRevision:p.revision});
  S.write(file,S.pack(db),null);
- const store=()=>({file,expectedIdentity:JSON.stringify([db.id,db.revision]),data:{id:db.id,revision:db.revision}});
+ const store=()=>({file,expectedIdentity:JSON.stringify([db.id,db.revision]),data:{id:db.id,revision:db.revision}}) as unknown as Store /* test double: the readers use only the file, identity and revision */;
  const state=()=>S.syncState(file);
- const read=(input: Record<string, unknown>)=>V.read(store(),{databaseId:db.id,recoveryId:state().epoch,...input});
+ const read=(input: Parameters<import('../src/history-view.cjs').HistoryViewApi['read']>[1])=>V.read(store(),{databaseId:db.id,recoveryId:state().epoch,...input});
  const change=(fn: (db: MergeDb)=>void)=>{const before=db;db=(require('../src/json-data.cjs') as import('../src/json-data.cjs').JsonData).cloneJSON(db);fn(db);db.revision++;S.write(file,S.packChanges(before,db),JSON.stringify([before.id,before.revision]));};
  return {f,file,store,read,state,change,get db(){return db;}};
 }
 test('snapshot identity resolution reads small metadata without reconstructing archives or cars',(t: import('node:test').TestContext)=>{
- const x=setup(t);const value=Q.read(x.store(),null,(r: MergeReader)=>r.merges.identity('car-a'));
+ const x=setup(t);const value=Q.read(x.store(),null,(r)=>(r as MergeReader).merges.identity('car-a'));
  assert.equal(value.value.canonicalCarId,'car-b');assert.equal(value.value.mergeRevision,1);assert.ok(value.recordReads<=2);
- assert.throws(()=>Q.read(x.store(),null,(r: MergeReader)=>r.merges.identity('missing')),{code:'CAR_NOT_FOUND'});
+ assert.throws(()=>Q.read(x.store(),null,(r)=>(r as MergeReader).merges.identity('missing')),{code:'CAR_NOT_FOUND'});
 });
 test('selected history reaches main statistics, session cards and lane records without altering evidence',(t: import('node:test').TestContext)=>{
  const x=setup(t,{include:false}),before=A.digest(x.db.timing.sessions),view=x.read({operation:'car',carId:'car-b'});
@@ -37,25 +46,25 @@ test('late history remains absent until reviewed and rejection cannot be bypasse
  assert.equal(x.read({operation:'car',carId:'car-b'}).statistics.acceptedSessions,2);
  const late=x.db.mergeInclusions.find((i)=>i.key.includes('late'))!;assert.equal(late.status,'pending');
  x.change((db)=>{db.mergeInclusions.find((i)=>i.id===late.id)!.status='excluded';db.mergeMeta.revision++;});
- x.change((db)=>{const s=db.timing.sessions.find((s)=>s.payload.sessionId==='late');s.payload.revision++;s.contentHash=T.digest(s.payload);M.reconcileHistory(db);});
+ x.change((db)=>{const s=db.timing.sessions.find((s)=>s.payload.sessionId==='late')!/* fixture has it */;s.payload.revision++;s.contentHash=T.digest(s.payload);M.reconcileHistory(db);});
  assert.equal(x.read({operation:'car',carId:'car-b'}).statistics.acceptedSessions,2);
 });
 test('withdrawals remove statistics but retain selected session notices and unchanged source identities',(t: import('node:test').TestContext)=>{
- const x=setup(t,{include:false});x.change((db)=>{const record=db.timing.sessions.find((s)=>s.payload.sessionId==='session-normal');record.lastName=record.payload.name;record.payload=structuredClone(x.f.withdrawal);record.contentHash=T.digest(record.payload);});
+ const x=setup(t,{include:false});x.change((db)=>{const record=db.timing.sessions.find((s)=>s.payload.sessionId==='session-normal')!/* fixture has it */;record.lastName=record.payload.name;record.payload=structuredClone(x.f.withdrawal);record.contentHash=T.digest(record.payload);});
  const view=x.read({operation:'car',carId:'car-b'});assert.equal(view.statistics.acceptedSessions,0);assert.equal(view.records.rows.length,0);assert.equal(view.entries.length,1);assert.equal(view.entries[0].accepted.state,'withdrawn');
 });
 test('a reassigned contribution does not escape its original merge decision',(t: import('node:test').TestContext)=>{
- const x=setup(t);x.change((db)=>{const record=db.timing.sessions[0];record.payload.participants[0].carId='car-b';record.payload.revision++;record.contentHash=T.digest(record.payload);});
+ const x=setup(t);x.change((db)=>{const record=db.timing.sessions[0];record.payload.participants!/* an active fixture session */[0].carId='car-b';record.payload.revision++;record.contentHash=T.digest(record.payload);});
  const view=x.read({operation:'car',carId:'car-b'});assert.equal(view.statistics.acceptedSessions,1);
 });
 test('mapping generation invalidates old list snapshots while original session tokens remain unchanged',(t: import('node:test').TestContext)=>{
  const x=setup(t),head=H.read(x.store(),'http://local/v1/shared-history/sessions/timing-demo/session-normal');
  x.change((db)=>{db.mergeMeta.revision++;});
- const next=H.read(x.store(),'http://local/v1/shared-history/sessions/timing-demo/session-normal');assert.equal(head.resultToken,next.resultToken);
+ const next=H.read(x.store(),'http://local/v1/shared-history/sessions/timing-demo/session-normal');assert.equal((head as {resultToken: string}).resultToken,(next as {resultToken: string}).resultToken);
  assert.notEqual(x.state().after,0);
 });
 test('Compare pace resolves selected participants while retaining their raced configuration',(t: import('node:test').TestContext)=>{
- const x=setup(t,{include:false}),P: import('../src/history-pace.cjs').HistoryPaceApi=require('../src/history-pace.cjs');
+ const x=setup(t,{include:false}),P=(require('../src/history-pace.cjs') as import('../src/history-pace.cjs').HistoryPaceApi) as unknown as {read: (store: Store, input: Record<string, unknown>)=>PaceView} /* result read for the operation asked */;
  const base={databaseId:x.db.id,recoveryId:x.state().epoch};
  const list=P.read(x.store(),{...base,operation:'pace-sessions',carId:'car-b'});
  assert.equal(list.total,1);assert.equal(list.rows[0].participantId,'entry-1');
@@ -71,14 +80,14 @@ test('service counts use included contributions without summing duplicate baseli
 });
 
 test('unticked history keeps global Timing records, wins and mileage but not main-car totals',(t: import('node:test').TestContext)=>{
- const x=setup(t,{include:false}),read=(require('../src/shared-library-timing-read.cjs') as import('../src/shared-library-timing-read.cjs').SharedLibraryTimingReadApi).read;
+ const x=setup(t,{include:false}),read=(require('../src/shared-library-timing-read.cjs') as import('../src/shared-library-timing-read.cjs').SharedLibraryTimingReadApi).read as unknown as (store: Store, input: Record<string, unknown>)=>TimingView /* result read for the kind asked */;
  const global=read(x.store(),{kind:'home'}),main=read(x.store(),{kind:'carStatistics',carId:'car-b'});
  assert.equal(global.summary.acceptedSessions,2);assert.equal(main.summary.acceptedSessions,1);
  assert.ok(global.summary.recordedLaps>main.summary.recordedLaps);
  assert.ok(global.summary.distanceM>main.summary.distanceM);
  const source=structuredClone(x.db);source.mergeMappings=[];source.mergeInclusions=[];source.mergeMeta.revision=0;
  const file=path.join(path.dirname(x.file),'without-merge.sqlite');S.write(file,S.pack(source),null);
- const original=read({file,expectedIdentity:JSON.stringify([source.id,source.revision]),data:{id:source.id,revision:source.revision}},{kind:'home'});
+ const original=read({file,expectedIdentity:JSON.stringify([source.id,source.revision]),data:{id:source.id,revision:source.revision}} as unknown as Store /* test double */,{kind:'home'});
  assert.deepEqual(global.summary,original.summary);
  assert.deepEqual(global.topWinners,original.topWinners);
  // Global lists retain the original participant identity for the excluded run.
@@ -88,10 +97,10 @@ test('unticked history keeps global Timing records, wins and mileage but not mai
 });
 
 test('Timing Results metadata retains excluded sessions and exposes subsequent withdrawal once',(t: import('node:test').TestContext)=>{
- const x=setup(t,{include:false}),read=(require('../src/shared-library-timing-read.cjs') as import('../src/shared-library-timing-read.cjs').SharedLibraryTimingReadApi).read;
+ const x=setup(t,{include:false}),read=(require('../src/shared-library-timing-read.cjs') as import('../src/shared-library-timing-read.cjs').SharedLibraryTimingReadApi).read as unknown as (store: Store, input: Record<string, unknown>)=>TimingView /* result read for the kind asked */;
  const first=read(x.store(),{kind:'resultSessions',limit:1});assert.equal(first.rows.length,1);assert.equal(first.nextOffset,1);
  const second=read(x.store(),{kind:'resultSessions',offset:1,limit:1,token:first.token});assert.equal(second.rows.length,1);assert.notEqual(first.rows[0].sessionId,second.rows[0].sessionId);
- x.change((db)=>{const s=db.timing.sessions.find((s)=>s.payload.sessionId==='session-endurance');s.payload={...structuredClone(x.f.withdrawal),sessionId:'session-endurance'};s.contentHash=T.digest(s.payload);});
+ x.change((db)=>{const s=db.timing.sessions.find((s)=>s.payload.sessionId==='session-endurance')!/* fixture has it */;s.payload={...structuredClone(x.f.withdrawal),sessionId:'session-endurance'};s.contentHash=T.digest(s.payload);});
  const state=read(x.store(),{kind:'sessionState',sourceId:'timing-demo',sessionId:'session-endurance'});assert.equal(state.row.state,'withdrawn');
  assert.equal(read(x.store(),{kind:'resultSessions'}).rows.length,1);
  assert.equal(read(x.store(),{kind:'home'}).summary.acceptedSessions,1);
@@ -100,8 +109,8 @@ test('Timing Results metadata retains excluded sessions and exposes subsequent w
 });
 
 test('Timing record grouping occurs before pagination while the default retains lane records',(t: import('node:test').TestContext)=>{
- const x=setup(t,{include:false}),read=(require('../src/shared-library-timing-read.cjs') as import('../src/shared-library-timing-read.cjs').SharedLibraryTimingReadApi).read;
- x.change((db)=>{const s=structuredClone(db.timing.sessions.find((s)=>s.payload.sessionId==='session-normal'));s.payload.sessionId='another-lane';s.payload.participants[0].stints.forEach((st: {lane: number})=>{st.lane=2;});s.contentHash=T.digest(s.payload);db.timing.sessions.push(s);M.reconcileHistory(db);});
+ const x=setup(t,{include:false}),read=(require('../src/shared-library-timing-read.cjs') as import('../src/shared-library-timing-read.cjs').SharedLibraryTimingReadApi).read as unknown as (store: Store, input: Record<string, unknown>)=>TimingView /* result read for the kind asked */;
+ x.change((db)=>{const s=structuredClone(db.timing.sessions.find((s)=>s.payload.sessionId==='session-normal')!/* fixture has it */);s.payload.sessionId='another-lane';s.payload.participants!/* an active fixture session */[0].stints.forEach((st: {lane: number})=>{st.lane=2;});s.contentHash=T.digest(s.payload);db.timing.sessions.push(s);M.reconcileHistory(db);});
  const all=read(x.store(),{kind:'records',grouping:'timing',scope:'track',limit:1});
  assert.equal(all.total,1);assert.equal(all.nextOffset,null);
  const lanes=read(x.store(),{kind:'records',scope:'track',limit:1});assert.ok(lanes.total>1);assert.equal(lanes.nextOffset,1);
@@ -124,22 +133,22 @@ test('new car edits reject the retired identity before revision errors; successf
  const result=R.execute(x.store(),command,()=>{throw Error('A successful receipt must not execute again');});assert.equal(result.duplicate,true);assert.deepEqual(result.result,receipt);
 });
 test('mapping pagination is bounded and recovery/generation bound independently from race hashes',(t: import('node:test').TestContext)=>{
- const x=setup(t),page=Q.read(x.store(),null,(r: MergeReader)=>r.merges.mappings({limit:1})).value;
+ const x=setup(t),page=Q.read(x.store(),null,(r)=>(r as MergeReader).merges.mappings({limit:1})).value;
  assert.equal(page.rows.length,1);assert.equal(page.rows[0].mainCarId,'car-b');assert.equal(page.nextCursor,null);
- assert.throws(()=>Q.read(x.store(),null,(r: MergeReader)=>r.merges.mappings({limit:101})),{code:'INVALID_QUERY'});
+ assert.throws(()=>Q.read(x.store(),null,(r)=>(r as MergeReader).merges.mappings({limit:101})),{code:'INVALID_QUERY'});
  const cursor=Buffer.from(JSON.stringify({snapshot:{databaseId:x.db.id,recoveryId:x.state().epoch,mergeRevision:page.mergeRevision},offset:0})).toString('base64url');
- x.change((db)=>{db.mergeMeta.revision++;});assert.throws(()=>Q.read(x.store(),null,(r: MergeReader)=>r.merges.mappings({cursor})),{code:'SNAPSHOT_CHANGED'});
+ x.change((db)=>{db.mergeMeta.revision++;});assert.throws(()=>Q.read(x.store(),null,(r)=>(r as MergeReader).merges.mappings({cursor})),{code:'SNAPSHOT_CHANGED'});
 });
 
 test('contribution metadata is separately paged and changes without rewriting session evidence',(t: import('node:test').TestContext)=>{
  const x=setup(t,{include:false}),read=(require('../src/car-merge-query.cjs') as import('../src/car-merge-query.cjs').CarMergeQueryApi).contributions;
  const selected=read(x.store(),{sourceId:'timing-demo',sessionId:'session-normal',limit:1});
  (require('../src/timing-schema.cjs') as import('../src/timing-schema.cjs').TimingSchemaApi).validate(selected,(require('./fixtures/contracts/car-merges-v1/contributions.schema.json') as typeof import('./fixtures/contracts/car-merges-v1/contributions.schema.json')).$defs.response);
- (require('../src/timing-schema.cjs') as import('../src/timing-schema.cjs').TimingSchemaApi).validate(Q.read(x.store(),null,(r: MergeReader)=>r.merges.mappings({limit:1})).value,(require('./fixtures/contracts/car-merges-v1/mappings.schema.json') as typeof import('./fixtures/contracts/car-merges-v1/mappings.schema.json')).$defs.response);
+ (require('../src/timing-schema.cjs') as import('../src/timing-schema.cjs').TimingSchemaApi).validate(Q.read(x.store(),null,(r)=>(r as MergeReader).merges.mappings({limit:1})).value,(require('./fixtures/contracts/car-merges-v1/mappings.schema.json') as typeof import('./fixtures/contracts/car-merges-v1/mappings.schema.json')).$defs.response);
  assert.equal(selected.rows[0].canonicalCarId,'car-b');assert.equal(selected.rows[0].originalCarId,'car-a');assert.equal(selected.rows[0].status,'included');
  const excluded=read(x.store(),{sourceId:'timing-demo',sessionId:'session-endurance'});assert.equal(excluded.rows[0].status,'excluded');
  assert.throws(()=>read(x.store(),{sourceId:'timing-demo',sessionId:'session-normal',offset:1}),{code:'SNAPSHOT_REQUIRED'});
- assert.throws(()=>read(x.store(),{sourceId:'timing-demo',sessionId:'session-normal',token:'wrong'}),{code:'INVALID_QUERY'});
+ assert.throws(()=>read(x.store(),{sourceId:'timing-demo',sessionId:'session-normal',token:'wrong' as never /* deliberately invalid input */}),{code:'INVALID_QUERY'});
  x.change((db)=>{db.mergeMeta.revision++;});assert.throws(()=>read(x.store(),{sourceId:'timing-demo',sessionId:'session-normal',token:selected.token}),{code:'QUERY_CHANGED'});
 });
 

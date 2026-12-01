@@ -23,7 +23,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/
  assert.match(await js('document.querySelector("#mt-summary").textContent'),/5\.351 s best · 20 laps · Manual QA circuit, lane 2/);
  // Switches and the configuration list set the form values.
  await click('[data-action="mt-seg"][data-id="direction|Clockwise"]');await click('[data-action="mt-seg"][data-id="magnetStatus|Without magnets"]');
- const setup=store.data.setups.find((s: import('../types/domain.js').Setup)=>s.name==='Club race setup').id;await click(`[data-action="mt-setup"][data-id="${setup}"]`);assert.equal(await js('document.querySelector("[name=setupId]").value'),setup);
+ const setup=store.data.setups.find((s: import('../types/domain.js').Setup)=>s.name==='Club race setup')!.id;await click(`[data-action="mt-setup"][data-id="${setup}"]`);assert.equal(await js('document.querySelector("[name=setupId]").value'),setup); // fixture has it
  await fill({voltage:'12.5',notes:'Rear stepped out in the hairpin.'});
  await shoot('manual-test');
  win.setSize(860,720);await capture('manual-test-narrow.png');assert.equal(await js('document.querySelector(".dialog-body").scrollWidth<=document.querySelector(".dialog-body").clientWidth+1'),true);win.setSize(1440,980);

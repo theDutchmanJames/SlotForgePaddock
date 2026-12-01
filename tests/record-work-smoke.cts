@@ -1,7 +1,7 @@
 'use strict';
 const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
- const checks=[],act=(a: import('../types/mutate.js').MutateAction,p={})=>store.mutate(a,{revision:store.data.revision,...p}).result;
+ const checks=[],act=<T = string,>(a: import('../types/mutate.js').MutateAction,p={})=>store.mutate(a,{revision:store.data.revision,...p}).result as T;// the result is the new record's id unless the caller says otherwise
  const car=act('car.save',{data:{name:'Workshop Corvette'}}),other=act('car.save',{data:{name:'Another racer'}}),wish=act('car.save',{data:{name:'Wanted racer',collectionStatus:'wishlist'}});
  const idle=()=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
  const open=(id: string)=>js(`(async()=>{source='local';page='Cars';carId=${JSON.stringify(id)};section='Overview';await loadView()})()`);
@@ -10,15 +10,15 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/
  await click('[data-action="add-work"]');assert.equal(await js(`document.querySelectorAll('#record-work-category option').length`),13);
  await fill({category:'motor',title:'Cleaned motor',performedDate:'2026-11-13',notes:'Brushes inspected',task:'Motor service',nextDue:'2026-12-01'});
  win.setSize(1280,950);await new Promise(r=>setTimeout(r,250));fs.writeFileSync(path.join(qa,'record-work-phase2.png'),(await win.webContents.capturePage()).toPNG());
- await submit();await idle();let e=store.data.events.find((e: import('../types/domain.js').CarEvent)=>e.title==='Cleaned motor');assert.equal(e.workCategory,'motor');assert.equal(e.nextDue,'2026-12-01');assert.equal(store.data.jobs.length,0);
- assert.equal(e.type,'maintenance');assert.equal((require('../src/view-query.cjs') as import('../src/view-query.cjs').ViewQueryApi).view(store,{page:'Workshop'}).events.some((x: {task: string; nextDue: string})=>x.task==='Motor service'&&x.nextDue==='2026-12-01'),true);
+ await submit();await idle();let e=store.data.events.find((e: import('../types/domain.js').CarEvent)=>e.title==='Cleaned motor')!/* just recorded */;assert.equal(e.workCategory,'motor');assert.equal(e.nextDue,'2026-12-01');assert.equal(store.data.jobs.length,0);
+ assert.equal(e.type,'maintenance');assert.equal((require('../src/view-query.cjs') as import('../src/view-query.cjs').ViewQueryApi).view(store,{page:'Workshop'}).events.some((x)=>x.task==='Motor service'&&x.nextDue==='2026-12-01'),true);
  await click('[data-action="section"][data-id="Maintenance"]');await idle();assert.match(await js(`document.querySelector('#main').innerText`),/Motor/i);
  await click('[data-action="add-work"]');await fill({category:'rebuild'});await js(`document.querySelector('#record-work-category').dispatchEvent(new Event('change',{bubbles:true}))`);
  assert.equal(await js(`document.querySelector('#dialog button[type=submit]').textContent`),'Start rebuild');assert.equal(await js(`document.querySelector('[name=title]').disabled`),true);
  await fill({category:'tyres'});await js(`document.querySelector('#record-work-category').dispatchEvent(new Event('change',{bubbles:true}))`);assert.equal(await js(`document.querySelector('[name=title]').disabled`),false);
  await fill({category:'rebuild'});await js(`document.querySelector('#record-work-category').dispatchEvent(new Event('change',{bubbles:true}));buildState={...BuildModel.blank(),name:'Unsaved separate build'};buildDirty=true;`);
  await submit();await idle();assert.equal(await js('page'),'Workshop');assert.equal(await js('workshopJob.job.carId'),car);assert.equal(await js('buildState.name'),'Unsaved separate build');assert.equal(await js('buildDirty'),true);
- const job=store.data.jobs.find((j: import('../types/domain.js').Job)=>j.carId===car),draft=store.data.buildDrafts[0].id;assert.equal(store.data.cars.length,3);assert.equal(job.category,'rebuild');assert.equal(store.data.events.some((e: import('../types/domain.js').CarEvent)=>e.workCategory==='rebuild'),false);
+ const job=store.data.jobs.find((j: import('../types/domain.js').Job)=>j.carId===car)!/* just started */,draft=store.data.buildDrafts[0].id;assert.equal(store.data.cars.length,3);assert.equal(job.category,'rebuild');assert.equal(store.data.events.some((e: import('../types/domain.js').CarEvent)=>e.workCategory==='rebuild'),false);
  await click('[data-action="rebuild-resume"]');assert.match(await js(`document.querySelector('#dialog').innerText`),/unsaved builder/i);await click('[data-action="close-modal"]');assert.equal(await js('buildDirty'),true);
  await open(car);await idle();await click('[data-action="rebuild-start"]');assert.equal(await js(`!!document.querySelector('#dialog option[value="${wish}"]')`),false);await submit();await idle();assert.equal(store.data.jobs.length,1);assert.equal(store.data.buildDrafts[0].id,draft);assert.equal(await js('workshopJob.job.id'),job.id);
  checks.push('Record Work offers all Workshop types; saves completed work and reminders; Rebuild opens one linked job and preserves unsaved builder choices');

@@ -1,7 +1,7 @@
 const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 const {initial}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 const product=(extra={})=>({kind:'part',name:'Review motor',manufacturer:'Review Racing',reference:'R1',category:'Motors & motor parts',partType:'Motor',supplyKind:'',packSize:1,packUnit:'piece',packDescription:'',sourceUrl:'https://example.com/motor',checkedDate:'2026-10-31',reviewNotes:'',specifications:[],...extra});
-module.exports=async({store,js,wait,click,fill,submit,qa}: Omit<import('../types/any-tests-a.js').SmokeContext,'store'>&{store: any})=>{// any: src store persist marks an optional parameter required (cross-session fix)
+module.exports=async({store,js,wait,click,fill,submit,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
   const checks: string[]=[],failures: {name: string; error: string}[]=[];store.data=initial();store.persist(store.data);
   const act=(a: import('../types/mutate.js').MutateAction,p: Record<string, unknown>)=>store.mutate(a,{revision:store.data.revision,...p}).result;
   const review=async (products: ReturnType<typeof product>[])=>{

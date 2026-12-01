@@ -6,7 +6,7 @@ const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:
 type ShoppingRow={partId?: string; supplier?: string; purchase?: {listId?: string; item?: {kind?: string; name?: string}}};
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
  const capture=async (name: string)=>{win.webContents.invalidate();await new Promise(r=>setTimeout(r,400));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
- const ids=[['Basket QA rear tyres','Wheels & tyres','Tyre'],['Basket QA motor','Motors & motor parts','Motor'],['Basket QA guide','Guides & pickups','Guide'],['Basket QA screws','Screws & fixings','Screw']].map(([name,category,partType],i)=>store.mutate('part.save',{data:{name,maker:'NSR',reference:'BQ'+i,category,partType,tracking:'quantity',quantity:i===1?2:0}}).result);
+ const ids=[['Basket QA rear tyres','Wheels & tyres','Tyre'],['Basket QA motor','Motors & motor parts','Motor'],['Basket QA guide','Guides & pickups','Guide'],['Basket QA screws','Screws & fixings','Screw']].map(([name,category,partType],i)=>store.mutate('part.save',{data:{name,maker:'NSR',reference:'BQ'+i,category,partType,tracking:'quantity',quantity:i===1?2:0}}).result as string);
  const before=store.data.planning.shopping.length;
  await js('loadView()');await js("page='Shopping List';render()");await wait('!viewPendingKey');
  await click('[data-action="shop-add"]');await wait('!!document.querySelector(".sb-win")');

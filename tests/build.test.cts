@@ -2,19 +2,19 @@ const test: typeof import('node:test')=require('node:test'),assert: typeof impor
 const {Store,initial,migrate,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 const Model=require('../renderer/build-model.js');
 const w: import('../src/workshop.cjs').WorkshopApi=require('../src/workshop.cjs');
-const act=(s: import('../types/any-tests-a.js').Store,a: import('../types/mutate.js').MutateAction,p: Record<string, unknown>={})=>s.mutate(a,{revision:s.data.revision,...p}).result;
+const act=(s: import('../types/any-tests-a.js').Store,a: import('../types/mutate.js').MutateAction,p: Record<string, unknown>={})=>s.mutate(a,{revision:s.data.revision,...p}).result as string;
 const part=(s: import('../types/any-tests-a.js').Store,name='Motor',quantity=2)=>act(s,'part.save',{data:{name,quantity,tracking:'quantity',category:'Motors & motor parts',partType:'Motor'}});
 const row=(partId: string,slot='motor',quantity=1,key='row')=>({key,partId,slot,quantity,position:'Extra',name:'Cached part name'});
 const data=(parts: ReturnType<typeof row>[])=>({...Model.blank(),name:'Scratch car',parts});
 
 test('one part creates a normal car, installed inventory, history and optional initial setup',()=>{
   const s=new Store(),p=part(s),d=data([row(p)]);d.usage=['Club racing'];d.notes='Private build instructions';
-  const before=s.snapshot(),preview=s.plan('build.preview',{data:d});assert.deepEqual(s.snapshot(),before);assert.equal(preview.pieces,1);
-  const id=act(s,'build.create',{data:d,confirmed:true});const c=s.data.cars.find((c: import('../types/domain.js').Car)=>c.id===id);
+  const before=s.snapshot(),preview=s.plan('build.preview',{data:d}) as import('../src/build.cjs').BuildPlan;assert.deepEqual(s.snapshot(),before);assert.equal(preview.pieces,1);
+  const id=act(s,'build.create',{data:d,confirmed:true});const c=s.data.cars.find((c: import('../types/domain.js').Car)=>c.id===id)!; // fixture has it
   assert.equal(c.name,'Scratch car');assert.equal(c.technical.motor,'Motor');assert.equal(c.technical.chassis,undefined);
   assert.equal(s.data.parts[0].quantity,2);assert.equal(w.available(s.data,s.data.parts[0]),1);assert.equal(s.data.installations[0].carId,id);
   assert.equal(s.data.setups[0].name,'As built');assert.equal(s.data.setups[0].installations[0].partId,p);assert.equal(s.data.setups[0].installations[0].name,'Motor');
-  assert.ok(s.data.events.some((e: {type: string; installations: unknown[]})=>e.type==='created'&&e.installations.length===1));
+  assert.ok(s.data.events.some((e)=>e.type==='created'&&(e.installations as unknown[]).length===1));
   assert.equal(makePackage(s.data,[id]).cars[0].privateNotes,undefined);
   assert.equal(JSON.stringify(makePackage(s.data,[id],{setups:true})).includes(d.notes),false);
   act(s,'car.save',{id,revision:c.revision,data:{name:'Edited normally'}});assert.equal(s.data.cars[0].name,'Edited normally');
@@ -22,7 +22,7 @@ test('one part creates a normal car, installed inventory, history and optional i
 test('arbitrary inventory-only parts and a partial paired position are sufficient',()=>{
   const s=new Store(),p=part(s,'Single tyre',1),d=data([row(p,'frontTyres',1)]);d.saveSetup=false;
   act(s,'build.create',{data:d,confirmed:true});assert.equal(s.data.installations[0].quantity,1);assert.equal(s.data.setups.length,0);
-  const extra=part(s,'Custom widget');act(s,'build.create',{data:data([row(extra,'')]),confirmed:true});assert.equal(s.data.installations.at(-1).field,'');
+  const extra=part(s,'Custom widget');act(s,'build.create',{data:data([row(extra,'')]),confirmed:true});assert.equal(s.data.installations.at(-1)!.field,''); // fixture has it
 });
 test('empty, unnamed, unconfirmed and malformed builds leave every record unchanged',()=>{
   const s=new Store(),p=part(s);const cases=[{data:data([]),confirmed:true},{data:{...data([row(p)]),name:' '},confirmed:true},{data:data([row(p)])}];
@@ -37,7 +37,7 @@ test('repeated stock assignments are aggregated and overlapping technical positi
   act(s,'build.create',{data:data([row(p,'frontTyres',1),row(p,'rearTyres',2,'other')]),confirmed:true});assert.equal(w.available(s.data,s.data.parts[0]),0);
 });
 test('stock changes and stale reviews cannot create a partial car or consume a draft',()=>{
-  const s=new Store(),p=part(s,'Motor',1),d=data([row(p)]),draftId=act(s,'build.draft.save',{data:d}),preview=s.plan('build.preview',{data:d,draftId});
+  const s=new Store(),p=part(s,'Motor',1),d=data([row(p)]),draftId=act(s,'build.draft.save',{data:d}),preview=s.plan('build.preview',{data:d,draftId}) as import('../src/build.cjs').BuildPlan;
   act(s,'part.save',{id:p,data:{name:'Motor',quantity:0,tracking:'quantity'}});
   const before=s.snapshot();assert.throws(()=>s.mutate('build.create',{revision:preview.revision,data:d,draftId,confirmed:true}),/changed/);
   assert.throws(()=>act(s,'build.create',{data:d,draftId,confirmed:true}),/stock/);assert.deepEqual(s.snapshot(),before);

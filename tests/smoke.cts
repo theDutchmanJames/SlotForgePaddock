@@ -3,7 +3,7 @@ const path: typeof import('node:path')=require('node:path');
 const assert: typeof import('node:assert/strict')=require('node:assert/strict');
 const {initial,Store,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 const {dialog}: typeof import('electron')=require('electron');
-module.exports=async(win: import('electron').BrowserWindow,store: any,network: import('../types/any-tests-a.js').Network,media: import('../types/any-tests-a.js').RendererMedia,services: import('../types/any-tests-a.js').SmokeServices={})=>{ // any: src store Store.persist marks an optional parameter required (cross-session fix)
+module.exports=async(win: import('electron').BrowserWindow,store: import('../types/any-tests-a.js').Store,network: import('../types/any-tests-a.js').Network,media: import('../types/any-tests-a.js').RendererMedia,services: import('../types/any-tests-a.js').SmokeServices={})=>{
   win.webContents.setBackgroundThrottling(false);
   // The developer's real mouse never reaches the test window: once a step shows it (full screen, or
   // support/window-focus.cts), a pointer resting over it would otherwise send real mouse moves.
@@ -100,29 +100,29 @@ module.exports=async(win: import('electron').BrowserWindow,store: any,network: i
   await click('[data-action="preferences"]');await fill({name:'QA collection',theme:'dark'});await submit();
   const qa=path.join(__dirname,'..','.qa');
   fs.mkdirSync(qa,{recursive:true});
-  const member=new Store();const memberCar=member.mutate('car.save',{data:{name:'Submitted Porsche',privateNotes:'Do not share',price:'99',technical:{motor:'Test motor'}}}).result;
+  const member=new Store();const memberCar=member.mutate('car.save',{data:{name:'Submitted Porsche',privateNotes:'Do not share',price:'99',technical:{motor:'Test motor'}}}).result as string;
   const importPath=path.join(qa,'test-package.json');fs.writeFileSync(importPath,JSON.stringify(makePackage(member.data,[memberCar])));
   dialog.showOpenDialog=async()=>({canceled:false,filePaths:[importPath]});
   await click('[data-action="nav"][data-id="Import & Export"]');await click('[data-action="import"]');await wait(`document.body.textContent.includes('Submitted Porsche')`);assert.equal(store.data.cars.length,1);
-  await click('[data-action="accept-review"]');await wait(`document.body.textContent.includes('Your review inbox is clear')`);assert.equal(store.data.cars.length,2);assert.equal(store.data.cars.find((c: import('../types/domain.js').Car)=>c.id===memberCar).privateNotes,undefined);
+  await click('[data-action="accept-review"]');await wait(`document.body.textContent.includes('Your review inbox is clear')`);assert.equal(store.data.cars.length,2);assert.equal(store.data.cars.find((c: import('../types/domain.js').Car)=>c.id===memberCar)!.privateNotes,undefined); // fixture has it
   const backupPath=path.join(qa,'test-backup.json');dialog.showSaveDialog=async()=>({canceled:false,filePath:backupPath});
   await click('[data-action="nav"][data-id="Import & Export"]');await click('[data-action="backup"]');assert.equal(JSON.parse(fs.readFileSync(backupPath)).database.cars.length,2);
   await click('[data-action="nav"][data-id="Cars"]');await click('[data-action="open-car"]');await click('[data-action="section"][data-id="Photos & documents"]');
   const imagePath=path.join(qa,'fixture.png');fs.writeFileSync(imagePath,(await win.webContents.capturePage()).toPNG());dialog.showOpenDialog=async()=>({canceled:false,filePaths:[imagePath]});
   await click('[data-action="main-photo"]');await wait(`!!document.querySelector('.photo-grid img')`);assert.ok(store.data.cars.some((c: import('../types/domain.js').Car)=>c.picture==='data:image/png;base64,'+fs.readFileSync(imagePath).toString('base64')));await wait(`document.querySelector('.photo-grid img').naturalWidth>0`);
   await click('[data-action="section"][data-id="Performance"]');await click('[data-action="add-test"]');await fill({track:'QA track',laps:'12',best:'6.42',notes:'Stable'});await submit();assert.equal(store.data.tests.length,1);
-  const originalCar=store.data.cars.find((c: import('../types/domain.js').Car)=>c.name==='Smoke test Corvette').id;
+  const originalCar=store.data.cars.find((c: import('../types/domain.js').Car)=>c.name==='Smoke test Corvette')!.id; // fixture has it
   // A settings-only setup must return the currently tracked tyres to used spares.
   await click('[data-action="nav"][data-id="Cars"]');await click(`[data-action="open-car"][data-id="${originalCar}"]`);
   await click('[data-action="section"][data-id="Setups"]');await click('[data-action="apply-setup"]');await click('[data-action="preview-setup"]');
   await js(`document.querySelector('[name="confirmed"]').checked=true`);await submit();assert.equal(store.data.installations.filter((i: import('../types/domain.js').Installation)=>!i.removed).length,0);
   await click('[data-action="nav"][data-id="Parts"]');await click('[data-action="add-part"]');await fill({name:'QA motor',quantity:'1',category:'Motors & motor parts',partType:'Motor',tracking:'individual'});await submit();
-  const motor=store.data.parts.find((p: import('../types/domain.js').Part)=>p.name==='QA motor').id,tyres=store.data.parts.find((p: import('../types/domain.js').Part)=>p.name==='QA tyres'&&p.condition==='New').id;
+  const motor=store.data.parts.find((p: import('../types/domain.js').Part)=>p.name==='QA motor')!.id,tyres=store.data.parts.find((p: import('../types/domain.js').Part)=>p.name==='QA tyres'&&p.condition==='New')!.id; // fixture has it
   await click('[data-action="parts-tab"][data-id="Assemblies"]');await click('[data-action="add-assembly"]');await fill({name:'QA drive unit',component0:tyres,quantity0:'2',field0:'rearTyres',component1:motor,quantity1:'1',field1:'motor',location:'Pit box'});await submit();
   assert.equal(store.data.assemblies.length,1);
   await click('[data-action="install-assembly"]');await fill({carId:memberCar});await js(`document.querySelector('[name="confirmed"]').checked=true`);await submit();
   await click('[data-action="nav"][data-id="Cars"]');await click(`[data-action="open-car"][data-id="${memberCar}"]`);await click('[data-action="section"][data-id="Setups"]');await click('[data-action="save-setup"]');await fill({name:'Assembly baseline',setupSource:'snapshot'});await js("document.querySelector('#setup-source').dispatchEvent(new Event('change'))");await submit();
-  const assemblySetup=store.data.setups.find((s: import('../types/domain.js').Setup)=>s.name==='Assembly baseline').id;
+  const assemblySetup=store.data.setups.find((s: import('../types/domain.js').Setup)=>s.name==='Assembly baseline')!.id; // fixture has it
   await click('[data-action="nav"][data-id="Parts"]');await click('[data-action="remove-assembly"]');await fill({location:'Used pit box'});await js(`document.querySelector('[name="confirmed"]').checked=true`);await submit();assert.equal(store.data.assemblies[0].carId,null);
   await click('[data-action="install-assembly"]');await fill({carId:originalCar});await js(`document.querySelector('[name="confirmed"]').checked=true`);await submit();
   await click('[data-action="nav"][data-id="Cars"]');await click(`[data-action="open-car"][data-id="${memberCar}"]`);await click('[data-action="section"][data-id="Setups"]');await click(`[data-action="apply-setup"][data-id="${assemblySetup}"]`);await click('[data-action="preview-setup"]');

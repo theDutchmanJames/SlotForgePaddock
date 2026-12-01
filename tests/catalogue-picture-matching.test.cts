@@ -5,22 +5,26 @@ const {PicturePreviews}: import('../src/catalogue-picture-previews.cjs').Catalog
 const picture=(require('./support/thumbnail-images.cjs') as import('./support/thumbnail-images.cjs').Png)(24,16,80),original=(require('./support/thumbnail-images.cjs') as import('./support/thumbnail-images.cjs').Png)(24,16,150),bytes=Buffer.from(picture.split(',')[1],'base64');
 const product=(reference='M-01',extra={})=>({kind:'part',name:'King motor',manufacturer:'Example Racing',reference,category:'Motors & motor parts',partType:'Motor',supplyKind:'',packSize:1,packUnit:'piece',packDescription:'',sourceUrl:'https://example.com/product',checkedDate:'2026-11-15',reviewNotes:'',specifications:[],...extra});
 type Product=ReturnType<typeof product>;
+/** A store opened on a library file. */
+type FileStore=import('../types/any-tests-a.js').Store & {file: string};
+/** A batch's view (importFiles makes the request a batch lead). */
+type BatchView=Extract<Awaited<ReturnType<InstanceType<typeof PictureBatches>['view']>>, {files: unknown}>;
 interface Item{itemId: string; imageUrl: string; reference: string; manufacturer: string; name: string}
 interface Row{itemId: string; status: string; selected?: boolean; hasCurrent?: boolean; name?: string}
 function importParts(store: import('../types/any-tests-a.js').Store,products: Product[]){store.mutate('catalogue.apply',{revision:store.data.revision,input:{format:'slotforge-catalogue',version:1,products},selections:products.map((_,index)=>({index,create:true})),confirmed:true});}
 function fixture(t: import('node:test').TestContext,products=[product()]){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-shared-pictures-')),source=new Store(path.join(dir,'source.sqlite')),store=new Store(path.join(dir,'destination.sqlite'));
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-shared-pictures-')),source=new Store(path.join(dir,'source.sqlite')) as FileStore,store=new Store(path.join(dir,'destination.sqlite')) as FileStore;// opened on files
  importParts(source,products);importParts(store,products);let calls=0;
  const options={profile:path.join(dir,'profile'),getStore:()=>store,decode:async()=>({bytes,mime:'image/png',width:24,height:16}),download:async()=>{calls++;return {picture,bytes,mime:'image/png'};}};
- const d=P.prepare(source,{expected:P.browse(source,{}),manufacturer:products[0].manufacturer,selected:[...source.snapshot().parts.map((r: import('../types/domain.js').Part)=>({kind:'part',id:r.id})),...source.snapshot().supplies.map((r: import('../types/domain.js').Supply)=>({kind:'supply',id:r.id}))]})[0];
+ const d=P.prepare(source,{expected:P.browse(source,{}),manufacturer:products[0].manufacturer,selected:[...source.snapshot().parts.map((r: import('../types/domain.js').Part): {kind: 'part'; id: string}=>({kind:'part',id:r.id})),...source.snapshot().supplies.map((r: import('../types/domain.js').Supply): {kind: 'supply'; id: string}=>({kind:'supply',id:r.id}))]})[0];
  const response=structuredClone(d.request);response.items.forEach((r: Item)=>r.imageUrl='https://images.example/'+r.itemId);
- let service: import('../types/any-tests-a.js').PicturePreviews,batch: InstanceType<typeof PictureBatches>,app: InstanceType<typeof PictureApplication>;const open=()=>{service=new PicturePreviews(options);app=new PictureApplication(service,null);batch=new PictureBatches(service);};open();
+ let service: import('../types/any-tests-a.js').PicturePreviews,batch: InstanceType<typeof PictureBatches>,app: InstanceType<typeof PictureApplication>;const open=()=>{service=new PicturePreviews(options);app=new PictureApplication(service,null as never/* no club: these tests never reach it */);batch=new PictureBatches(service);};open();
  t.after(async()=>{await service.close();fs.rmSync(dir,{recursive:true,force:true});});
  return {source,store,response,options,open,calls:()=>calls,get service(){return service;},get batch(){return batch;},get app(){return app;}};
 }
 const file=(response: unknown,name='shared.json')=>({name,bytes:Buffer.from(JSON.stringify(response))});
 type Fixture=ReturnType<typeof fixture>;
-async function finish(f: Fixture,id: string){await f.batch.work?.promise;return f.batch.view(id);}
+async function finish(f: Fixture,id: string): Promise<BatchView>{await f.batch.work?.promise;return f.batch.view(id) as Promise<BatchView>;}
 async function applyAll(f: Fixture,id: string){let v=await finish(f,id);await f.batch.command('select',id,{itemIds:v.rows.filter((r: Row)=>r.status==='ready').map((r: Row)=>r.itemId)});await f.batch.command('apply',id);return finish(f,id);}
 
 test('independently imported catalogues match local IDs, preserve originals until confirmed, and reuse receipts after restart',async (t)=>{
@@ -43,9 +47,9 @@ test('manufacturer and reference matching tolerates case and surrounding spaces 
 test('missing, ambiguous, reference-free and duplicated source products are skipped with reasons; valid matches still import',async (t)=>{
  const f=fixture(t,[product('GOOD'),product('DUP'),product(''),product('REPEATED')]);const duplicate=f.store.snapshot().parts.find((p: import('../types/domain.js').Part)=>p.reference==='DUP');
  f.store.mutate('part.save',{data:{...duplicate,id:undefined,name:'Second stock record'}});
- const repeated=structuredClone(f.response.items.find((r: Item)=>r.reference==='REPEATED'));repeated.itemId='second-row';f.response.items.push(repeated);
+ const repeated=structuredClone(f.response.items.find((r: Item)=>r.reference==='REPEATED')!);repeated.itemId='second-row';f.response.items.push(repeated);
  const missing={...structuredClone(f.response.items[0]),itemId:'missing-row',reference:'ABSENT'};f.response.items.push(missing);
- let v=await f.batch.importFiles([file(f.response)]);v=await finish(f,v.requestId);assert.equal(v.rows.length,1);assert.equal(v.rows[0].reference,'GOOD');assert.equal(v.notices.length,5);assert.match(v.notices.join(' '),/no product reference/);assert.match(v.notices.join(' '),/multiple matching/);assert.match(v.notices.join(' '),/import the parts list first/);assert.match(v.notices.join(' '),/more than once/);assert.equal(f.calls(),1);
+ let v: BatchView=await f.batch.importFiles([file(f.response)]) as BatchView;v=await finish(f,v.requestId);assert.equal(v.rows.length,1);assert.equal(v.rows[0].reference,'GOOD');assert.equal(v.notices.length,5);assert.match(v.notices.join(' '),/no product reference/);assert.match(v.notices.join(' '),/multiple matching/);assert.match(v.notices.join(' '),/import the parts list first/);assert.match(v.notices.join(' '),/more than once/);assert.equal(f.calls(),1);
 });
 
 test('parts and workshop supplies with the same reference map to their respective kinds',async (t)=>{
@@ -66,13 +70,13 @@ test('a failed journal commit leaves no partial shared mappings or previews',asy
 
 test('collection switching during matching cannot save targets into the new collection',async (t)=>{
  const f=fixture(t),read=f.service.read.bind(f.service);let switched=false;
- f.service.read=async(...args: Parameters<typeof read>)=>{const result=await read(...args);if(!switched){switched=true;f.service.getStore=()=>f.source;}return result;};
+ f.service.read=(async(...args: Parameters<typeof read>)=>{const result=await read(...args);if(!switched){switched=true;f.service.getStore=()=>f.source;}return result;}) as typeof f.service.read;// test double
  await assert.rejects(f.batch.importFiles([file(f.response)]),{code:'COLLECTION_CHANGED'});assert.equal(f.service.journal.list().length,0);assert.equal(f.calls(),0);
 });
 
 test('multiple shared files and identical copies use one preview without duplicate downloads',async (t)=>{
  const f=fixture(t,[product('A'),product('B')]),a={...f.response,items:[f.response.items[0]]},b={...f.response,items:[f.response.items[1]]};
- let v=await f.batch.importFiles([file(a,'a.json'),file(a,'copy.json'),file(b,'b.json')]);v=await finish(f,v.requestId);assert.equal(v.files.length,2);assert.equal(v.rows.length,2);assert.equal(f.calls(),2);assert.match(v.notices.join(' '),/no duplicate/);
+ let v: BatchView=await f.batch.importFiles([file(a,'a.json'),file(a,'copy.json'),file(b,'b.json')]) as BatchView;v=await finish(f,v.requestId);assert.equal(v.files.length,2);assert.equal(v.rows.length,2);assert.equal(f.calls(),2);assert.match(v.notices.join(' '),/no duplicate/);
 });
 
 test('a restored collection cannot silently rebase saved shared-import mappings',async (t)=>{
@@ -88,12 +92,12 @@ test('changing the saved picture during preview cannot overwrite the new origina
 
 test('matching holds the batch lock; cancellation before completion creates no mappings or downloads',async (t)=>{
  const f=fixture(t),read=f.service.read.bind(f.service);let entered!: ()=>void,release!: ()=>void;const started=new Promise<void>(r=>entered=r),resume=new Promise<void>(r=>release=r);
- f.service.read=async(...args: Parameters<typeof read>)=>{entered();await resume;return read(...args);};const pending=f.batch.importFiles([file(f.response)]);await started;
+ f.service.read=(async(...args: Parameters<typeof read>)=>{entered();await resume;return read(...args);}) as typeof f.service.read/* test double */;const pending=f.batch.importFiles([file(f.response)]);await started;
  await assert.rejects(f.batch.importFiles([file(f.response)]),{code:'BATCH_BUSY'});await assert.rejects(f.batch.single('clear','older-window',{}),{code:'BATCH_BUSY'});await f.batch.stop();release!();await assert.rejects(pending,{code:'BATCH_STOPPED'});assert.equal(f.service.journal.list().length,0);assert.equal(f.calls(),0);
 });
 
 test('a local file without its saved request can match, but an existing local response cannot evade context checks',async (t)=>{
- const f=fixture(t),d=P.prepare(f.store,{expected:P.browse(f.store,{}),manufacturer:'Example Racing',selected:f.store.snapshot().parts.map((r: import('../types/domain.js').Part)=>({kind:'part',id:r.id}))})[0];
+ const f=fixture(t),d=P.prepare(f.store,{expected:P.browse(f.store,{}),manufacturer:'Example Racing',selected:f.store.snapshot().parts.map((r: import('../types/domain.js').Part): {kind: 'part'; id: string}=>({kind:'part',id:r.id}))})[0];
  const response=structuredClone(d.request);response.items.forEach((r: Item)=>r.imageUrl='https://images.example/local');let v=await f.batch.importFiles([file(response)]);v=await finish(f,v.requestId);assert.equal(v.rows.length,1);
  f.service.journal.save([d]);response.items[0].name='Changed by AI';await assert.rejects(f.batch.importFiles([file(response)]),{code:'PRODUCT_CHANGED'});assert.equal(f.calls(),1);
 });

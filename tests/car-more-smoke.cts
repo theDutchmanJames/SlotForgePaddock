@@ -21,6 +21,6 @@ module.exports=async({win,store,js,wait,click,qa}: import('../types/any-tests-a.
  await click('[data-action="car-more"]');await js('document.querySelector("#main h1, #main h2").click()');assert.equal(await open(),false);
  // Picking an item runs it and closes the menu.
  await click('[data-action="car-more"]');await click('#car-more-menu [data-action="reports"]');await wait('document.querySelector("#dialog").open');assert.equal(await open(),false);await click('[data-action="close-modal"]');
- await click('[data-action="car-more"]');await click('#car-more-menu [data-action="archive-car"]');for(let i=0;i<60&&!store.data.cars.find((c: import('../types/domain.js').Car)=>c.id===id).archived;i++)await new Promise(r=>setTimeout(r,100));assert.equal(store.data.cars.find((c: import('../types/domain.js').Car)=>c.id===id).archived,true);
+ await click('[data-action="car-more"]');await click('#car-more-menu [data-action="archive-car"]');for(let i=0;i<60&&!store.data.cars.find((c: import('../types/domain.js').Car)=>c.id===id)!.archived;i++)await new Promise(r=>setTimeout(r,100));assert.equal(store.data.cars.find((c: import('../types/domain.js').Car)=>c.id===id)!.archived,true); // fixture has it
  return ['More opens a grouped drop-down under the button with explanations','Permanently delete is set apart at the end','Escape, a second click and a click elsewhere close it','Picking an item runs the action and closes the menu'];
 };

@@ -2,6 +2,8 @@
 const test: typeof import('node:test') = require('node:test');
 const assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const S: import('../src/global-search.cjs').GlobalSearchApi = require('../src/global-search.cjs');
+/** A collection whose records carry only the fields search reads. */
+type SearchDb = Parameters<import('../src/global-search.cjs').GlobalSearchApi['search']>[0];
 
 const db = {
   cars: [
@@ -26,7 +28,7 @@ const db = {
     { id: 'd2', guide: true, title: 'Slot.it catalogue 2026', name: 'catalogue.pdf', carId: null },
     { id: 'd3', title: 'Private receipt porsche', name: 'receipt.pdf', carId: 'c1' },
   ],
-};
+} as SearchDb;
 
 const ids = (group: { items: { id: string }[] }) => group.items.map((x) => x.id);
 
@@ -49,8 +51,8 @@ test('ranking: exact reference first, name matches before other fields, collecti
   assert.deepEqual(porsche, ['c1', 'c4', 'c3', 'c6'], 'collection, wishlist, archived; a location match last');
   assert.ok(!porsche.includes('c5'), 'merged-away cars are hidden');
   const car = S.search(db, 'porsche').cars.items.find((c: { id: string }) => c.id === 'c4');
-  assert.equal(car.wishlist, true);
-  assert.match(car.detail, /Wishlist/);
+  assert.equal(car!/* c4 matches */.wishlist, true);
+  assert.match(car!/* c4 matches */.detail, /Wishlist/);
 });
 
 test('parts: archived ones are hidden, owned ones first, with what Paddock needs to open them', () => {
@@ -76,7 +78,7 @@ test('only manuals and part guides are searched, never private documents', () =>
 });
 
 test('results are limited, with the total reported', () => {
-  const many = { cars: Array.from({ length: 30 }, (_, i) => ({ id: 'x' + i, name: 'Mini ' + i })) };
+  const many = { cars: Array.from({ length: 30 }, (_, i) => ({ id: 'x' + i, name: 'Mini ' + i })) } as SearchDb;
   const r = S.search(many, 'mini');
   assert.equal(r.cars.items.length, S.LIMIT);
   assert.equal(r.cars.total, 30);
@@ -84,7 +86,7 @@ test('results are limited, with the total reported', () => {
 });
 
 test('results carry only labels and ids, never photos or document contents', () => {
-  const withMedia = { cars: [{ id: 'c', name: 'Photo car', picture: 'data:image/png;base64,AAAA', privateNotes: 'secret' }] };
+  const withMedia = { cars: [{ id: 'c', name: 'Photo car', picture: 'data:image/png;base64,AAAA', privateNotes: 'secret' }] } as SearchDb;
   const item = S.search(withMedia, 'photo').cars.items[0];
   assert.deepEqual(Object.keys(item).sort(), ['archived', 'detail', 'id', 'label', 'wishlist']);
 });
@@ -110,7 +112,7 @@ function stored(t: import('node:test').TestContext) {
 
 function cold(store: import('../types/any-tests-a.js').Store) {
   for (const bucket of ['cars', 'parts', 'jobs', 'documents']) {
-    assert.ok(!store.deferredState.stats.loadedSections.includes(bucket), bucket + ' was loaded into memory');
+    assert.ok(!store.deferredState!/* opened deferred */.stats.loadedSections.includes(bucket), bucket + ' was loaded into memory');
   }
 }
 

@@ -17,7 +17,7 @@ function collection(t: import('node:test').TestContext): string {
   return path.join(dir, 'db.sqlite');
 }
 const run = (store: import('../types/any-tests-a.js').Store, scoped: boolean, action: import('../types/mutate.js').MutateAction, p: Record<string, unknown>) =>
-  scoped ? store.mutateAsync(action, p, { snapshot: false }).then((r) => r.result) : store.mutate(action, p).result;
+  scoped ? store.mutateAsync(action, p, { snapshot: false }).then((r) => r.result as Record<string, unknown>) : store.mutate(action, p).result as Record<string, unknown>;
 
 test('a new field remembers its car section; an unknown section is refused', () => {
   const s = new Store();
@@ -76,10 +76,10 @@ for (const scoped of [false, true])
       saved.customFields.map((f: import('../types/domain.js').CustomField) => f.id),
       [glue, club]
     );
-    const carA = saved.cars.find((c: import('../types/domain.js').Car) => c.id === a);
+    const carA = saved.cars.find((c: import('../types/domain.js').Car) => c.id === a)!;
     assert.deepEqual(carA.custom, { [club]: 'GT' });
-    assert.deepEqual(saved.cars.find((c: import('../types/domain.js').Car) => c.id === b).custom, { [club]: '' });
-    const removed = saved.events.find((e: import('../types/domain.js').CarEvent) => e.carId === a && e.title === 'Custom field removed');
+    assert.deepEqual(saved.cars.find((c: import('../types/domain.js').Car) => c.id === b)!.custom, { [club]: '' });
+    const removed = saved.events.find((e: import('../types/domain.js').CarEvent) => e.carId === a && e.title === 'Custom field removed')!;
     assert.equal(removed.notes, 'Body weight (g): 21.5');
     assert.deepEqual(saved.settings.columns, ['name', 'maker']);
     assert.equal(saved.views[0].sort, 'name');
@@ -124,7 +124,7 @@ test('the Cars page sorts a saved collection by a custom number field and by pur
   add('None', '', '', '');
   add('Mid', '21.5', 'Yes', '1,200.00');
   const names = (sort: string, sortDirection: string) =>
-    V.view(new Store(file, { deferred: true }), { page: 'Cars', sort, sortDirection }).cars.map((c: import('../types/domain.js').Car) => c.name);
+    V.view(new Store(file, { deferred: true }), { page: 'Cars', sort, sortDirection }).cars.map((c) => c.name);
   assert.deepEqual(names('custom_' + w, 'asc'), ['Light', 'Mid', 'Heavy', 'None']);
   assert.deepEqual(names('custom_' + w, 'desc'), ['Heavy', 'Mid', 'Light', 'None']);
   const painted = names('custom_' + p, 'asc');

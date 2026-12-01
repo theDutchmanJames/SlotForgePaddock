@@ -23,7 +23,7 @@ function upload(f: Fixture,op: {databaseId: string; recoveryId: string; editor: 
  return {start,chunks,base,begin:()=>f.request(ROOT,start),get:()=>f.request(ROOT+'/'+id+'?recoveryId='+base.recoveryId),put:(index: number,body=chunks[index])=>f.request(ROOT+'/'+id+'/chunks/'+index,body,{},'PUT'),commit:()=>f.request(ROOT+'/'+id+'/commit',{...base,sha256:start.sha256}),cancel:()=>f.request(ROOT+'/'+id+'?recoveryId='+base.recoveryId,undefined,{},'DELETE'),async stage(){ok(await this.begin());for(let i=0;i<chunks.length;i++)ok(await this.put(i));}};
 }
 const batch=(f: Fixture): Batch=>({...JSON.parse(fs.readFileSync(path.join(__dirname,'./fixtures/contracts/shared-racing-history-v1/fixtures/historical-import.json'))),databaseId:f.store.data.id,recoveryId:f.state.recoveryId});
-const pending=(f: Fixture)=>(require('../src/view-query.cjs') as import('../src/view-query.cjs').ViewQueryApi).view(f.store,{page:'Review',reviewTab:'Historical imports'})._view.historyImports;
+const pending=(f: Fixture)=>(require('../src/view-query.cjs') as import('../src/view-query.cjs').ViewQueryApi).view(f.store,{page:'Review',reviewTab:'Historical imports'})._view.historyImports!/* the Historical imports tab builds it */;
 const poll=(f: Fixture,b: Batch)=>f.request('/v1/shared-history/imports/'+b.editor.installationId+'/'+b.operationId+'?recoveryId='+b.recoveryId);
 const cancelBatch=(f: Fixture,b: Batch)=>f.request('/v1/shared-history/imports/'+b.editor.installationId+'/'+b.operationId+'/cancel',{version:1,databaseId:b.databaseId,recoveryId:b.recoveryId,operationId:b.operationId,itemIds:b.items.map((i)=>i.itemId)});
 const sql=(f: Fixture,query: string,staging=false)=>{const {DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite'),db=new DatabaseSync(f.file+(staging?'.history-staging.sqlite':''));try{db.exec(query);}finally{db.close();}};
@@ -36,7 +36,7 @@ test('historical chunks resume across restart and atomically enter Review, never
  assert.equal(f.store.data.timing.sessions.length,0);assert.deepEqual(ok(await f.request('/v1/shared-history/sessions')).entries,[]);assert.deepEqual(ok(await f.request('/v1/telemetry/results')).entries,[]);
  for(const response of [await u.get(),await u.commit(),await u.begin(),await u.put(1)])assert.deepEqual(ok(response).receipt,committed.receipt);
  assert.equal(pending(f).count,2);assert.equal((await u.cancel()).value.code,'UPLOAD_COMMITTED');
- const row=pending(f).rows[0];await (require('../src/domain-tasks.cjs') as import('../src/domain-tasks.cjs').DomainTasksApi).run(f.store,{kind:'history-import',action:'review',input:{databaseId:b.databaseId,recoveryId:b.recoveryId,id:row.id,requestHash:row.requestHash,action:'reject',note:'Insufficient evidence'}});
+ const row=pending(f).rows![0]/* a full page lists its rows */;await (require('../src/domain-tasks.cjs') as import('../src/domain-tasks.cjs').DomainTasksApi).run(f.store,{kind:'history-import',action:'review',input:{databaseId:b.databaseId,recoveryId:b.recoveryId,id:row.id,requestHash:row.requestHash,action:'reject',note:'Insufficient evidence'}});
  const cancelled=ok(await cancelBatch(f,b));assert.deepEqual(cancelled.items.map((i: {status: string})=>i.status).sort(),['cancelled','rejected']);assert.deepEqual(ok(await u.get()).receipt,cancelled);assert.deepEqual(ok(await u.commit()).receipt,cancelled);assert.equal(pending(f).total,0);
 });
 test('direct and uploaded batches share retry identity, conflicts and duplicate detection',async (t)=>{
@@ -74,7 +74,7 @@ test('historical uploads enforce 8 MiB and share staging quota with operations',
  for(let i=0;i<4;i++){const op=i%2?f.input():batch(f);ok(await upload(f,op,'quota-'+i,Buffer.from(JSON.stringify(op)),i%2?'operation':'import').begin());}assert.equal((await upload(f,b,'fifth').begin()).value.code,'CAPACITY_EXCEEDED');
 });
 test('only newly committed historical batches emit a Review notice',async (t)=>{
- const f=await fixture(t),u=upload(f),notices: string[]=[];f.host.network.onChange=(change: {kind: string})=>notices.push(change.kind);await u.stage();assert.deepEqual(notices,[]);ok(await u.commit());assert.deepEqual(notices,['history-import']);
+ const f=await fixture(t),u=upload(f),notices: string[]=[];f.host.network.onChange=(change?: {kind: string})=>notices.push(change!/* every notice has a kind */.kind);await u.stage();assert.deepEqual(notices,[]);ok(await u.commit());assert.deepEqual(notices,['history-import']);
  ok(await u.get());ok(await u.begin());ok(await u.put(0));ok(await u.commit());assert.deepEqual(notices,['history-import']);
  const op=upload(f,f.input(),'ordinary',Buffer.from(JSON.stringify(f.input())),'operation');await op.stage();ok(await op.commit());assert.deepEqual(notices,['history-import','timing']);
 });

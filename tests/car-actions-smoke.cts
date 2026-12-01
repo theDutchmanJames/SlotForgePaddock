@@ -7,8 +7,8 @@ module.exports=async({store,js,wait,click,submit}: import('../types/any-tests-a.
  const idle=()=>wait('!viewPendingKey&&!actionBusy&&!modalSaving');
  const names=Array.from({length:52},(_,i)=>'Quick '+String(i+1).padStart(3,'0'));
  for(const name of names)store.mutate('car.save',{data:{name,maker:'NSR',scale:'1:32'}});
- const idOf=(name: string)=>store.data.cars.find((c: Car)=>c.name===name).id;
- const car=(name: string)=>store.data.cars.find((c: Car)=>c.name===name);
+ const idOf=(name: string)=>store.data.cars.find((c: Car)=>c.name===name)!/* the smoke's own cars */.id;
+ const car=(name: string)=>store.data.cars.find((c: Car)=>c.name===name)!/* the smoke's own cars */;
  await js(`(async()=>{const r=await api('read');acceptSnapshot(r.data);switchCollection('local');page='Cars';carId=null;query='Quick';usage=[];archived=false;selected.clear();sort='name';sortDirection='asc';await loadView();})()`);
  await idle();
  // One car: archive, then restore from the archived view.
@@ -41,12 +41,12 @@ module.exports=async({store,js,wait,click,submit}: import('../types/any-tests-a.
  await js(`selected=new Set(${JSON.stringify([...onPage,later])});render()`);
  assert.equal(await js('!!document.querySelector(".selection-bar [data-action=cars-archive-selected]")'),true);
  await click('[data-action="cars-archive-selected"]');await idle();
- assert.deepEqual([...onPage,later].map(id=>store.data.cars.find((c: Car)=>c.id===id).archived),[true,true,true]);
+ assert.deepEqual([...onPage,later].map(id=>store.data.cars.find((c: Car)=>c.id===id)!/* the smoke's own cars */.archived),[true,true,true]);
  assert.equal(await js('selected.size'),0);
  await js(`(async()=>{archived=true;await loadView();selected=new Set(${JSON.stringify([...onPage,later])});render()})()`);await idle();
  assert.match(await js('document.querySelector("[data-action=cars-archive-selected]").textContent'),/Restore selected/);
  await click('[data-action="cars-archive-selected"]');await idle();
- assert.deepEqual([...onPage,later].map(id=>store.data.cars.find((c: Car)=>c.id===id).archived),[false,false,false]);
+ assert.deepEqual([...onPage,later].map(id=>store.data.cars.find((c: Car)=>c.id===id)!/* the smoke's own cars */.archived),[false,false,false]);
  await js(`(async()=>{archived=false;await loadView();})()`);await idle();
  checks.push('Archive selected and Restore selected change every selected car, also on other pages');
  const doomed=['Quick 005','Quick 006','Quick 051'].map(idOf);

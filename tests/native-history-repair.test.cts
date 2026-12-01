@@ -1,6 +1,9 @@
 'use strict';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),{open}: import('../packages/shared-library/index.cjs').SharedLibraryApi=require('../packages/shared-library/index.cjs'),E: import('../src/shared-library-engine.cjs').SharedLibraryEngineApi=require('../src/shared-library-engine.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs');
+/** The saved library as read here: domain Collection lacks libraryExtras and timing.audit. */
+type Timing=import('../types/domain.js').Collection['timing']&{audit: unknown[]};
+type Saved=import('../types/domain.js').Collection&{libraryExtras: unknown[]; timing: Timing};
 const projection=require('../src/timing-legacy/projection/paddock-historical-evidence.js');
 async function fixture(t: import('node:test').TestContext){
  const root=(require('./support/temp-dir.cjs') as import('./support/temp-dir.cjs').TempDir)('native-history-'),options={application:'SlotForge Timing',installationId:'native-test',sharedRoot:root,legacyProfiles:[]};
@@ -15,7 +18,7 @@ async function fixture(t: import('node:test').TestContext){
 type HistoryWrite=Omit<ReturnType<typeof operation>,'bundle'|'action'>&{action: string; bundle?: ReturnType<typeof operation>['bundle']; withdrawalReason?: string};
 const operation=(f: Awaited<ReturnType<typeof fixture>>)=>({version:1,...f.identity,operationId:'correction',editor:{installationId:'native-test',application:'SlotForge Timing',name:'Timing'},sourceId:'old-timing',sessionId:'old-session',action:'replace',expected:f.origin.accepted,reason:'User correction',bundle:f.bundle});
 test('already-adopted native history repairs once from retained originals; dates, lanes and records agree',async (t)=>{
- const f=await fixture(t),before=f.store().snapshot(),h=await open(f.options);
+ const f=await fixture(t),before=f.store().snapshot() as Saved,h=await open(f.options);
  try{
   assert.equal((await h.bootstrapInfo()).nativeHistoryRepair.repaired,1);
   const stats=await h.historyRead({kind:'statistics',carId:f.car.carId});assert.equal(stats.validLaps,2);assert.equal(stats.averageLapMs,7500);assert.equal(stats.bestTrackLapMs,7000);assert.equal(stats.unknownDistanceLaps,3);assert.equal(stats.distanceComplete,false);
@@ -23,7 +26,7 @@ test('already-adopted native history repairs once from retained originals; dates
   const view=(require('../src/history-view.cjs') as import('../src/history-view.cjs').HistoryViewApi).read(f.store(),{...f.identity,operation:'car',carId:f.car.carId});assert.deepEqual(view.entries[0].participants[0].lanes,[2]);assert.equal(view.records.rows[0].savedAt,f.raw.session.date);assert.equal(view.records.rows[0].durationMs,7000);
   const timing=await h.timingRead({kind:'carStatistics',carId:f.car.carId});assert.equal(timing.summary.lastDrivenAt,f.raw.session.date);assert.equal(timing.summary.lastDrivenDateBasis,'saved');
   const home=await h.timingRead({kind:'home',weekStart:'2020-04-01T00:00:00Z'});assert.equal(home.fastestThisWeek.durationMs,7000);assert.equal(home.recentSessions[0].dateBasis,'saved');
-  const after=f.store().snapshot();assert.deepEqual(after.cars,before.cars);assert.deepEqual(after.libraryExtras,before.libraryExtras);assert.equal(after.timing.sessions.length,1);assert.equal(after.timing.audit.length,2);assert.equal(after.timing.sessions[0].nativeTiming,1);
+  const after=f.store().snapshot() as Saved;assert.deepEqual(after.cars,before.cars);assert.deepEqual(after.libraryExtras,before.libraryExtras);assert.equal(after.timing.sessions.length,1);assert.equal(after.timing.audit.length,2);assert.equal(after.timing.sessions[0].nativeTiming,1);
   assert(fs.readdirSync(path.join(f.root,'recovery')).some((n)=>n.startsWith('native-history-')));
   const again=await open(f.options);try{assert.equal((await again.bootstrapInfo()).nativeHistoryRepair.repaired,0);assert.equal((await again.status()).revision,(await h.status()).revision);}finally{await again.close();}
   assert.equal((await h.extensionRead({namespace:'timing.historyOriginals',sourceId:'old-timing',originalId:'old-session'})).hash,T.digest(f.raw));
@@ -52,7 +55,7 @@ test('accepted history display replaces obsolete pending boilerplate without alt
 });
 test('repair retry returns its durable receipt and refuses stale recovery identities',async (t)=>{
  const f=await fixture(t),client={application:'SlotForge Paddock',installationId:'native-history-repair'},input={...f.identity,operationId:'native-v2-'+T.digest([f.origin.id,f.origin.sourceHash]),originId:f.origin.id,sourceHash:f.origin.sourceHash,expected:f.origin.accepted};
- const first=await E.call(f.store(),client,'repairNativeHistory',input),retry=await E.call(f.store(),client,'repairNativeHistory',input);assert.equal(retry.duplicate,true);assert.deepEqual(retry.accepted,first.accepted);assert.equal(f.store().data.timing.audit.length,2);
+ const first=await E.call(f.store(),client,'repairNativeHistory',input),retry=await E.call(f.store(),client,'repairNativeHistory',input);assert.equal(retry.duplicate,true);assert.deepEqual(retry.accepted,first.accepted);assert.equal((f.store().data.timing as Timing).audit.length,2);
  await assert.rejects(E.call(f.store(),client,'repairNativeHistory',{...input,recoveryId:'old-generation'}),(e: Error&{code?: string})=>e.code==='RECOVERY_CHANGED');
 });
 test('changed raw originals are skipped, never overwritten',async (t)=>{

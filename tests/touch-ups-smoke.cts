@@ -41,7 +41,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/
  await capture('touch-plan.png');
  // A step typed but not added with Enter is kept when saving.
  await js("document.querySelector('#tu-new-step').value='Typed, not added'");
- await submit();await idle();const plan=store.data.planning.jobs.find((j: {jobId: string})=>j.jobId===job);assert.equal(plan.priority,'High');assert.deepEqual(plan.checklist.map((s: {text: string; done: boolean})=>[s.text,s.done]),[['Strip the chassis',true],['Fit the new motor',false],['Test on the club track',false],['Typed, not added',false]]);
+ await submit();await idle();const plan=store.data.planning.jobs.find((j: {jobId: string})=>j.jobId===job)!/* the job's plan */;assert.equal(plan.priority,'High');assert.deepEqual(plan.checklist.map((s: {text: string; done: boolean})=>[s.text,s.done]),[['Strip the chassis',true],['Fit the new motor',false],['Test on the club track',false],['Typed, not added',false]]);
  // AI instructions: large box and a Copy button.
  await js("(async()=>{page='Import & Export';acceptSnapshot((await api('read',{queryView:{page}})).data);render()})()");await idle();
  await click('[data-action="catalogue-instructions"]');await wait('!!document.querySelector(".tu-prompt")');

@@ -2,7 +2,7 @@ type Installation=import('../types/domain.js').Installation;
 type Part=import('../types/domain.js').Part;
 const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 const {initial}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
-module.exports=async({win,store,js,wait,click,fill,submit,qa}: Omit<import('../types/any-tests-a.js').SmokeContext,'store'>&{store: any})=>{// any: src store persist marks an optional parameter required (cross-session fix)
+module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
   const debug=win.webContents.debugger;debug.attach('1.3');await debug.sendCommand('Emulation.setFocusEmulationEnabled',{enabled:true});
   const move=async (p: {x: number; y: number})=>debug.sendCommand('Input.dispatchMouseEvent',{type:'mouseMoved',...p});
   const checks=[];store.data=initial();store.persist(store.data);
@@ -66,7 +66,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: Omit<import('../t
   await js(`document.querySelector('[name=confirmed]').checked=true;document.querySelector('#modal-form').requestSubmit()`);await wait(`!document.querySelector('#form-error').hidden`);
   assert.equal(store.data.cars.length,0);assert.equal(store.data.buildDrafts.length,1);await click('[data-action="close-modal"]');
   await click('[data-action="build-review"]');await js(`document.querySelector('[name=confirmed]').checked=true`);await submit();
-  assert.equal(store.data.cars.length,1);assert.equal(store.data.installations.filter((i: Installation)=>!i.removed).length,3);assert.equal(store.data.parts.find((p: Part)=>p.id===motor).quantity,2);
+  assert.equal(store.data.cars.length,1);assert.equal(store.data.installations.filter((i: Installation)=>!i.removed).length,3);assert.equal(store.data.parts.find((p: Part)=>p.id===motor)!/* fixture has it */.quantity,2);
   assert.equal(store.data.assemblies[0].carId,store.data.cars[0].id);assert.equal(store.data.buildDrafts.length,0);assert.equal(store.data.setups[0].name,'As built');
   assert.equal(await js('page'),'Cars');assert.equal(store.data.cars[0].technical.chassis,undefined);
   assert.equal(store.data.cars[0].technical.pinion,'9');assert.equal(store.data.cars[0].technical.gear,'27');assert.equal(store.data.setups[0].technical.gear,'27');

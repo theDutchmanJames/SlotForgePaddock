@@ -21,7 +21,7 @@ module.exports=async({store,js,wait,click,fill,submit,qa,dialog}: import('../typ
   await fill({'technical.pinion':'0'});assert.ok(await js("document.querySelector('[data-gear-ratio=technical]').textContent.includes('positive whole')"));
   await fill({'technical.pinion':'8'});assert.equal(await js("document.querySelector('[data-gear-ratio=technical]').textContent"),'3.375:1');
   await click('[data-action="form-tab"][data-id="Factory"]');await fill({'factory.pinion':'9','factory.gear':'27'});assert.equal(await js("document.querySelector('[data-gear-ratio=factory]').textContent"),'3.00:1');
-  await submit();const car=store.data.cars.find((c: Car)=>c.id===imported.id);assert.equal(car.technical.pinion,'8');assert.equal(car.technical.ratio,undefined);
+  await submit();const car=store.data.cars.find((c: Car)=>c.id===imported.id)!;assert.equal(car.technical.pinion,'8');assert.equal(car.technical.ratio,undefined);
   await click('[data-action="section"][data-id="Technical & parts"]');assert.ok(await js("document.querySelector('#main').textContent.includes('3.375:1')&&document.querySelector('#main').textContent.includes('3.00:1')"));
   await js(`(async()=>{await change('setup.save',{carId:${JSON.stringify(imported.id)},name:'Ratio snapshot'});section='Setups';render();})()`);assert.ok(await js("document.querySelector('#main').textContent.includes('3.375:1')"));
   return ['Timing JSON native file import enters review','Timing acceptance creates car','Repeated Timing file is recognised','Live ratio for valid and invalid tooth counts','Independent factory ratio and derived-only storage','Saved setup ratio'];

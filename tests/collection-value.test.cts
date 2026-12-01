@@ -79,7 +79,7 @@ test('the database summary matches the in-memory one and loads no car records', 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-value-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const s = new Store(path.join(dir, 'db.sqlite'));
-  const save = (data: import('../types/mutate.js').CarData) => s.mutate('car.save', { revision: s.data.revision, data }, { snapshot: false }).result;
+  const save = (data: import('../types/mutate.js').CarData) => s.mutate('car.save', { revision: s.data.revision, data } as import('../types/mutate.js').MutatePayload<'car.save'> /* src type lacks revision */, { snapshot: false }).result;
   save({ name: 'A', price: '100', currency: 'EUR', acquired: '2024-03-01', valuation: '120', privateNotes: 'x' });
   save({ name: 'B', price: '50,50', currency: 'EUR', acquired: '2025-03-01' });
   save({ name: 'C', price: '30', currency: 'EUR', acquired: '2025-04-01', collectionStatus: 'wishlist' });
@@ -87,7 +87,7 @@ test('the database summary matches the in-memory one and loads no car records', 
   const fromDb = (require('../src/sqlite-query.cjs') as import('../src/sqlite-query.cjs').SqliteQueryApi).read(d, null, (r: InstanceType<import('../src/sqlite-query.cjs').SqliteQueryApi['Reader']>) => V.summary(r)).value;
   assert.deepEqual(fromDb, V.fromData(s.data));
   assert.equal(fromDb.currencies[0].value, 170.5);
-  assert.ok(!d.deferredState.stats.loadedSections.includes('cars'), 'cars were not loaded into memory');
+  assert.ok(!d.deferredState!.stats.loadedSections.includes('cars'), 'cars were not loaded into memory'); // !: the fixture has these
   const view = (require('../src/view-query.cjs') as import('../src/view-query.cjs').ViewQueryApi).view(d, { page: 'Overview' });
   assert.deepEqual(view._view.value, fromDb, 'the Overview page receives it');
 });

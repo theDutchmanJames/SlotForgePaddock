@@ -1,14 +1,14 @@
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
 const {Store,migrate,publicCar,PUBLIC_FIELDS,TECH_FIELDS}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
-const {Network}=require('../src/network.cjs'),{Club}: import('../src/club.cjs').ClubApi=require('../src/club.cjs'); // any: src network Network.start marks an optional parameter required (cross-session fix)
+const {Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs'),{Club}: import('../src/club.cjs').ClubApi=require('../src/club.cjs');
 const contract: import('../src/timing-schema.cjs').TimingSchemaApi=require('../src/timing-schema.cjs'),timing: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs');
 const {fixtures}: typeof import('./support/timing-fixtures.cjs')=require('./support/timing-fixtures.cjs');
 function disk(t: import('node:test').TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-catalogue-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir;}
-function car(store: import('../types/any-tests-a.js').Store){store.mutate('car.save',{data:{name:'Example'}});return store.data.cars.at(-1).id;}
-function edit(store: import('../types/any-tests-a.js').Store,id: string,data: import('../types/mutate.js').CarData){const c=store.data.cars.find((c: import('../types/domain.js').Car)=>c.id===id);store.mutate('car.save',{id,revision:c.revision,data});}
+function car(store: import('../types/any-tests-a.js').Store){store.mutate('car.save',{data:{name:'Example'}});return store.data.cars.at(-1)!/* just added */.id;}
+function edit(store: import('../types/any-tests-a.js').Store,id: string,data: import('../types/mutate.js').CarData){const c=store.data.cars.find((c: import('../types/domain.js').Car)=>c.id===id)!/* the car exists */;store.mutate('car.save',{id,revision:c.revision,data});}
 
 test('older databases initialise the optional counter without mutating the input; malformed counters fail',()=>{
- const old=new Store().snapshot();delete old.catalogueRevision;
+ const old=new Store().snapshot();delete (old as {catalogueRevision?: number}/* an older database had none */).catalogueRevision;
  for(const schema of [10,11]){old.schema=schema;assert.equal(migrate(old).catalogueRevision,0);assert.equal(old.catalogueRevision,undefined);}
  for(const value of [null,-1,0.5,Number.MAX_SAFE_INTEGER+1,'1'])assert.throws(()=>migrate({...old,catalogueRevision:value}),/catalogue revision/);
 });
@@ -16,7 +16,7 @@ test('older databases initialise the optional counter without mutating the input
 test('public edits advance once per transaction; identical saves and private edits do not',()=>{
  const s=new Store(),id=car(s);assert.equal(s.data.catalogueRevision,1);
  for(const data of [{name:'Renamed'},{maker:'Maker',raceClass:'GT3'},{technical:{motor:'21.5k',pinion:'9',gear:'27'}},{usage:['Club racing']},{picture:'data:image/png;base64,iVBORw0KGgo='},{technical:{technicalNotes:'Public collection note'}}]){
-  const before=s.data.catalogueRevision;edit(s,id,data);assert.equal(s.data.catalogueRevision,before+1);edit(s,id,data);assert.equal(s.data.catalogueRevision,before+1);
+  const before: number=s.data.catalogueRevision;edit(s,id,data);assert.equal(s.data.catalogueRevision,before+1);edit(s,id,data);assert.equal(s.data.catalogueRevision,before+1);
  }
  const before=s.data.catalogueRevision,revision=s.data.revision;
  edit(s,id,{privateNotes:'Private',owner:'Owner',location:'Shelf',availability:'Unavailable'});
@@ -50,7 +50,7 @@ test('capture keys and Timing delivery, corrections and withdrawal leave the cat
  f.store.transact((db: import('../types/domain.js').Collection)=>db.timing.key=null);timing.profile(f.store,'car-a');assert.equal(f.store.data.catalogueRevision,n);
  // Use the original signing key for the historical artificial captures.
  f.store.transact((db: import('../types/domain.js').Collection)=>db.timing.key='1'.repeat(64));
- for(const p of [f.normal,f.normal,f.correction,f.withdrawal]){timing.receive(f.store,p);assert.equal(f.store.data.catalogueRevision,n);}
+ for(const p of [f.normal,f.normal,f.correction,f.withdrawal]){timing.receive(f.store,p as import('../types/any-src-services.js').TimingPayload /* the JavaScript fixtures infer plain strings */);assert.equal(f.store.data.catalogueRevision,n);}
  assert.ok(f.store.data.revision>revision);
 });
 
@@ -78,7 +78,7 @@ test('safe-integer exhaustion rejects a public edit atomically but permits priva
 test('review queue and rejections are quiet; approving public changes advances exactly once',async (t)=>{
  const dir=disk(t),s=new Store(path.join(dir,'database.json')),id=car(s),net=new Network(s),club=new Club(s,net,dir);t.after(()=>{club.close();net.close();});
  const n=s.data.catalogueRevision;club.enable('Club','Club test password');assert.equal(s.data.catalogueRevision,n);
- async function propose(data: import('../types/mutate.js').CarData,decision: string){await club.propose('car.save',{id,revision:s.data.cars[0].revision,data});assert.equal(s.data.catalogueRevision,expected);const q=s.data.club.proposals[0],p=club.preview(q.id);club.review({id:q.id,token:p.token,decision});}
+ async function propose(data: import('../types/mutate.js').CarData,decision: string){await club.propose('car.save',{id,revision:s.data.cars[0].revision,data});assert.equal(s.data.catalogueRevision,expected);const q=s.data.club!/* enabled above */.proposals[0],p=club.preview(q.id);club.review({id:q.id,token:p.token as string,decision});}
  let expected=n;await propose({name:'Rejected'},'reject');assert.equal(s.data.catalogueRevision,expected);
  await propose({privateNotes:'Approved private note'},'accept');assert.equal(s.data.catalogueRevision,expected);
  await propose({name:'Approved public name'},'accept');assert.equal(s.data.catalogueRevision,++expected);
