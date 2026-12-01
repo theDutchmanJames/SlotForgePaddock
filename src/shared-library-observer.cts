@@ -1,8 +1,8 @@
 'use strict';
-const fs = require('node:fs'),
-  path = require('node:path'),
-  { DatabaseSync } = require('node:sqlite');
-function token(file: any) {
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  { DatabaseSync }: typeof import('node:sqlite') = require('node:sqlite');
+function token(file: string) {
   const db = new DatabaseSync(file, { readOnly: true, timeout: 100 });
   try {
     db.exec('BEGIN');
@@ -10,19 +10,23 @@ function token(file: any) {
       db
         .prepare("SELECT key,value FROM state WHERE key IN ('identity','change_epoch')")
         .all()
-        .map((r: any) => [r.key, r.value])
+        .map(r => [r.key, r.value] as [string, string])
     );
     return { identity: values.identity, epoch: values.change_epoch };
   } finally {
     db.close();
   }
 }
-function observe(store: any, onChange: any, onError: (error: any) => void = () => {}) {
+function observe(
+  store: import('../types/any-src-services.js').LibraryStore,
+  onChange: () => void,
+  onError: (error: import('../types/any-src-services.js').LibraryError) => void = () => {}
+) {
   let closed = false,
-    pending: any = null,
-    timer: any,
+    pending: Promise<boolean> | null = null,
+    timer: NodeJS.Timeout | undefined,
     last = token(store.file),
-    reportedError: any = null;
+    reportedError: string | null = null;
   async function refresh() {
     if (closed) return false;
     if (pending) return pending;
@@ -70,9 +74,9 @@ function observe(store: any, onChange: any, onError: (error: any) => void = () =
     timer = setTimeout(poll, 100);
     timer.unref();
   };
-  let watcher: any;
+  let watcher: import('node:fs').FSWatcher | undefined;
   try {
-    watcher = fs.watch(path.dirname(store.file), { persistent: false }, (_kind: any, name: any) => {
+    watcher = fs.watch(path.dirname(store.file), { persistent: false }, (_kind, name) => {
       if (!name || String(name).startsWith(path.basename(store.file))) check();
     });
   } catch {

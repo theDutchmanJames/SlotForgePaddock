@@ -1,5 +1,5 @@
 'use strict';
-const { randomUUID } = require('node:crypto');
+const { randomUUID }: typeof import('node:crypto') = require('node:crypto');
 // Renderer replies are accepted only from the current window's main frame.
 type Window = import('electron').BrowserWindow;
 interface Job {
@@ -8,7 +8,7 @@ interface Job {
   resolve(value: string): void;
   reject(error: Error): void;
   timer?: NodeJS.Timeout;
-  [key: string]: any;
+  sent?: boolean;
 }
 class SharedThumbnailEncoder {
   declare getWindow: () => Window | null | undefined;

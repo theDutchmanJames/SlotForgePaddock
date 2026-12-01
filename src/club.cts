@@ -12,7 +12,7 @@ const { cloneJSON }: import('./json-data.cjs').JsonData = require('./json-data.c
 const { readJSON }: import('./files.cjs').FilesApi = require('./files.cjs');
 const Sync: import('./club-sync.cjs').ClubSyncApi = require('./club-sync.cjs');
 const MAX = 220 * 1024 * 1024;
-type StoreInstance = InstanceType<import('./store.cjs').StoreApi['Store']>;
+type StoreInstance = import('../types/any-src-services.js').StoreInstance; // persist(db) with scope optional: see that type
 type Network = InstanceType<import('./network.cjs').NetworkApi['Network']>;
 /** A failed club request: retryable failures are tried again, definite rejections leave the outbox. */
 /** A catalogue picture save (src/catalogue-picture-apply.cjs validate()). */

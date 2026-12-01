@@ -1,13 +1,25 @@
 'use strict';
-const Q = require('./sqlite-query.cjs'),
-  S = require('./scoped-write.cjs'),
-  C = require('./shared-car-library.cjs'),
-  counts = require('./shared-library-timing-read.cjs').serviceCount;
-const fail = (code: any, message: any) => {
+import type { LibraryInput, LibraryOptions, LibraryReader, LibraryStore } from '../types/any-src-services.js';
+/** A car's service counters as the library keeps them (car.service). */
+interface ServiceState {
+  revision?: number;
+  lastServicedAt?: string | null;
+  servicesDone?: number;
+  lifetimeBaseline?: number;
+  observedLifetime?: number;
+  sinceBaseline?: number;
+  observedSince?: number;
+}
+const Q: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs'),
+  S: import('./scoped-write.cjs').ScopedWriteApi = require('./scoped-write.cjs'),
+  C: import('./shared-car-library.cjs').SharedCarLibraryApi = require('./shared-car-library.cjs'),
+  counts: import('./shared-library-timing-read.cjs').SharedLibraryTimingReadApi['serviceCount'] =
+    require('./shared-library-timing-read.cjs').serviceCount;
+const fail = (code: string, message: string) => {
   throw Object.assign(Error(message), { code });
 };
-function project(r: any, car: any) {
-  const s = car.service || {},
+function project(r: LibraryReader, car: { id: string; service?: ServiceState }) {
+  const s: ServiceState = car.service || {},
     total = counts(r, car.id),
     since = s.lastServicedAt ? counts(r, car.id, s.lastServicedAt) : total;
   return {
@@ -20,8 +32,8 @@ function project(r: any, car: any) {
     includesOriginalOnly: true
   };
 }
-function read(store: any, input: any) {
-  return Q.read(store, null, (r: any) => {
+function read(store: LibraryStore, input: LibraryInput) {
+  return Q.read(store, null, (r: LibraryReader) => {
     const car = r.one('cars', input.carId);
     if (!car) fail('CAR_NOT_FOUND', 'Car no longer exists.');
     return {
@@ -33,7 +45,7 @@ function read(store: any, input: any) {
     };
   }).value;
 }
-function prepare(store: any, options: any, input: any) {
+function prepare(store: LibraryStore, options: LibraryOptions, input: LibraryInput) {
   if (
     !['initialize', 'set', 'reset'].includes(input.action) ||
     !Number.isSafeInteger(input.expectedRevision) ||
@@ -56,7 +68,7 @@ function prepare(store: any, options: any, input: any) {
     },
     { allowCompanionOnly: true }
   );
-  const current = Q.read(store, null, (r: any) => {
+  const current = Q.read(store, null, (r: LibraryReader) => {
     const car = r.one('cars', input.carId);
     return { car, total: counts(r, car.id), view: project(r, car) };
   }).value;
@@ -94,7 +106,7 @@ function prepare(store: any, options: any, input: any) {
           : v.lastServicedAt === null
             ? null
             : new Date(v.lastServicedAt).toISOString();
-  const since = Q.read(store, null, (r: any) => counts(r, input.carId, lastServicedAt)).value;
+  const since = Q.read(store, null, (r: LibraryReader) => counts(r, input.carId, lastServicedAt)).value;
   const next = {
     ...old,
     revision: current.view.revision + 1,
@@ -116,7 +128,12 @@ function prepare(store: any, options: any, input: any) {
     after = {
       ...before,
       revision: before.revision + 1,
-      cars: before.cars.map((c: any) => ({ ...c, service: next, revision: c.revision + 1, updated: new Date().toISOString() }))
+      cars: before.cars.map((c: import('../types/domain.js').Car) => ({
+        ...c,
+        service: next,
+        revision: c.revision + 1,
+        updated: new Date().toISOString()
+      }))
     };
   if (input.action === 'reset')
     after.events = [
