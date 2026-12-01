@@ -52,3 +52,16 @@ export interface SmokeContext {
 
 /** A smoke step: given the context, runs its checks and returns their descriptions. */
 export type SmokeStep = (context: Partial<SmokeContext>) => Promise<string[]>;
+
+type CatalogueImportApi = import('../src/catalogue-import.cjs').CatalogueImportApi;
+type Kit = import('../src/catalogue-import.cjs').Kit;
+/**
+ * src/catalogue-import.cjs as the tests read it. kit() always fills researchChecklists, pricing and
+ * groupCoverage, though its Kit type marks them optional (cross-session fix listed).
+ */
+export type CatalogueImport = Omit<CatalogueImportApi, 'kit'> & {
+  kit(
+    groupId?: unknown,
+    selectedCurrency?: unknown
+  ): Kit & { reference: Required<Pick<Kit['reference'], 'researchChecklists' | 'pricing' | 'groupCoverage'>> };
+};

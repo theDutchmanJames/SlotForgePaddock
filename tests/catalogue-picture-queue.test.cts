@@ -35,7 +35,7 @@ test('combined large catalogues automatically advance after confirmed imports wi
   assert.equal(v.saveError,'');assert.ok(v.rows.every((r: ViewRow)=>!r.selected),'continuation must never select or apply another picture');
  }
  assert.equal(downloads,300);assert.ok(peak<=2);assert.equal(v.remainingDownloads,0);assert.equal(service!.used(),0);
- const reader=new (require('../src/sqlite-query.cjs').Reader)(store.file);try{for(const table of ['parts','supplies'] as const)for(const item of store.data[table]){const record=reader.record(JSON.stringify([table,'id:'+item.id]));assert.equal(record.picture,'data:image/png;base64,'+images.get('brand'+item.maker!/* fixture has it */.split(' ')[1]+'.example')!.toString('base64'));assert.equal(record.quantity,0);}}finally{reader.close();}// any: src sqlite-query Reader constructor marks an optional parameter required (cross-session fix)
+ const reader=new ((require('../src/sqlite-query.cjs') as import('../src/sqlite-query.cjs').SqliteQueryApi).Reader)(store.file);try{for(const table of ['parts','supplies'] as const)for(const item of store.data[table]){const record=reader.record(JSON.stringify([table,'id:'+item.id]));assert.equal(record.picture,'data:image/png;base64,'+images.get('brand'+item.maker!/* fixture has it */.split(' ')[1]+'.example')!.toString('base64'));assert.equal(record.quantity,0);}}finally{reader.close();}
  t.diagnostic(JSON.stringify({combinedFiles:3,products:300,downloads,peakDownloads:peak,peakStagingMiB:peakBytes/1048576,confirmationRounds:rounds,finalStagingBytes:service!.used()}));
 });
 test('three 100-product catalogues pause, import and resume without accumulated staging or lost originals',{timeout:240000},async (t: TestContext)=>{
@@ -71,7 +71,7 @@ test('three 100-product catalogues pause, import and resume without accumulated 
  }
  assert.equal(downloads,300);assert.ok(peakLive<=2);assert.ok(peakBytes>40*1024*1024&&peakBytes<=C.limits.stagingBytes);
  await service!.close();open();assert.equal(service!.used(),0);
- const {Reader}=require('../src/sqlite-query.cjs'),reader=new Reader(store.file);// any: src sqlite-query Reader constructor marks an optional parameter required (cross-session fix)
+ const {Reader}: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs'),reader=new Reader(store.file);
  try{for(const batch of batches)for(const {kind,id}of batch.selected){const record=reader.record(JSON.stringify([kind==='part'?'parts':'supplies','id:'+id]));assert.equal(record.picture,batch.image);assert.equal(record.quantity,0);assert.ok(record.pictureProvenance.sourceBytesHash);}}finally{reader.close();}
  t.diagnostic(JSON.stringify({catalogues:3,products:300,downloads,peakLive,peakStagingMiB:peakBytes/1048576,finalStagingBytes:service!.used(),rounds:batches.map(b=>b.rounds)}));
 });

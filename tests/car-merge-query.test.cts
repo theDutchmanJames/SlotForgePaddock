@@ -1,6 +1,6 @@
 'use strict';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
-const M: import('../src/car-merge-model.cjs').CarMergeModelApi=require('../src/car-merge-model.cjs'),A: import('../src/car-merge-archive.cjs').CarMergeArchiveApi=require('../src/car-merge-archive.cjs'),S=require('../src/sqlite-storage.cjs'),Q: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),H: import('../src/shared-history-read.cjs').SharedHistoryReadApi=require('../src/shared-history-read.cjs'),V: import('../src/history-view.cjs').HistoryViewApi=require('../src/history-view.cjs'); // any: src sqlite-storage packChanges marks an optional parameter required (cross-session fix)
+const M: import('../src/car-merge-model.cjs').CarMergeModelApi=require('../src/car-merge-model.cjs'),A: import('../src/car-merge-archive.cjs').CarMergeArchiveApi=require('../src/car-merge-archive.cjs'),S: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs'),Q: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),H: import('../src/shared-history-read.cjs').SharedHistoryReadApi=require('../src/shared-history-read.cjs'),V: import('../src/history-view.cjs').HistoryViewApi=require('../src/history-view.cjs');
 type Store=import('../types/any-tests-a.js').Store;
 /** A Timing session payload as these tests edit it: a fixture session, or a withdrawal (which has no participants). */
 type SessionPayload={sessionId: string; revision: number; state: string; name?: string; participants?: {id: string; carId: string; laps: unknown[]; stints: {lane: number}[]; [key: string]: unknown}[]; [key: string]: unknown};
@@ -23,7 +23,7 @@ function setup(t: import('node:test').TestContext,{include=true}: {include?: boo
  S.write(file,S.pack(db),null);
  const store=()=>({file,expectedIdentity:JSON.stringify([db.id,db.revision]),data:{id:db.id,revision:db.revision}}) as unknown as Store /* test double: the readers use only the file, identity and revision */;
  const state=()=>S.syncState(file);
- const read=(input: Parameters<import('../src/history-view.cjs').HistoryViewApi['read']>[1])=>V.read(store(),{databaseId:db.id,recoveryId:state().epoch,...input});
+ const read=(input: Parameters<import('../src/history-view.cjs').HistoryViewApi['read']>[1])=>V.read(store(),{databaseId:db.id,recoveryId:state().epoch!/* an initialised repository has its epoch */,...input});
  const change=(fn: (db: MergeDb)=>void)=>{const before=db;db=(require('../src/json-data.cjs') as import('../src/json-data.cjs').JsonData).cloneJSON(db);fn(db);db.revision++;S.write(file,S.packChanges(before,db),JSON.stringify([before.id,before.revision]));};
  return {f,file,store,read,state,change,get db(){return db;}};
 }

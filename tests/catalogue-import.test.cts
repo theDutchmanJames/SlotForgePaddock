@@ -1,6 +1,6 @@
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 const {Store,migrate,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
-const C=require('../src/catalogue-import.cjs');// any: src catalogue-import kit marks an optional parameter required (cross-session fix)
+const C: import('../types/any-tests-a.js').CatalogueImport=require('../src/catalogue-import.cjs');
 const taxonomy=require('../renderer/catalogue.js');
 const product=(extra: Record<string, unknown>={})=>({kind:'part',name:'King motor',manufacturer:'Example Racing',reference:'M-01',category:'Motors & motor parts',partType:'Motor',supplyKind:'',packSize:1,packUnit:'piece',packDescription:'Single motor',sourceUrl:'https://example.com/motor',checkedDate:'2026-10-31',reviewNotes:'',specifications:[{name:'RPM',value:'21500',unit:'rpm'}],...extra});
 const input=(products=[product()])=>({format:'slotforge-catalogue',version:1,products});
@@ -15,7 +15,7 @@ test('AI classification guidance uses only supported pairs and the downloadable 
   const expected=Object.entries({part:taxonomy.parts,supply:taxonomy.supplies}).flatMap(([kind,groups])=>Object.entries(groups).flatMap(([category,types])=>(types as string[]).map((partType)=>({kind,category,partType}))));
   assert.deepEqual(options,expected);
   for(const example of kit.reference.classificationGuide.examples){
-    const r=C.parse(input([product({...example,name:example.description})]))[0];assert.deepEqual(r.errors,[],example.description);
+    const r=C.parse(input([product({...example,name:example.description})]))[0];assert.deepEqual(r.errors,[],example.description as string);
   }
   assert.match(kit.instructions,/Generate the entire product list in English/);
   assert.match(kit.instructions,/Do not refresh checkedDate unless you actually recheck/);
@@ -25,7 +25,7 @@ test('AI classification guidance uses only supported pairs and the downloadable 
 
 test('additional catalogue types import as zero-stock items and survive backup validation',()=>{
   const examples=C.kit().reference.classificationGuide.examples;
-  const pack=input(examples.map((e: {description: string},i: number)=>product({...e,name:e.description,reference:'GUIDE-'+i})));
+  const pack=input(examples.map((e,i)=>product({...e,name:e.description,reference:'GUIDE-'+i})));
   const store=new Store();const result=apply(store,pack,pack.products.map((_,index)=>({index,create:true})));
   assert.deepEqual(result,{created:examples.length,updated:0});
   assert.ok([...store.data.parts,...store.data.supplies].every(p=>p.quantity===0));
@@ -53,14 +53,14 @@ test('approved metadata updates preserve installed stock, local notes, fields, i
 });
 test('existing manually entered products match by normalized manufacturer and reference',()=>{
   const s=new Store(),id=act(s,'part.save',{data:{name:'Different local name',maker:' EXAMPLE racing ',reference:' m-01 ',quantity:5,tracking:'quantity'}}) as string /* part.save returns the new id */;
-  const model=C.preview(s.data,input());assert.equal(model.rows[0].status,'update');assert.equal(model.rows[0].matches[0].id,id);apply(s,input(),[{index:0,targetId:id}]);assert.equal(s.data.parts[0].quantity,5);
+  const model=C.preview(s.data,input());assert.equal(model.rows[0].status,'update');assert.equal((model.rows[0].matches[0] as import('../src/catalogue-import.cjs').StockMatch /* preview() lists matches */).id,id);apply(s,input(),[{index:0,targetId:id}]);assert.equal(s.data.parts[0].quantity,5);
 });
 test('name similarity never silently merges a different reference; ambiguous lots require a choice',()=>{
   const s=new Store();apply(s,input(),[{index:0,create:true}]);const similar=input([product({name:'King motor racing',reference:'M-02'})]);assert.equal(C.preview(s.data,similar).rows[0].status,'possible');
   assert.throws(()=>apply(s,similar,[{index:0}]),/Resolve/);apply(s,similar,[{index:0,create:true}]);assert.equal(s.data.parts.length,2);
   act(s,'part.save',{data:{name:'Another motor lot',maker:'Example Racing',reference:'M-01',quantity:1,tracking:'quantity'}});
   const changed=input([product({reviewNotes:'Verify torque'})]),model=C.preview(s.data,changed);assert.equal(model.rows[0].status,'ambiguous');assert.equal(model.rows[0].matches.length,2);
-  assert.throws(()=>apply(s,changed,[{index:0,create:true}]),/Resolve/);apply(s,changed,[{index:0,targetId:model.rows[0].matches[1].id}]);
+  assert.throws(()=>apply(s,changed,[{index:0,create:true}]),/Resolve/);apply(s,changed,[{index:0,targetId:(model.rows[0].matches[1] as import('../src/catalogue-import.cjs').StockMatch /* preview() lists matches */).id}]);
 });
 test('bad rows can be excluded while valid rows import; unsafe URLs and classifications are blocked',()=>{
   const s=new Store(),pack=input([product(),product({reference:'BAD',sourceUrl:'javascript:alert(1)',category:'Unknown'})]);const model=C.preview(s.data,pack);
@@ -68,7 +68,7 @@ test('bad rows can be excluded while valid rows import; unsafe URLs and classifi
   apply(s,pack,[{index:0,create:true}]);assert.equal(s.data.parts.length,1);
 });
 test('missing facts remain unknown, while malformed numbers, dates, quantities and specifications are errors',()=>{
-  const missing=product({reference:'',sourceUrl:'',checkedDate:'',packSize:null});const r=C.parse(input([missing]))[0];assert.equal(r.errors.length,0);assert.ok(r.warnings.length>=4);assert.equal(r.product.packSize,null);
+  const missing=product({reference:'',sourceUrl:'',checkedDate:'',packSize:null});const r=C.parse(input([missing]))[0];assert.equal(r.errors.length,0);assert.ok(r.warnings.length>=4);assert.equal(r.product!/* the row is valid */.packSize,null);
   for(const changes of [{packSize:0},{packSize:'2'},{quantity:99},{checkedDate:'2026-02-30'},{sourceUrl:'file:///secret'},{sourceUrl:'https://user:password@example.com'},{specifications:[{name:'RPM',value:21000,unit:'rpm'}]}])assert.ok(C.parse(input([product(changes)]))[0].errors.length);
 });
 test('duplicate source products and repeated target updates are rejected',()=>{

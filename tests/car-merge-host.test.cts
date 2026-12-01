@@ -1,6 +1,6 @@
 'use strict';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
-const S=require('../src/sqlite-storage.cjs'),M: import('../src/car-merge-model.cjs').CarMergeModelApi=require('../src/car-merge-model.cjs'),Repo: import('../src/car-merge-storage.cjs').CarMergeStorageApi=require('../src/car-merge-storage.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),Q: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs'),{Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'); // any: src sqlite-storage packChanges marks an optional parameter required (cross-session fix)
+const S: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs'),M: import('../src/car-merge-model.cjs').CarMergeModelApi=require('../src/car-merge-model.cjs'),Repo: import('../src/car-merge-storage.cjs').CarMergeStorageApi=require('../src/car-merge-storage.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),Q: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs'),{Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 /** timing-fixtures.cjs is plain JS: its states widen to string, so its payloads are typed here. */
 type TimingFixtures=ReturnType<typeof import('./support/timing-fixtures.cjs').fixtures>&Record<'normal'|'multi'|'endurance'|'correction'|'withdrawal',import('../types/any-src-services.js').TimingPayload>;
 /** Results of shared-library-timing-read read() by kind (src returns the union of every kind). */
@@ -9,7 +9,6 @@ type Records={rows: Row[]};
 type Home={summary: unknown; topDistanceCars: Row[]; topWinners: unknown; fastestThisWeek: unknown};
 type CarStatistics={summary: Row};
 /** src car-merge-review-service dispatch() types its input as {action?} only. */
-type DispatchInput=Parameters<import('../src/car-merge-review-service.cjs').CarMergeReviewServiceApi['dispatch']>[0];
 const fixture=(t: import('node:test').TestContext)=>{
  const f=(require('./support/timing-fixtures.cjs') as typeof import('./support/timing-fixtures.cjs')).fixtures() as TimingFixtures,root=fs.mkdtempSync(path.join(os.tmpdir(),'sf-merge-host-')),file=path.join(root,'data.sqlite');
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));S.write(file,S.pack(f.store.data),null);
@@ -112,13 +111,13 @@ test('actual background dispatcher updates the parent Store and serializes merge
  t.after(()=>{gate.enabled=old;threads.Worker=Worker;});
  const service: import('../src/car-merge-review-service.cjs').CarMergeReviewServiceApi=require('../src/car-merge-review-service.cjs'),x=fixture(t),store=x.open();let emits=0;store.emit=()=>{emits++;};
  assert.equal(service.dispatch({action:'status'},store).enabled,true);
- const list=await service.dispatch({action:'list',databaseId:store.data.id} as DispatchInput,store);assert.equal(list.total,0);
- const created=await service.dispatch({command:x.command('create',{mainCarId:'car-b',retiredCarId:'car-a'})} as DispatchInput,store);assert.equal(created.result.status,'pending');assert.equal(emits,1);
+ const list=await service.dispatch({action:'list',databaseId:store.data.id},store);assert.equal(list.total,0);
+ const created=await service.dispatch({command:x.command('create',{mainCarId:'car-b',retiredCarId:'car-a'})},store);assert.equal(created.result.status,'pending');assert.equal(emits,1);
  const cmd=x.command('approve',{id:created.result.id,expectedRevision:created.result.revision});
- await service.dispatch({command:cmd} as DispatchInput,store);assert.equal(emits,2);assert.equal((store.data as import('../types/domain.js').Collection&{mergeMappings: unknown[]}).mergeMappings.length,1);
- assert.equal((await service.dispatch({command:cmd} as DispatchInput,store)).duplicate,true);assert.equal(emits,2);
+ await service.dispatch({command:cmd},store);assert.equal(emits,2);assert.equal((store.data as import('../types/domain.js').Collection&{mergeMappings: unknown[]}).mergeMappings.length,1);
+ assert.equal((await service.dispatch({command:cmd},store)).duplicate,true);assert.equal(emits,2);
  T.receive(store,x.f.normal);const info=(require('../src/view-query.cjs') as import('../src/view-query.cjs').ViewQueryApi).view(store,{page:'Overview'})._view.carMerges;assert.deepEqual(info,{proposals:0,history:1,total:1});
  let selected=true,release;store.pendingWrite=new Promise<void>(resolve=>{release=resolve;});
- const queued=service.dispatch({action:'list',databaseId:store.data.id} as DispatchInput,store,()=>{if(!selected)throw Object.assign(Error('Selected collection changed'),{code:'MERGE_AUTHORITY_REQUIRED'});});
+ const queued=service.dispatch({action:'list',databaseId:store.data.id},store,()=>{if(!selected)throw Object.assign(Error('Selected collection changed'),{code:'MERGE_AUTHORITY_REQUIRED'});});
  selected=false;store.pendingWrite=null;release!();await assert.rejects(queued,{code:'MERGE_AUTHORITY_REQUIRED'});
 });

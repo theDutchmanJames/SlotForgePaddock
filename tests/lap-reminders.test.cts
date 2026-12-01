@@ -110,7 +110,7 @@ test('due reminders come first, then by date, then by laps left', () => {
   const progress = new Map(rows.filter(r => r.laps).map(r => [r.key, r.laps!.driven]));
   const reader = { record: (key: string) => ({ key, carId: 'c', date: '2026-11-01T00:00:00Z', performedDate: '2026-11-01' }) };
   let calls = 0;
-  const sorted = L.attach(reader as unknown as Reader /* test double */, rows.map(r => ({ ...r, laps: r.laps ? r.laps.interval : null })) as unknown as import('../src/lap-reminders.cjs').ReminderRow[] /* interval input without carId; src ReminderRow.laps lacks the number form */, day,
+  const sorted = L.attach(reader as unknown as Reader /* test double */, rows.map(r => ({ ...r, laps: r.laps ? r.laps.interval : null })), day,
     { counter: (_r: unknown, wanted: { key: string }[]) => { calls++; return new Map(wanted.map((w) => [w.key, progress.get(w.key)!])); } }); // attach() asks only for rows with laps
   // Due first (by date, then laps-only), then upcoming by date, then by fewest laps left.
   assert.deepEqual(sorted.map((r: Reminder) => r.key), ['d', 'c', 'a', 'e', 'b']);

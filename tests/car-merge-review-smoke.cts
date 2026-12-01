@@ -2,7 +2,6 @@
 const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),os: typeof import('node:os')=require('node:os');
 type MergeDb=import('../types/any-src-services.js').MergeDb;
 /** The fixture collection with the shared-library records this step adds by hand (only the fields the merge reads). */
-type Shared=import('../types/domain.js').Collection&{libraryOrigins?: object[]; libraryExtras?: object[]};
 module.exports=async({win,store,js,wait,click,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
  const {ipcMain}: typeof import('electron')=require('electron'),S: import('../src/car-merge-storage.cjs').CarMergeStorageApi=require('../src/car-merge-storage.cjs'),Service: import('../src/car-merge-review-service.cjs').CarMergeReviewServiceApi=require('../src/car-merge-review-service.cjs');
  const initialActivation=S.enabled();assert.equal(await js('mergeReviewAvailable'),initialActivation);
@@ -15,8 +14,8 @@ module.exports=async({win,store,js,wait,click,qa}: import('../types/any-tests-a.
  for(const carId of ['car-a','car-b'])act('part.install',{carId,partId:part,quantity:1,field:'motor'});
  const pdf=Buffer.from('%PDF-1.4\nTest preserved document\n%%EOF');act('document.add',{carId:'car-a',revision:f.store.data.cars[0].revision,document:{name:'Guide.pdf',mime:'application/pdf',size:pdf.length,data:pdf.toString('base64')},title:'Original guide'});
  const evidence: import('../src/shared-library-evidence.cjs').SharedLibraryEvidenceApi=require('../src/shared-library-evidence.cjs');
- (f.store.data as Shared).libraryOrigins=['car-a','car-b'].map(carId=>({id:'origin-'+carId,entity:'car',sourceId:'timing-ui',originalId:carId,carId}));
- (f.store.data as Shared).libraryExtras=['car-a','car-b'].map(carId=>({id:'extras-'+carId,namespace:'timing.carExtras',sourceId:'timing-ui',originalId:carId,revision:1,...evidence.encode({tyreCompound:carId==='car-a'?'SS':'M',damageFactor:carId==='car-a'?0:2})}));
+ f.store.data.libraryOrigins=['car-a','car-b'].map(carId=>({id:'origin-'+carId,entity:'car',sourceId:'timing-ui',originalId:carId,carId})) as import('../types/any-src-core-records.js').LibraryOrigin[] /* fixture origins carry no sourceHash */;
+ f.store.data.libraryExtras=['car-a','car-b'].map(carId=>({id:'extras-'+carId,namespace:'timing.carExtras',sourceId:'timing-ui',originalId:carId,revision:1,...evidence.encode({tyreCompound:carId==='car-a'?'SS':'M',damageFactor:carId==='car-a'?0:2})}));
  store.data=f.store.data;store.persist(store.data);await js('loadView()');
  const oldContext=process.env.NODE_TEST_CONTEXT;process.env.NODE_TEST_CONTEXT='merge-ui-qualification';
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'slotforge-merge-qualification-')),repo=S.openQualification(dir);repo.initialize(f.store.data as unknown as MergeDb /* initialize() adds the merge records */);const service=Service.qualification(dir);
