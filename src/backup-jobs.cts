@@ -41,7 +41,7 @@ class BackupJobs {
         else resolve(value);
       };
       try {
-        worker = new Worker(path.join(__dirname, 'backup-worker.cjs'), {
+        worker = new Worker(require('./worker-file.cjs').workerFile(__dirname, 'backup-worker.cjs'), {
           workerData: { action, source, destination, options: workerOptions, cancel: buffer }
         });
         worker.on('message', message => {

@@ -10,8 +10,8 @@ function preview(p) {
       sheet = p.workbook.sheets[p.config.sheet];
     if (!sheet) throw Error('Choose a worksheet');
     const rows = fields.mapRows(sheet, p.config, available),
-      lookup = new Map(),
-      within = new Map();
+      lookup = new Map<any, any>(),
+      within = new Map<any, any>();
     const names = ['name', 'maker', 'reference', 'number', 'revision', 'archived', 'collectionStatus'];
     const records = r.db
       .prepare(
@@ -36,15 +36,13 @@ function preview(p) {
       row.key = key;
     }
     for (const row of rows) {
-      row.candidates = (lookup.get(row.key) || [])
-        .slice(0, 20)
-        .map(c => ({
-          id: c.id,
-          name: c.name,
-          revision: c.revision,
-          archived: !!c.archived,
-          wishlist: c.collectionStatus === 'wishlist'
-        }));
+      row.candidates = (lookup.get(row.key) || []).slice(0, 20).map(c => ({
+        id: c.id,
+        name: c.name,
+        revision: c.revision,
+        archived: !!c.archived,
+        wishlist: c.collectionStatus === 'wishlist'
+      }));
       row.duplicate = within.get(row.key) > 1;
       delete row.key;
       row.choice = row.errors.length || row.candidates.length || row.duplicate ? 'skip' : 'new';
@@ -59,13 +57,13 @@ function preview(p) {
   });
 }
 function run(method, p) {
-  return new Promise((resolve, reject) => {
+  return new Promise<any>((resolve, reject) => {
     const worker = new Worker(__filename, {
       workerData: { method, p },
       resourceLimits: { maxOldGenerationSizeMb: 256 }
     });
     let done = false;
-    const finish = (error, value) => {
+    const finish = (error, value?) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
@@ -99,4 +97,6 @@ if (!isMainThread) {
     parentPort.postMessage({ error: e.message, code: e.code });
   }
 }
-module.exports = { run, preview };
+const api = { run, preview };
+module.exports = api;
+export type SpreadsheetWorkerApi = typeof api;

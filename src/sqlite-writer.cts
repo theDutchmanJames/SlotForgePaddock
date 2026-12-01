@@ -15,7 +15,7 @@ class Writer {
   declare timer: any;
   declare stopping: any;
   constructor(
-    createWorker = () => new Worker(path.join(__dirname, 'sqlite-worker.cjs')),
+    createWorker = () => new Worker(require('./worker-file.cjs').workerFile(__dirname, 'sqlite-worker.cjs')),
     { timeoutMs = 120000, maxQueue = 32 }: Record<string, any> = {}
   ) {
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || !Number.isSafeInteger(maxQueue) || maxQueue < 1)

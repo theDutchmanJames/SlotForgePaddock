@@ -19,7 +19,9 @@ function qualification(directory) {
   S.openQualification(directory);
   const { Worker } = require('node:worker_threads'),
     { Writer } = require('./sqlite-writer.cjs');
-  const writer = new Writer(() => new Worker(require('node:path').join(__dirname, 'car-merge-review-worker.cjs')));
+  const writer = new Writer(
+    () => new Worker(require('./worker-file.cjs').workerFile(__dirname, 'car-merge-review-worker.cjs'))
+  );
   return {
     request: q => writer.write(directory, q, null),
     close: async () => {

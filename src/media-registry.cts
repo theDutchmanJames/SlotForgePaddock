@@ -194,7 +194,9 @@ class RendererMedia {
     if (!this.reader) {
       const { Writer } = require('./sqlite-writer.cjs'),
         { Worker } = require('node:worker_threads');
-      this.reader = new Writer(() => new Worker(path.join(__dirname, 'media-reader.cjs')));
+      this.reader = new Writer(
+        () => new Worker(require('./worker-file.cjs').workerFile(__dirname, 'media-reader.cjs'))
+      );
     }
     const value = await this.reader.write(e.staged || e.source.file, { hash: e.meta.hash, staged: !!e.staged }, null);
     return { ...value, thumbnail: found.thumbnail };

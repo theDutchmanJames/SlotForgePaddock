@@ -10,7 +10,10 @@ class CollectionOpener {
   declare jobs: any;
   constructor({
     timeoutMs = 600000,
-    createWorker = file => new Worker(path.join(__dirname, 'collection-open-worker.cjs'), { workerData: { file } })
+    createWorker = file =>
+      new Worker(require('./worker-file.cjs').workerFile(__dirname, 'collection-open-worker.cjs'), {
+        workerData: { file }
+      })
   } = {}) {
     this.timeoutMs = timeoutMs;
     this.createWorker = createWorker;

@@ -3,7 +3,7 @@ require('./typescript-dev.cjs'); // Development: load converted .cts files (see 
 const { parentPort } = require('node:worker_threads'),
   fs = require('node:fs'),
   crypto = require('node:crypto');
-const cache = new Map();
+const cache = new Map<any, any>();
 let size = 0;
 const LIMIT = 32 * 1024 * 1024;
 parentPort.on('message', job => {

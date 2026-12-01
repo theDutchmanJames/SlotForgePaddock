@@ -184,16 +184,18 @@ test('the main process and every worker load the TypeScript hook before anything
   for (const file of sources)
     for (const m of fs
       .readFileSync(path.join(src, file), 'utf8')
-      .matchAll(/new \(?(?:require\('node:worker_threads'\)\.)?Worker\)?\(([^;\n]*)/g)) {
+      .matchAll(/new \(?(?:require\('node:worker_threads'\)\.)?Worker\)?\(([^;]{0,240})/g)) {
       const named = m[1].match(/'([a-z-]+\.cjs)'/);
       if (named) entries.add(named[1]);
-      else if (/^__filename/.test(m[1])) entries.add(file);
+      else if (/^\s*__filename/.test(m[1])) entries.add(file);
       else assert.fail('Unrecognised worker start in ' + file + ': ' + m[0]);
     }
   entries.add('shared-library-worker.cjs'); // started by packages/shared-library/index.cjs
   assert.ok(entries.size >= 11, [...entries].join(', '));
   for (const entry of entries) {
-    const head = fs.readFileSync(path.join(src, entry), 'utf8').split(/\r?\n/).slice(0, 2).join('\n');
+    // A worker converted to TypeScript is x.cts in the sources (src/worker-file.cts finds it).
+    const file = fs.existsSync(path.join(src, entry)) ? entry : entry.replace(/\.cjs$/, '.cts');
+    const head = fs.readFileSync(path.join(src, file), 'utf8').split(/\r?\n/).slice(0, 2).join('\n');
     assert.match(head, /^(?:'use strict';\n)?require\('\.\/typescript-dev\.cjs'\);/, entry);
   }
 });
@@ -207,4 +209,22 @@ test('a require by absolute path also finds the .cts file', t => {
     { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: '' } }
   );
   assert.equal(run.stdout.trim(), '8', run.stderr);
+});
+
+test('a worker is started from x.cjs when it exists, else from its TypeScript x.cts', t => {
+  const { root, write } = tree(t);
+  const { workerFile } = require('../src/worker-file.cjs');
+  write('src/js-worker.cjs', '');
+  write('src/ts-worker.cts', '');
+  write('src/both-worker.cjs', '');
+  write('src/both-worker.cts', '');
+  const dir = path.join(root, 'src');
+  assert.equal(workerFile(dir, 'js-worker.cjs'), path.join(dir, 'js-worker.cjs'));
+  assert.equal(workerFile(dir, 'ts-worker.cjs'), path.join(dir, 'ts-worker.cts'));
+  assert.equal(workerFile(dir, 'both-worker.cjs'), path.join(dir, 'both-worker.cjs'), 'the built JavaScript wins');
+  assert.equal(
+    workerFile(dir, 'missing.cjs'),
+    path.join(dir, 'missing.cjs'),
+    'a missing worker keeps its name for the error'
+  );
 });

@@ -260,7 +260,9 @@ function create(file, manifest, token, seed: Record<string, any> = {}) {
       if (complete) return data;
       integrityWorker ??= new (require('./sqlite-writer.cjs').Writer)(
         () =>
-          new (require('node:worker_threads').Worker)(require('node:path').join(__dirname, 'startup-check-worker.cjs'))
+          new (require('node:worker_threads').Worker)(
+            require('./worker-file.cjs').workerFile(__dirname, 'startup-check-worker.cjs')
+          )
       );
       await integrityWorker.write(file, token, null);
       // Decode bounded batches between event-loop turns. The first write still
