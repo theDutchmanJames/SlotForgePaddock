@@ -5,11 +5,11 @@ const Q = require('./sqlite-query.cjs'),
   T = require('./timing-integration.cjs'),
   S = require('./scoped-write.cjs'),
   codec = require('./shared-library-evidence.cjs');
-const fail = (code, message) => {
+const fail = (code: any, message: any) => {
   throw Object.assign(Error(message), { code });
 };
-const validId = value => typeof value === 'string' && /^[\w-]{1,100}$/.test(value);
-function keys(input) {
+const validId = (value: any) => typeof value === 'string' && /^[\w-]{1,100}$/.test(value);
+function keys(input: any) {
   if (
     !validId(input.sourceId) ||
     typeof input.originalId !== 'string' ||
@@ -22,22 +22,22 @@ function keys(input) {
     extra: 'extra-' + T.digest(['timing.historyOriginals', input.sourceId, input.originalId])
   };
 }
-const record = (r, bucket, id) => r.record(JSON.stringify([bucket, 'id:' + id]));
-function existing(r, input) {
+const record = (r: any, bucket: any, id: any) => r.record(JSON.stringify([bucket, 'id:' + id]));
+function existing(r: any, input: any) {
   const k = keys(input);
   return { ...k, row: record(r, 'libraryOrigins', k.origin), body: record(r, 'libraryExtras', k.extra) };
 }
-function requireOriginal(value) {
+function requireOriginal(value: any) {
   if (value.row?.projectionStatus !== 'raw-only' || !value.body)
     fail(
       value.row ? 'UNSUPPORTED_COVERAGE' : 'ORIGINAL_NOT_FOUND',
       'This operation requires original-only history, not accepted measured history.'
     );
 }
-function accepted(row, body) {
+function accepted(row: any, body: any) {
   return { revision: body.revision, state: row.state || 'active', contentHash: body.hash };
 }
-function summary(row, body) {
+function summary(row: any, body: any) {
   return {
     sourceId: row.sourceId,
     originalId: row.originalId,
@@ -50,7 +50,7 @@ function summary(row, body) {
     ...accepted(row, body)
   };
 }
-function prepare(store, input) {
+function prepare(store: any, input: any) {
   if (
     !['create', 'replace', 'withdraw', 'restore'].includes(input.action) ||
     !validId(input.sessionId) ||
@@ -61,8 +61,8 @@ function prepare(store, input) {
     input.reason.length > 2000
   )
     fail('INVALID_PAYLOAD', 'Original history requires an action, expected revision and reason.');
-  const prior = Q.read(store, null, r => existing(r, input)).value;
-  Q.read(store, null, r => {
+  const prior = Q.read(store, null, (r: any) => existing(r, input)).value;
+  Q.read(store, null, (r: any) => {
     if (
       r.record(
         JSON.stringify(['timing', 'sessions', 'session:' + JSON.stringify([input.sourceId, input.sessionId])])
@@ -101,7 +101,7 @@ function prepare(store, input) {
       Array.isArray(raw) ||
       (raw.session !== null && (!raw.session || typeof raw.session !== 'object' || Array.isArray(raw.session))) ||
       !Array.isArray(raw.laps) ||
-      raw.laps.some(l => !l || typeof l !== 'object' || Array.isArray(l))
+      raw.laps.some((l: any) => !l || typeof l !== 'object' || Array.isArray(l))
     )
       fail('INVALID_ORIGINAL', 'Preserve a session object (or null for orphans) and the original lap objects.');
     if (typeof raw.session?.id === 'string' && raw.session.id !== input.originalId)
@@ -113,10 +113,10 @@ function prepare(store, input) {
       !Array.isArray(input.carIds) ||
       input.carIds.length > 10000 ||
       new Set<any>(input.carIds).size !== input.carIds.length ||
-      input.carIds.some(id => !validId(id))
+      input.carIds.some((id: any) => !validId(id))
     )
       fail('INVALID_PAYLOAD', 'Supply linked car identities and an explicit preservation reason.');
-    Q.read(store, null, r => {
+    Q.read(store, null, (r: any) => {
       for (const id of input.carIds)
         if (!r.one('cars', id)) fail('CAR_NOT_FOUND', 'Original history references a missing car.');
     });
@@ -184,7 +184,7 @@ function prepare(store, input) {
   after.libraryExtras = [body];
   return S.prepare(store, before, after, result);
 }
-function read(store, input) {
+function read(store: any, input: any) {
   const kind = input.kind || 'sessions',
     offset = input.offset ?? 0,
     limit = input.limit ?? (kind === 'laps' ? 200 : 50);
@@ -198,7 +198,7 @@ function read(store, input) {
     (offset && !input.token)
   )
     fail('INVALID_QUERY', 'Use bounded original history pages and their snapshot token.');
-  return Q.read(store, input.token, r => {
+  return Q.read(store, input.token, (r: any) => {
     const identity = { databaseId: r.id, recoveryId: r.epoch, token: r.token };
     if (kind === 'sessions') {
       const state = input.state || 'active';
@@ -227,7 +227,7 @@ function read(store, input) {
         rows = r.db
           .prepare('SELECT r.key ' + from + ' ORDER BY r.key LIMIT ? OFFSET ?')
           .all(...args, limit, offset)
-          .map(x => {
+          .map((x: any) => {
             const row = r.record(x.key),
               value = existing(r, row);
             requireOriginal(value);

@@ -1,4 +1,4 @@
-let discoveredHosts = [];
+let discoveredHosts: any[] = [];
 let legacyRecoveryEnabled = false,
   connectionPanelOverride = false;
 const connectionPanels: Record<string, any> = { advanced: false, legacy: false, recovery: false };
@@ -11,7 +11,7 @@ function rememberConnectionPanels() {
     connectionPanels[el.dataset.connectionPanel] = el.open;
 }
 const legacyConnectionActive = () => !!(net.remote || net.pending || (net.sharing && net.hostingMode === 'legacy'));
-function connectionPanel(key, title, body) {
+function connectionPanel(key: any, title: any, body: any) {
   return `<details class="panel integration-details" data-connection-panel="${key}" ${connectionPanels[key] ? 'open' : ''}><summary>${title}</summary><div class="integration-body">${body}</div></details>`;
 }
 function openConnectionSettings() {
@@ -23,7 +23,7 @@ function openConnectionSettings() {
   settingsSection = 'Database';
   carId = null;
 }
-async function connectionSettingsAction(action) {
+async function connectionSettingsAction(action: any) {
   if (action === 'recovery-export' || action === 'recovery-import') {
     const r = await api('network', action);
     if (r) {
@@ -52,7 +52,7 @@ async function connectionSettingsAction(action) {
     modal(
       'Have all clients reconnected?',
       `<p>Confirm that affected Paddock, Timing and Telemetry clients now use this dealership’s current address and password, and that their pending deliveries have been checked.</p><p>Keep linked database and car identities, cached race configurations and outgoing queues. Do not create fresh deliveries to replace uncertain retries.</p><label class="check"><input name="confirmed" type="checkbox" required> I have checked the affected clients and pending deliveries.</label>`,
-      async p => {
+      async (p: any) => {
         net = await api('network', 'migration-ack', { ...m, confirmed: p.confirmed === 'on' });
       },
       'Mark reconnections checked'
@@ -73,7 +73,7 @@ async function connectionSettingsAction(action) {
         : Math.max(1, Math.round(info.size / 1024 / 1024)) + ' MB';
     modal(
       'Move the shared library?',
-      `<div class="library-move"><p>Paddock will restart, copy the library to the new folder, check the copy and then use it from there. SlotForge Timing finds the new location by itself the next time it opens.</p><dl class="library-move-paths"><div><dt>From</dt><dd class="settings-path">${esc(info.current)}</dd></div><div><dt>To</dt><dd class="settings-path">${esc(info.target)}</dd></div><div><dt>Size</dt><dd>${esc(size)}</dd></div></dl>${info.warnings.map(w => `<p class="note warning">${esc(w)}</p>`).join('')}<p class="note info"><strong>Close SlotForge Timing first.</strong> If it is busy saving, Paddock asks you to close it before moving.</p><p class="tiny muted">The old file stays where it is, locked against changes, so nothing is lost if something goes wrong. You can delete it afterwards. Older backup files are not moved.</p></div>`,
+      `<div class="library-move"><p>Paddock will restart, copy the library to the new folder, check the copy and then use it from there. SlotForge Timing finds the new location by itself the next time it opens.</p><dl class="library-move-paths"><div><dt>From</dt><dd class="settings-path">${esc(info.current)}</dd></div><div><dt>To</dt><dd class="settings-path">${esc(info.target)}</dd></div><div><dt>Size</dt><dd>${esc(size)}</dd></div></dl>${info.warnings.map((w: any) => `<p class="note warning">${esc(w)}</p>`).join('')}<p class="note info"><strong>Close SlotForge Timing first.</strong> If it is busy saving, Paddock asks you to close it before moving.</p><p class="tiny muted">The old file stays where it is, locked against changes, so nothing is lost if something goes wrong. You can delete it afterwards. Older backup files are not moved.</p></div>`,
       async () => {
         await api('file', 'library.move-request', { folder: info.folder });
         toast('Paddock is restarting to move the library…');
@@ -94,7 +94,7 @@ async function connectionSettingsAction(action) {
     simpleForm(
       'Recover an older connection',
       '<p>These controls are for an existing public sharing connection. For a new connection between computers, use Dealership Mode.</p><p>Opening these controls does not start hosting, change passwords or grant new permissions. Ask the host for its current code. An unsaved retry copy lost when an older app closed cannot be recovered here; use Open recovery file if you saved one.</p><label class="check-row"><input type="checkbox" name="confirmed" value="yes" required> I need to recover an existing older connection.</label>',
-      async values => {
+      async (values: any) => {
         if (values.confirmed !== 'yes') throw Error('Confirm that you need the older connection controls.');
         legacyRecoveryEnabled = true;
         connectionPanels.advanced = true;
@@ -112,9 +112,9 @@ function hostMigrationDialog() {
   simpleForm(
     'Migrate to Dealership Mode',
     `<p><strong>${esc(db.settings.name)}</strong><br>Database identity: ${esc(databaseId)}</p><p>Dealership access includes the full collection: private ownership, stock, jobs, documents and review history. Connected users can make everyday edits and submit important changes for Review. This is broader access than the old browse-only or Timing password.</p><p>A recovery backup is made first. Existing requests finish before the old listener is replaced. Other apps must reconnect using the newly displayed address and your Dealership password; the port may change. Local shared-file access remains available.</p>${net.pending ? '<p class="note">Save the pending submission recovery file or resolve it before migrating.</p>' : ''}${field('name', 'This computer’s name', clubState?.device || '')}${dealershipPasswordFields()}<label class="check"><input name="confirmed" type="checkbox" required> I approve full Dealership access and will reconnect the affected clients.</label>`,
-    async p => {
+    async (p: any) => {
       if (p.password !== p.confirm) throw Error('The passwords do not match.');
-      let error;
+      let error: any;
       try {
         await api('network', 'migrate-host', {
           databaseId,
@@ -149,8 +149,8 @@ function browserMigrationDialog() {
   simpleForm(
     'Join the same collection in Dealership Mode',
     `<p>Original host: <strong>${esc(r.name)}</strong><br>Database identity: ${esc(r.id)}</p><p>Ask the host to enable Dealership Mode first. Enter its new address and password. Paddock verifies the same database identity and downloads a separate full Dealership copy, including private records. Your personal library and existing read-only view remain separate.</p>${net.pending ? '<p class="note">Save the pending submission recovery file or resolve it before joining.</p>' : ''}${field('address', 'New Dealership address and port', r.address)}${field('name', 'This computer’s name', clubState?.device || '')}<label class="field">Dealership password<input name="code" type="password" autocomplete="current-password" minlength="4" maxlength="128" required></label><label class="check"><input name="confirmed" type="checkbox" required> I want the full Dealership copy and access provided by this password.</label>`,
-    async p => {
-      let error;
+    async (p: any) => {
+      let error: any;
       try {
         await api('network', 'migrate-browser', { ...p, databaseId: r.id, confirmed: p.confirmed === 'on' });
       } catch (e) {
@@ -172,7 +172,7 @@ function renderMigrationGuidance() {
 function renderPaddockPortal() {
   const p = net.portal;
   if (!p) return '';
-  return `<section class="panel portal-panel"><div class="portal-heading"><span class="conn-eye">Your phone or tablet</span><h2>${icon('car')} Paddock Portal</h2><span class="conn-state ${p.enabled ? 'on' : ''}">${p.enabled ? 'On' : 'Off'}</span></div><p class="muted">Quickly add cars and their main photographs, or add up to five gallery photos to an existing car, from your phone or tablet. Complete their details afterwards in Paddock.</p>${p.enabled ? `<p>${badge('Portal on', 'good')} <strong>${esc(p.collectionName)}</strong></p><p>Connect your phone or tablet to the same local network. Scan a QR code, or type the address into its browser and enter the access code.</p><p>Access code: <strong class="portal-code">${esc(p.code)}</strong></p>${p.addresses.length ? `<div class="portal-addresses">${p.addresses.map(a => `<div class="portal-address"><div class="portal-qr">${a.qr}</div><div><div class="code">${esc(a.url)}</div><small class="muted">Scan to connect automatically</small></div></div>`).join('')}</div>` : '<p class="note">No local network address was found. Turn the Portal off, connect this computer to your Wi-Fi or LAN, then turn it on again.</p>'}<p class="tiny muted">Keep Paddock running and this computer awake. Guest Wi-Fi or a firewall may prevent a connection. The Portal adds cars directly to this collection; turn it off when finished.</p>` : `${p.reason ? `<p class="note">${esc(p.reason)}</p>` : ''}${!local() || !p.available ? '<p class="tiny muted">Open the original local collection to use the Portal.</p>' : ''}`}<div class="portal-foot"><button type="button" class="btn ${p.enabled ? '' : 'primary'}" data-action="portal-toggle" role="switch" aria-checked="${!!p.enabled}" ${!local() || !p.available ? 'disabled' : ''}>${p.enabled ? 'Turn off' : 'Turn on'}</button></div></section>`;
+  return `<section class="panel portal-panel"><div class="portal-heading"><span class="conn-eye">Your phone or tablet</span><h2>${icon('car')} Paddock Portal</h2><span class="conn-state ${p.enabled ? 'on' : ''}">${p.enabled ? 'On' : 'Off'}</span></div><p class="muted">Quickly add cars and their main photographs, or add up to five gallery photos to an existing car, from your phone or tablet. Complete their details afterwards in Paddock.</p>${p.enabled ? `<p>${badge('Portal on', 'good')} <strong>${esc(p.collectionName)}</strong></p><p>Connect your phone or tablet to the same local network. Scan a QR code, or type the address into its browser and enter the access code.</p><p>Access code: <strong class="portal-code">${esc(p.code)}</strong></p>${p.addresses.length ? `<div class="portal-addresses">${p.addresses.map((a: any) => `<div class="portal-address"><div class="portal-qr">${a.qr}</div><div><div class="code">${esc(a.url)}</div><small class="muted">Scan to connect automatically</small></div></div>`).join('')}</div>` : '<p class="note">No local network address was found. Turn the Portal off, connect this computer to your Wi-Fi or LAN, then turn it on again.</p>'}<p class="tiny muted">Keep Paddock running and this computer awake. Guest Wi-Fi or a firewall may prevent a connection. The Portal adds cars directly to this collection; turn it off when finished.</p>` : `${p.reason ? `<p class="note">${esc(p.reason)}</p>` : ''}${!local() || !p.available ? '<p class="tiny muted">Open the original local collection to use the Portal.</p>' : ''}`}<div class="portal-foot"><button type="button" class="btn ${p.enabled ? '' : 'primary'}" data-action="portal-toggle" role="switch" aria-checked="${!!p.enabled}" ${!local() || !p.available ? 'disabled' : ''}>${p.enabled ? 'Turn off' : 'Turn on'}</button></div></section>`;
 }
 const canSubmit = () =>
   !clubState?.active &&
@@ -180,7 +180,7 @@ const canSubmit = () =>
   net.remote.state === 'connected' &&
   net.remote.permissions?.submit &&
   !net.pending;
-const connectionTime = value => (value ? new Date(value).toLocaleString() : 'Never');
+const connectionTime = (value: any) => (value ? new Date(value).toLocaleString() : 'Never');
 function remoteNotice() {
   const r = net.remote;
   if (local() || !r) return '';
@@ -190,7 +190,7 @@ function renderBasicConnections() {
   const r = net.remote,
     hosting = net.sharing && net.hostingMode === 'legacy',
     canHost = !clubState?.active && !db.club;
-  return `<div class="two-col connection-cards">${canHost ? panel('Share your local database', `<p><strong>${esc(db.settings.name)}</strong></p><p class="muted">Share public car information. Purchase details, private notes, ownership, storage, documents and workshop jobs stay private. Only this computer can review submissions.</p>${hosting ? `${badge('Sharing enabled', 'good')} ${badge(net.discoverable ? 'Discoverable nearby' : 'Manual connection')}<h3 class="mt">Local address</h3>${net.addresses.length ? net.addresses.map(a => `<div class="code">${esc(a)}</div>`).join('') : `<p class="muted">No LAN adapter detected. Local test: 127.0.0.1:${net.port}</p>`}${net.discoveryError ? `<p class="muted">${esc(net.discoveryError)}</p>` : ''}<h3 class="mt">Browse-only code or password</h3><div class="code">${esc(net.browseCode)}</div>${btn('Set password…', 'set-host-password', 'small', 'browse')}<p class="tiny muted">Can read public cars. Cannot submit or edit.</p><h3 class="mt">Browse + submit code or password</h3><div class="code">${esc(net.code)}</div>${btn('Set password…', 'set-host-password', 'small', 'submit')}<p class="tiny muted">Can send cars to your review inbox. Submissions never edit your collection directly.</p><h3 class="mt">SlotForge Timing</h3><p class="muted">Connect with the dedicated Timing code or password to browse cars and send finalised results. Received results are saved directly against each car after review in Timing.</p><h3 class="mt">Timing connection code or password</h3><div class="code">${esc(net.timingCode)}</div>${btn('Set password…', 'set-host-password', 'small', 'timing')}<p class="tiny muted">Use this Timing credential, not a browse, submission or Dealership credential.</p><p class="tiny muted">Reads public cars and captured configurations. Can send, correct and withdraw sessions. Cannot submit car edits. Codes and passwords change when sharing restarts or you revoke them; reconnect Timing with the current credential.</p><div class="actions mt">${btn(net.allowSubmissions ? 'Pause submissions' : 'Resume submissions', 'toggle-submissions')}${btn('Revoke codes / passwords…', 'rotate-codes')}${btn('Stop sharing', 'stop-sharing')}</div>${!net.allowSubmissions ? '<p class="note">Submissions are paused for every connected member. Browsing remains available.</p>' : ''}` : btn('Start sharing', 'start-sharing', 'primary')}`) : ''}
+  return `<div class="two-col connection-cards">${canHost ? panel('Share your local database', `<p><strong>${esc(db.settings.name)}</strong></p><p class="muted">Share public car information. Purchase details, private notes, ownership, storage, documents and workshop jobs stay private. Only this computer can review submissions.</p>${hosting ? `${badge('Sharing enabled', 'good')} ${badge(net.discoverable ? 'Discoverable nearby' : 'Manual connection')}<h3 class="mt">Local address</h3>${net.addresses.length ? net.addresses.map((a: any) => `<div class="code">${esc(a)}</div>`).join('') : `<p class="muted">No LAN adapter detected. Local test: 127.0.0.1:${net.port}</p>`}${net.discoveryError ? `<p class="muted">${esc(net.discoveryError)}</p>` : ''}<h3 class="mt">Browse-only code or password</h3><div class="code">${esc(net.browseCode)}</div>${btn('Set password…', 'set-host-password', 'small', 'browse')}<p class="tiny muted">Can read public cars. Cannot submit or edit.</p><h3 class="mt">Browse + submit code or password</h3><div class="code">${esc(net.code)}</div>${btn('Set password…', 'set-host-password', 'small', 'submit')}<p class="tiny muted">Can send cars to your review inbox. Submissions never edit your collection directly.</p><h3 class="mt">SlotForge Timing</h3><p class="muted">Connect with the dedicated Timing code or password to browse cars and send finalised results. Received results are saved directly against each car after review in Timing.</p><h3 class="mt">Timing connection code or password</h3><div class="code">${esc(net.timingCode)}</div>${btn('Set password…', 'set-host-password', 'small', 'timing')}<p class="tiny muted">Use this Timing credential, not a browse, submission or Dealership credential.</p><p class="tiny muted">Reads public cars and captured configurations. Can send, correct and withdraw sessions. Cannot submit car edits. Codes and passwords change when sharing restarts or you revoke them; reconnect Timing with the current credential.</p><div class="actions mt">${btn(net.allowSubmissions ? 'Pause submissions' : 'Resume submissions', 'toggle-submissions')}${btn('Revoke codes / passwords…', 'rotate-codes')}${btn('Stop sharing', 'stop-sharing')}</div>${!net.allowSubmissions ? '<p class="note">Submissions are paused for every connected member. Browsing remains available.</p>' : ''}` : btn('Start sharing', 'start-sharing', 'primary')}`) : ''}
     ${panel(
       'Browse another collection',
       `<p class="muted">Find a sharing computer on your local network, or enter its address. Ask the host for the appropriate code or password.</p><div class="actions">${btn('Find nearby databases', 'discover-hosts', 'primary')}${btn(r ? 'Change connection / password…' : 'Enter connection details', 'connect')}</div>${
@@ -212,7 +212,7 @@ function connectDialog(address = net.remote?.address || '') {
   simpleForm(
     'Connect to a shared database',
     `<p class="muted">Enter the code or password supplied by the host. Pairing checks access before replacing your current connection.</p>${field('address', 'Local address and port', address)}<label class="field">Connection code or password<input name="code" type="password" autocomplete="off" required maxlength="200"></label>`,
-    async values => {
+    async (values: any) => {
       const result = await api('network', 'connect', { address: values.address.trim(), code: values.code.trim() });
       remote = result.data;
       net = result.status;
@@ -229,14 +229,14 @@ async function findHosts() {
     if (!$('#dialog').open) return;
     modal(
       'Nearby databases',
-      `<p class="muted">Names are supplied by nearby computers. Verify the collection name and code with its host before connecting.</p>${discoveredHosts.length ? discoveredHosts.map((h, index) => `<div class="list-row"><div><strong>${esc(h.name)}</strong><div class="tiny muted">${esc(h.address)}</div></div>${btn('Connect…', 'connect-discovered', 'small', String(index))}</div>`).join('') : '<p>No sharing databases found. Confirm the host has started sharing. You can still try a manual connection if your network blocks discovery.</p>'}<div class="actions mt">${btn('Enter address manually', 'connect')}</div>`,
+      `<p class="muted">Names are supplied by nearby computers. Verify the collection name and code with its host before connecting.</p>${discoveredHosts.length ? discoveredHosts.map((h: any, index: any) => `<div class="list-row"><div><strong>${esc(h.name)}</strong><div class="tiny muted">${esc(h.address)}</div></div>${btn('Connect…', 'connect-discovered', 'small', String(index))}</div>`).join('') : '<p>No sharing databases found. Confirm the host has started sharing. You can still try a manual connection if your network blocks discovery.</p>'}<div class="actions mt">${btn('Enter address manually', 'connect')}</div>`,
       null
     );
   } catch (e) {
     if ($('#dialog').open)
       modal(
         'Discovery unavailable',
-        `<p>${esc(e.message)}</p><p>Ask the host for the displayed address and try a manual connection.</p>${btn('Enter address manually', 'connect')}`,
+        `<p>${esc((e as any).message)}</p><p>Ask the host for the displayed address and try a manual connection.</p>${btn('Enter address manually', 'connect')}`,
         null
       );
   }
@@ -247,9 +247,9 @@ function installNetworkUpdates() {
     $('#dialog').open ||
     actionBusy ||
     modalSaving ||
-    ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+    ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName as string);
   const visible = () => page !== 'Review' && (source === 'remote' || page === 'Connections' || page === 'Settings');
-  const relevant = status =>
+  const relevant = (status: any) =>
     JSON.stringify({
       migration: status?.migration,
       hosting: [
@@ -306,7 +306,7 @@ function installNetworkUpdates() {
       if (page === 'Cars' && !carId && $('#cars-results') && !$('#dialog').open) {
         $('#cars-results').innerHTML = renderCarResults();
         const count = $('#main .page-head p');
-        if (count) count.textContent = remote.cars.filter(c => !c.archived).length + ' cars in your collection';
+        if (count) count.textContent = remote.cars.filter((c: any) => !c.archived).length + ' cars in your collection';
       }
     }
     if (changed && db) {
@@ -318,13 +318,13 @@ function installNetworkUpdates() {
   });
 }
 
-function hostPasswordDialog(access) {
+function hostPasswordDialog(access: any) {
   const labels = { browse: 'Browse only', submit: 'Browse + submit', timing: 'SlotForge Timing' };
   if (!Object.hasOwn(labels, access)) return;
   simpleForm(
-    'Set password · ' + labels[access],
+    'Set password · ' + (labels as any)[access],
     '<p>Replace the current code or password for this access type. Anyone using the old one will need to reconnect.</p><label class="field">New password<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><label class="field">Confirm password<input name="confirm" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><p class="tiny muted">8–128 characters. Use English letters, numbers, spaces or symbols, with no spaces at either end. Passwords are case-sensitive and must differ between access types. This password lasts until sharing stops or you revoke it; it is not saved to disk.</p>',
-    async values => {
+    async (values: any) => {
       if (values.password !== values.confirm) throw Error('The passwords do not match.');
       net = await api('network', 'controls', { access, password: values.password });
       toast('Connection password updated.');

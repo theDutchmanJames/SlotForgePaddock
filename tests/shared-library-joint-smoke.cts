@@ -1,11 +1,11 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-module.exports=async(win,store,root)=>{
+module.exports=async(win: any,store: any,root: any)=>{
  const config=JSON.parse(fs.readFileSync(path.join(root,'joint.json'),'utf8'));assert.equal(store.data.id,config.databaseId);
- const revision=store.data.revision,errors=[],checks=[];win.webContents.setBackgroundThrottling(false);
- win.webContents.on('console-message',(_e,...args)=>{for(const a of args)if(typeof a==='string'&&/Uncaught|ReferenceError|TypeError/.test(a))errors.push(a);});
- const js=code=>win.webContents.executeJavaScript(code,true),wait=async expression=>{for(let i=0;i<180;i++){if(await js(expression))return;await new Promise(r=>setTimeout(r,50));}throw Error('Joint app wait failed: '+expression+'\n'+await js('document.body.innerText'));};
- const click=async selector=>{await wait(`!!document.querySelector(${JSON.stringify(selector)})`);await js(`document.querySelector(${JSON.stringify(selector)}).click()`);await wait('!actionBusy&&!viewPendingKey');};
+ const revision=store.data.revision,errors: any[]=[],checks=[];win.webContents.setBackgroundThrottling(false);
+ win.webContents.on('console-message',(_e: any,...args: any[])=>{for(const a of args)if(typeof a==='string'&&/Uncaught|ReferenceError|TypeError/.test(a))errors.push(a);});
+ const js=(code: any)=>win.webContents.executeJavaScript(code,true),wait=async (expression: any)=>{for(let i=0;i<180;i++){if(await js(expression))return;await new Promise(r=>setTimeout(r,50));}throw Error('Joint app wait failed: '+expression+'\n'+await js('document.body.innerText'));};
+ const click=async (selector: any)=>{await wait(`!!document.querySelector(${JSON.stringify(selector)})`);await js(`document.querySelector(${JSON.stringify(selector)}).click()`);await wait('!actionBusy&&!viewPendingKey');};
  await wait("document.body.textContent.includes('On the workbench')");
  const cars=store.data.cars,records=store.data.timing.sessions;assert.ok(cars.length);assert.ok(records.length);
  await click('[data-action="nav"][data-id="Cars"]');
@@ -30,7 +30,7 @@ module.exports=async(win,store,root)=>{
  assert.ok(measured>0);assert.ok(originals>0);checks.push('Timing finalized measured laps open in Paddock Performance','Timing finalized token laps visible as original evidence');
  assert.equal(store.data.revision,revision);assert.equal(store.pendingClubReviews(),0);assert.deepEqual(errors,[]);checks.push('Viewing shared results creates no Review or database edits');
  if(config.live){
-  const exchange=config.exchange,pause=()=>new Promise(r=>setTimeout(r,100)),receive=async name=>{for(let n=0;n<1000;n++){if(fs.existsSync(path.join(exchange,'failure.json')))throw Error(fs.readFileSync(path.join(exchange,'failure.json'),'utf8'));if(fs.existsSync(path.join(exchange,name)))return JSON.parse(fs.readFileSync(path.join(exchange,name),'utf8'));await pause();}throw Error('Timing handshake timeout: '+name);},publish=(name,value)=>{const file=path.join(exchange,name);fs.writeFileSync(file+'.tmp',JSON.stringify(value));fs.renameSync(file+'.tmp',file);};
+  const exchange=config.exchange,pause=()=>new Promise(r=>setTimeout(r,100)),receive=async (name: any)=>{for(let n=0;n<1000;n++){if(fs.existsSync(path.join(exchange,'failure.json')))throw Error(fs.readFileSync(path.join(exchange,'failure.json'),'utf8'));if(fs.existsSync(path.join(exchange,name)))return JSON.parse(fs.readFileSync(path.join(exchange,name),'utf8'));await pause();}throw Error('Timing handshake timeout: '+name);},publish=(name: any,value: any)=>{const file=path.join(exchange,name);fs.writeFileSync(file+'.tmp',JSON.stringify(value));fs.renameSync(file+'.tmp',file);};
   const ready=await receive('ready.json'),car=cars[0];assert.equal(ready.status.databaseId,config.databaseId);
   await click('[data-action="nav"][data-id="Cars"]');publish('go.json',{databaseId:config.databaseId,carId:car.id,name:'Timing native joint edit'});
   const written=await receive('written.json');await wait("document.body.textContent.includes('Timing native joint edit')");checks.push('Timing normal editor save refreshes Paddock Cars automatically');

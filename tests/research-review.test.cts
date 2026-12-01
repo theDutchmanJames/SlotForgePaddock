@@ -12,11 +12,11 @@ test('reference photos need actual image data and validation failure leaves hist
  const s=new Store(),id=s.mutate('car.save',{data:{name:'Car'}}).result,before=s.snapshot();
  assert.throws(()=>s.mutate('car.save',{id,revision:1,data:{realHistory:{photos:[{id:'photo',name:'Photo',data:''}]}}}),/image data/);assert.deepEqual(s.data,before);
 });
-test('JSON imports accept UTF-8 BOM, enforce exact byte limits and reject invalid encoding',t=>{
+test('JSON imports accept UTF-8 BOM, enforce exact byte limits and reject invalid encoding',(t: any)=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-research-json-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const file=path.join(dir,'research.json');
  fs.writeFileSync(file,'\uFEFF{"value":"English"}');assert.deepEqual(readJSON(file),{value:'English'});const length=fs.statSync(file).size;assert.deepEqual(readJSON(file,length),{value:'English'});assert.throws(()=>readJSON(file,length-1),/exceeds/);
  fs.writeFileSync(file,Buffer.from([0xff,0xfe,0x7b]));assert.throws(()=>readJSON(file),/UTF-8/);fs.writeFileSync(file,'```json\n{}\n```');assert.throws(()=>readJSON(file),/Markdown/);
- fs.writeFileSync(file,'{}');const read=fs.readSync;let grew=false;t.mock.method(fs,'readSync',function(...args){if(!grew){grew=true;fs.appendFileSync(file,' '.repeat(40));}return read.apply(this,args);});assert.throws(()=>readJSON(file,16),/exceeds/);
+ fs.writeFileSync(file,'{}');const read=fs.readSync;let grew=false;t.mock.method(fs,'readSync',function(this: any,...args: any[]){if(!grew){grew=true;fs.appendFileSync(file,' '.repeat(40));}return read.apply(this,args);});assert.throws(()=>readJSON(file,16),/exceeds/);
 });
 test('webpage limits reject tag-dense HTML during parsing and definitions tolerate comments',()=>{
  assert.throws(()=>web.parse('<i></i>'.repeat(100000),'https://example.org'),/complex/);

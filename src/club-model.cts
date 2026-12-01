@@ -6,11 +6,11 @@ const ACTIONS = new Set<any>(
     ' '
   )
 );
-const check = (v, m) => {
+const check = (v: any, m: any) => {
   if (!v) throw Error(m);
 };
 const { hash } = require('./json-encoding.cjs');
-function clean(value) {
+function clean(value: any) {
   if (value && typeof value === 'object') {
     for (const key of Object.keys(value)) {
       check(!['__proto__', 'prototype', 'constructor'].includes(key), 'Unsafe change property.');
@@ -18,7 +18,7 @@ function clean(value) {
     }
   }
 }
-function approved(db) {
+function approved(db: any) {
   const copy = cloneJSON(db);
   delete copy.club;
   delete copy.revision;
@@ -26,20 +26,20 @@ function approved(db) {
   if (copy.timing) copy.timing.key = null;
   return copy;
 }
-function digest(db) {
+function digest(db: any) {
   check(
     require('./json-encoding.cjs').byteLength(db) <= 220 * 1024 * 1024,
     'This collection needs an updated Dealership connection for reviews. Reconnect with a current Paddock.'
   );
   return hash(approved(db));
 }
-function shared(db) {
+function shared(db: any) {
   const copy = cloneJSON(db);
   copy.timing.key = null;
   if (copy.club) copy.club.replica = true;
   return copy;
 }
-function validate(db) {
+function validate(db: any) {
   if (db.club === null) return;
   const c = db.club;
   check(
@@ -63,7 +63,7 @@ function validate(db) {
     check(typeof p.received === 'string' && typeof p.receiptHash === 'string', 'Invalid club receipt.');
   }
 }
-function command(p) {
+function command(p: any) {
   check(p?.baselineVersion === undefined || p.baselineVersion === 1, 'Unsupported review baseline version.');
   check(p && typeof p === 'object' && ACTIONS.has(p.action), 'This operation cannot be proposed to a club.');
   check(p.payload && typeof p.payload === 'object' && !Array.isArray(p.payload), 'Invalid change payload.');
@@ -82,14 +82,14 @@ function command(p) {
 }
 // Replication digests cover JSON bytes, including object key order. Deep value
 // equality alone misses reordered keys in corrected/imported Timing payloads.
-function sameOrderedData(a, b) {
+function sameOrderedData(a: any, b: any): any {
   if (Object.is(a, b)) return true;
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
   const left = Object.keys(a),
     right = Object.keys(b);
   return left.length === right.length && left.every((key, i) => key === right[i] && sameMember(a, b, key));
 }
-function sameMember(a, b, key) {
+function sameMember(a: any, b: any, key: any): any {
   const lazy = require('./lazy-assets.cjs'),
     left = lazy.property(a, key),
     right = lazy.property(b, key);
@@ -100,7 +100,7 @@ function sameMember(a, b, key) {
   }
   return sameOrderedData(a?.[key], b?.[key]);
 }
-function deltaMember(a, b, key, path, out) {
+function deltaMember(a: any, b: any, key: any, path: any, out: any) {
   if (sameMember(a, b, key)) return;
   const lazy = require('./lazy-assets.cjs'),
     left = lazy.property(a, key),
@@ -112,7 +112,7 @@ function deltaMember(a, b, key, path, out) {
   } else if (left) out.push({ path: [...path, key], value: cloneJSON(b[key]) });
   else delta(a[key], b[key], [...path, key], out);
 }
-function delta(a, b, path = [], out = []) {
+function delta(a: any, b: any, path: any[] = [], out: any[] = []) {
   if (sameOrderedData(a, b)) return out;
   if (
     Array.isArray(a) &&
@@ -153,16 +153,16 @@ function delta(a, b, path = [], out = []) {
   return out;
 }
 const { apply } = require('../renderer/snapshot-patch.js');
-function describe(value) {
+function describe(value: any) {
   if (value === undefined) return 'Not recorded';
   if (typeof value === 'string' && value.startsWith('data:')) return 'Image / attachment';
   const text = typeof value === 'string' ? value : JSON.stringify(value);
   return (text ?? 'Empty').slice(0, 500);
 }
-function summary(a, b, action = '') {
-  const rows = [],
+function summary(a: any, b: any, action = '') {
+  const rows: any[] = [],
     ignored = new Set<any>(['id', 'revision', 'updated', 'created', 'date', 'received', 'reviewed']);
-  function walk(before, after, path = []) {
+  function walk(before: any, after: any, path: any[] = []) {
     if (rows.length >= 200 || sameOrderedData(before, after)) return;
     if (before === undefined && (after === '' || after === null || (Array.isArray(after) && after.length === 0)))
       return;
@@ -206,7 +206,7 @@ function summary(a, b, action = '') {
     'timing',
     ...(!action.startsWith('choice.') ? ['choices'] : [])
   ]);
-  const project = db =>
+  const project = (db: any) =>
     Object.defineProperties(
       {},
       Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(db)).filter(([key]) => !ignoredRoots.has(key)))
@@ -216,10 +216,10 @@ function summary(a, b, action = '') {
 }
 // Existing car editors submit complete forms. Preserve only deliberate edits so a
 // later approval cannot overwrite an unrelated edit or resend an unchanged photo.
-function compactPayload(db, action, payload) {
+function compactPayload(db: any, action: any, payload: any) {
   const p = cloneJSON(payload);
   if (action === 'car.save' && p.id && p.stockOverrides === undefined) {
-    const old = db.cars.find(x => x.id === p.id);
+    const old = db.cars.find((x: any) => x.id === p.id);
     if (old)
       for (const key of Object.keys(p.data)) {
         if (
@@ -238,14 +238,14 @@ function compactPayload(db, action, payload) {
     p.id &&
     sameMember(
       p.data,
-      db.parts.find(x => x.id === p.id),
+      db.parts.find((x: any) => x.id === p.id),
       'picture'
     )
   )
     delete p.data.picture;
   return p;
 }
-function write(file, data) {
+function write(file: any, data: any) {
   if (!file) return;
   fs.mkdirSync(require('node:path').dirname(file), { recursive: true });
   const tmp = file + '.tmp',

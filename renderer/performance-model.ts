@@ -11,13 +11,13 @@
     torqueType: ['Unknown', 'Stall', 'Rated running']
   };
   const keys = [...Object.keys(numbers), ...Object.keys(choices)];
-  const blank = () => Object.fromEntries(keys.map(k => [k, choices[k] ? 'Unknown' : '']));
-  function positive(value, max = Number.MAX_VALUE) {
+  const blank = () => Object.fromEntries(keys.map(k => [k, (choices as any)[k] ? 'Unknown' : '']));
+  function positive(value: any, max = Number.MAX_VALUE) {
     if (typeof value !== 'string' || !/^\d*\.?\d+$/.test(value.trim())) return null;
     const n = Number(value);
     return Number.isFinite(n) && n > 0 && n <= max ? n : null;
   }
-  function clean(input) {
+  function clean(input: any) {
     if (input === undefined) return blank();
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('Invalid performance inputs.');
     const out = blank();
@@ -27,12 +27,12 @@
       out[key] = value.trim();
       if (numbers[key] && out[key] !== '' && positive(out[key], numbers[key][1]) === null)
         throw Error('Enter a positive number for ' + numbers[key][0] + '.');
-      if (choices[key] && !choices[key].includes(out[key]))
+      if ((choices as any)[key] && !(choices as any)[key].includes(out[key]))
         throw Error('Choose a valid ' + (key === 'motorType' ? 'motor type.' : 'torque type.'));
     }
     return out;
   }
-  function baseline(input) {
+  function baseline(input: any) {
     if (input == null) return null;
     const out = clean(input);
     for (const key of ['pinion', 'gear']) {
@@ -47,10 +47,10 @@
     }
     return out;
   }
-  const finite = value => (Number.isFinite(value) ? value : null);
+  const finite = (value: any) => (Number.isFinite(value) ? value : null);
   function calculate(input: Record<string, any> = {}) {
     const v = Object.fromEntries(Object.entries(numbers).map(([k, [, max]]) => [k, positive(input[k], max)]));
-    const teeth = k =>
+    const teeth = (k: any) =>
       typeof input[k] === 'string' &&
       /^\d+$/.test(input[k]) &&
       Number.isSafeInteger(Number(input[k])) &&
@@ -93,11 +93,11 @@
       curveReady,
       reasons,
       peakPowerW,
-      peakMotorRpm: curveReady ? rpm / 2 : null,
+      peakMotorRpm: curveReady ? rpm! / 2 : null,
       torqueType: input.torqueType || 'Unknown'
     };
   }
-  function point(input, percent) {
+  function point(input: any, percent: any) {
     const m: any = calculate(input);
     if (!m.curveReady || !Number.isFinite(percent) || percent < 0 || percent > 100) return null;
     const rpm = (m.ratedRpm * percent) / 100,

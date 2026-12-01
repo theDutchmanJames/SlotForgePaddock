@@ -1,5 +1,5 @@
 // Physical stock must remain addressable from both current and historical records.
-function references(value, id) {
+function references(value: any, id: any) {
   const pending = [value];
   while (pending.length) {
     const item = pending.pop();
@@ -13,8 +13,8 @@ function references(value, id) {
   }
   return false;
 }
-function deletion(db, id) {
-  const part = db.parts.find(p => p.id === id);
+function deletion(db: any, id: any) {
+  const part = db.parts.find((p: any) => p.id === id);
   if (!part) throw Error('Part not found.');
   const reasons = [];
   if (references(db.planning?.shopping, id)) reasons.push('shopping list or purchase history');
@@ -30,24 +30,24 @@ function deletion(db, id) {
     if (references(db[key], id)) reasons.push(label);
   if (
     references(
-      db.parts.filter(p => p.id !== id),
+      db.parts.filter((p: any) => p.id !== id),
       id
     )
   )
     reasons.push('stock returned from this part');
   return { id, name: part.name, quantity: part.quantity, revision: db.revision, reasons };
 }
-function remove(db, p) {
+function remove(db: any, p: any) {
   if (p.revision !== db.revision) throw Error('The database changed. Reopen the delete action.');
   const plan = deletion(db, p.id);
   if (plan.reasons.length)
     throw Error(
       'This part is linked to ' + plan.reasons.join(', ') + '. Keep the record to preserve those references.'
     );
-  db.parts = db.parts.filter(part => part.id !== p.id);
+  db.parts = db.parts.filter((part: any) => part.id !== p.id);
   return p.id;
 }
-function deletions(db, ids) {
+function deletions(db: any, ids: any) {
   if (
     !Array.isArray(ids) ||
     !ids.length ||
@@ -58,7 +58,7 @@ function deletions(db, ids) {
     throw Error('Select between 1 and 200 unique parts.');
   const selected = new Set<any>(ids),
     linked = new Map<any, any>(ids.map(id => [id, new Set<any>()]));
-  const scan = (value, label, owner?) => {
+  const scan = (value: any, label: any, owner?: any) => {
     const pending = [value];
     while (pending.length) {
       const item = pending.pop();
@@ -83,7 +83,7 @@ function deletions(db, ids) {
     scan(db[key], label);
   scan(db.planning?.shopping, 'shopping list or purchase history');
   for (const p of db.parts) scan(p, 'stock returned from this part', p.id);
-  const byId = new Map<any, any>(db.parts.map(p => [p.id, p]));
+  const byId = new Map<any, any>(db.parts.map((p: any) => [p.id, p]));
   const rows = ids.map(id => {
     const part = byId.get(id);
     if (!part) throw Error('Part not found.');
@@ -100,13 +100,13 @@ function deletions(db, ids) {
     blocked: rows.filter(r => r.reasons.length)
   };
 }
-function removeMany(db, p) {
+function removeMany(db: any, p: any) {
   if (p.revision !== db.revision) throw Error('The database changed. Reopen the delete action.');
   if (p.confirmed !== true) throw Error('Confirm deletion of the reviewed catalogue entries.');
   const plan = deletions(db, p.ids);
   if (plan.blocked.length) throw Error('Some parts have stock or linked records. Review the selection again.');
   const ids = new Set<any>(p.ids);
-  db.parts = db.parts.filter(p => !ids.has(p.id));
+  db.parts = db.parts.filter((p: any) => !ids.has(p.id));
   return p.ids;
 }
 const api = { deletion, remove, deletions, removeMany };

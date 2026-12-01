@@ -7,12 +7,12 @@ const test = require('node:test'),
   crypto = require('node:crypto');
 const { Club } = require('../src/club.cjs');
 
-test('automatic Dealership backups keep the newest three; one-off backups are never removed', t => {
+test('automatic Dealership backups keep the newest three; one-off backups are never removed', (t: any) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'club-prune-')),
     folder = path.join(dir, 'club-backups');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   fs.mkdirSync(folder);
-  const make = (label, time): any => {
+  const make = (label: any, time: any): any => {
     const file = path.join(folder, label + '-' + time + '-' + crypto.randomUUID() + '.sfpbackup');
     fs.writeFileSync(file, 'x');
     return file;
@@ -29,7 +29,7 @@ test('automatic Dealership backups keep the newest three; one-off backups are ne
     Club.prototype.pruneBackups.call(club, label);
   const left = fs
     .readdirSync(folder)
-    .map(n => n.replace(/-[0-9a-f-]{36}\.sfpbackup$/, ''))
+    .map((n: any) => n.replace(/-[0-9a-f-]{36}\.sfpbackup$/, ''))
     .sort();
   assert.deepEqual(left, [
     'before-joining-1',

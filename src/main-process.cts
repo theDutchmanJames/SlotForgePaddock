@@ -1,5 +1,5 @@
 require('./typescript-dev.cjs'); // Development: load converted .cts files (see that file).
-let assemblyPhotoDecoder, picturePreviews, picturePreviewError, spreadsheetImports;
+let assemblyPhotoDecoder: any, picturePreviews: any, picturePreviewError: any, spreadsheetImports: any;
 const {
   app,
   BrowserWindow,
@@ -33,9 +33,9 @@ let historyWebBusy = false,
   restoring = false;
 const { TYPES, readDocument, validateDocument } = require('./documents.cjs');
 const reports = require('./reports.cjs');
-const temporaryDocuments = [];
+const temporaryDocuments: any[] = [];
 let pendingCarLink = process.argv.map(reports.parseLink).find(Boolean) || null;
-function acceptCarLink(value) {
+function acceptCarLink(value: any) {
   const target = reports.parseLink(value);
   if (!target) return;
   pendingCarLink = target;
@@ -45,7 +45,7 @@ function acceptCarLink(value) {
     pendingCarLink = null;
   }
 }
-app.on('open-url', (event, url) => {
+app.on('open-url', (event: any, url: any) => {
   event.preventDefault();
   acceptCarLink(url);
 });
@@ -80,38 +80,38 @@ try {
 }
 const ownsInstance = !libraryStartupError && app.requestSingleInstanceLock();
 const quickLinks = new (require('./quick-links.cjs').QuickLinks)(app.getPath('userData'), {
-  openExternal: url => shell.openExternal(url)
+  openExternal: (url: any) => shell.openExternal(url)
 });
 if (libraryStartupError) {
   console.error('The registered local library could not be started. Open Paddock normally to check its registration.');
   app.exit(1);
 } else if (!ownsInstance) app.quit();
-let sharedObserver,
-  sharedRoot,
-  libraryMoveResult = null,
-  autoBackup,
-  autoBackupTimer,
-  updateCheck,
-  updateTimer;
+let sharedObserver: any,
+  sharedRoot: any,
+  libraryMoveResult: any = null,
+  autoBackup: any,
+  autoBackupTimer: any,
+  updateCheck: any,
+  updateTimer: any;
 // The user is working in Paddock right now: its window has focus and there was recent input.
 function userActive() {
   return !!win && !win.isDestroyed() && win.isFocused() && powerMonitor.getSystemIdleTime() < 30;
 }
-let win,
-  store,
-  network,
-  club,
-  portal,
-  localLibrary,
-  backgroundMode,
-  resultInbox,
-  networkTimer,
+let win: any,
+  store: any,
+  network: any,
+  club: any,
+  portal: any,
+  localLibrary: any,
+  backgroundMode: any,
+  resultInbox: any,
+  networkTimer: any,
   rendererReady = false,
-  startupFeedback,
-  startupPage,
+  startupFeedback: any,
+  startupPage: any,
   startupClosing = false;
 const ipcWork = new (require('./work-gate.cjs').WorkGate)();
-const backupJobs = new (require('./backup-jobs.cjs').BackupJobs)(value => {
+const backupJobs = new (require('./backup-jobs.cjs').BackupJobs)((value: any) => {
   if (win && !win.isDestroyed()) win.webContents.send('sf:file-progress', value);
 });
 // The window's files. The packaged app runs from app/, where the interface and the preload are plain
@@ -134,28 +134,28 @@ const sharedPreviews = new (require('./paddock-thumbnails.cjs').PaddockThumbnail
       installationId: 'paddock-desktop',
       sharedRoot,
       legacyProfiles: [],
-      thumbnailEncoder: source => sharedEncoder.encode(source)
+      thumbnailEncoder: (source: any) => sharedEncoder.encode(source)
     })
 });
 const thumbnails = new (require('./thumbnail-cache.cjs').ThumbnailCache)(
-  job => {
+  (job: any) => {
     if (win && !win.isDestroyed()) win.webContents.send('sf:thumbnail', job);
   },
-  url => media.responseAsync(url)
+  (url: any) => media.responseAsync(url)
 );
 function mediaSweep() {
-  media.retain([store?.data, club?.loadedCache?.data, network?.cached, ...transfer.history.map(x => x.data)]);
+  media.retain([store?.data, club?.loadedCache?.data, network?.cached, ...transfer.history.map((x: any) => x.data)]);
 }
-function trustedFrame(event) {
+function trustedFrame(event: any) {
   return applicationFrame.owns(win, event, entryURL);
 }
 // An automatic backup gives way to the user: a request made while someone is using Paddock
 // stops it first. Background requests while nobody is using it simply wait for the backup.
 // A backup the user started with "Back up now" is never stopped this way (see AutoBackup.yield).
 let userRequests = 0;
-function reply(fn) {
-  return async (event, ...args) => {
-    let value;
+function reply(fn: any) {
+  return async (event: any, ...args: any[]) => {
+    let value: any;
     userRequests++;
     try {
       try {
@@ -171,9 +171,9 @@ function reply(fn) {
       }
     } catch (e) {
       return {
-        error: e.message,
-        code: value?.commandId ? 'WRITE_UNCERTAIN' : e.code,
-        definiteRejection: e.definiteRejection === true
+        error: (e as any).message,
+        code: value?.commandId ? 'WRITE_UNCERTAIN' : (e as any).code,
+        definiteRejection: (e as any).definiteRejection === true
       };
     }
   };
@@ -181,7 +181,7 @@ function reply(fn) {
 // Report photos for the PDF: originals are often several MB, far more than print needs. Each photo is shrunk
 // once (about 1000 px wide for cards and sheets, 320 px for inventory thumbnails) and remembered by its hash.
 const reportPhotos = new Map<any, any>();
-function reportPhoto(c, size) {
+function reportPhoto(c: any, size: any) {
   const a = require('./lazy-assets.cjs').property(c, 'picture'),
     width = size === 'thumb' ? 320 : 1000,
     key = a ? a.meta.hash + ':' + width : null;
@@ -210,7 +210,7 @@ function reportPhoto(c, size) {
 }
 // Reports read only what they print (the chosen cars, the setup, fitted parts) instead of loading the whole
 // collection; the first report after start used to take seconds on a large catalogue.
-async function reportData(p) {
+async function reportData(p: any) {
   await store.whenIdle();
   const { Reader } = require('./sqlite-query.cjs'),
     { relatedIds } = require('./page-query.cjs');
@@ -222,20 +222,20 @@ async function reportData(p) {
   }
   try {
     const ids = Array.isArray(p.ids)
-        ? p.ids.filter(id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id))
+        ? p.ids.filter((id: any) => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id))
         : [],
-      cars = ids.map(id => r.one('cars', id)).filter(Boolean),
+      cars = ids.map((id: any) => r.one('cars', id)).filter(Boolean),
       setup =
         typeof p.setupId === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(p.setupId) ? r.one('setups', p.setupId) : null,
       installations =
         p.kind === 'setup' && !p.setupId
           ? cars
-              .flatMap(c =>
-                relatedIds(r, 'installations', c.id, { active: true }).map(id => r.one('installations', id))
+              .flatMap((c: any) =>
+                relatedIds(r, 'installations', c.id, { active: true }).map((id: any) => r.one('installations', id))
               )
               .filter(Boolean)
           : [],
-      parts = [...new Set<any>(installations.map(i => i.partId).filter(Boolean))]
+      parts = [...new Set<any>(installations.map((i: any) => i.partId).filter(Boolean))]
         .map(id => r.one('parts', id))
         .filter(Boolean);
     return {
@@ -252,8 +252,8 @@ async function reportData(p) {
   }
 }
 // The PDF window gets its own in-memory session that serves only the report being printed.
-let reportPrintPage = null,
-  reportPrintSession = null;
+let reportPrintPage: any = null,
+  reportPrintSession: any = null;
 function reportSession() {
   if (!reportPrintSession) {
     reportPrintSession = session.fromPartition('paddock-report-print');
@@ -265,7 +265,7 @@ function reportSession() {
   }
   return reportPrintSession;
 }
-async function files(action, p: Record<string, any> = {}) {
+async function files(action: any, p: Record<string, any> = {}) {
   if (action === 'library.move-choose' || action === 'library.move-request') {
     // Always the personal shared library, even while a Dealership copy is selected.
     const status = network.sharedFileStatus();
@@ -276,7 +276,7 @@ async function files(action, p: Record<string, any> = {}) {
           ? path.resolve(process.execPath, '..', '..', '..')
           : path.dirname(process.execPath)
         : null,
-      check = folder => M.inspect(folder, { file: status.file, appFolder });
+      check = (folder: any) => M.inspect(folder, { file: status.file, appFolder });
     if (action === 'library.move-choose') {
       const r = await dialog.showOpenDialog(win, {
         title: 'Choose a new folder for the shared library',
@@ -387,13 +387,13 @@ async function files(action, p: Record<string, any> = {}) {
     );
   if (['slotcar.kit', 'slotcar.pick'].includes(action)) {
     const model = require('../renderer/slotcar-research-model.js'),
-      car = store.data.cars.find(c => c.id === p.carId);
+      car = store.data.cars.find((c: any) => c.id === p.carId);
     const unchanged = () => {
       if (
         club.store !== store ||
         store.data.id !== p.databaseId ||
         !car ||
-        store.data.cars.find(c => c.id === p.carId)?.revision !== p.revision
+        store.data.cars.find((c: any) => c.id === p.carId)?.revision !== p.revision
       )
         throw Error('The car or collection changed. Reopen slotcar research.');
     };
@@ -419,10 +419,10 @@ async function files(action, p: Record<string, any> = {}) {
     return {
       ...model.preview(readJSON(r.filePaths[0], 1024 * 1024), p, car),
       installedParts: store.data.installations
-        .filter(i => i.carId === p.carId && !i.removed)
-        .map(i => ({
+        .filter((i: any) => i.carId === p.carId && !i.removed)
+        .map((i: any) => ({
           field: i.field,
-          name: store.data.parts.find(p => p.id === i.partId)?.name || i.name,
+          name: store.data.parts.find((p: any) => p.id === i.partId)?.name || i.name,
           quantity: i.quantity,
           assembly: !!i.assemblyId
         }))
@@ -435,13 +435,13 @@ async function files(action, p: Record<string, any> = {}) {
     return { opened: true };
   }
   if (['history.kit', 'history.pick', 'history.web'].includes(action)) {
-    const car = store.data.cars.find(c => c.id === p.carId);
+    const car = store.data.cars.find((c: any) => c.id === p.carId);
     const unchanged = () => {
       if (
         club.store !== store ||
         store.data.id !== p.databaseId ||
         !car ||
-        store.data.cars.find(c => c.id === p.carId)?.revision !== p.revision
+        store.data.cars.find((c: any) => c.id === p.carId)?.revision !== p.revision
       )
         throw Error('The car or collection changed. Reopen its research tools.');
     };
@@ -480,7 +480,7 @@ async function files(action, p: Record<string, any> = {}) {
   if (action === 'report.preview') {
     // The preview shows the app's small cached thumbnails; no original photo is read.
     const r = reports.render(await reportData(p), p, {
-      photo: c => {
+      photo: (c: any) => {
         const a = require('./lazy-assets.cjs').property(c, 'picture');
         return a ? media.register(a) + '?thumbnail=1' : c.picture || '';
       }
@@ -532,12 +532,12 @@ async function files(action, p: Record<string, any> = {}) {
       const result = await pictures.run(store.file, 'browse', p);
       // Products that already have a picture get it attached as a reference only (no photo bytes are read).
       // The window shows it through the usual cached thumbnail, made once per photo.
-      if (result.rows.some(row => row.hasPicture)) {
+      if (result.rows.some((row: any) => row.hasPicture)) {
         const { Reader } = require('./sqlite-query.cjs'),
           lazy = require('./lazy-assets.cjs'),
           reader = new Reader(store.file);
         try {
-          for (const row of result.rows.filter(row => row.hasPicture)) {
+          for (const row of result.rows.filter((row: any) => row.hasPicture)) {
             const record = reader.one(row.kind === 'part' ? 'parts' : 'supplies', row.id);
             if (record && lazy.property(record, 'picture')) lazy.copyProperty(row, 'picture', record);
           }
@@ -551,7 +551,7 @@ async function files(action, p: Record<string, any> = {}) {
     }
     if (action === 'pictures.select') return pictures.run(store.file, 'select', p);
     const active = () =>
-      pictures.withReader(store, (_r, a) => {
+      pictures.withReader(store, (_r: any, a: any) => {
         if (club.store !== store) throw Error('The collection changed. Reopen Illustrated Catalogue.');
         pictures.identity(a, p.expected);
         return a;
@@ -588,11 +588,11 @@ async function files(action, p: Record<string, any> = {}) {
             name: path.basename(file),
             bytes: await require('./catalogue-picture-previews.cjs').readResponse(file)
           });
-          totalBytes += inputs.at(-1).bytes.length;
+          totalBytes += inputs.at(-1)!.bytes.length;
           if (totalBytes > 16 * 1024 * 1024)
             throw Error('Selected picture JSON files exceed 16 MiB. Choose fewer files.');
         } catch (e) {
-          throw Error(path.basename(file) + ': ' + e.message);
+          throw Error(path.basename(file) + ': ' + (e as any).message);
         }
       }
       active();
@@ -629,7 +629,7 @@ async function files(action, p: Record<string, any> = {}) {
       !ids.length ||
       ids.length > groups.length ||
       new Set<any>(ids).size !== ids.length ||
-      ids.some(id => !groups.some(g => g.id === id))
+      ids.some(id => !groups.some((g: any) => g.id === id))
     )
       throw Error('Choose supported research groups.');
     const r = await dialog.showOpenDialog(win, {
@@ -703,7 +703,7 @@ async function files(action, p: Record<string, any> = {}) {
     return r.canceled ? null : readDocument(r.filePaths[0]);
   }
   if (action === 'document.open' || action === 'document.export') {
-    const doc = store.data.documents.find(d => d.id === p.id);
+    const doc = store.data.documents.find((d: any) => d.id === p.id);
     if (!doc) throw Error('Document not found.');
     const bytes = validateDocument(doc);
     if (action === 'document.export') {
@@ -760,11 +760,11 @@ async function files(action, p: Record<string, any> = {}) {
     try {
       return { name: path.basename(file), data: require('./photo-import.cjs').originalPhoto(bytes) };
     } catch (error) {
-      if (error.code !== 'PHOTO_TOO_LARGE') throw error;
+      if ((error as any).code !== 'PHOTO_TOO_LARGE') throw error;
       const choice = await dialog.showMessageBox(win, {
         type: 'question',
         title: 'Keep the original or use a smaller copy?',
-        message: error.message,
+        message: (error as any).message,
         detail:
           'Choose another file to preserve its original bytes, or explicitly import a JPEG copy up to 1,600 pixels. Your source file will not be changed.',
         buttons: ['Cancel', 'Import smaller copy'],
@@ -808,7 +808,7 @@ async function files(action, p: Record<string, any> = {}) {
         });
       });
     } catch (e) {
-      if (e.code === 'CANCELLED') return null;
+      if ((e as any).code === 'CANCELLED') return null;
       throw e;
     }
   }
@@ -918,7 +918,7 @@ async function files(action, p: Record<string, any> = {}) {
       network.discardSubmission();
       return restored;
     } catch (e) {
-      if (e.code === 'CANCELLED') return null;
+      if ((e as any).code === 'CANCELLED') return null;
       throw e;
     } finally {
       backupJobs.notify(null);
@@ -968,7 +968,7 @@ const startupTask = app
             if (fs.statSync(file).isFile()) fs.unlinkSync(file);
           } catch {}
       }
-    protocol.handle('paddock-media', async request => {
+    protocol.handle('paddock-media', async (request: any) => {
       if (request.method !== 'GET') return new Response(null, { status: 405 });
       try {
         if (request.url.startsWith('paddock-media://catalogue-preview/')) {
@@ -1030,7 +1030,7 @@ const startupTask = app
       if (!startupClosing)
         dialog.showErrorBox(
           'SlotForge database could not be opened',
-          e.message + '\nYour existing files have not been replaced.'
+          (e as any).message + '\nYour existing files have not been replaced.'
         );
       app.quit();
       return;
@@ -1046,21 +1046,21 @@ const startupTask = app
       );
     network = new Network(
       store,
-      change => {
+      (change: any) => {
         if (win && !win.isDestroyed()) win.webContents.send('sf:changed', change);
       },
-      result => {
+      (result: any) => {
         if (win && !win.isDestroyed()) win.webContents.send('sf:network-state', media.project(result));
       }
     );
     try {
-      club = new Club(store, network, app.getPath('userData'), change => {
+      club = new Club(store, network, app.getPath('userData'), (change: any) => {
         if (win && !win.isDestroyed()) win.webContents.send('sf:changed', change);
       });
     } catch (e) {
       dialog.showErrorBox(
         'Club copy could not be opened',
-        e.message + '\nYour personal database and club files have not been replaced.'
+        (e as any).message + '\nYour personal database and club files have not been replaced.'
       );
       app.quit();
       return;
@@ -1088,7 +1088,7 @@ const startupTask = app
       club,
       app.getPath('userData')
     );
-    let lastPreviewWrite;
+    let lastPreviewWrite: any;
     store.subscribe(() => {
       const change = store.photoPreviewWrites;
       if (change && change !== lastPreviewWrite && change.revision === store.data.revision) {
@@ -1131,7 +1131,7 @@ const startupTask = app
         backgroundMode?.refresh();
         network.notify();
       },
-      onChange: change => {
+      onChange: (change: any) => {
         if (win && !win.isDestroyed()) win.webContents.send('sf:changed', change);
       }
     });
@@ -1141,7 +1141,7 @@ const startupTask = app
       getStore: () => club.store,
       available: (candidate = store) =>
         !restoring && !startupClosing && club.store === store && !candidate.data.club?.replica,
-      validatePhoto: bytes => {
+      validatePhoto: (bytes: any) => {
         require('./portal-photo.cjs').check(bytes);
         if (nativeImage.createFromBuffer(bytes).isEmpty())
           throw Object.assign(Error('This photograph could not be opened. Choose another JPEG, PNG or WebP photo.'), {
@@ -1149,7 +1149,7 @@ const startupTask = app
             httpStatus: 400
           });
       },
-      makeThumbnail: picture => {
+      makeThumbnail: (picture: any) => {
         try {
           if (!picture) return null;
           const bytes = Buffer.from(picture.split(',')[1], 'base64');
@@ -1173,7 +1173,7 @@ const startupTask = app
         }
       },
       onStatus: () => network.notify(),
-      onChange: change => {
+      onChange: (change: any) => {
         if (win && !win.isDestroyed()) win.webContents.send('sf:changed', change);
       }
     });
@@ -1185,7 +1185,7 @@ const startupTask = app
           network.notify();
           if (win && !win.isDestroyed()) win.webContents.send('sf:changed', { kind: 'shared-library' });
         },
-        error => {
+        (error: any) => {
           if (win && !win.isDestroyed())
             win.webContents.send('sf:changed', { kind: 'shared-library-error', message: error.message });
         }
@@ -1210,7 +1210,7 @@ const startupTask = app
     powerMonitor.on('resume', () => {
       void localLibrary.recover().catch(() => network.notify());
     });
-    powerMonitor.on('shutdown', event => {
+    powerMonitor.on('shutdown', (event: any) => {
       event.preventDefault();
       backgroundMode.quit();
     });
@@ -1237,7 +1237,7 @@ const startupTask = app
       profile: app.getPath('userData'),
       current: app.getVersion(),
       homepage: require('../package.json').homepage,
-      fetch: (url, init) => net.fetch(url, init),
+      fetch: (url: any, init: any) => net.fetch(url, init),
       automatic: app.isPackaged && !smoke,
       onChange: () => {
         if (win && !win.isDestroyed()) win.webContents.send('sf:update-check');
@@ -1269,13 +1269,13 @@ const startupTask = app
       picturePreviews = new (require('./catalogue-picture-previews.cjs').PicturePreviews)({
         profile: app.getPath('userData'),
         getStore: () => club.store,
-        decode: (picture, options) => assemblyPhotoDecoder.decode(picture, options)
+        decode: (picture: any, options: any) => assemblyPhotoDecoder.decode(picture, options)
       });
       new (require('./catalogue-picture-application.cjs').PictureApplication)(picturePreviews, club);
       new (require('./catalogue-picture-batches.cjs').PictureBatches)(picturePreviews);
-      club.decodeCataloguePicture = picture => picturePreviews.serialDecode(picture, new AbortController().signal);
+      club.decodeCataloguePicture = (picture: any) => picturePreviews.serialDecode(picture, new AbortController().signal);
     } catch (error) {
-      picturePreviewError = error.message;
+      picturePreviewError = (error as any).message;
     }
     win = new BrowserWindow({
       width: 1440,
@@ -1296,7 +1296,7 @@ const startupTask = app
     });
     backgroundMode.attach(win);
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    win.webContents.on('will-navigate', event => event.preventDefault());
+    win.webContents.on('will-navigate', (event: any) => event.preventDefault());
     win.webContents.on('did-start-loading', () => {
       rendererReady = false;
       void picturePreviews?.stop();
@@ -1311,22 +1311,22 @@ const startupTask = app
       assemblyPhotoDecoder.reset();
       sharedEncoder.reset();
     });
-    win.webContents.session.setPermissionRequestHandler((wc, permission, callback) =>
+    win.webContents.session.setPermissionRequestHandler((wc: any, permission: any, callback: any) =>
       callback(permission === 'fullscreen' && wc === win.webContents && wc.getURL() === entryURL)
     );
-    ipcMain.on('sf:media-lease', (event, active) => {
+    ipcMain.on('sf:media-lease', (event: any, active: any) => {
       if (trustedFrame(event) && typeof active === 'boolean') {
         media.leaseOpen(active);
         mediaSweep();
       }
     });
-    ipcMain.on('sf:assembly-photo-result', (event, id, result) => assemblyPhotoDecoder.receive(event, id, result));
-    ipcMain.on('sf:thumbnail-result', (event, id, result) => {
+    ipcMain.on('sf:assembly-photo-result', (event: any, id: any, result: any) => assemblyPhotoDecoder.receive(event, id, result));
+    ipcMain.on('sf:thumbnail-result', (event: any, id: any, result: any) => {
       if (trustedFrame(event) && typeof id === 'string') thumbnails.receive(id, result);
     });
-    ipcMain.on('sf:shared-thumbnail-ready', event => sharedEncoder.markReady(event));
-    ipcMain.on('sf:shared-thumbnail-result', (event, id, result) => sharedEncoder.receive(event, id, result));
-    ipcMain.on('sf:shared-thumbnail-failed', event => {
+    ipcMain.on('sf:shared-thumbnail-ready', (event: any) => sharedEncoder.markReady(event));
+    ipcMain.on('sf:shared-thumbnail-result', (event: any, id: any, result: any) => sharedEncoder.receive(event, id, result));
+    ipcMain.on('sf:shared-thumbnail-failed', (event: any) => {
       if (sharedEncoder.owns(event)) sharedEncoder.reset();
     });
     const mediaTimer = setInterval(() => {
@@ -1345,7 +1345,7 @@ const startupTask = app
     });
     ipcMain.handle(
       'sf:read',
-      reply(known =>
+      reply((known: any) =>
         club.store.withIdle(() => {
           rendererReady = true;
           const openCar = pendingCarLink;
@@ -1376,7 +1376,7 @@ const startupTask = app
     );
     ipcMain.handle(
       'sf:mutate',
-      reply(async (action, payload, known) => {
+      reply(async (action: any, payload: any, known: any) => {
         if (restoring) throw Error('Wait for the database replacement to finish.');
         const current = club.store;
         if (
@@ -1400,14 +1400,14 @@ const startupTask = app
           }
           return transfer.encode(result, known, current.file);
         } catch (error) {
-          if (result.commandId) error.code = 'WRITE_UNCERTAIN';
+          if (result.commandId) (error as any).code = 'WRITE_UNCERTAIN';
           throw error;
         }
       })
     );
     ipcMain.handle(
       'sf:portal',
-      reply(async (action, p: Record<string, any> = {}) => {
+      reply(async (action: any, p: Record<string, any> = {}) => {
         if (action === 'stop') {
           await portal.stop();
           return network.status();
@@ -1422,19 +1422,19 @@ const startupTask = app
     );
     ipcMain.handle(
       'sf:plan',
-      reply((action, payload) => club.store.plan(action, payload))
+      reply((action: any, payload: any) => club.store.plan(action, payload))
     );
     // Personal shortcuts do not read, refresh or mutate any collection.
-    ipcMain.handle('sf:car-search', async (event, fields) => {
+    ipcMain.handle('sf:car-search', async (event: any, fields: any) => {
       if (!trustedFrame(event)) return { error: 'Unauthorised application frame.' };
       try {
         await shell.openExternal(require('./car-search.cjs').googleUrl(fields));
         return { ok: true, value: { opened: true } };
       } catch (e) {
-        return { error: e.message };
+        return { error: (e as any).message };
       }
     });
-    ipcMain.handle('sf:quick-links', async (event, action, payload) => {
+    ipcMain.handle('sf:quick-links', async (event: any, action: any, payload: any) => {
       if (!trustedFrame(event)) return { error: 'Unauthorised application frame.' };
       try {
         return await ipcWork.run(async () => {
@@ -1444,12 +1444,12 @@ const startupTask = app
           throw Error('Unknown Quick Links operation.');
         });
       } catch (e) {
-        return { error: e.message };
+        return { error: (e as any).message };
       }
     });
     ipcMain.handle(
       'sf:history-view',
-      reply(async payload => {
+      reply(async (payload: any) => {
         const current = club.store;
         const guard = () => {
           if (restoring || club.store !== current || payload?.databaseId !== current.data.id)
@@ -1461,7 +1461,7 @@ const startupTask = app
     );
     ipcMain.handle(
       'sf:timing-collection-review',
-      reply(async payload => {
+      reply(async (payload: any) => {
         const current = club.store;
         const guard = () => {
           if (restoring || club.store !== current || current !== store || current.data.club?.replica)
@@ -1483,7 +1483,7 @@ const startupTask = app
     );
     ipcMain.handle(
       'sf:car-merge',
-      reply(payload => {
+      reply((payload: any) => {
         const current = club.store;
         if (payload?.action === 'status' && (restoring || current !== store)) return { enabled: false };
         const guard = () => {
@@ -1497,7 +1497,7 @@ const startupTask = app
     );
     ipcMain.handle(
       'sf:history-import',
-      reply(async payload => {
+      reply(async (payload: any) => {
         const current = club.store;
         const guard = () => {
           if (restoring || club.store !== current || current !== store || current.data.club?.replica)
@@ -1521,7 +1521,7 @@ const startupTask = app
     );
     ipcMain.handle(
       'sf:query',
-      reply((operation, payload: Record<string, any> = {}) =>
+      reply((operation: any, payload: Record<string, any> = {}) =>
         club.store.withIdle(() => {
           if (operation === 'result-seen') {
             if (club.store !== store || payload.databaseId !== store.data.id)
@@ -1530,7 +1530,7 @@ const startupTask = app
             return { ok: true };
           }
           if (operation === 'session')
-            return require('./sqlite-query.cjs').read(club.store, payload.token, r =>
+            return require('./sqlite-query.cjs').read(club.store, payload.token, (r: any) =>
               require('./query-timing.cjs').session(
                 r,
                 payload.sourceId,
@@ -1546,12 +1546,12 @@ const startupTask = app
     // Search everything (Ctrl+K): reads the open collection in memory; never writes.
     ipcMain.handle(
       'sf:search',
-      reply(query => {
+      reply((query: any) => {
         if (restoring) throw Error('Wait for the restore to finish.');
         return require('./global-search.cjs').searchStore(club.store, query);
       })
     );
-    ipcMain.handle('sf:update-check', async (event, action, payload) => {
+    ipcMain.handle('sf:update-check', async (event: any, action: any, payload: any) => {
       if (!trustedFrame(event)) return { error: 'Unauthorised application frame.' };
       try {
         return {
@@ -1569,10 +1569,10 @@ const startupTask = app
           })()
         };
       } catch (e) {
-        return { error: e.message, code: e.code };
+        return { error: (e as any).message, code: (e as any).code };
       }
     });
-    ipcMain.handle('sf:auto-backup', async (event, action, payload) => {
+    ipcMain.handle('sf:auto-backup', async (event: any, action: any, payload: any) => {
       if (!trustedFrame(event)) return { error: 'Unauthorised application frame.' };
       userRequests++;
       try {
@@ -1597,7 +1597,7 @@ const startupTask = app
                 const result = await autoBackup.run({ manual: true });
                 return { ...autoBackup.status(), result };
               } catch (e) {
-                if (e.code === 'CANCELLED') return autoBackup.status();
+                if ((e as any).code === 'CANCELLED') return autoBackup.status();
                 throw e;
               }
             }
@@ -1613,18 +1613,18 @@ const startupTask = app
           })
         };
       } catch (e) {
-        return { error: e.message, code: e.code };
+        return { error: (e as any).message, code: (e as any).code };
       } finally {
         userRequests--;
       }
     });
     ipcMain.handle(
       'sf:file-cancel',
-      reply(id => backupJobs.cancel(id))
+      reply((id: any) => backupJobs.cancel(id))
     );
     ipcMain.handle(
       'sf:file',
-      reply(async (action, p, known) => {
+      reply(async (action: any, p: any, known: any) => {
         if (restoring) throw Error('Wait for the restore to finish.');
         network.retirement.assertIdle();
         if (['restore', 'database.reset'].includes(action))
@@ -1667,7 +1667,7 @@ const startupTask = app
     );
     ipcMain.handle(
       'sf:club',
-      reply(async (action, p: Record<string, any> = {}) => {
+      reply(async (action: any, p: Record<string, any> = {}) => {
         network.retirement.assertIdle();
         if (['enable', 'join', 'disable', 'leave'].includes(action))
           require('./submission-recovery.cjs').assertPreserved(network);
@@ -1719,7 +1719,7 @@ const startupTask = app
     );
     ipcMain.handle(
       'sf:network',
-      reply(async (action, p: Record<string, any> = {}) => {
+      reply(async (action: any, p: Record<string, any> = {}) => {
         if (restoring) throw Error('Wait for the restore to finish.');
         network.retirement.assertIdle();
         if (action === 'migrate-host') return network.retirement.host(p);
@@ -1773,7 +1773,7 @@ const startupTask = app
       await win.loadFile(entry);
     } catch (e) {
       startupPage.cancel();
-      if (!startupClosing) dialog.showErrorBox('SlotForge could not be displayed', e.message);
+      if (!startupClosing) dialog.showErrorBox('SlotForge could not be displayed', (e as any).message);
       app.quit();
       return;
     }
@@ -1810,9 +1810,9 @@ const startupTask = app
         const ui = await win.webContents.executeJavaScript('document.body.innerText').catch(() => null);
         fs.writeFileSync(
           path.join(__dirname, '..', '.qa', 'smoke-result.json'),
-          JSON.stringify({ passed: false, error: e.stack, ui }, null, 2)
+          JSON.stringify({ passed: false, error: (e as any).stack, ui }, null, 2)
         );
-        console.error(e.stack);
+        console.error((e as any).stack);
         localLibrary?.close();
         app.exit(1);
       }
@@ -1855,19 +1855,19 @@ const startupTask = app
     startupFeedback?.dispose();
     startupFeedback = null;
   })
-  .catch(error => {
+  .catch((error: any) => {
     if (!startupClosing) dialog.showErrorBox('Paddock could not finish opening', error.message);
     app.quit();
   });
 app.on('activate', () => (startupFeedback ? startupFeedback.focus() : backgroundMode?.open()));
 app.on('window-all-closed', () => app.quit());
-app.on('second-instance', (_event, argv) => {
-  if (argv.some(a => a.startsWith(launcherModule.PREFIX))) return;
+app.on('second-instance', (_event: any, argv: any) => {
+  if (argv.some((a: any) => a.startsWith(launcherModule.PREFIX))) return;
   for (const arg of argv) acceptCarLink(arg);
   if (startupFeedback) startupFeedback.focus();
   else if (win && !win.isDestroyed()) backgroundMode?.open();
 });
-async function submissionRecoveryFile(action) {
+async function submissionRecoveryFile(action: any) {
   const R = require('./submission-recovery.cjs');
   network.retirement.assertIdle();
   if (network.sending) throw Error('Wait for the submission to finish.');
@@ -1908,7 +1908,7 @@ async function submissionRecoveryFile(action) {
 let recoveryQuitPrompt = false;
 let waitingToQuit = false,
   quitReady = false;
-app.on('before-quit', event => {
+app.on('before-quit', (event: any) => {
   if (quitReady) return;
   if (network?.pending && !require('./submission-recovery.cjs').saved(network)) {
     event.preventDefault();

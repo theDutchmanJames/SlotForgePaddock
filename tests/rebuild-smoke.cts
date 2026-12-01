@@ -1,10 +1,10 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{initial}=require('../src/store.cjs');
-module.exports=async({win,store,js,wait,click,fill,submit,qa})=>{
+module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
  const saved=store.snapshot(),size=win.getSize(),checks=[];const idle=(): any=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
- const shot=async name=>{await js('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');await new Promise(r=>setTimeout(r,250));await win.webContents.capturePage();await new Promise(r=>setTimeout(r,150));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage()).toPNG());};
+ const shot=async (name: any)=>{await js('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');await new Promise(r=>setTimeout(r,250));await win.webContents.capturePage();await new Promise(r=>setTimeout(r,150));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage()).toPNG());};
  try{
-  store.replace(initial());const act=(a,p): any=>store.mutate(a,{revision:store.data.revision,...p}).result;
+  store.replace(initial());const act=(a: any,p: any): any=>store.mutate(a,{revision:store.data.revision,...p}).result;
   const old=act('car.save',{data:{name:'Aston Martin DBR9 · original',maker:'NSR',scale:'1:32',technical:{motor:'King Evo 21.5k',weight:'86.5'}}});
   const chassis=act('part.save',{data:{name:'Original racing chassis',quantity:1,tracking:'individual',category:'Chassis & mounting',partType:'Chassis'}});act('part.install',{carId:old,partId:chassis,field:'chassis',quantity:1});
   act('work.add',{carId:old,title:'First club race preparation',type:'modification'});
@@ -15,8 +15,8 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa})=>{
   await fill({'build-name':'Aston Martin DBR9 · club rebuild'});await click('[data-action="build-save-draft"]');await idle();assert.equal(store.data.buildDrafts[0].data.rebuild.reuse.length,1);await click('[data-action="build-drafts"]');assert.equal(await js("!!document.querySelector('#dialog [data-action=build-delete-draft]')"),false);assert.ok((await js("document.querySelector('#dialog').textContent")).includes('Cancel in Workshop'));await js("document.querySelector('#dialog').close()");
   win.setSize(1440,1000);await js('window.scrollTo(0,0)');assert.equal(await js("Math.round(document.querySelector('.rebuild-link-kicker svg').getBoundingClientRect().width)"),18);await shot('rebuild-editor-dark.png');
   await click('[data-action="build-review"]');assert.ok((await js("document.querySelector('#dialog').textContent")).includes('Before rebuild'));await js("document.querySelector('[name=confirmed]').checked=true");await submit();await idle();
-  assert.equal(store.data.cars.length,2);const next=store.data.cars.find(c=>c.id!==old).id;assert.equal(await js('carId'),next);assert.ok((await js("document.querySelector('.rebuild-link').textContent")).includes('Rebuilt from'));
-  await click('[data-action="rebuild-open"]');await idle();assert.equal(await js('carId'),old);assert.ok((await js("document.querySelector('.rebuild-link').textContent")).includes('Rebuilt as'));assert.ok(store.data.events.some(e=>e.carId===old&&e.title==='First club race preparation'));
+  assert.equal(store.data.cars.length,2);const next=store.data.cars.find((c: any)=>c.id!==old).id;assert.equal(await js('carId'),next);assert.ok((await js("document.querySelector('.rebuild-link').textContent")).includes('Rebuilt from'));
+  await click('[data-action="rebuild-open"]');await idle();assert.equal(await js('carId'),old);assert.ok((await js("document.querySelector('.rebuild-link').textContent")).includes('Rebuilt as'));assert.ok(store.data.events.some((e: any)=>e.carId===old&&e.title==='First club race preparation'));
   await js("document.querySelector('.rebuild-link').scrollIntoView({block:'center'})");await shot('rebuild-original-dark.png');
   await click('[data-action="add-work"]');assert.ok((await js("document.querySelector('#dialog').textContent")).includes('preserved historical'));await click('#dialog [data-action="rebuild-open"]');await idle();assert.equal(await js('carId'),next);
   act('settings.save',{theme:'light'});await js("loadView()");await idle();await js("document.querySelector('.rebuild-link').scrollIntoView({block:'center'})");await shot('rebuild-successor-light.png');checks.push('native rebuild from car More, draft save, reuse highlight, completion, two-way profile links and new-work redirect');

@@ -8,7 +8,7 @@ const fs = require('node:fs'),
 const E = require('./shared-library-engine.cjs'),
   R = require('./timing-legacy/index.cjs'),
   P = require('./timing-legacy/project.cjs');
-const hash = value => crypto.createHash('sha256').update(value).digest('hex');
+const hash = (value: any) => crypto.createHash('sha256').update(value).digest('hex');
 function appData() {
   return process.platform === 'win32'
     ? process.env.APPDATA
@@ -16,14 +16,14 @@ function appData() {
       ? path.join(os.homedir(), 'Library', 'Application Support')
       : process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
 }
-function discover(options) {
+function discover(options: any) {
   if (options.legacyProfiles !== undefined)
-    return options.legacyProfiles.map(p => (typeof p === 'string' ? R.describe(p) : p)).filter(Boolean);
+    return options.legacyProfiles.map((p: any) => (typeof p === 'string' ? R.describe(p) : p)).filter(Boolean);
   if (options.sharedRoot && !options.appData) return [];
   return R.discover({ appData: options.appData || appData() });
 }
 // Whether a kept view still describes the library on disk: the same identity, revision and change epoch, and no write half done.
-function keptCurrent(file, store) {
+function keptCurrent(file: any, store: any) {
   const token = store.deferredState?.token;
   if (!token || store.pendingWrite) return false;
   try {
@@ -33,7 +33,7 @@ function keptCurrent(file, store) {
         db
           .prepare("SELECT key,value FROM state WHERE key IN ('identity','change_epoch')")
           .all()
-          .map(r => [r.key, r.value])
+          .map((r: any) => [r.key, r.value])
       );
       const [id, revision] = JSON.parse(state.identity);
       return token.id === id && token.revision === revision && token.epoch === state.change_epoch;
@@ -44,7 +44,7 @@ function keptCurrent(file, store) {
     return false;
   }
 }
-function paddockPath(options) {
+function paddockPath(options: any) {
   if (options.legacyPaddockPath) return options.legacyPaddockPath;
   if (options.sharedRoot && !options.appData) return null;
   const base = options.appData || appData();
@@ -54,7 +54,7 @@ function paddockPath(options) {
   }
   return null;
 }
-async function adopt(file, root, options, progress: (state: any) => void = () => {}) {
+async function adopt(file: any, root: any, options: any, progress: (state: any) => void = () => {}) {
   require('./shared-library-key.cjs').ensure(file);
   const descriptors = discover(options),
     result = [];
@@ -75,7 +75,7 @@ async function adopt(file, root, options, progress: (state: any) => void = () =>
         client = { application: 'SlotForge Timing', installationId: sourceId };
       // (Timing 2.4.0, speed) The view of the library is kept from one save to the next while the library on disk is still exactly what
       // it describes (as the worker does between requests); building it again for every car and race took about a third of the first start.
-      let kept = null;
+      let kept: any = null;
       const store = () => {
           if (kept && keptCurrent(file, kept)) return kept;
           return (kept = new (require('./store.cjs').Store)(file, { deferred: true }));
@@ -112,11 +112,11 @@ async function adopt(file, root, options, progress: (state: any) => void = () =>
       }
       const canonicalBackup = path.join(recovery, 'p-' + shortKey + '.sfpbackup');
       if (!fs.existsSync(canonicalBackup)) require('./portable-backup.cjs').exportBackup(file, canonicalBackup);
-      const pageAll = entity => {
+      const pageAll = (entity: any) => {
         const rows = [];
         for (let after = -1; ; ) {
           const p = reader.page(entity, { after });
-          rows.push(...p.rows.map(r => r.value));
+          rows.push(...p.rows.map((r: any) => r.value));
           if (p.next === null) break;
           after = p.next;
         }
@@ -136,8 +136,8 @@ async function adopt(file, root, options, progress: (state: any) => void = () =>
         });
       for (const definition of customDefinitions) {
         const fieldId = 'timing-field-' + hash(JSON.stringify([sourceId, definition.id]));
-        customIds[definition.id] = fieldId;
-        if (!store().data.customFields.some(f => f.id === fieldId))
+        (customIds as any)[definition.id] = fieldId;
+        if (!store().data.customFields.some((f: any) => f.id === fieldId))
           await E.call(store(), client, 'customDefinitionWrite', {
             ...identity,
             operationId: 'adopt-field-' + hash(definition.id),
@@ -161,7 +161,7 @@ async function adopt(file, root, options, progress: (state: any) => void = () =>
       }
       const carTotal = counted.slotcars ?? null,
         sessionTotal = counted.sessions ?? null;
-      const tell = (phase, done, of) => {
+      const tell = (phase: any, done: any, of: any) => {
         try {
           progress({ phase, done, total: of });
         } catch {
@@ -174,8 +174,8 @@ async function adopt(file, root, options, progress: (state: any) => void = () =>
           const converted = P.car(row.value, { raceClasses, databaseId: status.databaseId });
           converted.data.custom = Object.fromEntries(
             Object.entries(row.value.custom || {})
-              .filter(([id]) => customIds[id])
-              .map(([id, v]) => [customIds[id], v === null || v === undefined ? '' : String(v)])
+              .filter(([id]) => (customIds as any)[id])
+              .map(([id, v]) => [(customIds as any)[id], v === null || v === undefined ? '' : String(v)])
           );
           const saved = await E.call(store(), client, 'adoptCar', {
             ...identity,
@@ -183,7 +183,7 @@ async function adopt(file, root, options, progress: (state: any) => void = () =>
             operationId: 'adopt-car-' + hash(row.id),
             ...converted
           });
-          carIds[row.id] = saved.carId;
+          (carIds as any)[row.id] = saved.carId;
           serviceCars.push({
             id: row.id,
             carId: saved.carId,
@@ -205,7 +205,7 @@ async function adopt(file, root, options, progress: (state: any) => void = () =>
           const laps = [];
           for (let cursor = -1; ; ) {
             const p = reader.sessionLaps(row.id, { after: cursor, limit: 200 });
-            laps.push(...p.rows.map(l => l.value));
+            laps.push(...p.rows.map((l: any) => l.value));
             if (p.next === null) break;
             cursor = p.next;
           }
@@ -219,7 +219,7 @@ async function adopt(file, root, options, progress: (state: any) => void = () =>
               ...new Set<any>(
                 laps
                   .filter(l => !l.virtual && !l.virtualRival)
-                  .map(l => carIds[l.carId])
+                  .map(l => (carIds as any)[l.carId])
                   .filter(Boolean)
               )
             ]
@@ -251,7 +251,7 @@ async function adopt(file, root, options, progress: (state: any) => void = () =>
           bundle: null,
           projectionReason: 'Original laps have no surviving session record.',
           rawOriginal: { session: null, laps: orphaned },
-          carIds: [...new Set<any>(orphaned.map(l => carIds[l.carId]).filter(Boolean))]
+          carIds: [...new Set<any>(orphaned.map(l => (carIds as any)[l.carId]).filter(Boolean))]
         });
         originalOnly++;
       }

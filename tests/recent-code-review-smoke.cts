@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path');
 const {fixtures}=require('./support/timing-fixtures.cjs');
 const {migrate}=require('../src/store.cjs');
 const timing=require('../src/timing-integration.cjs');
-module.exports=async({win,qa,store,network,js,wait,click})=>{
+module.exports=async({win,qa,store,network,js,wait,click}: any)=>{
   await network.stop();let f=fixtures();store.replace(f.store.snapshot());store.data.timing.key=null;store.persist(store.data);
   await network.start();
   const reload=(): any=>js(`(async()=>{const r=await api('read');db=r.data;net=r.network;collectionMeta=r.collection;switchCollection('local');page='Cars';carId='car-a';section='Performance';render();})()`);

@@ -4,7 +4,7 @@
 const crypto = require('node:crypto'),
   { DatabaseSync } = require('node:sqlite');
 const cache = new WeakMap();
-const excluded = key => {
+const excluded = (key: any) => {
   const p = JSON.parse(key);
   return (
     p[0] === 'club' ||
@@ -12,22 +12,22 @@ const excluded = key => {
     (p[0] === 'timing' && p[1] === 'key')
   );
 };
-function manifest(value) {
+function manifest(value: any) {
   const tree = JSON.parse(value);
-  tree.object = tree.object.filter(([key]) => !['club', 'revision', 'catalogueRevision'].includes(key));
-  const timing = tree.object.find(([key]) => key === 'timing')?.[1];
-  if (timing?.object) timing.object = timing.object.filter(([key]) => key !== 'key');
+  tree.object = tree.object.filter(([key]: any) => !['club', 'revision', 'catalogueRevision'].includes(key));
+  const timing = tree.object.find(([key]: any) => key === 'timing')?.[1];
+  if (timing?.object) timing.object = timing.object.filter(([key]: any) => key !== 'key');
   return JSON.stringify(tree);
 }
-function digest(store) {
+function digest(store: any) {
   if (cache.has(store.data)) return cache.get(store.data);
   const hash = crypto.createHash('sha256');
   if (!store.file || !store.expectedIdentity) {
     const packed = require('./sqlite-storage.cjs').pack(store.data);
     hash.update(manifest(packed.manifest));
     for (const row of packed.records
-      .filter(r => !excluded(r.key))
-      .sort((a, b) => Buffer.compare(Buffer.from(a.key), Buffer.from(b.key))))
+      .filter((r: any) => !excluded(r.key))
+      .sort((a: any, b: any) => Buffer.compare(Buffer.from(a.key), Buffer.from(b.key))))
       hash.update(JSON.stringify([row.key, require('./sqlite-records.cjs').hash(row.json)]));
   } else {
     const db = new DatabaseSync(store.file, { readOnly: true, timeout: 5000 });

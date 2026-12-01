@@ -11,13 +11,13 @@ const V = require('../src/view-query.cjs');
 const CarSort = require('../renderer/car-sort.js');
 const CustomFields = require('../renderer/custom-fields.js');
 
-function collection(t): any {
+function collection(t: any): any {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-custom-fields-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return path.join(dir, 'db.sqlite');
 }
-const run = (store, scoped, action, p): any =>
-  scoped ? store.mutateAsync(action, p, { snapshot: false }).then(r => r.result) : store.mutate(action, p).result;
+const run = (store: any, scoped: any, action: any, p: any): any =>
+  scoped ? store.mutateAsync(action, p, { snapshot: false }).then((r: any) => r.result) : store.mutate(action, p).result;
 
 test('a new field remembers its car section; an unknown section is refused', () => {
   const s = new Store();
@@ -32,13 +32,13 @@ test('a new field remembers its car section; an unknown section is refused', () 
 });
 
 for (const scoped of [false, true])
-  test('rename, move and delete a field (' + (scoped ? 'scoped' : 'full') + ' save path)', async t => {
+  test('rename, move and delete a field (' + (scoped ? 'scoped' : 'full') + ' save path)', async (t: any) => {
     const file = collection(t);
     let store = new Store(file);
     store.mutate('custom.add', { label: 'Body weight', type: 'number', group: 'Technical & parts' });
     store.mutate('custom.add', { label: 'Club class', type: 'choice' });
     store.mutate('custom.add', { label: 'Glue used', type: 'text', group: 'Technical & parts' });
-    const [weight, club, glue] = store.data.customFields.map(f => f.id);
+    const [weight, club, glue] = store.data.customFields.map((f: any) => f.id);
     const a = store.mutate('car.save', { data: { name: 'A', custom: { [weight]: '21.5', [club]: 'GT' } } }).result;
     const b = store.mutate('car.save', { data: { name: 'B', custom: { [club]: '' } } }).result;
     store.mutate('car.save', { data: { name: 'C' } });
@@ -60,7 +60,7 @@ for (const scoped of [false, true])
     assert.equal((await run(store, scoped, 'custom.move', { id: glue, direction: 'up' })).moved, false);
     let saved = new Store(file).snapshot();
     assert.deepEqual(
-      saved.customFields.map(f => f.label),
+      saved.customFields.map((f: any) => f.label),
       ['Glue used', 'Club class', 'Body weight (g)']
     );
     assert.equal(saved.customFields[2].revision, 2);
@@ -73,13 +73,13 @@ for (const scoped of [false, true])
     assert.equal(result.cleared, 1);
     saved = new Store(file).snapshot();
     assert.deepEqual(
-      saved.customFields.map(f => f.id),
+      saved.customFields.map((f: any) => f.id),
       [glue, club]
     );
-    const carA = saved.cars.find(c => c.id === a);
+    const carA = saved.cars.find((c: any) => c.id === a);
     assert.deepEqual(carA.custom, { [club]: 'GT' });
-    assert.deepEqual(saved.cars.find(c => c.id === b).custom, { [club]: '' });
-    const removed = saved.events.find(e => e.carId === a && e.title === 'Custom field removed');
+    assert.deepEqual(saved.cars.find((c: any) => c.id === b).custom, { [club]: '' });
+    const removed = saved.events.find((e: any) => e.carId === a && e.title === 'Custom field removed');
     assert.equal(removed.notes, 'Body weight (g): 21.5');
     assert.deepEqual(saved.settings.columns, ['name', 'maker']);
     assert.equal(saved.views[0].sort, 'name');
@@ -97,7 +97,7 @@ test('the added sorts order numbers, dates and yes/no properly, with empty value
     { id: '3', price: '10,50', custom: { y: 'Yes' } },
     { id: '4', price: '100' }
   ];
-  const order = (key, dir, kind?): any =>
+  const order = (key: any, dir: any, kind?: any): any =>
     [...cars]
       .sort((x, y) => CarSort.compare(x, y, key, dir, kind))
       .map(c => c.id)
@@ -111,20 +111,20 @@ test('the added sorts order numbers, dates and yes/no properly, with empty value
   assert.deepEqual(options.at(-1), { key: 'custom_w', label: 'Weight', kind: 'number', custom: true });
 });
 
-test('the Cars page sorts a saved collection by a custom number field and by purchase price', t => {
+test('the Cars page sorts a saved collection by a custom number field and by purchase price', (t: any) => {
   const file = collection(t),
     s = new Store(file);
   s.mutate('custom.add', { label: 'Weight', type: 'number' });
   s.mutate('custom.add', { label: 'Painted', type: 'yesno' });
-  const [w, p] = s.data.customFields.map(f => f.id);
-  const add = (name, weight, painted, price): any =>
+  const [w, p] = s.data.customFields.map((f: any) => f.id);
+  const add = (name: any, weight: any, painted: any, price: any): any =>
     s.mutate('car.save', { data: { name, price, custom: { [w]: weight, [p]: painted } } });
   add('Light', '18', 'No', '45');
   add('Heavy', '120', 'Yes', '9,50');
   add('None', '', '', '');
   add('Mid', '21.5', 'Yes', '1,200.00');
-  const names = (sort, sortDirection): any =>
-    V.view(new Store(file, { deferred: true }), { page: 'Cars', sort, sortDirection }).cars.map(c => c.name);
+  const names = (sort: any, sortDirection: any): any =>
+    V.view(new Store(file, { deferred: true }), { page: 'Cars', sort, sortDirection }).cars.map((c: any) => c.name);
   assert.deepEqual(names('custom_' + w, 'asc'), ['Light', 'Mid', 'Heavy', 'None']);
   assert.deepEqual(names('custom_' + w, 'desc'), ['Heavy', 'Mid', 'Light', 'None']);
   const painted = names('custom_' + p, 'asc');

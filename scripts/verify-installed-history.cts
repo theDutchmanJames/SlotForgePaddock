@@ -5,8 +5,8 @@ const fs = require('node:fs'),
   crypto = require('node:crypto'),
   asar = require('@electron/asar');
 const root = path.resolve(__dirname, '../.qa/installed-history'),
-  hash = b => crypto.createHash('sha256').update(b).digest('hex'),
-  result = [],
+  hash = (b: any) => crypto.createHash('sha256').update(b).digest('hex'),
+  result: any[] = [],
   allowCandidate = process.argv.includes('--candidate');
 for (const role of ['paddock', 'timing']) {
   const base = path.join(root, role),
@@ -14,11 +14,11 @@ for (const role of ['paddock', 'timing']) {
     qualified = path.join(base, 'win-unpacked/resources/app.asar'),
     gates =
       role === 'paddock' ? ['src/historical-approval-gate.cjs', 'src/rich-history-gate.cjs'] : ['paddock-rich-gate.js'];
-  const files = asar.listPackage(original).map(f => f.replace(/^[/\\]/, '').replaceAll('\\', '/')),
-    next = asar.listPackage(qualified).map(f => f.replace(/^[/\\]/, '').replaceAll('\\', '/'));
+  const files = asar.listPackage(original).map((f: any) => f.replace(/^[/\\]/, '').replaceAll('\\', '/')),
+    next = asar.listPackage(qualified).map((f: any) => f.replace(/^[/\\]/, '').replaceAll('\\', '/'));
   for (const gate of gates) assert(files.includes(gate), 'Required compiled gate missing: ' + role + ' ' + gate);
   assert.deepEqual(
-    next.filter(f => f !== 'installed-history-bootstrap.cjs').sort(),
+    next.filter((f: any) => f !== 'installed-history-bootstrap.cjs').sort(),
     [...files].sort(),
     'No additional application files'
   );

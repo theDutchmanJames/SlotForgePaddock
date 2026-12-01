@@ -5,7 +5,7 @@ const fs = require('node:fs'),
   path = require('node:path');
 const C = require('../src/catalogue-pictures-contract.cjs');
 const root = path.resolve(__dirname, '..');
-function json(relative, value) {
+function json(relative: any, value: any) {
   const file = path.join(root, relative);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
@@ -14,7 +14,7 @@ const folder = 'tests/fixtures/contracts/catalogue-pictures-v1/';
 json('docs/contracts/catalogue-pictures-v1/schema.json', C.schema);
 json('docs/contracts/catalogue-pictures-v1/limits.json', C.limits);
 fs.writeFileSync(path.join(root, 'docs/contracts/catalogue-pictures-v1/AI-INSTRUCTIONS.txt'), C.instructions + '\n');
-const product = (itemId, kind, name, reference, category, partType) => ({
+const product = (itemId: any, kind: any, name: any, reference: any, category: any, partType: any) => ({
   itemId,
   kind,
   name,

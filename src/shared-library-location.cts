@@ -14,13 +14,13 @@ function directory({ platform = process.platform, env = process.env, home = os.h
     return path.join(home, 'Library', 'Application Support', 'SlotForge', 'shared-library', 'v1');
   return path.join(env.XDG_DATA_HOME || path.join(home, '.local', 'share'), 'slotforge', 'shared-library', 'v1');
 }
-function fault(code, message) {
+function fault(code: any, message: any) {
   return Object.assign(Error(message), { code });
 }
 // A moved-away library keeps this state key (plus write-blocking triggers) so
 // any handle still pointing at the old file stops instead of writing into it.
 const MOVED_KEY = 'relocated_to';
-function identity(file) {
+function identity(file: any) {
   const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
   try {
     if (db.prepare('PRAGMA application_id').get().application_id !== 0x53465044)
@@ -44,7 +44,7 @@ function identity(file) {
     db.close();
   }
 }
-function read(root) {
+function read(root: any) {
   const file = path.join(root, 'library.json');
   if (!fs.existsSync(file)) return null;
   const stat = fs.lstatSync(file);
@@ -67,7 +67,7 @@ function read(root) {
     throw fault('DATABASE_MISMATCH', 'The registered library was replaced by another collection.');
   return value;
 }
-async function lock(root, fn) {
+async function lock(root: any, fn: any) {
   fs.mkdirSync(root, { recursive: true, mode: 0o700 });
   // SQLite supplies an OS-backed cross-process lock. Process death releases it;
   // there is no stale PID file to delete and no race between stale-lock owners.
@@ -80,7 +80,7 @@ async function lock(root, fn) {
         acquired = true;
         break;
       } catch (e) {
-        if (e.errcode !== 5 && e.code !== 'SQLITE_BUSY' && !/database is locked/.test(e.message)) throw e;
+        if ((e as any).errcode !== 5 && (e as any).code !== 'SQLITE_BUSY' && !/database is locked/.test((e as any).message)) throw e;
         await new Promise<any>(r => setTimeout(r, 100));
       }
     }
@@ -105,16 +105,16 @@ async function resolve(options: Record<string, any> = {}) {
     known = read(root);
   } catch (error) {
     // An interrupted move leaves its receipt; finish or undo it before reporting the library missing.
-    if (['LIBRARY_MISSING', 'LIBRARY_MOVED'].includes(error.code) && fs.existsSync(path.join(root, RELOCATION))) {
+    if (['LIBRARY_MISSING', 'LIBRARY_MOVED'].includes((error as any).code) && fs.existsSync(path.join(root, RELOCATION))) {
       await recover(root);
       known = read(root);
     }
     // library.json names a locked file but no move receipt exists: the move was never published.
-    else if (error.code === 'LIBRARY_MOVED') {
+    else if ((error as any).code === 'LIBRARY_MOVED') {
       await unlockStranded(root);
       known = read(root);
     } else {
-      if (error.code !== 'DATABASE_MISMATCH') throw error;
+      if ((error as any).code !== 'DATABASE_MISMATCH') throw error;
       await recoverReplacement(root);
       known = read(root);
     }
@@ -166,7 +166,7 @@ async function resolve(options: Record<string, any> = {}) {
   });
 }
 const nonce = () => crypto.randomUUID();
-function saveRegistration(root, value) {
+function saveRegistration(root: any, value: any) {
   const temporary = path.join(root, 'library-' + nonce() + '.tmp'),
     fd = fs.openSync(temporary, 'wx', 0o600);
   try {
@@ -179,7 +179,7 @@ function saveRegistration(root, value) {
 }
 // Called only after an explicitly requested restore/reset by the owning app.
 // Existing handles retain their original ID; they cannot write into the new one.
-function rebindLocked(root, file, previousId) {
+function rebindLocked(root: any, file: any, previousId: any) {
   const registration = path.join(root, 'library.json'),
     old = JSON.parse(fs.readFileSync(registration, 'utf8'));
   if (old.databaseId !== previousId || path.resolve(old.file) !== path.resolve(file))
@@ -188,10 +188,10 @@ function rebindLocked(root, file, previousId) {
   saveRegistration(root, result);
   return result;
 }
-async function rebind(root, file, previousId) {
+async function rebind(root: any, file: any, previousId: any) {
   return lock(root, () => rebindLocked(root, file, previousId));
 }
-function beginLocked(root, file, previousId, lockHeld = false) {
+function beginLocked(root: any, file: any, previousId: any, lockHeld = false) {
   const old = read(root);
   if (!old || old.databaseId !== previousId || path.resolve(old.file) !== path.resolve(file))
     throw fault('DATABASE_MISMATCH', 'Shared library changed before replacement.');
@@ -204,7 +204,7 @@ function beginLocked(root, file, previousId, lockHeld = false) {
     try {
       process.kill(prior.pid, 0);
     } catch (e) {
-      gone = e.code === 'ESRCH';
+      gone = (e as any).code === 'ESRCH';
     }
     if (!gone && prior.lockHeld !== true)
       throw fault('LIBRARY_BUSY', 'Another app is already restoring the shared library.');
@@ -231,10 +231,10 @@ function beginLocked(root, file, previousId, lockHeld = false) {
   fs.renameSync(temp, name);
   return ticket;
 }
-async function beginReplacement(root, file, previousId) {
+async function beginReplacement(root: any, file: any, previousId: any) {
   return lock(root, () => beginLocked(root, file, previousId));
 }
-function finishLocked(root, ticket) {
+function finishLocked(root: any, ticket: any) {
   const name = path.join(root, 'replacement.json');
   if (!fs.existsSync(name) || JSON.parse(fs.readFileSync(name, 'utf8')).nonce !== ticket.nonce)
     throw fault('LIBRARY_BUSY', 'The replacement receipt changed before acknowledgement.');
@@ -245,10 +245,10 @@ function finishLocked(root, ticket) {
   // Registration may already have been durably updated before the worker died.
   fs.unlinkSync(name);
 }
-async function finishReplacement(root, ticket) {
+async function finishReplacement(root: any, ticket: any) {
   return lock(root, () => finishLocked(root, ticket));
 }
-async function withReplacement(root, file, previousId, fn) {
+async function withReplacement(root: any, file: any, previousId: any, fn: any) {
   return lock(root, async () => {
     const ticket = beginLocked(root, file, previousId, true),
       result = await fn(ticket);
@@ -256,7 +256,7 @@ async function withReplacement(root, file, previousId, fn) {
     return result;
   });
 }
-async function recoverReplacement(root) {
+async function recoverReplacement(root: any) {
   return lock(root, () => {
     const name = path.join(root, 'replacement.json');
     if (!fs.existsSync(name))
@@ -278,7 +278,7 @@ async function recoverReplacement(root) {
     try {
       process.kill(ticket.pid, 0);
     } catch (e) {
-      gone = e.code === 'ESRCH';
+      gone = (e as any).code === 'ESRCH';
     }
     if (!gone && ticket.lockHeld !== true)
       throw fault('LIBRARY_BUSY', 'Another app is finishing library replacement. Retry shortly.');
@@ -311,19 +311,19 @@ const RELOCATION = 'relocation.json',
   TARGET_NAME = 'library.sqlite',
   TRIGGER_PREFIX = 'library_moved_',
   LOCK_WAIT_MS = 30000;
-function samePath(a, b) {
+function samePath(a: any, b: any) {
   a = path.resolve(a);
   b = path.resolve(b);
   return process.platform === 'win32' || process.platform === 'darwin' ? a.toLowerCase() === b.toLowerCase() : a === b;
 }
-function realOrSelf(file) {
+function realOrSelf(file: any) {
   try {
     return fs.realpathSync(file);
   } catch {
     return path.resolve(file);
   }
 }
-function writeJson(root, name, value) {
+function writeJson(root: any, name: any, value: any) {
   const temporary = path.join(root, name.replace(/\.json$/, '') + '-' + nonce() + '.tmp'),
     fd = fs.openSync(temporary, 'wx', 0o600);
   try {
@@ -334,7 +334,7 @@ function writeJson(root, name, value) {
   }
   fs.renameSync(temporary, path.join(root, name));
 }
-function readTicket(root) {
+function readTicket(root: any) {
   const file = path.join(root, RELOCATION);
   if (!fs.existsSync(file)) return null;
   let t;
@@ -354,16 +354,16 @@ function readTicket(root) {
 }
 // strict: only "no library.json yet" counts as none; a read failure (e.g. a
 // scanner briefly locking it) is thrown, never mistaken for "no registration".
-function registration(root, { strict = false }: Record<string, any> = {}) {
+function registration(root: any, { strict = false }: Record<string, any> = {}) {
   try {
     return JSON.parse(fs.readFileSync(path.join(root, 'library.json'), 'utf8'));
   } catch (e) {
-    if (strict && e.code !== 'ENOENT') throw e;
+    if (strict && (e as any).code !== 'ENOENT') throw e;
     return null;
   }
 }
 // Marker and database ID of a locked (moved-away) file, without the LIBRARY_MOVED check.
-function movedInfo(file) {
+function movedInfo(file: any) {
   const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
   try {
     const value = db.prepare('SELECT value FROM state WHERE key=?').get(MOVED_KEY)?.value;
@@ -380,7 +380,7 @@ function movedInfo(file) {
     db.close();
   }
 }
-function followMoved(root, file) {
+function followMoved(root: any, file: any) {
   if (!fs.existsSync(file)) return null;
   let info;
   try {
@@ -400,8 +400,8 @@ function followMoved(root, file) {
   writeJson(root, 'library.json', result);
   return result;
 }
-async function unlockStranded(root) {
-  return lock(root, () => {
+async function unlockStranded(root: any) {
+  return lock(root, (): any => {
     if (fs.existsSync(path.join(root, RELOCATION))) return settleLocked(root);
     const current = registration(root, { strict: true });
     if (current && typeof current.file === 'string' && fs.existsSync(current.file)) {
@@ -410,29 +410,29 @@ async function unlockStranded(root) {
     }
   });
 }
-function removeIfPresent(file) {
+function removeIfPresent(file: any) {
   try {
     fs.unlinkSync(file);
   } catch (e) {
-    if (e.code !== 'ENOENT') throw e;
+    if ((e as any).code !== 'ENOENT') throw e;
   }
 }
-function quoted(name) {
+function quoted(name: any) {
   return '"' + String(name).replace(/"/g, '""') + '"';
 }
-function busy(e) {
+function busy(e: any) {
   return e && (e.errcode === 5 || e.errcode === 6 || /database is locked|SQLITE_BUSY/i.test(String(e.message)));
 }
 // Virtual tables cannot carry triggers; their storage tables are covered instead.
-function writeTables(db) {
+function writeTables(db: any) {
   return db
     .prepare(
       "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND upper(coalesce(sql,'')) NOT LIKE 'CREATE VIRTUAL TABLE%' ORDER BY name"
     )
     .all()
-    .map(r => r.name);
+    .map((r: any) => r.name);
 }
-function withWrite(file, fn, timeout = 5000) {
+function withWrite(file: any, fn: any, timeout = 5000) {
   // An existing file only: never create a database at a path we are about to lock.
   if (!fs.existsSync(file))
     throw fault(
@@ -456,10 +456,10 @@ function withWrite(file, fn, timeout = 5000) {
   }
 }
 // Step 1: marker plus write-blocking triggers on every table. Idempotent.
-function fenceMoved(file, to, wait = LOCK_WAIT_MS) {
+function fenceMoved(file: any, to: any, wait = LOCK_WAIT_MS) {
   withWrite(
     file,
-    db => {
+    (db: any) => {
       if (db.prepare('SELECT 1 FROM state WHERE key=?').get(MOVED_KEY)) return;
       const release = require('./car-merge-fence.cjs').begin(db);
       db.prepare('INSERT INTO state(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(
@@ -467,7 +467,7 @@ function fenceMoved(file, to, wait = LOCK_WAIT_MS) {
         JSON.stringify({ file: to, at: new Date().toISOString() })
       );
       release();
-      writeTables(db).forEach((table, i) => {
+      writeTables(db).forEach((table: any, i: any) => {
         for (const action of ['INSERT', 'UPDATE', 'DELETE'])
           db.exec(
             `CREATE TRIGGER IF NOT EXISTS ${TRIGGER_PREFIX}${i}_${action.toLowerCase()} BEFORE ${action} ON ${quoted(table)} BEGIN SELECT RAISE(ABORT,'LIBRARY_MOVED: this shared library was moved to another folder; reopen it'); END`
@@ -478,7 +478,7 @@ function fenceMoved(file, to, wait = LOCK_WAIT_MS) {
   );
 }
 // Reverse of fenceMoved: used on the fresh copy and when undoing a move.
-function fenced(file) {
+function fenced(file: any) {
   const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
   try {
     return (
@@ -491,11 +491,11 @@ function fenced(file) {
     db.close();
   }
 }
-function unfenceMoved(file) {
+function unfenceMoved(file: any) {
   if (!fenced(file)) return;
   withWrite(
     file,
-    db => {
+    (db: any) => {
       for (const { name } of db
         .prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE ? ESCAPE '\\'")
         .all(TRIGGER_PREFIX.replace(/_/g, '\\_') + '%'))
@@ -508,7 +508,7 @@ function unfenceMoved(file) {
     LOCK_WAIT_MS
   );
 }
-function verifyCopy(file, databaseId) {
+function verifyCopy(file: any, databaseId: any) {
   const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
   try {
     const rows = db.prepare('PRAGMA integrity_check').all();
@@ -526,7 +526,7 @@ function verifyCopy(file, databaseId) {
     fs.closeSync(fd);
   }
 }
-function leaveNote(ticket) {
+function leaveNote(ticket: any) {
   // Best effort: a plain-language pointer for people looking in the old folder.
   try {
     fs.writeFileSync(
@@ -544,7 +544,7 @@ function leaveNote(ticket) {
     );
   } catch {}
 }
-function cleanTemp(ticket) {
+function cleanTemp(ticket: any) {
   for (const f of [ticket.temp, ticket.temp + '-journal', ticket.temp + '-wal'])
     try {
       removeIfPresent(f);
@@ -552,7 +552,7 @@ function cleanTemp(ticket) {
 }
 // Step 4 and after. Once library.json names the new file the move is final, so
 // every later step is best effort: a leftover receipt is finished on next open.
-function publish(root, ticket) {
+function publish(root: any, ticket: any) {
   const current = registration(root);
   if (!current || !samePath(current.file, realOrSelf(ticket.to)))
     writeJson(root, 'library.json', {
@@ -565,18 +565,18 @@ function publish(root, ticket) {
   try {
     fs.unlinkSync(path.join(root, RELOCATION));
   } catch (e) {
-    if (e.code !== 'ENOENT') {
+    if ((e as any).code !== 'ENOENT') {
       /* settleLocked finishes this receipt next time. */
     }
   }
   return { file: realOrSelf(ticket.to), databaseId: ticket.databaseId, from: ticket.from };
 }
-function published(root, ticket) {
+function published(root: any, ticket: any) {
   const current = registration(root);
   return !!current && fs.existsSync(ticket.to) && samePath(current.file, realOrSelf(ticket.to));
 }
 // Undo a move that was not published: drop our copy and unlock the original.
-function rollBack(root, ticket) {
+function rollBack(root: any, ticket: any) {
   if (published(root, ticket)) return publish(root, ticket);
   cleanTemp(ticket);
   if (fs.existsSync(ticket.to)) {
@@ -584,7 +584,7 @@ function rollBack(root, ticket) {
     try {
       ours = identity(ticket.to) === ticket.databaseId;
     } catch (e) {
-      ours = e.code === 'LIBRARY_MOVED';
+      ours = (e as any).code === 'LIBRARY_MOVED';
     }
     if (ours) for (const s of ['', '-wal', '-journal']) removeIfPresent(ticket.to + s);
   }
@@ -593,7 +593,7 @@ function rollBack(root, ticket) {
   return null;
 }
 // Steps 1-4.
-async function complete(root, ticket, wait = LOCK_WAIT_MS) {
+async function complete(root: any, ticket: any, wait = LOCK_WAIT_MS) {
   // If locking fails its transaction rolled back: nothing has changed, so there is nothing to undo.
   try {
     fenceMoved(ticket.from, ticket.to, wait);
@@ -604,7 +604,7 @@ async function complete(root, ticket, wait = LOCK_WAIT_MS) {
           'Another app, such as SlotForge Timing, is busy saving to the shared library. Close it and try again.'
         )
       : e;
-    error.unchanged = true;
+    (error as any).unchanged = true;
     throw error;
   }
   cleanTemp(ticket);
@@ -626,13 +626,13 @@ async function complete(root, ticket, wait = LOCK_WAIT_MS) {
   try {
     fs.linkSync(ticket.temp, ticket.to);
   } catch (e) {
-    if (e.code === 'EEXIST') throw appeared();
+    if ((e as any).code === 'EEXIST') throw appeared();
     // FAT32/exFAT (USB sticks, SD cards) and some network drives have no hard links: copy instead.
-    if (!['EPERM', 'ENOTSUP', 'EISDIR', 'EXDEV', 'ENOSYS', 'EINVAL', 'EOPNOTSUPP'].includes(e.code)) throw e;
+    if (!['EPERM', 'ENOTSUP', 'EISDIR', 'EXDEV', 'ENOSYS', 'EINVAL', 'EOPNOTSUPP'].includes((e as any).code)) throw e;
     try {
       fs.copyFileSync(ticket.temp, ticket.to, fs.constants.COPYFILE_EXCL);
     } catch (c) {
-      if (c.code === 'EEXIST') throw appeared();
+      if ((c as any).code === 'EEXIST') throw appeared();
       throw c;
     }
     verifyCopy(ticket.to, ticket.databaseId);
@@ -641,7 +641,7 @@ async function complete(root, ticket, wait = LOCK_WAIT_MS) {
   return publish(root, ticket);
 }
 // Finish or undo whatever an interrupted move left behind. Caller holds the lock.
-function settleLocked(root) {
+function settleLocked(root: any) {
   const ticket = readTicket(root);
   if (!ticket) return null;
   if (published(root, ticket)) return publish(root, ticket);
@@ -661,12 +661,12 @@ function settleLocked(root) {
   }
   return rollBack(root, ticket);
 }
-async function recover(root) {
+async function recover(root: any) {
   return lock(root, () => settleLocked(root));
 }
 // Per-call check for an already-open handle: report a move as LIBRARY_MOVED
 // (or LIBRARY_BUSY while one is running) so clients reopen via library.json.
-function checkOpen(root, file, databaseId) {
+function checkOpen(root: any, file: any, databaseId: any) {
   // "Busy" only while the move is unpublished; once library.json names another file it is "moved".
   const moving = () => {
     if (!root || !fs.existsSync(path.join(root, RELOCATION))) return false;
@@ -699,14 +699,14 @@ function checkOpen(root, file, databaseId) {
   try {
     return identity(file);
   } catch (e) {
-    if (e.code === 'LIBRARY_MOVED' && moving())
+    if ((e as any).code === 'LIBRARY_MOVED' && moving())
       throw fault('LIBRARY_BUSY', 'The shared library is being moved. Try again in a moment.');
     throw e;
   }
 }
 // Used by open(): the registration must still name this file inside the lock,
 // so a move that finished while we waited is never adopted into the old file.
-function assertCurrent(root, file, databaseId) {
+function assertCurrent(root: any, file: any, databaseId: any) {
   const current = read(root);
   if (!current || current.databaseId !== databaseId || !samePath(current.file, file))
     throw Object.assign(
@@ -714,7 +714,7 @@ function assertCurrent(root, file, databaseId) {
       { details: { movedTo: current?.file || '' } }
     );
 }
-async function relocate(root, { file, databaseId, folder, lockWaitMs = LOCK_WAIT_MS }) {
+async function relocate(root: any, { file, databaseId, folder, lockWaitMs = LOCK_WAIT_MS }: any) {
   return lock(root, async () => {
     settleLocked(root);
     const current = read(root);
@@ -742,14 +742,14 @@ async function relocate(root, { file, databaseId, folder, lockWaitMs = LOCK_WAIT
       return await complete(root, ticket, lockWaitMs);
     } catch (error) {
       // Never undo a published move; otherwise unlock the original and remove our copy.
-      if (error.unchanged) {
+      if ((error as any).unchanged) {
         fs.unlinkSync(path.join(root, RELOCATION));
         throw error;
       }
       try {
         rollBack(root, ticket);
       } catch (undo) {
-        error.rollbackError = undo.message;
+        (error as any).rollbackError = (undo as any).message;
       }
       if (published(root, ticket)) return publish(root, ticket);
       throw error;

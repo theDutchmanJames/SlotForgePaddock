@@ -11,23 +11,23 @@ const { Store } = require('../src/store.cjs'),
   { Club } = require('../src/club.cjs'),
   Sync = require('../src/club-sync.cjs'),
   B = require('../src/portable-backup.cjs');
-const tmp = t => {
+const tmp = (t: any) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-interrupt-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 };
-const age = (file, days): any => {
+const age = (file: any, days: any): any => {
   const when = new Date(Date.now() - days * 86400000);
   fs.utimesSync(file, when, when);
 };
 
-test('a backup clears day-old leftovers of cut-off backups in its folder, and keeps recent ones', t => {
+test('a backup clears day-old leftovers of cut-off backups in its folder, and keeps recent ones', (t: any) => {
   const dir = tmp(t),
     store = new Store(path.join(dir, 'db.sqlite'));
   store.mutate('car.save', { data: { name: 'Backed up' } });
   const folder = path.join(dir, 'backups');
   fs.mkdirSync(folder);
-  const name = id => path.join(folder, '.slotforge-backup-' + id + '.tmp');
+  const name = (id: any) => path.join(folder, '.slotforge-backup-' + id + '.tmp');
   const oldTemp = name('00000000-0000-4000-8000-000000000001'),
     oldJournal = oldTemp + '-journal',
     recent = name('00000000-0000-4000-8000-000000000002'),
@@ -42,7 +42,7 @@ test('a backup clears day-old leftovers of cut-off backups in its folder, and ke
   assert.ok(fs.existsSync(path.join(folder, 'today.sfpbackup')));
 });
 
-test('a member start removes photo staging left by a cut-off copy', async t => {
+test('a member start removes photo staging left by a cut-off copy', async (t: any) => {
   const dir = tmp(t);
   const leftover = path.join(dir, 'sync-stage-abc123');
   fs.mkdirSync(leftover);
@@ -54,10 +54,10 @@ test('a member start removes photo staging left by a cut-off copy', async t => {
   assert.equal(fs.existsSync(leftover), false, 'a fresh leftover from a previous run is removed at start');
 });
 
-test('a staging folder in use by a running copy survives a cleanup pass', async t => {
+test('a staging folder in use by a running copy survives a cleanup pass', async (t: any) => {
   const root = tmp(t),
     png = require('./support/thumbnail-images.cjs');
-  const make = name => {
+  const make = (name: any) => {
     const dir = path.join(root, name),
       store = new Store(path.join(dir, 'db.sqlite'));
     store.mutate('car.save', {
@@ -76,34 +76,34 @@ test('a staging folder in use by a running copy survives a cleanup pass', async 
     c = make('member');
   h.club.enable('Dealership', 'test password', false);
   await h.net.start();
-  let release, inUse;
+  let release, inUse: any;
   const paused = new Promise<any>(r => (release = r));
   const request = c.club.request.bind(c.club);
-  c.club.request = async (route, ...rest) => {
+  c.club.request = async (route: any, ...rest: any[]) => {
     if (route.includes('/sync/asset') && !inUse) {
-      inUse = fs.readdirSync(c.dir).filter(n => n.startsWith('sync-stage-'));
+      inUse = fs.readdirSync(c.dir).filter((n: any) => n.startsWith('sync-stage-'));
       new Sync.Snapshots(c.club); // runs the start-up cleanup while this copy is downloading
-      inUse = inUse.filter(n => fs.existsSync(path.join(c.dir, n)));
+      inUse = inUse.filter((n: any) => fs.existsSync(path.join(c.dir, n)));
       await paused;
     }
     return request(route, ...rest);
   };
   const joining = c.club.connect({ address: '127.0.0.1:' + h.net.port, code: h.net.clubCode, name: 'Member' });
   for (let i = 0; i < 200 && !inUse; i++) await new Promise<any>(r => setTimeout(r, 20));
-  release();
+  release!();
   await joining;
   assert.equal(inUse.length, 1, 'the staging folder of the running copy was kept');
   assert.equal(c.club.state, 'connected');
   assert.deepEqual(
-    fs.readdirSync(c.dir).filter(n => n.startsWith('sync-stage-')),
+    fs.readdirSync(c.dir).filter((n: any) => n.startsWith('sync-stage-')),
     [],
     'removed once the copy finished'
   );
 });
 
-test('a quiet transfer left by a member that went away makes room for a new join', async t => {
+test('a quiet transfer left by a member that went away makes room for a new join', async (t: any) => {
   const root = tmp(t);
-  const make = name => {
+  const make = (name: any) => {
     const dir = path.join(root, name),
       store = new Store(path.join(dir, 'db.sqlite'));
     store.mutate('car.save', { data: { name } });

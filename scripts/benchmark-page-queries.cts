@@ -12,7 +12,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-page-bench-'));
 try {
   const file = path.join(dir, 'db.sqlite'),
     s = new Store(file),
-    act = (a, p = {}) => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result;
+    act = (a: any, p = {}) => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result;
   const car = act('car.save', { data: { name: 'Benchmark car', privateNotes: 'Private details. '.repeat(100) } });
   act('part.save', {
     data: {
@@ -26,7 +26,7 @@ try {
   });
   act('job.start', { kind: 'general', carId: car, name: 'Benchmark job' });
   act('supply.save', { data: { name: 'Oil', kind: 'Consumable', category: 'Cleaning & lubrication', quantity: 2 } });
-  s.transact(d => {
+  s.transact((d: any) => {
     for (let i = 1; i < 500; i++) d.cars.push({ ...d.cars[0], id: 'car-' + i, name: 'Car ' + i });
     for (let i = 1; i < 3000; i++)
       d.parts.push({
@@ -55,7 +55,7 @@ try {
       const store = new Store(file, { deferred: true }),
         original = Reader.prototype.record;
       let reads = 0;
-      Reader.prototype.record = function (...args) {
+      Reader.prototype.record = function (...args: any[]) {
         reads++;
         return original.apply(this, args);
       };

@@ -27,14 +27,14 @@ async function build() {
       return canvas.toDataURL('image/png').split(',')[1];
     });
   })()`);
-  const pngs = images.map(value => Buffer.from(value, 'base64'));
+  const pngs = images.map((value: any) => Buffer.from(value, 'base64'));
   fs.writeFileSync(path.join(assets, 'icon.png'), pngs.at(-1));
   const icoPngs = pngs.slice(0, 7);
   const header = Buffer.alloc(6 + icoPngs.length * 16);
   header.writeUInt16LE(1, 2);
   header.writeUInt16LE(icoPngs.length, 4);
   let offset = header.length;
-  icoPngs.forEach((png, i) => {
+  icoPngs.forEach((png: any, i: any) => {
     const entry = 6 + i * 16;
     header[entry] = header[entry + 1] = sizes[i] === 256 ? 0 : sizes[i];
     header.writeUInt16LE(1, entry + 4);

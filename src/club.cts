@@ -50,7 +50,7 @@ class Club {
   declare catchUpRunning: any;
   declare catchUpFlight: any;
   declare legacyRequested: any;
-  constructor(store, network, folder, notify = () => {}) {
+  constructor(store: any, network: any, folder: any, notify = () => {}) {
     this.main = store;
     this.network = network;
     network.club = this;
@@ -91,7 +91,7 @@ class Club {
     M.write(this.file, next);
     this.device = next;
   }
-  password(value) {
+  password(value: any) {
     M.check(
       typeof value === 'string' &&
         value.length >= 4 &&
@@ -102,7 +102,7 @@ class Club {
     );
     return value;
   }
-  setPassword(value) {
+  setPassword(value: any) {
     M.check(this.coordinator && !this.active, 'Change the password on the dealership computer.');
     const password = this.password(value);
     this.saveDevice({ ...this.device, hostPassword: password });
@@ -127,7 +127,7 @@ class Club {
     if (this._cache) return this._cache;
     if (!this.openingCache)
       this.openingCache = Store.open(this.cacheFile)
-        .then(store => (this._cache ??= store))
+        .then((store: any) => (this._cache ??= store))
         .finally(() => {
           this.openingCache = null;
         });
@@ -199,7 +199,7 @@ class Club {
         // Retain immutable lazy handles, and account for the snapshot as well as the
         // wire patch in the bounded journal. Eviction uses the existing snapshot fallback.
         let snapshot = shared,
-          digest;
+          digest: any;
         Object.defineProperty(entry, 'digest', {
           enumerable: true,
           get() {
@@ -230,7 +230,7 @@ class Club {
     this.last = next;
     if (this.main.data.club) this.notify({ kind: 'club' });
   }
-  backupFile(label) {
+  backupFile(label: any) {
     const folder = path.join(this.folder, 'club-backups');
     fs.mkdirSync(folder, { recursive: true });
     return path.join(folder, label + '-' + Date.now() + '-' + crypto.randomUUID() + '.sfpbackup');
@@ -238,16 +238,16 @@ class Club {
   // Backups made automatically before a copy is replaced or updated are a full collection each (hundreds of MB
   // with photos) and used to pile up forever. Only the newest few of those are kept. Backups made before a
   // one-off step (sharing, joining, leaving, disabling) are never removed.
-  pruneBackups(label, keep = 3) {
+  pruneBackups(label: any, keep = 3) {
     if (!['before-sync-replacement', 'before-update'].includes(label)) return;
     try {
       const folder = path.join(this.folder, 'club-backups'),
         pattern = new RegExp('^' + label + '-(\\d+)-[0-9a-f-]{36}\\.sfpbackup$');
       const files = fs
         .readdirSync(folder)
-        .map(name => ({ name, time: Number(pattern.exec(name)?.[1]) }))
-        .filter(f => f.time)
-        .sort((a, b) => b.time - a.time || (b.name < a.name ? -1 : 1));
+        .map((name: any) => ({ name, time: Number(pattern.exec(name)?.[1]) }))
+        .filter((f: any) => f.time)
+        .sort((a: any, b: any) => b.time - a.time || (b.name < a.name ? -1 : 1));
       for (const f of files.slice(keep)) {
         const file = path.join(folder, f.name);
         if (file === this.backupPath) continue;
@@ -257,7 +257,7 @@ class Club {
       }
     } catch {}
   }
-  backupSource(store) {
+  backupSource(store: any) {
     if (store.file) {
       if (!store.expectedIdentity) store.persist(store.data);
       return { file: store.file, temporary: false };
@@ -266,7 +266,7 @@ class Club {
     require('./sqlite-storage.cjs').write(file, require('./sqlite-storage.cjs').pack(store.data), null);
     return { file, temporary: true };
   }
-  backup(store, label) {
+  backup(store: any, label: any) {
     store.assertIdle();
     const source = this.backupSource(store),
       file = this.backupFile(label);
@@ -281,7 +281,7 @@ class Club {
       if (source.temporary) fs.unlinkSync(source.file);
     }
   }
-  async backupAsync(store, label) {
+  async backupAsync(store: any, label: any) {
     return store.exclusiveFileOperation(async () => {
       const source = this.backupSource(store),
         file = this.backupFile(label);
@@ -299,7 +299,7 @@ class Club {
       }
     });
   }
-  async enableAsync(name, password) {
+  async enableAsync(name: any, password: any) {
     this.password(password);
     M.check(!this.active && !this.main.data.club, 'Open an unshared local collection first.');
     M.check(typeof name === 'string' && name.trim() && name.length <= 100, 'Enter a computer name.');
@@ -317,7 +317,7 @@ class Club {
     M.check(revision === this.cache.data.revision, 'The copy changed. Try leaving again.');
     return this.leave(false);
   }
-  async disableAsync(input) {
+  async disableAsync(input: any) {
     const guard = () => {
       M.check(
         !this.active && !this.main.data.club?.replica,
@@ -352,7 +352,7 @@ class Club {
     this.notify({ kind: 'club' });
     return this.status();
   }
-  enable(name, password, backup = true) {
+  enable(name: any, password: any, backup = true) {
     password = this.password(password);
     M.check(!this.active, 'Switch to the local collection first.');
     M.check(!this.main.data.club, 'This collection is already shared.');
@@ -361,7 +361,7 @@ class Club {
     this.main.assertIdle();
     const id = crypto.randomUUID();
     this.saveDevice({ ...this.device, coordinator: id, name: name.trim(), hostPassword: password });
-    this.main.scopedTransact('@club', db => {
+    this.main.scopedTransact('@club', (db: any) => {
       db.club = { id, proposals: [] };
     });
     this.last = this.main.data;
@@ -377,11 +377,11 @@ class Club {
       'This shared collection is not authorised for Dealership Mode on this computer.'
     );
   }
-  simulation(action, payload, rebase = true, store = this.main) {
+  simulation(action: any, payload: any, rebase = true, store = this.main) {
     if (action === 'catalogue.picture') {
       const A = require('./catalogue-picture-apply.cjs'),
-        prepared = A.prepare(store, payload),
-        record = A.reviewBudget(store, payload);
+        prepared = A.prepare(store, payload);
+      A.reviewBudget(store, payload);
       return {
         ...prepared,
         data: prepared.data || store.data,
@@ -417,16 +417,16 @@ class Club {
     const p = cloneJSON(payload);
     if (rebase && action !== 'car.purchase' && Object.hasOwn(p, 'revision')) {
       let c;
-      if (['car.save', 'car.favourite', 'car.archive'].includes(action)) c = db.cars.find(x => x.id === p.id);
-      if (action === 'document.add') c = db.cars.find(x => x.id === p.carId);
+      if (['car.save', 'car.favourite', 'car.archive'].includes(action)) c = db.cars.find((x: any) => x.id === p.id);
+      if (action === 'document.add') c = db.cars.find((x: any) => x.id === p.carId);
       if (action === 'document.remove') {
-        const d = db.documents.find(x => x.id === p.id);
-        c = db.cars.find(x => x.id === d?.carId);
+        const d = db.documents.find((x: any) => x.id === p.id);
+        c = db.cars.find((x: any) => x.id === d?.carId);
       }
       p.revision = c ? c.revision : db.revision;
     }
     if (rebase && Object.hasOwn(p, 'carRevision') && !(action === 'setup.save' && p.suggestion !== undefined))
-      p.carRevision = db.cars.find(x => x.id === p.carId)?.revision;
+      p.carRevision = db.cars.find((x: any) => x.id === p.carId)?.revision;
     const r = s.mutate(action, p, { snapshot: false });
     const targeted = s.lastCommand?.kind === 'car.edit',
       noop = s.data === db,
@@ -434,8 +434,8 @@ class Club {
         ? []
         : targeted
           ? M.summary(
-              { cars: [db.cars.find(c => c.id === p.id)], events: [] },
-              { cars: [s.data.cars.find(c => c.id === p.id)], events: [s.data.events[0]] },
+              { cars: [db.cars.find((c: any) => c.id === p.id)], events: [] },
+              { cars: [s.data.cars.find((c: any) => c.id === p.id)], events: [s.data.events[0]] },
               action
             )
           : M.summary(db, s.data, action);
@@ -456,7 +456,7 @@ class Club {
       scope: prepared?.scope || s.lastCommand?.scope
     };
   }
-  receipt(input) {
+  receipt(input: any) {
     M.check(this.coordinator, 'This computer is not in Dealership Mode.');
     M.command(input);
     M.check(typeof input.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(input.id), 'Invalid proposal ID.');
@@ -468,12 +468,12 @@ class Club {
       const A = require('./catalogue-picture-apply.cjs');
       A.validate(input.payload);
       M.check(input.id === input.payload.intent.operationId, 'Picture operation identity differs.');
-      require('./catalogue-picture-requests.cjs').withReader(this.main, (_r, a) =>
+      require('./catalogue-picture-requests.cjs').withReader(this.main, (_r: any, a: any) =>
         require('./catalogue-picture-requests.cjs').identity(a, input.payload.intent)
       );
     }
     const receiptHash = M.hash(input),
-      old = this.main.data.club.proposals.find(p => p.id === input.id);
+      old = this.main.data.club.proposals.find((p: any) => p.id === input.id);
     if (old) {
       M.check(old.receiptHash === receiptHash, 'This proposal identity has different content.');
       return {
@@ -488,7 +488,7 @@ class Club {
     if (input.action === 'car.purchase')
       M.check(
         !this.main.data.club.proposals.some(
-          p => p.status === 'pending' && p.action === 'car.purchase' && p.payload.id === input.payload.id
+          (p: any) => p.status === 'pending' && p.action === 'car.purchase' && p.payload.id === input.payload.id
         ),
         'This car already has a purchase awaiting Review.'
       );
@@ -502,7 +502,7 @@ class Club {
       'Club review history is full. Export a backup before maintenance.'
     );
     M.check(
-      this.main.data.club.proposals.filter(p => p.status === 'pending').length < 200,
+      this.main.data.club.proposals.filter((p: any) => p.status === 'pending').length < 200,
       'Review the pending club changes before sending more.'
     );
     // Only locally produced proposals may reuse the validation just performed
@@ -520,17 +520,17 @@ class Club {
     delete record.reviewer;
     return { record };
   }
-  receive(input) {
+  receive(input: any) {
     const receipt = this.receipt(input);
     if (receipt.existing) return receipt.existing;
     transactions.run(
       this.main,
-      before => this.main.prepareClubChange(before, input.id, club => club.proposals.unshift(receipt.record)),
+      (before: any) => this.main.prepareClubChange(before, input.id, (club: any) => club.proposals.unshift(receipt.record)),
       { scoped: !!this.main.deferredState }
     );
     return { id: input.id, status: 'pending' };
   }
-  async receiveAsync(input, authorize = () => {}) {
+  async receiveAsync(input: any, authorize = () => {}) {
     return this.main.withIdle(async () => {
       authorize();
       const receipt = this.receipt(input);
@@ -545,7 +545,7 @@ class Club {
       return { id: input.id, status: 'pending' };
     });
   }
-  comparisonBase(proposal) {
+  comparisonBase(proposal: any) {
     if (proposal.action === 'catalogue.picture')
       return require('./catalogue-pictures-contract.cjs').digest(proposal.payload.intent.expected);
     if (proposal.baselineVersion === 1) return require('./review-baseline.cjs').digest(this.main);
@@ -553,16 +553,16 @@ class Club {
       return 'legacy-recheck:' + require('./review-baseline.cjs').digest(this.main);
     return M.digest(this.main.data);
   }
-  inspect(id) {
+  inspect(id: any) {
     M.check(this.coordinator && !this.active, 'Only the dealership computer can review club proposals.');
-    const p = this.main.data.club.proposals.find(p => p.id === id);
+    const p = this.main.data.club.proposals.find((p: any) => p.id === id);
     M.check(p && p.status === 'pending', 'This proposal has already been reviewed.');
     let simulation,
       error = '';
     try {
       simulation = this.simulation(p.action, p.payload);
     } catch (e) {
-      error = e.message;
+      error = (e as any).message;
     }
     const checked = p.conditions ? fieldReview.inspect(this.main, p) : null,
       base = checked?.base || this.comparisonBase(p);
@@ -586,9 +586,9 @@ class Club {
       }
     };
   }
-  preview(id) {
+  preview(id: any) {
     const view: Record<string, any> = this.inspect(id).view,
-      q = this.main.data.club.proposals.find(q => q.id === id);
+      q = this.main.data.club.proposals.find((q: any) => q.id === id);
     if (q?.action === 'catalogue.picture') {
       const i = q.payload.intent;
       let old;
@@ -604,10 +604,10 @@ class Club {
     }
     return view;
   }
-  prepareReview(p) {
+  prepareReview(p: any) {
     const { view, simulation: originalSimulation } = this.inspect(p.id);
     let simulation = originalSimulation;
-    const q = this.main.data.club.proposals.find(q => q.id === p.id);
+    const q = this.main.data.club.proposals.find((q: any) => q.id === p.id);
     M.check(p.token === view.token, 'The collection changed again. Reopen the comparison.');
     M.check(['accept', 'reject'].includes(p.decision), 'Choose approve or reject.');
     if (p.decision === 'accept') {
@@ -618,12 +618,12 @@ class Club {
             Array.isArray(p.fields) &&
             p.fields.length > 0 &&
             new Set<any>(p.fields).size === p.fields.length &&
-            p.fields.every(f => allowed.includes(f)),
+            p.fields.every((f: any) => allowed.includes(f)),
           'Choose valid independent fields.'
         );
         simulation = this.simulation(q.action, {
           ...q.payload,
-          data: Object.fromEntries(p.fields.map(f => [f, q.payload.data[f]]))
+          data: Object.fromEntries(p.fields.map((f: any) => [f, q.payload.data[f]]))
         });
       }
       M.check(!view.error, view.error);
@@ -634,9 +634,9 @@ class Club {
       return this.main.prepareClubChange(
         this.main.data,
         q.id,
-        club =>
+        (club: any) =>
           Object.assign(
-            club.proposals.find(x => x.id === q.id),
+            club.proposals.find((x: any) => x.id === q.id),
             {
               ...(q.action === 'catalogue.picture'
                 ? { pictureReceipt: { ...simulation.result, revision: this.main.data.revision + 1 } }
@@ -652,22 +652,22 @@ class Club {
         !simulation.noop && !simulation.scope
       );
     }
-    return this.main.prepareClubChange(this.main.data, q.id, club =>
+    return this.main.prepareClubChange(this.main.data, q.id, (club: any) =>
       Object.assign(
-        club.proposals.find(x => x.id === q.id),
+        club.proposals.find((x: any) => x.id === q.id),
         { status: 'rejected', reviewed: new Date().toISOString(), reviewer: this.device.name }
       )
     );
   }
-  review(p) {
+  review(p: any) {
     transactions.run(this.main, () => this.prepareReview(p), { scoped: !!this.main.deferredState });
     return this.status();
   }
-  async reviewAsync(p) {
+  async reviewAsync(p: any) {
     await transactions.runAsync(this.main, () => this.prepareReview(p), { scoped: !!this.main.deferredState });
     return this.status();
   }
-  async mutate(action, payload: Record<string, any> = {}, options: Record<string, any> = {}) {
+  async mutate(action: any, payload: Record<string, any> = {}, options: Record<string, any> = {}) {
     const store = this.store;
 
     return store.withIdle(() => {
@@ -675,7 +675,7 @@ class Club {
       return this.mutateReady(action, payload, options);
     });
   }
-  async mutateReady(action, payload: Record<string, any> = {}, options: Record<string, any> = {}) {
+  async mutateReady(action: any, payload: Record<string, any> = {}, options: Record<string, any> = {}) {
     if (!this.store.data.club) return this.store.mutateAsync(action, payload, options);
     if (this.active && action === 'submission.add' && payload.wishlistImport)
       M.check(
@@ -691,7 +691,7 @@ class Club {
       this.active &&
       action.startsWith('car.') &&
       (require('./car-membership.cjs').isWishlist(payload.data) ||
-        (payload.id && require('./car-membership.cjs').isWishlist(this.store.data.cars.find(c => c.id === payload.id))))
+        (payload.id && require('./car-membership.cjs').isWishlist(this.store.data.cars.find((c: any) => c.id === payload.id))))
     )
       M.check(
         this.device.pair?.wishlist === 1,
@@ -731,7 +731,7 @@ class Club {
       const completed =
         options.commandId &&
         (this.device.directReceipts || []).find(
-          r => r.id === options.commandId && r.databaseId === this.store.data.id && r.deliveryEpoch === epoch
+          (r: any) => r.id === options.commandId && r.databaseId === this.store.data.id && r.deliveryEpoch === epoch
         );
       if (completed) {
         M.check(
@@ -752,7 +752,7 @@ class Club {
         };
       }
       const pending = this.device.outbox.find(
-        p =>
+        (p: any) =>
           p.direct === true &&
           p.databaseId === this.store.data.id &&
           p.deliveryEpoch === epoch &&
@@ -782,9 +782,9 @@ class Club {
       try {
         receipt = await this.request('/v1/club/commands', input);
       } catch (e) {
-        if (e.definiteRejection === true)
-          this.saveDevice({ ...this.device, outbox: this.device.outbox.filter(p => p.id !== input.id) });
-        else e.retryable = true;
+        if ((e as any).definiteRejection === true)
+          this.saveDevice({ ...this.device, outbox: this.device.outbox.filter((p: any) => p.id !== input.id) });
+        else (e as any).retryable = true;
         throw e;
       }
       M.check(
@@ -798,7 +798,7 @@ class Club {
         this.state === 'connected' && this.cache.data.revision >= receipt.revision,
         'The change was saved. Reconnect to refresh this copy before continuing.'
       );
-      this.saveDevice({ ...this.device, outbox: this.device.outbox.filter(p => p.id !== input.id) });
+      this.saveDevice({ ...this.device, outbox: this.device.outbox.filter((p: any) => p.id !== input.id) });
       return {
         result: receipt.result,
         queued: false,
@@ -811,14 +811,14 @@ class Club {
   }
   // Retain explicit proposals for already queued work and older peers. Normal
   // application edits enter through mutate() and the shared review policy.
-  async propose(action, payload: Record<string, any> = {}, options: Record<string, any> = {}) {
+  async propose(action: any, payload: Record<string, any> = {}, options: Record<string, any> = {}) {
     const store = this.store;
     return store.withIdle(() => {
       M.check(this.store === store, 'The collection changed.');
       return this.proposeReady(action, payload, options);
     });
   }
-  async proposeReady(action, payload: Record<string, any> = {}, options: Record<string, any> = {}) {
+  async proposeReady(action: any, payload: Record<string, any> = {}, options: Record<string, any> = {}) {
     if (this.active && action === 'submission.add' && payload.wishlistImport)
       M.check(
         this.device.pair?.wishlistCarFiles === 1,
@@ -833,7 +833,7 @@ class Club {
       this.active &&
       action.startsWith('car.') &&
       (require('./car-membership.cjs').isWishlist(payload.data) ||
-        (payload.id && require('./car-membership.cjs').isWishlist(this.store.data.cars.find(c => c.id === payload.id))))
+        (payload.id && require('./car-membership.cjs').isWishlist(this.store.data.cars.find((c: any) => c.id === payload.id))))
     )
       M.check(
         this.device.pair?.wishlist === 1,
@@ -915,17 +915,17 @@ class Club {
       club: this.status()
     };
   }
-  pictureReceipt(p) {
+  pictureReceipt(p: any) {
     const C = require('./catalogue-pictures-contract.cjs'),
       P = require('./catalogue-picture-requests.cjs');
-    P.withReader(this.main, (_r, a) => P.identity(a, p));
+    P.withReader(this.main, (_r: any, a: any) => P.identity(a, p));
     M.check(
       typeof p.operationId === 'string' &&
         /^[a-zA-Z0-9_-]{1,100}$/.test(p.operationId) &&
         /^[a-f0-9]{64}$/.test(p.requestHash),
       'Invalid picture receipt request.'
     );
-    const q = this.main.data.club?.proposals.find(q => q.id === p.operationId);
+    const q = this.main.data.club?.proposals.find((q: any) => q.id === p.operationId);
     if (!q) return { status: 'absent' };
     M.check(
       q.action === 'catalogue.picture' && C.digest(q.payload.intent) === p.requestHash,
@@ -933,7 +933,7 @@ class Club {
     );
     return { status: q.status, ...(q.pictureReceipt ? { result: q.pictureReceipt } : {}) };
   }
-  async lookupPicture(intent) {
+  async lookupPicture(intent: any) {
     if (!this.active)
       return this.pictureReceipt({
         ...intent,
@@ -951,7 +951,7 @@ class Club {
     M.check(this.device.pair.databaseId === intent.databaseId, 'Open the original dealership collection.');
     return this.request('/v1/club/catalogue-picture-receipt?' + q);
   }
-  async submitPicture(payload) {
+  async submitPicture(payload: any) {
     const C = require('./catalogue-pictures-contract.cjs'),
       A = require('./catalogue-picture-apply.cjs'),
       i = A.validate(payload);
@@ -980,7 +980,7 @@ class Club {
     A.reviewBudget(this.store, payload);
     return this.active ? this.request('/v1/club/proposals', input) : this.receiveAsync(input);
   }
-  rememberDirect(input, receipt) {
+  rememberDirect(input: any, receipt: any) {
     const saved = {
       id: input.id,
       databaseId: input.databaseId,
@@ -992,11 +992,11 @@ class Club {
     };
     this.saveDevice({
       ...this.device,
-      outbox: this.device.outbox.filter(p => p.id !== input.id),
-      directReceipts: [...(this.device.directReceipts || []).filter(r => r.id !== input.id), saved].slice(-128)
+      outbox: this.device.outbox.filter((p: any) => p.id !== input.id),
+      directReceipts: [...(this.device.directReceipts || []).filter((r: any) => r.id !== input.id), saved].slice(-128)
     });
   }
-  async receiveRoutine(input, authorize) {
+  async receiveRoutine(input: any, authorize: any) {
     return this.main.withIdle(async () => {
       authorize();
       M.command(input);
@@ -1031,7 +1031,7 @@ class Club {
       };
     });
   }
-  async request(route, body?, connection?) {
+  async request(route: any, body?: any, connection?: any) {
     if (this.closed) throw require('./work-gate.cjs').closingError();
     const { pair, code } = connection || { pair: this.device.pair, code: this.code };
     M.check(pair && code, 'Reconnect with the dealership computer’s club password.');
@@ -1055,13 +1055,13 @@ class Club {
     let size = 0,
       chunks = [];
     try {
-      for await (const c of response.body) {
+      for await (const c of response.body!) {
         size += c.length;
         M.check(size <= limit, 'Club snapshot too large.');
         chunks.push(c);
       }
     } catch (e) {
-      if (size <= limit) e.retryable = true;
+      if (size <= limit) (e as any).retryable = true;
       throw e;
     }
     const data = JSON.parse(Buffer.concat(chunks).toString());
@@ -1074,7 +1074,7 @@ class Club {
     }
     return data;
   }
-  async connect(p) {
+  async connect(p: any) {
     M.check(!this.busy && !this.sending, 'A club connection is already updating.');
     this.busy = true;
     try {
@@ -1175,7 +1175,7 @@ class Club {
       this.notify({ kind: 'club' });
     }
   }
-  verify(db, pair = this.device.pair, owned = false, previous = null) {
+  verify(db: any, pair = this.device.pair, owned = false, previous: any = null) {
     M.check(db?.club?.replica === true && db.timing?.key === null, 'Not a protected club copy.');
     M.check(
       db.id === pair.databaseId && db.club?.id === pair.clubId,
@@ -1183,7 +1183,7 @@ class Club {
     );
     return migrate(db, { owned, previous });
   }
-  async update(expected) {
+  async update(expected: any) {
     M.check(this.active && this.device.pair, 'Open the club copy first.');
     M.check(!this.busy, 'An update is already in progress.');
     this.busy = true;
@@ -1244,11 +1244,11 @@ class Club {
           'The dealership did not acknowledge this change. Retry delivery.'
         );
         if (input.direct) this.rememberDirect(input, receipt);
-        else this.saveDevice({ ...this.device, outbox: this.device.outbox.filter(p => p.id !== input.id) });
+        else this.saveDevice({ ...this.device, outbox: this.device.outbox.filter((p: any) => p.id !== input.id) });
         this.lastError = '';
       } catch (e) {
-        this.lastError = e.message;
-        if (e.retryable && !this.closed && this.state === 'connected') {
+        this.lastError = (e as any).message;
+        if ((e as any).retryable && !this.closed && this.state === 'connected') {
           clearTimeout(this.outboxRetry);
           this.outboxRetry = setTimeout(
             () => this.sendOutbox(),
@@ -1267,14 +1267,14 @@ class Club {
     this.notify({ kind: 'club' });
     return this.status();
   }
-  switch(active) {
+  switch(active: any) {
     M.check(!this.busy && !this.sending, 'Wait for the club update to finish.');
     M.check(!active || this.hasCopy(), 'Join a club first.');
     this.active = !!active;
     this.notify({ kind: 'club' });
     return this.status();
   }
-  async switchAsync(active) {
+  async switchAsync(active: any) {
     M.check(!this.busy && !this.sending, 'Wait for the club update to finish.');
     if (active) await this.openCache();
     return this.switch(active);
@@ -1330,7 +1330,7 @@ class Club {
     try {
       this.cache.replace(new Store().data);
     } catch (e) {
-      this.lastError = 'Disconnected, but the saved copy could not be cleared: ' + e.message;
+      this.lastError = 'Disconnected, but the saved copy could not be cleared: ' + (e as any).message;
     }
     this.notify({ kind: 'club' });
     return this.status();
@@ -1407,13 +1407,13 @@ class Club {
     } catch (e) {
       if (this.closed || generation !== this.generation) return;
       this.state = 'offline';
-      this.lastError = e.message;
+      this.lastError = (e as any).message;
       this.notify({ kind: 'club' });
       this.retry = setTimeout(() => this.reconnect(), 30000);
       this.retry.unref?.();
     }
   }
-  async stream(abort) {
+  async stream(abort: any) {
     const pair = this.device.pair,
       { localAddress } = require('./network.cjs');
     const response = await fetch(localAddress(pair.address) + '/v1/club/events' + (pair.sync === 2 ? '?sync=2' : ''), {
@@ -1438,7 +1438,7 @@ class Club {
       this.watchdog.unref?.();
     };
     reset();
-    for await (const chunk of response.body) {
+    for await (const chunk of response.body!) {
       reset();
       buffer += Buffer.from(chunk).toString('utf8');
       M.check(buffer.length < 65536, 'Invalid club event.');
@@ -1461,7 +1461,7 @@ class Club {
     }
     throw Error('Dealership disconnected.');
   }
-  queueCatchUp(revision, abort) {
+  queueCatchUp(revision: any, abort: any) {
     this.catchUpTarget = Math.max(this.catchUpTarget || 0, revision);
     if (this.catchUpRunning) return;
     const generation = this.generation;
@@ -1497,7 +1497,7 @@ class Club {
           this.queueCatchUp(this.catchUpTarget, this.abort);
       });
   }
-  async catchUp(revision, force = false) {
+  async catchUp(revision: any, force = false) {
     const generation = this.generation,
       previous = this.catchUpFlight;
     const run = (previous || Promise.resolve())
@@ -1513,7 +1513,7 @@ class Club {
       if (this.catchUpFlight === run) this.catchUpFlight = null;
     }
   }
-  async catchUpOnce(revision, force = false) {
+  async catchUpOnce(revision: any, force = false) {
     if (this.device.pair?.sync === 2) {
       const generation = this.generation;
       while (this.state === 'connected' && (force || revision > this.cache.data.revision)) {
@@ -1563,8 +1563,8 @@ class Club {
     this.lastError = '';
     this.notify({ kind: 'club' });
   }
-  async handle(req, res, url, access, code) {
-    const send = (status, value) => {
+  async handle(req: any, res: any, url: any, access: any, code: any) {
+    const send = (status: any, value: any) => {
       if (!res.destroyed && !res.writableEnded) {
         res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
         res.end(JSON.stringify(value));
@@ -1772,7 +1772,7 @@ class Club {
       }
       send(404, { error: 'Unknown club operation.' });
     } catch (e) {
-      send(e.code === 'WRITE_UNCERTAIN' ? 503 : 400, { error: e.message, code: e.code || 'CLUB_REQUEST_FAILED' });
+      send((e as any).code === 'WRITE_UNCERTAIN' ? 503 : 400, { error: (e as any).message, code: (e as any).code || 'CLUB_REQUEST_FAILED' });
     }
   }
   quiesce() {

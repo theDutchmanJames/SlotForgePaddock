@@ -6,7 +6,7 @@ test('paged collection reads include every car while older clients still receive
   const store=new Store();for(let n=0;n<61;n++)store.mutate('car.save',{data:{name:'Car '+n}});
   const host=new Network(store),client=new Network(new Store());try{
     const status=await host.start(),address='127.0.0.1:'+status.port;
-    const read=await client.connect(address,status.code);assert.equal(read.data.cars.length,61);assert.equal(new Set<any>(read.data.cars.map(c=>c.id)).size,61);
+    const read=await client.connect(address,status.code);assert.equal(read.data.cars.length,61);assert.equal(new Set<any>(read.data.cars.map((c: any)=>c.id)).size,61);
     const legacy=await fetch('http://'+address+'/v1/collection',{headers:{Authorization:'Bearer '+status.code}});assert.equal((await legacy.json()).cars.length,61);
     assert.deepEqual(read.data.assemblies,[]);
   }finally{await host.stop();}
@@ -15,13 +15,13 @@ test('a collection that changes between pages is rejected without replacing an e
   const store=new Store();for(let n=0;n<26;n++)store.mutate('car.save',{data:{name:'Car '+n}});
   const host=new Network(store),client=new Network(new Store());try{
     const status=await host.start(),address='127.0.0.1:'+status.port;await client.connect(address,status.code);const original=client.remote;
-    const request=client.request.bind(client);let count=0;client.request=async(...args)=>{const response=await request(...args);if(++count===1)store.mutate('settings.save',{name:'Changed during transfer'});return response;};
+    const request=client.request.bind(client);let count=0;client.request=async(...args: any[])=>{const response=await request(...args);if(++count===1)store.mutate('settings.save',{name:'Changed during transfer'});return response;};
     await assert.rejects(client.refresh(),/changed during transfer/);assert.deepEqual(client.remote,original);
   }finally{await host.stop();}
 });
 test('disconnecting during a connection attempt cannot reconnect in the background',async()=>{
   const store=new Store(),host=new Network(store),client=new Network(new Store());try{
-    const status=await host.start();const request=client.request.bind(client);client.request=async(...args)=>{const response=await request(...args);client.disconnect();return response;};
+    const status=await host.start();const request=client.request.bind(client);client.request=async(...args: any[])=>{const response=await request(...args);client.disconnect();return response;};
     await assert.rejects(client.connect('127.0.0.1:'+status.port,status.code),/canceled/);assert.equal(client.remote,null);
   }finally{await host.stop();}
 });

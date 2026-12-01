@@ -1,8 +1,8 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const {Store,makePackage}=require('../src/store.cjs');
-const car=s=>s.mutate('car.save',{data:{name:'Review car',technical:{motor:'Original motor',weight:'80'}}}).result;
-const part=s=>s.mutate('part.save',{data:{name:'Tracked motor',tracking:'individual',quantity:1,category:'Motor'}}).result;
+const car=(s: any)=>s.mutate('car.save',{data:{name:'Review car',technical:{motor:'Original motor',weight:'80'}}}).result;
+const part=(s: any)=>s.mutate('part.save',{data:{name:'Tracked motor',tracking:'individual',quantity:1,category:'Motor'}}).result;
 test('partial submitted technical fields preserve omitted local specifications',()=>{
   const s=new Store(),id=car(s),pack=makePackage(s.data,[id]);pack.cars[0].technical={weight:'82'};
   s.mutate('submission.add',{package:pack});s.mutate('submission.review',{id:s.data.submissions[0].id,carId:id,decision:'accept',revision:1,fields:['technical']});

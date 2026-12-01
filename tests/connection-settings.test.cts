@@ -1,9 +1,9 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const test=require('node:test'),assert=require('node:assert/strict');const vm=require('node:vm');
 const {libraryStatus}=require('../src/library-status.cjs');
 function renderer(): any{
- const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const c=vm.createContext({net:{portal:{enabled:false,available:true},localLibrary:{enabled:false,name:'Personal'},sharedFile:{shared:true,databaseId:'personal',name:'Personal',file:'C:/personal/library.sqlite',folder:'C:/personal'}},db:{settings:{name:'Personal'}},clubState:{},document:{querySelectorAll:()=>[]},local:()=>true,esc,icon:()=>'',btn:(s,a)=>`<button data-action="${a}">${s}</button>`,panel:(t,b)=>`<section><h2>${t}</h2>${b}</section>`,heading:t=>`<h1>${t}</h1>`,badge:s=>s,dl:()=>'',renderClubConnections:()=>'<h2>Dealership Mode</h2>',renderDealershipExit:()=>'',switchCollection:()=>{},render:()=>{},simpleForm:(title,body,save)=>{c.form={title,body,save};}});
+ const esc=(x: any)=>String(x??'').replace(/[&<>"']/g,c=>(({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'} as Record<string, string>)[c]));
+ const c=vm.createContext({net:{portal:{enabled:false,available:true},localLibrary:{enabled:false,name:'Personal'},sharedFile:{shared:true,databaseId:'personal',name:'Personal',file:'C:/personal/library.sqlite',folder:'C:/personal'}},db:{settings:{name:'Personal'}},clubState:{},document:{querySelectorAll:()=>[]},local:()=>true,esc,icon:()=>'',btn:(s: any,a: any)=>`<button data-action="${a}">${s}</button>`,panel:(t: any,b: any)=>`<section><h2>${t}</h2>${b}</section>`,heading:(t: any)=>`<h1>${t}</h1>`,badge:(s: any)=>s,dl:()=>'',renderClubConnections:()=>'<h2>Dealership Mode</h2>',renderDealershipExit:()=>'',switchCollection:()=>{},render:()=>{},simpleForm:(title: any,body: any,save: any)=>{c.form={title,body,save};}});
  vm.runInContext(require('./support/renderer-source.cjs')('connections.js'),c);return c;
 }
 test('desktop library status reads only main identity/settings/file and does not hydrate collection records',()=>{
@@ -29,6 +29,6 @@ test('wrong-host retry asks for original host; paths and network-controlled name
  const c=renderer();c.net.pending={hostId:'original',name:'<script>bad</script>',count:1};c.net.remote={id:'other'};const html=vm.runInContext('renderPendingSubmission()',c);assert(html.includes('Reconnect to original host'));assert(!html.includes('data-action="retry-submission"'));assert(!html.includes('<script>'));
  c.net.sharedFile.file='<img src=x>';assert(vm.runInContext('renderSharedLibraryStatus()',c).includes('&lt;img src=x&gt;'));
 });
-test('desktop shared-file path is not exposed by public status HTTP',async t=>{
+test('desktop shared-file path is not exposed by public status HTTP',async (t: any)=>{
  const {Network}=require('../src/network.cjs'),{Store}=require('../src/store.cjs');const host=new Network(new Store());host.sharedFileStatus=()=>({file:'private-library-path'});await host.start();t.after(()=>host.stop());assert.equal(host.status().sharedFile.file,'private-library-path');const r=await fetch('http://127.0.0.1:'+host.port+'/v1/status',{headers:{Authorization:'Bearer '+host.browseCode}});assert.equal(r.status,200);assert(!JSON.stringify(await r.json()).includes('private-library-path'));
 });

@@ -1,7 +1,7 @@
 'use strict';
 (() => {
-  let photoWorker = null,
-    photoJob = null;
+  let photoWorker: any = null,
+    photoJob: any = null;
   const stopPhoto = () => {
     photoWorker?.terminate();
     photoWorker = null;
@@ -11,7 +11,7 @@
     stopPhoto();
     photoJob = job.id;
     photoWorker = new Worker('assembly-photo-worker.js');
-    photoWorker.onmessage = ({ data }) => {
+    photoWorker.onmessage = ({ data }: any) => {
       if (data.id !== photoJob) return;
       window.slotforge.assemblyPhotoResult(data.id, data.result);
       stopPhoto();
@@ -28,13 +28,13 @@
   const worker = new Worker('media-thumbnail-worker.js');
   window.slotforge.onThumbnail(job => worker.postMessage(job));
   worker.onmessage = ({ data }) => window.slotforge.thumbnailResult(data.id, data.result);
-  let sharedWorker,
+  let sharedWorker: any,
     sharedRestarts = 0;
   function startSharedWorker() {
     sharedWorker?.terminate();
     sharedWorker = new Worker('shared-thumbnail-worker.js');
     const currentWorker = sharedWorker;
-    sharedWorker.onmessage = ({ data }) => window.slotforge.sharedThumbnailResult(data.id, data.result);
+    sharedWorker.onmessage = ({ data }: any) => window.slotforge.sharedThumbnailResult(data.id, data.result);
     const failed = () => {
       if (sharedWorker !== currentWorker) return;
       window.slotforge.sharedThumbnailFailed();

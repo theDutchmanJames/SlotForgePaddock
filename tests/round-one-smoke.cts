@@ -1,11 +1,11 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{initial}=require('../src/store.cjs');
-module.exports=async({win,store,js,wait,click,fill,submit,qa})=>{
+module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
  const saved=store.snapshot(),checks=[],originalSize=win.getSize();
  const idle=(): any=>wait('!viewPendingKey&&!actionBusy&&!modalSaving');
- const select=async(id,value): Promise<any>=>{await js(`(()=>{const el=document.getElementById(${JSON.stringify(id)});el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('change',{bubbles:true}));})()`);await idle();};
+ const select=async(id: any,value: any): Promise<any>=>{await js(`(()=>{const el=document.getElementById(${JSON.stringify(id)});el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('change',{bubbles:true}));})()`);await idle();};
  try{
-  store.replace(initial());store.mutate('car.save',{data:{name:'Seed'}});store.transact(db=>{const c=db.cars[0];db.events=[];db.cars=Array.from({length:61},(_,i)=>({...c,id:'round-one-'+i,name:'Round car '+String(i).padStart(2,'0'),model:'Model '+String(60-i).padStart(2,'0'),maker:'Manufacturer '+i}));});
+  store.replace(initial());store.mutate('car.save',{data:{name:'Seed'}});store.transact((db: any)=>{const c=db.cars[0];db.events=[];db.cars=Array.from({length:61},(_,i)=>({...c,id:'round-one-'+i,name:'Round car '+String(i).padStart(2,'0'),model:'Model '+String(60-i).padStart(2,'0'),maker:'Manufacturer '+i}));});
   await js("(async()=>{page='Cars';carId=null;query='';usage=[];archived=false;sort='name';sortDirection='asc';selected.clear();await loadView();})()");
   assert.equal(await js("document.querySelector('[data-action=select-filtered]').textContent"),'Select all matching cars (61)');await click('[data-action="select-filtered"]');await idle();assert.equal(await js('selected.size'),61);await click('[data-action="clear-selection"]');await idle();assert.equal(await js('selected.size'),0);
   await js("query='Round car 0';render()");await idle();assert.equal(await js("document.querySelector('[data-action=select-filtered]').textContent"),'Select all matching cars (10)');await click('[data-action="select-filtered"]');await idle();assert.equal(await js('selected.size'),10);await click('[data-action="clear-selection"]');await js("query='';render()");await idle();

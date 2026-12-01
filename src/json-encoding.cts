@@ -16,7 +16,7 @@ let bytes = 0;
 const photos = new StringCache(),
   PHOTO_LIMIT = 8 * 1024 * 1024;
 let photoBytes = 0;
-function knownPhoto(value) {
+function knownPhoto(value: any) {
   if (photos.has(value)) return true;
   if (
     typeof value !== 'string' ||
@@ -35,7 +35,7 @@ function knownPhoto(value) {
   }
   return true;
 }
-function encodedString(value) {
+function encodedString(value: any) {
   let entry = strings.get(value);
   if (entry) return entry;
   const json = JSON.stringify(value);
@@ -55,7 +55,7 @@ function encodedString(value) {
   }
   return entry;
 }
-function prepare(value, key) {
+function prepare(value: any, key: any) {
   if (value !== null && ['object', 'function', 'bigint'].includes(typeof value) && typeof value.toJSON === 'function')
     value = value.toJSON(key);
   if (types.isNumberObject(value)) return Number(value);
@@ -64,7 +64,7 @@ function prepare(value, key) {
   if (types.isBigIntObject(value)) return BigInt.prototype.valueOf.call(value);
   return value;
 }
-function* chunks(value, ancestors = new Set<any>(), prepared = false, measure: false | 'resident' = false) {
+function* chunks(value: any, ancestors = new Set<any>(), prepared = false, measure: false | 'resident' = false): any {
   if (!prepared) value = prepare(value, '');
   if (typeof value === 'string') {
     if (knownPhoto(value)) {
@@ -114,7 +114,7 @@ function* chunks(value, ancestors = new Set<any>(), prepared = false, measure: f
     ancestors.delete(value);
   }
 }
-function stringify(value) {
+function stringify(value: any) {
   // Join small tokens in bounded batches instead of retaining millions of
   // chunk objects and array entries for a large parts/results catalogue.
   const batches = [];
@@ -132,12 +132,12 @@ function stringify(value) {
   if (parts.length) batches.push(parts.join(''));
   return batches.length ? batches.join('') : undefined;
 }
-function byteLength(value, metadata = false, memo = null, reuse = false) {
+function byteLength(value: any, metadata = false, memo: any = null, reuse = false) {
   // Count directly: generator tokens and temporary index arrays otherwise
   // allocate millions of short-lived objects during collection validation.
   const ancestors = new Set<any>(),
     lazy = require('./lazy-assets.cjs');
-  function measure(v) {
+  function measure(v: any) {
     if (typeof v === 'string') return knownPhoto(v) ? (metadata ? 256 : v.length + 2) : encodedString(v).bytes;
     if (v === null || typeof v !== 'object') {
       const json = JSON.stringify(v);
@@ -149,7 +149,7 @@ function byteLength(value, metadata = false, memo = null, reuse = false) {
     try {
       let size = 2,
         count = 0;
-      function member(key, array) {
+      function member(key: any, array: any) {
         const asset = lazy.property(v, key);
         let bytes;
         if (asset) bytes = metadata ? 256 : asset.meta.chars + 2;
@@ -188,7 +188,7 @@ function byteLength(value, metadata = false, memo = null, reuse = false) {
 }
 // Reject oversized lazy media before JSON.stringify can materialize it. Keep
 // the final check too, for ordinary objects with dynamic toJSON/accessors.
-function boundedStringify(value, limit, message) {
+function boundedStringify(value: any, limit: any, message: any) {
   if (!Number.isSafeInteger(limit) || limit <= 0) throw Error('Invalid JSON size limit.');
   if (byteLength(value) > limit) throw Error(message);
   const json = JSON.stringify(value);
@@ -197,12 +197,12 @@ function boundedStringify(value, limit, message) {
 }
 // Conservative retention accounting for lazy snapshots: count handles rather
 // than original bodies, with room for UTF-16 strings and container overhead.
-function retainedSize(value) {
+function retainedSize(value: any) {
   let size = 0;
   for (const chunk of chunks(value, new Set<any>(), false, 'resident')) size += chunk.bytes * 2 + 32;
   return size;
 }
-function* buffers(value) {
+function* buffers(value: any) {
   let parts = [],
     size = 0;
   for (const chunk of chunks(value)) {
@@ -216,7 +216,7 @@ function* buffers(value) {
   }
   if (parts.length) yield Buffer.from(parts.join(''));
 }
-function hash(value) {
+function hash(value: any) {
   const digest = crypto.createHash('sha256');
   let any = false;
   for (const chunk of chunks(value)) {
@@ -226,11 +226,11 @@ function hash(value) {
   if (!any) throw new TypeError('Value has no JSON representation');
   return digest.digest('hex');
 }
-function isPhoto(value) {
+function isPhoto(value: any) {
   return !value || knownPhoto(value);
 }
 const api = {
-  metadataByteLength: value => byteLength(value, true),
+  metadataByteLength: (value: any) => byteLength(value, true),
   stringify,
   byteLength,
   boundedStringify,

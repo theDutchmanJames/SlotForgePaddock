@@ -1,12 +1,12 @@
 'use strict';
 require('./typescript-dev.cjs'); // Development: load converted .cts files (see that file).
 const { parentPort, workerData } = require('node:worker_threads');
-let file,
-  databaseId,
-  root,
+let file: any,
+  databaseId: any,
+  root: any,
   queue = Promise.resolve(),
   closed = false,
-  kept = null; // { stamp, store }: the view of the library from the last request.
+  kept: any = null; // { stamp, store }: the view of the library from the last request.
 
 // Building a view of the library reads its whole record directory (about 15 ms for a few
 // thousand records), and used to happen for every request, even one cached thumbnail. The
@@ -23,7 +23,7 @@ function stamp() {
             "SELECT key,value FROM state WHERE key IN ('identity','change_epoch','query_index_identity','query_index_version')"
           )
           .all()
-          .map(r => [r.key, r.value])
+          .map((r: any) => [r.key, r.value])
       );
       return state.identity && state.change_epoch ? state : null;
     } finally {
@@ -33,10 +33,10 @@ function stamp() {
     return null; // Unreadable just now: build a fresh view, which reports the real problem.
   }
 }
-const sameStamp = (a, b) =>
+const sameStamp = (a: any, b: any) =>
   !!a && !!b && ['identity', 'change_epoch', 'query_index_identity', 'query_index_version'].every(k => a[k] === b[k]);
 /** Whether this view still describes exactly what the stamp says is on disk. */
-function current(store, state) {
+function current(store: any, state: any) {
   const token = store.deferredState?.token;
   if (!state || !token || store.pendingWrite) return false;
   try {
@@ -46,7 +46,7 @@ function current(store, state) {
     return false;
   }
 }
-parentPort.on('message', message => {
+parentPort.on('message', (message: any) => {
   queue = queue.then(async () => {
     try {
       if (closed) throw Error('Library handle closed.');
@@ -62,13 +62,13 @@ parentPort.on('message', message => {
             legacyPaddockPath: bootstrap.paddockPath(workerData)
           });
           try {
-            const within = fn =>
+            const within = (fn: any) =>
               locations.lock(location.root, () => {
                 locations.assertCurrent(location.root, location.file, location.databaseId);
                 return fn();
               });
             const adoption = await within(() =>
-                bootstrap.adopt(location.file, location.root, workerData, progress => parentPort.postMessage({ progress }))
+                bootstrap.adopt(location.file, location.root, workerData, (progress: any) => parentPort.postMessage({ progress }))
               ),
               nativeHistoryRepair = await within(() =>
                 require('./shared-library-native-history.cjs').repair(location.file, location.root)
@@ -79,7 +79,7 @@ parentPort.on('message', message => {
             value = { ...location, adoption, nativeHistoryRepair };
             break;
           } catch (e) {
-            if (e.code !== 'LIBRARY_MOVED' || attempt >= 2) throw e;
+            if ((e as any).code !== 'LIBRARY_MOVED' || attempt >= 2) throw e;
           }
         }
       } else if (message.method === 'close') {
@@ -118,8 +118,8 @@ parentPort.on('message', message => {
             } catch (e) {
               if (
                 attempt >= 5 ||
-                (!['QUERY_CHANGED', 'SQLITE_BUSY'].includes(e.code) &&
-                  !/database changed in another process|database is locked/.test(e.message))
+                (!['QUERY_CHANGED', 'SQLITE_BUSY'].includes((e as any).code) &&
+                  !/database changed in another process|database is locked/.test((e as any).message))
               )
                 throw e;
               await new Promise(r => setTimeout(r, 20 * (attempt + 1)));
@@ -129,7 +129,7 @@ parentPort.on('message', message => {
     } catch (e) {
       parentPort.postMessage({
         id: message.id,
-        error: { message: e.message, code: e.apiCode || e.code, details: e.details }
+        error: { message: (e as any).message, code: (e as any).apiCode || (e as any).code, details: (e as any).details }
       });
     }
   });

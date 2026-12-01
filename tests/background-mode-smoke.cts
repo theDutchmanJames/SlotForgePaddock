@@ -4,20 +4,20 @@ const {app,BrowserWindow,Menu,dialog,powerMonitor}=require('electron'),fs=requir
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-background-ui-'));app.setPath('userData',root);process.env.LOCALAPPDATA=root;process.env.XDG_RUNTIME_DIR=root;
 fs.writeFileSync(path.join(root,'desktop-settings.json'),JSON.stringify({version:1,background:true}));
 const {Store}=require('../src/store.cjs'),f=require('./support/timing-fixtures.cjs').fixtures();new Store(path.join(root,'database.json')).replace(f.store.snapshot());
-const Local=require('../src/local-library.cjs').LocalLibrary,originalStart=Local.prototype.start;let service;
+const Local=require('../src/local-library.cjs').LocalLibrary,originalStart=Local.prototype.start;let service: any;
 Local.prototype.start=function(){service=this;return originalStart.call(this);};
-const buildMenu=Menu.buildFromTemplate;let trayMenu;Menu.buildFromTemplate=function(items){if(items.some(i=>i.label==='Quit Paddock completely'))trayMenu=items;return buildMenu.call(this,items);};
-const errors=[];dialog.showErrorBox=(title,message)=>errors.push({title,message});
-const wait=ms=>new Promise(r=>setTimeout(r,ms));let success=false,started=false;
+const buildMenu=Menu.buildFromTemplate;let trayMenu: any;Menu.buildFromTemplate=function(items: any){if(items.some((i: any)=>i.label==='Quit Paddock completely'))trayMenu=items;return buildMenu.call(this,items);};
+const errors=[];dialog.showErrorBox=(title: any,message: any)=>errors.push({title,message});
+const wait=(ms: any)=>new Promise(r=>setTimeout(r,ms));let success=false,started=false;
 const load=BrowserWindow.prototype.loadFile;
-BrowserWindow.prototype.loadFile=async function(file,...args){const result=await load.call(this,file,...args);if(path.basename(file)!=='index.html'||started)return result;started=true;const win=this;win.setPosition(-20000,-20000);
+BrowserWindow.prototype.loadFile=async function(file: any,...args: any[]){const result=await load.call(this,file,...args);if(path.basename(file)!=='index.html'||started)return result;started=true;const win=this;win.setPosition(-20000,-20000);
  setTimeout(()=>run(win).catch(e=>{console.error(e.stack);app.exit(1);}),100);return result;};
-async function run(win): Promise<any>{
+async function run(win: any): Promise<any>{
  win.webContents.setBackgroundThrottling(false);
- win.webContents.on('console-message',event=>{if(event.level==='error')console.error('RENDERER',event.message);});
- const js=async code=>{try{return await win.webContents.executeJavaScript(code.includes('await ')?'(async()=>{'+code+'})()':code);}catch(e){console.error('FAILED JS',code);throw e;}};for(let i=0;!(await js("typeof db!=='undefined'&&!!db?._view?.token"));i++){if(i>150)throw Error('Renderer did not start');await wait(20);}await service.start();assert.ok(trayMenu);
+ win.webContents.on('console-message',(event: any)=>{if(event.level==='error')console.error('RENDERER',event.message);});
+ const js=async (code: any)=>{try{return await win.webContents.executeJavaScript(code.includes('await ')?'(async()=>{'+code+'})()':code);}catch(e){console.error('FAILED JS',code);throw e;}};for(let i=0;!(await js("typeof db!=='undefined'&&!!db?._view?.token"));i++){if(i>150)throw Error('Renderer did not start');await wait(20);}await service.start();assert.ok(trayMenu);
  await js("await api('network','background-mode',{enabled:true}); true");win.close();assert.equal(win.isDestroyed(),false);assert.equal(win.isVisible(),false);
- async function send(payload): Promise<any>{const r=await fetch('http://127.0.0.1:'+service.network.port+'/v1/timing/sessions',{method:'POST',headers:{Authorization:'Bearer '+service.token,'X-SlotForge-Instance':service.instanceId,'X-SlotForge-Database':service.store.data.id,'Content-Type':'application/json'},body:JSON.stringify(payload)});const value=await r.json();assert.equal(r.status,200,JSON.stringify(value));return value;}
+ async function send(payload: any): Promise<any>{const r=await fetch('http://127.0.0.1:'+service.network.port+'/v1/timing/sessions',{method:'POST',headers:{Authorization:'Bearer '+service.token,'X-SlotForge-Instance':service.instanceId,'X-SlotForge-Database':service.store.data.id,'Content-Type':'application/json'},body:JSON.stringify(payload)});const value=await r.json();assert.equal(r.status,200,JSON.stringify(value));return value;}
  await send(f.normal);assert.equal(win.isVisible(),false);trayMenu[0].click();assert.equal(win.isVisible(),true);
  await js("page='Review';reviewTab='Race results';await loadView();true");assert.match(await js("document.querySelector('#main').innerText"),/Club race/i);
  win.setSize(1442,982);await wait(200);await win.webContents.capturePage();await wait(100);

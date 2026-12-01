@@ -45,7 +45,7 @@ function draft(base: any, originals: WeakSet<object>): DraftState {
       if (Object.getOwnPropertyDescriptor(base, key)?.value === value) originals.add(value);
       if (!originals.has(value)) return value;
       const existing = state.children.get(key);
-      if (existing?.base === value) return existing.proxy;
+      if (existing?.base === value) return existing!.proxy;
       const child = draft(value, originals);
       state.children.set(key, child);
       return child.proxy;
@@ -98,7 +98,7 @@ function finish<T>(value: T, seen = new WeakMap<object, any>(), originals = new 
   if (state) {
     let result: any = state.copy || state.base;
     seen.set(value, result);
-    const assign = (key, next) => {
+    const assign = (key: any, next: any) => {
       if (result === state.base)
         result = Object.defineProperties(
           Array.isArray(result) ? [] : Object.create(Object.getPrototypeOf(result)),
@@ -115,9 +115,9 @@ function finish<T>(value: T, seen = new WeakMap<object, any>(), originals = new 
     if (state.copy)
       for (const key of Object.keys(result)) {
         const d = Object.getOwnPropertyDescriptor(result, key);
-        if (!Object.hasOwn(d, 'value')) continue;
-        const next = finish(d.value, seen, originals);
-        if (next !== d.value) assign(key, next);
+        if (!Object.hasOwn(d!, 'value')) continue;
+        const next = finish(d!.value, seen, originals);
+        if (next !== d!.value) assign(key, next);
       }
     return result;
   }
@@ -127,9 +127,9 @@ function finish<T>(value: T, seen = new WeakMap<object, any>(), originals = new 
   seen.set(value, result);
   for (const key of Object.keys(value)) {
     const d = Object.getOwnPropertyDescriptor(value, key);
-    if (!Object.hasOwn(d, 'value')) continue;
-    const next = finish(d.value, seen, originals);
-    if (next !== d.value) {
+    if (!Object.hasOwn(d!, 'value')) continue;
+    const next = finish(d!.value, seen, originals);
+    if (next !== d!.value) {
       if (result === value)
         result = Object.defineProperties(
           Array.isArray(value) ? [] : Object.create(Object.getPrototypeOf(value)),

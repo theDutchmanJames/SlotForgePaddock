@@ -16,7 +16,7 @@ require('./build-app.cts').build();
 for (const folder of ['src', 'renderer'])
   fs.cpSync(path.join(root, 'app', folder), path.join(destination, 'engine', folder), {
     recursive: true,
-    filter: file => fs.statSync(file).isDirectory() || /\.(?:cjs|js|json)$/.test(file)
+    filter: (file: any) => fs.statSync(file).isDirectory() || /\.(?:cjs|js|json)$/.test(file)
   });
 // The entry: its JavaScript from app/ (built from the .cts sources), its types beside it (since 1.1.0).
 for (const file of ['index.cjs', 'thumbnail-client.cjs'])
@@ -27,7 +27,7 @@ fs.copyFileSync(path.join(root, 'packages', 'shared-library', 'CONTRACT.md'), pa
 fs.cpSync(
   path.join(root, 'tests', 'fixtures', 'contracts', 'car-merges-v1'),
   path.join(destination, 'merge-contract'),
-  { recursive: true, filter: file => fs.statSync(file).isDirectory() || /\.(?:md|json)$/.test(file) }
+  { recursive: true, filter: (file: any) => fs.statSync(file).isDirectory() || /\.(?:md|json)$/.test(file) }
 );
 fs.copyFileSync(path.join(root, 'LICENSE'), path.join(destination, 'LICENSE'));
 fs.writeFileSync(
@@ -45,8 +45,8 @@ fs.writeFileSync(
     2
   ) + '\n'
 );
-const files = [];
-function walk(folder) {
+const files: any[] = [];
+function walk(folder: any) {
   for (const name of fs.readdirSync(folder).sort()) {
     const file = path.join(folder, name);
     if (fs.statSync(file).isDirectory()) walk(file);

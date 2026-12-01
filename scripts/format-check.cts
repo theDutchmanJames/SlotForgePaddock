@@ -17,7 +17,7 @@ const SKIP = new Set<any>([
   'tokens'
 ]);
 
-function shape(node) {
+function shape(node: any): any {
   if (Array.isArray(node)) return node.map(shape);
   if (!node || typeof node !== 'object') return node;
   const out: Record<string, any> = {};
@@ -36,7 +36,7 @@ async function main() {
   const prettier = await import('prettier');
   const write = process.argv.includes('--write');
   const files = process.argv.slice(2).filter(a => a !== '--write');
-  const parse = text => (prettier as any).__debug.parse(text, { parser: 'babel', filepath: 'x.js' }).then(r => r.ast);
+  const parse = (text: any) => (prettier as any).__debug.parse(text, { parser: 'babel', filepath: 'x.js' }).then((r: any) => r.ast);
   let changed = 0,
     failed = 0;
   for (const file of files) {
@@ -60,9 +60,9 @@ async function main() {
   process.exitCode = failed ? 1 : 0;
 }
 /** Whether two source texts are the same program (used by the guard's own test). */
-async function sameProgram(a, b) {
+async function sameProgram(a: any, b: any) {
   const prettier = await import('prettier');
-  const parse = text => (prettier as any).__debug.parse(text, { parser: 'babel', filepath: 'x.js' }).then(r => r.ast);
+  const parse = (text: any) => (prettier as any).__debug.parse(text, { parser: 'babel', filepath: 'x.js' }).then((r: any) => r.ast);
   return JSON.stringify(shape(await parse(a))) === JSON.stringify(shape(await parse(b)));
 }
 

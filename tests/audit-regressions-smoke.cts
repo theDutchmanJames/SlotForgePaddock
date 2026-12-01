@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {initial,Store,makePackage}=require('../src/store.cjs');
-module.exports=async({store,js,wait,click,fill,submit,qa,dialog})=>{
+module.exports=async({store,js,wait,click,fill,submit,qa,dialog}: any)=>{
   const failures=[],checks=[];
   store.data=initial();store.persist(store.data);
   const car=store.mutate('car.save',{data:{name:'Audit car'}}).result;
@@ -20,10 +20,10 @@ module.exports=async({store,js,wait,click,fill,submit,qa,dialog})=>{
 
   await js(`(async()=>{page='Parts';partsTab='Stock';await queryAction('edit-part','${part}');editPart('${part}');})()`);await fill({quantity:''});
   await js(`document.querySelector('#modal-form').requestSubmit()`);await wait('!modalSaving');
-  if(store.data.parts.find(p=>p.id===part).quantity!==4)failures.push('Clearing quantity silently removes all available stock.');
+  if(store.data.parts.find((p: any)=>p.id===part).quantity!==4)failures.push('Clearing quantity silently removes all available stock.');
   if(await js(`document.querySelector('#dialog').open`)){
     assert.equal(await js(`document.querySelector('[name=quantity]').validity.valueMissing`),true);
-    await fill({quantity:'0'});await submit();assert.equal(store.data.parts.find(p=>p.id===part).quantity,0);
+    await fill({quantity:'0'});await submit();assert.equal(store.data.parts.find((p: any)=>p.id===part).quantity,0);
   }
   checks.push('blank part quantity is blocked and an explicit zero remains allowed');
 

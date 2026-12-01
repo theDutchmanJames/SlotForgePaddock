@@ -1,7 +1,7 @@
 'use strict';
 // One commit boundary for both targeted commands and compatibility drafts.
 // Preparation must not mutate the committed state. Publication follows storage.
-function commit(store, prepared) {
+function commit(store: any, prepared: any) {
   prepared = require('./car-merge-intake.cjs').prepare(store, prepared);
   if (prepared.noop) return prepared.result;
   store.persist(prepared.data, prepared.scope);
@@ -9,12 +9,12 @@ function commit(store, prepared) {
   store.emit();
   return prepared.result;
 }
-function run(store, prepare, { scoped = false } = {}) {
+function run(store: any, prepare: any, { scoped = false } = {}) {
   store.assertIdle();
   if (!scoped) store.ensureLoaded();
   return commit(store, prepare(store.data));
 }
-async function runAsync(store, prepare, { scoped = false } = {}) {
+async function runAsync(store: any, prepare: any, { scoped = false } = {}) {
   if (store.pendingWrite) {
     await store.whenIdle();
     return runAsync(store, prepare, { scoped });
@@ -33,7 +33,7 @@ async function runAsync(store, prepare, { scoped = false } = {}) {
     return prepared.result;
   } finally {
     store.pendingWrite = null;
-    release();
+    release!();
   }
 }
 const api = { run, runAsync };

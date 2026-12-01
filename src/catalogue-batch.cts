@@ -10,16 +10,16 @@ const limits = Object.freeze({
   products: 5000,
   productBytes: 16 * 1024 * 1024
 });
-const normal = v =>
+const normal = (v: any) =>
   String(v || '')
     .normalize('NFKC')
     .trim()
     .toLowerCase()
     .replace(/\s+/g, ' ');
-const check = (ok, message) => {
+const check = (ok: any, message: any) => {
   if (!ok) throw Error(message);
 };
-function combine(files) {
+function combine(files: any) {
   check(
     Array.isArray(files) && files.length > 0 && files.length <= limits.files,
     'Choose between 1 and 64 catalogue files.'
@@ -93,12 +93,12 @@ function combine(files) {
     sources,
     conflicts,
     coverage,
-    files: files.map(f => f.name),
+    files: files.map((f: any) => f.name),
     originalRows: count,
     collapsed
   };
 }
-async function readFiles(paths) {
+async function readFiles(paths: any) {
   check(
     Array.isArray(paths) && paths.length > 0 && paths.length <= limits.files,
     'Choose between 1 and 64 catalogue files.'
@@ -134,7 +134,7 @@ async function readFiles(paths) {
         )
       });
     } catch (e) {
-      throw Error(name + ': ' + e.message);
+      throw Error(name + ': ' + (e as any).message);
     } finally {
       await handle?.close();
     }

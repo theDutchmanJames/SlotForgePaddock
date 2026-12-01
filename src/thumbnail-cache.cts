@@ -76,8 +76,8 @@ class ThumbnailCache {
     if (value && job.generation === this.generation && value.bytes.length <= this.limit) {
       while (this.bytes + value.bytes.length > this.limit && this.cache.size) {
         const key = this.cache.keys().next().value;
-        this.bytes -= this.cache.get(key).bytes.length;
-        this.cache.delete(key);
+        this.bytes -= this.cache.get(key!).bytes.length;
+        this.cache.delete(key!);
       }
       this.cache.set(job.key, value);
       this.bytes += value.bytes.length;

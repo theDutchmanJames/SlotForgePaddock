@@ -1,12 +1,12 @@
 'use strict';
 // Additional photos share the Portal's authentication and durable operation IDs.
-let chosenCar = null,
-  extraPhotos = [],
-  listOffset = null,
-  listRevision = null,
+let chosenCar: any = null,
+  extraPhotos: any[] = [],
+  listOffset: any = null,
+  listRevision: any = null,
   listGeneration = 0,
   listBusy = false;
-function element(tag, text?, className?) {
+function element(tag: any, text?: any, className?: any) {
   const e = document.createElement(tag);
   if (text) e.textContent = text;
   if (className) e.className = className;
@@ -16,11 +16,11 @@ function clearExtras() {
   for (const p of extraPhotos) URL.revokeObjectURL(p.url);
   extraPhotos = [];
   chosenCar = null;
-  $('extra-previews').replaceChildren();
-  $('extra-gallery').value = '';
-  $('extra-camera').value = '';
-  $('extra-progress').hidden = true;
-  $('extra-progress-text').textContent = '';
+  $('extra-previews')!.replaceChildren();
+  $('extra-gallery')!.value = '';
+  $('extra-camera')!.value = '';
+  $('extra-progress')!.hidden = true;
+  $('extra-progress-text')!.textContent = '';
 }
 function portalHome() {
   if (busy || successTimer !== null) return;
@@ -34,8 +34,8 @@ function portalHome() {
   message('');
   showScreen('welcome');
 }
-$('add-home').onclick = $('picker-home').onclick = portalHome;
-function identifyCar(c) {
+$('add-home')!.onclick = $('picker-home')!.onclick = portalHome;
+function identifyCar(c: any) {
   const box = element('div', null, 'car-identity');
   box.append(element('strong', c.name), element('small', [c.maker, c.model, c.reference].filter(Boolean).join(' · ')));
   return box;
@@ -47,11 +47,11 @@ async function browseCars(reset = true) {
   if (reset) {
     listOffset = 0;
     listRevision = null;
-    $('car-list').replaceChildren();
+    $('car-list')!.replaceChildren();
   }
-  const query = $('car-query').value.trim();
-  $('car-list-status').textContent = 'Loading cars…';
-  $('car-more').disabled = true;
+  const query = $('car-query')!.value.trim();
+  $('car-list-status')!.textContent = 'Loading cars…';
+  $('car-more')!.disabled = true;
   try {
     const page = await request('/api/car-list', {
       offset: listOffset || 0,
@@ -71,13 +71,13 @@ async function browseCars(reset = true) {
       image.hidden = true;
       button.append(image, identifyCar(c));
       button.onclick = () => selectExisting(c);
-      $('car-list').append(button);
+      $('car-list')!.append(button);
       if (c.hasPicture) images.push({ c, image });
     }
-    $('car-list-status').textContent = page.total
+    $('car-list-status')!.textContent = page.total
       ? `${page.total} car${page.total === 1 ? '' : 's'} · choose one below`
       : 'No matching cars.';
-    $('car-more').hidden = listOffset === null;
+    $('car-more')!.hidden = listOffset === null;
     // One thumbnail at a time; originals and private fields never enter the list.
     for (const { c, image } of images) {
       if (generation !== listGeneration) return;
@@ -94,35 +94,35 @@ async function browseCars(reset = true) {
     }
   } catch (error) {
     if (generation === listGeneration) {
-      $('car-list-status').textContent = 'Could not load cars. Search again to refresh.';
+      $('car-list-status')!.textContent = 'Could not load cars. Search again to refresh.';
       requireAccess(error);
     }
   } finally {
     if (generation === listGeneration) {
       listBusy = false;
-      $('car-more').disabled = false;
+      $('car-more')!.disabled = false;
     }
   }
 }
-$('existing-car').onclick = () => {
+$('existing-car')!.onclick = () => {
   clearExtras();
   message('');
   showScreen('car-picker');
   void browseCars();
 };
-$('car-search').onsubmit = e => {
+$('car-search')!.onsubmit = e => {
   e.preventDefault();
   void browseCars();
 };
-$('car-more').onclick = () => {
+$('car-more')!.onclick = () => {
   void browseCars(false);
 };
-function selectExisting(c) {
+function selectExisting(c: any) {
   listGeneration++;
   listBusy = false;
   clearExtras();
   chosenCar = c;
-  $('selected-car').replaceChildren(identifyCar(c));
+  $('selected-car')!.replaceChildren(identifyCar(c));
   message('');
   showScreen('photo-editor');
   extraUpdate();
@@ -131,27 +131,27 @@ function extraUpdate() {
   const locked = busy || successTimer !== null,
     limit = Math.min(5, chosenCar?.remaining ?? 5),
     expected = pending?.kind === 'photos' ? pending.names.length : 0;
-  $('extra-send').disabled =
+  $('extra-send')!.disabled =
     locked ||
     !chosenCar ||
     !extraPhotos.length ||
     extraPhotos.some(p => !p.data) ||
     extraPhotos.length > limit ||
     (!!expected && extraPhotos.length !== expected);
-  $('extra-send').textContent = pending ? 'Retry same upload' : 'Send to Paddock';
-  $('extra-check').hidden = !pending;
-  $('extra-check').disabled = locked;
-  $('photos-back').disabled = locked;
-  $('extra-gallery-button').disabled = $('extra-camera-button').disabled =
+  $('extra-send')!.textContent = pending ? 'Retry same upload' : 'Send to Paddock';
+  $('extra-check')!.hidden = !pending;
+  $('extra-check')!.disabled = locked;
+  $('photos-back')!.disabled = locked;
+  $('extra-gallery-button')!.disabled = $('extra-camera-button')!.disabled =
     locked || extraPhotos.length >= limit || (!!pending && extraPhotos.length >= expected);
-  $('photo-count').textContent = limit
+  $('photo-count')!.textContent = limit
     ? `${extraPhotos.length} / ${limit} photos selected · ${chosenCar?.remaining ?? 40} gallery spaces available`
     : 'This gallery is full (40 photos). Remove photos in Paddock first.';
-  for (const b of $('extra-previews').querySelectorAll('button'))
+  for (const b of $('extra-previews')!.querySelectorAll('button'))
     b.disabled = locked || (!!pending && !b.dataset.recoverResize);
 }
 function renderExtras() {
-  $('extra-previews').replaceChildren();
+  $('extra-previews')!.replaceChildren();
   extraPhotos.forEach((p, index) => {
     const card = element('div', null, 'photo-preview'),
       img = element('img');
@@ -188,13 +188,13 @@ function renderExtras() {
           canvas.width = Math.max(1, Math.round(img.naturalWidth * factor));
           canvas.height = Math.max(1, Math.round(img.naturalHeight * factor));
           const ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#fff';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          ctx!.fillStyle = '#fff';
+          ctx!.fillRect(0, 0, canvas.width, canvas.height);
+          ctx!.drawImage(img, 0, 0, canvas.width, canvas.height);
           p.data = canvas.toDataURL('image/jpeg', 0.88);
           p.resized = true;
         } catch (error) {
-          message(error.message, true);
+          message((error as any).message, true);
         } finally {
           busy = false;
           renderExtras();
@@ -208,11 +208,11 @@ function renderExtras() {
           p.resized ? 'Smaller JPEG copy · original unchanged on your phone' : 'Original photo · unchanged'
         )
       );
-    $('extra-previews').append(card);
+    $('extra-previews')!.append(card);
   });
   extraUpdate();
 }
-async function chooseExtras(files) {
+async function chooseExtras(files: any) {
   if (busy || !chosenCar) return;
   const selected: any[] = Array.from(files),
     limit = Math.min(5, chosenCar.remaining ?? 5, pending?.names.length ?? 5);
@@ -254,22 +254,22 @@ async function chooseExtras(files) {
       extraPhotos.push({ name, url, data, resized: false });
     } catch (error) {
       if (url) URL.revokeObjectURL(url);
-      errors.push(`${file.name}: ${error.message}`);
+      errors.push(`${file.name}: ${(error as any).message}`);
     }
   }
   busy = false;
   renderExtras();
   if (errors.length) message(errors.join(' '), true);
 }
-$('extra-gallery-button').onclick = () => $('extra-gallery').click();
-$('extra-camera-button').onclick = () => $('extra-camera').click();
+$('extra-gallery-button')!.onclick = () => $('extra-gallery')!.click();
+$('extra-camera-button')!.onclick = () => $('extra-camera')!.click();
 for (const id of ['extra-gallery', 'extra-camera'])
-  $(id).onchange = e => {
-    const files: any[] = Array.from(e.target.files);
-    e.target.value = '';
+  $(id)!.onchange = e => {
+    const files: any[] = Array.from(e.target!.files);
+    e.target!.value = '';
     void chooseExtras(files);
   };
-$('photos-back').onclick = () => {
+$('photos-back')!.onclick = () => {
   if (busy) return;
   if (pending && !confirm('This upload may already have saved. Check Paddock before selecting another car. Continue?'))
     return;
@@ -280,27 +280,27 @@ $('photos-back').onclick = () => {
   showScreen('car-picker');
   void browseCars();
 };
-function photosSuccess(name, count) {
+function photosSuccess(name: any, count: any) {
   pending = null;
   stored.set('pending', null);
   busy = false;
   message(`✓ ${count} photo${count === 1 ? '' : 's'} added to ${name}. Returning to the main page…`);
-  $('extra-progress').hidden = true;
-  $('extra-progress-text').textContent = 'Saved in Paddock';
+  $('extra-progress')!.hidden = true;
+  $('extra-progress-text')!.textContent = 'Saved in Paddock';
   window.scrollTo({ top: 0, behavior: 'smooth' });
   successTimer = setTimeout(() => {
     successTimer = null;
     clearExtras();
     message('');
     showScreen('welcome');
-    $('existing-car').focus();
+    $('existing-car')!.focus();
   }, 2400);
   extraUpdate();
 }
-async function recoverPhotos(record) {
+async function recoverPhotos(record: any) {
   pending = record;
   chosenCar = record.car;
-  $('selected-car').replaceChildren(identifyCar(chosenCar));
+  $('selected-car')!.replaceChildren(identifyCar(chosenCar));
   showScreen('photo-editor');
   extraUpdate();
   if (record.databaseId !== session.databaseId || record.recoveryId !== session.recoveryId) {
@@ -318,7 +318,7 @@ async function recoverPhotos(record) {
   );
   return true;
 }
-$('extra-check').onclick = async () => {
+$('extra-check')!.onclick = async () => {
   if (busy || !pending) return;
   busy = true;
   extraUpdate();
@@ -331,8 +331,8 @@ $('extra-check').onclick = async () => {
     extraUpdate();
   }
 };
-$('extra-send').onclick = async () => {
-  if (busy || $('extra-send').disabled) return;
+$('extra-send')!.onclick = async () => {
+  if (busy || $('extra-send')!.disabled) return;
   if (pending && (pending.databaseId !== session.databaseId || pending.recoveryId !== session.recoveryId)) {
     message('The collection changed. Check Paddock before selecting another car.', true);
     return;
@@ -353,8 +353,8 @@ $('extra-send').onclick = async () => {
   busy = true;
   extraUpdate();
   message('');
-  $('extra-progress').hidden = false;
-  $('extra-progress').value = 0;
+  $('extra-progress')!.hidden = false;
+  $('extra-progress')!.value = 0;
   try {
     const result = await upload(
       {
@@ -371,6 +371,6 @@ $('extra-send').onclick = async () => {
     busy = false;
     extraUpdate();
     requireAccess(error);
-    $('extra-progress-text').textContent = 'Not confirmed — safe to retry the same upload';
+    $('extra-progress-text')!.textContent = 'Not confirmed — safe to retry the same upload';
   }
 };

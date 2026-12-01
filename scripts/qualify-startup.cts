@@ -19,8 +19,8 @@ app.setPath('userData', profile);
 BrowserWindow.prototype.show = function () {};
 const stages: Record<string, any> = {};
 let done = false,
-  openedStore,
-  localService;
+  openedStore: any,
+  localService: any;
 const Local = require('../src/local-library.cjs').LocalLibrary,
   localStart = Local.prototype.start;
 Local.prototype.start = function () {
@@ -30,14 +30,14 @@ Local.prototype.start = function () {
 const model = require('../src/store.cjs'),
   BaseStore = model.Store;
 model.Store = class extends BaseStore {
-  static async open(...args) {
+  static async open(...args: any[]) {
     const t = performance.now(),
       store = await BaseStore.open(...args);
     stages.storeOpenMs = +(performance.now() - t).toFixed(1);
     openedStore = store;
     return store;
   }
-  constructor(...args) {
+  constructor(...args: any[]) {
     const t = performance.now();
     super(...args);
     stages.storeOpenMs = +(performance.now() - t).toFixed(1);
@@ -45,7 +45,7 @@ model.Store = class extends BaseStore {
   }
 };
 const deadline = setTimeout(() => finish(Error('Desktop startup benchmark timed out')), 120000);
-async function finish(error, result?) {
+async function finish(error: any, result?: any) {
   if (done) return;
   done = true;
   clearTimeout(deadline);
@@ -53,15 +53,15 @@ async function finish(error, result?) {
   console.log(JSON.stringify(error ? { error: error.stack } : result));
   app.exit(error ? 1 : 0);
 }
-const wait = ms => new Promise<any>(r => setTimeout(r, ms));
-app.on('browser-window-created', (_event, win) => {
+const wait = (ms: any) => new Promise<any>(r => setTimeout(r, ms));
+app.on('browser-window-created', (_event: any, win: any) => {
   stages.windowCreatedMs = +(performance.now() - started).toFixed(1);
   win.webContents.setBackgroundThrottling(false);
   win.webContents.on('did-finish-load', async () => {
     if (!win.webContents.getURL().endsWith('/index.html')) return;
     try {
       stages.domLoadedMs = +(performance.now() - started).toFixed(1);
-      const js = code => win.webContents.executeJavaScript(code, true);
+      const js = (code: any) => win.webContents.executeJavaScript(code, true);
       for (let n = 0; n < 400; n++) {
         if (
           await js(
@@ -75,7 +75,7 @@ app.on('browser-window-created', (_event, win) => {
       const usableMs = +(performance.now() - started).toFixed(1),
         startupLoading = openedStore?.deferredState ? structuredClone(openedStore.deferredState.stats) : null,
         memory = () =>
-          app.getAppMetrics().map(p => ({
+          app.getAppMetrics().map((p: any) => ({
             type: p.type,
             workingSetMiB: +(p.memory.workingSetSize / 1024).toFixed(1),
             peakMiB: +(p.memory.peakWorkingSetSize / 1024).toFixed(1)

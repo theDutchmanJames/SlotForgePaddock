@@ -3,23 +3,23 @@
     details: ['owner', 'location', 'raceClass', 'availability'],
     configuration: ['tech_motor', 'gearing', 'gearRatio', 'tech_rearTyres', 'tech_weight']
   };
-  function fields(columns, section) {
+  function fields(columns: any, section: any) {
     return section === 'details'
-      ? columns.filter(f => !f.key.startsWith('tech_') && f.key !== 'picture')
+      ? columns.filter((f: any) => !f.key.startsWith('tech_') && f.key !== 'picture')
       : section === 'configuration'
         ? [
             { key: 'gearing', label: 'Gearing' },
             { key: 'gearRatio', label: 'Gear ratio' },
-            ...columns.filter(f => f.key.startsWith('tech_'))
+            ...columns.filter((f: any) => f.key.startsWith('tech_'))
           ]
         : [];
   }
-  function read(settings) {
+  function read(settings: any) {
     return Object.fromEntries(
       Object.entries(defaults).map(([section, keys]) => [section, [...(settings?.overviewLayout?.[section] || keys)]])
     );
   }
-  function validate(layout, columns) {
+  function validate(layout: any, columns: any) {
     if (
       !layout ||
       typeof layout !== 'object' ||
@@ -30,7 +30,7 @@
       throw Error('Invalid car overview layout.');
     for (const section of Object.keys(defaults)) {
       const keys = layout[section],
-        allowed = new Set<any>(fields(columns, section).map(f => f.key));
+        allowed = new Set<any>(fields(columns, section).map((f: any) => f.key));
       if (
         !Array.isArray(keys) ||
         keys.length > 16 ||
@@ -41,7 +41,7 @@
     }
     return layout;
   }
-  function value(car, key) {
+  function value(car: any, key: any) {
     if (key.startsWith('tech_')) return car.technical?.[key.slice(5)] ?? '';
     if (key.startsWith('custom_')) return car.custom?.[key.slice(7)] ?? '';
     return car[key] ?? '';

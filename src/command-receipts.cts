@@ -3,11 +3,11 @@ const { DatabaseSync } = require('node:sqlite'),
   crypto = require('node:crypto'),
   zlib = require('node:zlib');
 const MAX_RESULT = 200 * 1024 * 1024;
-const fault = (code, message) => Object.assign(Error(message), { code });
-function ensure(db) {
+const fault = (code: any, message: any) => Object.assign(Error(message), { code });
+function ensure(db: any) {
   require('./storage-structure.cjs').initializeReceipts(db);
 }
-function check(command) {
+function check(command: any) {
   if (
     !command ||
     typeof command.id !== 'string' ||
@@ -20,7 +20,7 @@ function check(command) {
   if (typeof command.databaseId !== 'string' || typeof command.epoch !== 'string')
     throw fault('INVALID_COMMAND', 'A save must identify its database and generation.');
 }
-function receipt(command, result) {
+function receipt(command: any, result: any) {
   check(command);
   let json = JSON.stringify(result ?? null);
   const size = Buffer.byteLength(json);
@@ -41,7 +41,7 @@ function receipt(command, result) {
     result: json
   };
 }
-function find(db, wanted) {
+function find(db: any, wanted: any) {
   if (!require('./storage-structure.cjs').receipts(db).exists) return null;
   const row = db.prepare('SELECT * FROM command_receipts WHERE id=?').get(wanted.id);
   if (!row) return null;
@@ -52,7 +52,7 @@ function find(db, wanted) {
     : row.result;
   return { result: JSON.parse(json), duplicate: true };
 }
-function insert(db, value) {
+function insert(db: any, value: any) {
   ensure(db);
   if (find(db, value)) return;
   const size = db
@@ -67,7 +67,7 @@ function insert(db, value) {
     value.result
   );
 }
-function lookupFile(file, command) {
+function lookupFile(file: any, command: any) {
   if (command.action === 'catalogue.picture' && Object.hasOwn(command.payload || {}, 'picture'))
     require('./catalogue-picture-apply.cjs').validate(command.payload);
   const wanted = receipt(command, null),
@@ -78,7 +78,7 @@ function lookupFile(file, command) {
       db
         .prepare("SELECT key,value FROM state WHERE key IN ('identity','change_epoch')")
         .all()
-        .map(r => [r.key, r.value])
+        .map((r: any) => [r.key, r.value])
     );
     if (JSON.parse(state.identity)[0] !== command.databaseId || state.change_epoch !== command.epoch)
       throw fault('COMMAND_EPOCH_CHANGED', 'The collection was replaced. Review the current data before saving again.');
@@ -87,7 +87,7 @@ function lookupFile(file, command) {
     db.close();
   }
 }
-function execute(store, command, prepare = (s, c) => require('./scoped-write.cjs').command(s, c.action, c.payload)) {
+function execute(store: any, command: any, prepare = (s: any, c: any) => require('./scoped-write.cjs').command(s, c.action, c.payload)) {
   const existing = lookupFile(store.file, command);
   if (existing) return existing;
   const prepared = prepare(store, command),
@@ -119,7 +119,7 @@ function execute(store, command, prepare = (s, c) => require('./scoped-write.cjs
   }
   return { result: prepared.result ?? null, duplicate: false };
 }
-function decodeResult(value) {
+function decodeResult(value: any) {
   return JSON.parse(
     value.startsWith('z1:')
       ? zlib.inflateRawSync(Buffer.from(value.slice(3), 'base64'), { maxOutputLength: MAX_RESULT }).toString('utf8')

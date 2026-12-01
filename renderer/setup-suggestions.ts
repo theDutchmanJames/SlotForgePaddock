@@ -11,29 +11,29 @@ const setupGroups: any[] = [
   ['Chassis & guide', ['chassis', 'guide', 'braids', 'fasteners', 'suspension', 'magnets', 'ballast']],
   ['Body & electronics', ['body', 'lights', 'chip']]
 ];
-let setupState = null;
-const setupSlot = id => BuildModel.slots.find(s => s.id === id);
-function setupSourceLabel(source) {
-  return { factory: 'Factory specifications', current: 'Current configuration', snapshot: 'Snapshot of now' }[source];
+let setupState: any = null;
+const setupSlot = (id: any) => BuildModel.slots.find((s: any) => s.id === id);
+function setupSourceLabel(source: any) {
+  return ({ factory: 'Factory specifications', current: 'Current configuration', snapshot: 'Snapshot of now' } as Record<string, string>)[source];
 }
-function setupSpecCount(values) {
+function setupSpecCount(values: any) {
   return Object.values(values || {}).filter(v => typeof v === 'string' && v.trim()).length;
 }
-function setupRowHtml(slot, technical, row) {
+function setupRowHtml(slot: any, technical: any, row: any) {
   const value = technical[slot.field] || '';
   return `<div class="ss-row" data-slot="${slot.id}" data-field="${esc(slot.field)}"><span class="ss-pos">${esc(slot.label)}</span><span class="ss-spec"><input name="spec-${esc(slot.field)}" value="${esc(value)}" data-source="${esc(value)}" placeholder="Write the specification…" maxlength="2000" autocomplete="off" aria-label="${esc(slot.label)} specification"><span class="ss-own">your own</span></span><span class="ss-link-cell"><button type="button" class="ss-link" data-action="ss-link" data-id="${slot.id}" aria-haspopup="dialog"></button><small class="ss-why" id="suggest-reason-${slot.id}"></small><input type="hidden" name="suggest-part-${slot.id}" value=""></span><span class="ss-q"><button type="button" data-action="ss-qty" data-id="${slot.id}|-1" aria-label="One fewer">−</button><input type="number" name="suggest-quantity-${slot.id}" min="1" max="1000" step="1" value="${row?.quantity || slot.quantity || 1}" aria-label="${esc(slot.label)} pieces"><button type="button" data-action="ss-qty" data-id="${slot.id}|1" aria-label="One more">+</button></span></div>`;
 }
-function setupBodyHtml(model) {
+function setupBodyHtml(model: any) {
   const t = model.technical || {},
-    rows = new Map<any, any>(model.rows.map(r => [r.slot, r])),
+    rows = new Map<any, any>(model.rows.map((r: any) => [r.slot, r])),
     shown = new Set<any>(),
-    hidden = [];
+    hidden: any[] = [];
   const groups = setupGroups
     .map(([g, ids]) => {
       const html = ids
         .map(setupSlot)
-        .filter(slot => slot?.field)
-        .map(slot => {
+        .filter((slot: any) => slot?.field)
+        .map((slot: any) => {
           const visible = !!(t[slot.field] || '').trim() || rows.get(slot.id)?.candidates.length;
           if (!visible) hidden.push(slot);
           else shown.add(slot.id);
@@ -48,13 +48,13 @@ function setupBodyHtml(model) {
     .join('');
   return `${groups}${hidden.length ? `<div class="ss-more"><span>Add a position</span>${hidden.map(s => `<button type="button" data-action="ss-show" data-id="${s.id}">+ ${esc(s.label)}</button>`).join('')}</div>` : ''}<p class="ss-help">${model.maker ? `Suggestions come from ${esc(model.maker)} parts in your catalogue.` : 'Set the car’s manufacturer to get catalogue suggestions.'} Type over any specification to make it your own. Linking a catalogue part is optional and fits nothing.</p>`;
 }
-function setupSnapshotHtml(car) {
+function setupSnapshotHtml(car: any) {
   const t = car.technical || {},
     count = setupSpecCount(t);
   return `<div class="ss-snapshot"><h3>Snapshot of what is fitted now</h3><p>Saves the car exactly as it is today: its <b class="mono">${count}</b> current ${count === 1 ? 'specification' : 'specifications'} and the parts fitted to it, as history. There is nothing to choose.</p><p class="muted">Use it before a rebuild, a race weekend or a big change, so you can compare later.</p></div>`;
 }
-async function setupSuggestionEditor(id) {
-  const car = db.cars.find(c => c.id === id),
+async function setupSuggestionEditor(id: any) {
+  const car = db.cars.find((c: any) => c.id === id),
     ctx = { databaseId: db.id, path: dataPath, revision: car.revision },
     counts = { factory: setupSpecCount(car.factory), current: setupSpecCount(car.technical) };
   setupState = { id, car, ctx, model: null, busy: false, generation: 0, chosen: {}, slot: null };
@@ -76,7 +76,7 @@ async function setupSuggestionEditor(id) {
       .join(
         ''
       )}</div></div>${field('name', 'Setup name', '')}${field('notes', 'Notes (optional)', '')}</div><div class="ss-body"><div class="ss-main" id="ss-main"><div id="setup-suggestions" aria-live="polite"></div><div id="ss-snapshot" hidden></div></div><aside class="ss-side"><div class="ss-sh"><div class="eye">Setup sheet</div><h3>As it will be saved</h3></div><div class="ss-sb" id="ss-sheet"></div></aside></div></div>`,
-    async values => {
+    async (values: any) => {
       checkContext();
       const st = setupState;
       if (st.busy) throw Error('Wait for suggestions to finish loading.');
@@ -88,11 +88,11 @@ async function setupSuggestionEditor(id) {
           specifications = {};
         for (const input of document.querySelectorAll('#setup-suggestions input[name^="spec-"]'))
           if (input.value.trim() !== input.dataset.source.trim())
-            specifications[input.name.slice(5)] = input.value.trim();
+            (specifications as any)[input.name.slice(5)] = input.value.trim();
         for (const slot of BuildModel.slots) {
           const partId = values['suggest-part-' + slot.id];
           if (!partId) continue;
-          const candidate = st.model.rows.find(r => r.slot === slot.id)?.candidates.find(c => c.id === partId),
+          const candidate = st.model.rows.find((r: any) => r.slot === slot.id)?.candidates.find((c: any) => c.id === partId),
             picked = st.chosen[slot.id]?.id === partId ? st.chosen[slot.id] : null;
           if (!candidate && !picked) throw Error('Choose a part for ' + slot.label + ' from the list.');
           rows.push({
@@ -163,7 +163,7 @@ async function setupSuggestionEditor(id) {
       setupRefresh();
     } catch (e) {
       if (turn === st.generation && form.isConnected) {
-        target.textContent = e.message;
+        target.textContent = (e as any).message;
         st.model = null;
       }
     } finally {
@@ -177,13 +177,13 @@ async function setupSuggestionEditor(id) {
   await load();
 }
 // One row: the link chip, the reason line, the pieces and the "your own" mark follow the form values.
-function setupSyncRow(slotId) {
+function setupSyncRow(slotId: any) {
   const st = setupState,
     row = $(`#setup-suggestions .ss-row[data-slot="${slotId}"]`);
   if (!st || !row) return;
   const partId = $(`#modal-form [name="suggest-part-${slotId}"]`).value,
-    candidates = st.model?.rows.find(r => r.slot === slotId)?.candidates || [],
-    part = candidates.find(c => c.id === partId) || (st.chosen[slotId]?.id === partId ? st.chosen[slotId] : null),
+    candidates = st.model?.rows.find((r: any) => r.slot === slotId)?.candidates || [],
+    part = candidates.find((c: any) => c.id === partId) || (st.chosen[slotId]?.id === partId ? st.chosen[slotId] : null),
     chip = row.querySelector('.ss-link'),
     spec = row.querySelector('input[name^="spec-"]');
   row.classList.toggle('linked', !!partId);
@@ -209,8 +209,8 @@ function setupRefresh() {
       .map(([g, ids]) => {
         const rows = ids
           .map(setupSlot)
-          .filter(s => s?.field && (t[s.field] || '').trim())
-          .map(s => `<div class="r"><span>${esc(s.label)}</span><b>${esc(t[s.field])}</b><i></i></div>`)
+          .filter((s: any) => s?.field && (t[s.field] || '').trim())
+          .map((s: any) => `<div class="r"><span>${esc(s.label)}</span><b>${esc(t[s.field])}</b><i></i></div>`)
           .join('');
         return rows ? `<div class="g">${esc(g)}</div>${rows}` : '';
       })
@@ -224,9 +224,9 @@ function setupRefresh() {
   const groups = setupGroups
     .map(([g, ids]) => {
       const rows = ids
-        .map(id => $(`#setup-suggestions .ss-row[data-slot="${id}"]`))
+        .map((id: any) => $(`#setup-suggestions .ss-row[data-slot="${id}"]`))
         .filter(Boolean)
-        .map(row => {
+        .map((row: any) => {
           const slot = setupSlot(row.dataset.slot),
             spec = row.querySelector('input[name^="spec-"]'),
             partId = $(`#modal-form [name="suggest-part-${slot.id}"]`).value,
@@ -252,24 +252,24 @@ function setupRefresh() {
 function setupOtherSpecs() {
   const t = setupState?.model?.technical || {},
     rowFields = new Set<any>([...document.querySelectorAll('#setup-suggestions .ss-row')].map(r => r.dataset.field)),
-    label = k => (typeof techLabels !== 'undefined' && techLabels[k]) || fieldLabel(k),
+    label = (k: any) => (typeof techLabels !== 'undefined' && techLabels[k]) || fieldLabel(k),
     other = Object.keys(t).filter(k => !rowFields.has(k) && typeof t[k] === 'string' && t[k].trim());
   return other.length
     ? `<div class="g">Also kept from the source</div><div class="ss-also">${other.map(k => `<span>${esc(label(k))} <b>${esc(t[k])}</b></span>`).join('')}</div>`
     : '';
 }
 /* the part search popover beside a row */
-let setupSearchTimer = null,
+let setupSearchTimer: any = null,
   setupSearchSerial = 0;
 function closeSetupPop() {
   $('#ss-pop')?.remove();
   document.querySelectorAll('.ss-link.open').forEach(b => b.classList.remove('open'));
   if (setupState) setupState.slot = null;
 }
-function setupOption(slotId, p, why) {
+function setupOption(slotId: any, p: any, why: any) {
   return `<button type="button" class="ss-opt" data-action="ss-pick" data-id="${esc(slotId + '|' + p.id)}"><span class="ss-opt-pic">${p.picture ? `<img src="${esc(thumbnailSource(p.picture))}" alt="" loading="lazy">` : itemIcon({ category: p.category || '', partType: p.partType || '' })}</span><span><b>${esc(p.name)}</b><small>${esc([p.reference, why].filter(Boolean).join(' · '))}</small></span></button>`;
 }
-function openSetupPop(slotId) {
+function openSetupPop(slotId: any) {
   const st = setupState,
     slot = setupSlot(slotId),
     anchor = $(`.ss-link[data-id="${slotId}"]`);
@@ -277,14 +277,14 @@ function openSetupPop(slotId) {
   closeSetupPop();
   st.slot = slotId;
   anchor.classList.add('open');
-  const candidates = st.model?.rows.find(r => r.slot === slotId)?.candidates || [],
+  const candidates = st.model?.rows.find((r: any) => r.slot === slotId)?.candidates || [],
     spec = $(`#setup-suggestions .ss-row[data-slot="${slotId}"] input[name^="spec-"]`).value.trim();
   const pop = document.createElement('div');
   pop.id = 'ss-pop';
   pop.className = 'ss-pop';
   pop.setAttribute('role', 'dialog');
   pop.setAttribute('aria-label', 'Choose a part for ' + slot.label);
-  pop.innerHTML = `<input id="ss-search" type="search" placeholder="Search your parts catalogue…" autocomplete="off"><div class="ss-pop-list">${candidates.length ? `<div class="ss-pop-g">Suggested${spec ? ' for “' + esc(spec) + '”' : ''}</div>${candidates.map(c => setupOption(slotId, c, c.reason)).join('')}` : ''}<div id="ss-found"></div></div><div class="ss-pop-foot">${btn('No part · written spec only', 'ss-pick', 'small ghost', slotId + '|')}</div>`;
+  pop.innerHTML = `<input id="ss-search" type="search" placeholder="Search your parts catalogue…" autocomplete="off"><div class="ss-pop-list">${candidates.length ? `<div class="ss-pop-g">Suggested${spec ? ' for “' + esc(spec) + '”' : ''}</div>${candidates.map((c: any) => setupOption(slotId, c, c.reason)).join('')}` : ''}<div id="ss-found"></div></div><div class="ss-pop-foot">${btn('No part · written spec only', 'ss-pick', 'small ghost', slotId + '|')}</div>`;
   $('#dialog').append(pop);
   setupPlacePop();
   $('#ss-search').focus();
@@ -301,7 +301,7 @@ function setupPlacePop() {
   pop.style.top = (below >= h || below > r.top ? r.bottom + 6 : Math.max(8, r.top - h - 6)) + 'px';
 }
 // Search the whole catalogue for parts that fit this position (same types as Build from Scratch).
-function setupSearch(query) {
+function setupSearch(query: any) {
   clearTimeout(setupSearchTimer);
   const serial = ++setupSearchSerial,
     slotId = setupState?.slot,
@@ -319,29 +319,29 @@ function setupSearch(query) {
         });
         if (serial !== setupSearchSerial || !$('#ss-found')) return;
         const known = new Set<any>(
-            (setupState.model?.rows.find(x => x.slot === slotId)?.candidates || []).map(c => c.id)
+            (setupState.model?.rows.find((x: any) => x.slot === slotId)?.candidates || []).map((c: any) => c.id)
           ),
           items = (r.data._view.shoppingFinder.items || []).filter(
-            p => slot.types.includes(p.partType) && !known.has(p.id)
+            (p: any) => slot.types.includes(p.partType) && !known.has(p.id)
           );
-        setupState.found = new Map<any, any>(items.map(p => [p.id, p]));
+        setupState.found = new Map<any, any>(items.map((p: any) => [p.id, p]));
         box.innerHTML = items.length
           ? `<div class="ss-pop-g">${query ? 'In your catalogue' : 'Other ' + esc(slot.label.toLowerCase()) + ' parts'}</div>${items
               .slice(0, 12)
-              .map(p => setupOption(slotId, p, [p.maker, p.partType].filter(Boolean).join(' · ')))
+              .map((p: any) => setupOption(slotId, p, [p.maker, p.partType].filter(Boolean).join(' · ')))
               .join('')}`
           : query
             ? '<p class="ss-pop-none">No fitting parts match your search.</p>'
             : '';
       } catch (e) {
         if (serial === setupSearchSerial && $('#ss-found'))
-          $('#ss-found').innerHTML = `<p class="ss-pop-none">${esc(e.message)}</p>`;
+          $('#ss-found').innerHTML = `<p class="ss-pop-none">${esc((e as any).message)}</p>`;
       }
     },
     query ? 200 : 0
   );
 }
-function setupAction(action, id) {
+function setupAction(action: any, id: any) {
   if (!action.startsWith('ss-') || !$('.setup-sheet')) return false;
   const st = setupState;
   if (action === 'ss-source') {
@@ -378,15 +378,15 @@ function setupAction(action, id) {
   return true;
 }
 document.addEventListener('input', e => {
-  if (e.target.id === 'ss-search') return setupSearch(e.target.value.trim());
-  if (!e.target.closest?.('.setup-sheet')) return;
-  const row = e.target.closest('.ss-row');
+  if (e.target!.id === 'ss-search') return setupSearch(e.target!.value.trim());
+  if (!e.target!.closest?.('.setup-sheet')) return;
+  const row = e.target!.closest('.ss-row');
   if (row) setupSyncRow(row.dataset.slot);
   setupRefresh();
 });
 document.addEventListener('change', e => {
-  const m = /^suggest-part-(.+)$/.exec(e.target.name || '');
-  if (m && e.target.closest?.('.setup-sheet')) {
+  const m = /^suggest-part-(.+)$/.exec(e.target!.name || '');
+  if (m && e.target!.closest?.('.setup-sheet')) {
     setupSyncRow(m[1]);
     setupRefresh();
   }
@@ -403,12 +403,12 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('mousedown', e => {
   const pop = $('#ss-pop');
-  if (pop && !pop.contains(e.target) && !e.target.closest('.ss-link')) closeSetupPop();
+  if (pop && !pop.contains(e.target) && !e.target!.closest('.ss-link')) closeSetupPop();
 });
 document.addEventListener(
   'scroll',
   e => {
-    if ($('#ss-pop') && e.target.closest?.('.ss-main')) setupPlacePop();
+    if ($('#ss-pop') && e.target!.closest?.('.ss-main')) setupPlacePop();
   },
   true
 );

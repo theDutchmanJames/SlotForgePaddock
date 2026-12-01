@@ -34,7 +34,7 @@ const { Store } = require('../src/store.cjs'),
         p.standings[0].classifiedLaps = count;
         p.standings[0].classifiedElapsedMs = duration;
         const input = Buffer.from(JSON.stringify(p));
-        let firstTick,
+        let firstTick: any,
           maxGap = 0,
           last = performance.now(),
           ticks = 0;

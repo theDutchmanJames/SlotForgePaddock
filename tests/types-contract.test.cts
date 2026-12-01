@@ -9,14 +9,14 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
 // A source file converted to TypeScript is read from its .cts (or .ts) twin.
-const read = file => {
+const read = (file: any) => {
   const full = path.join(ROOT, file),
     typed = full.replace(/\.cjs$/, '.cts').replace(/\.js$/, '.ts');
   return fs.readFileSync(fs.existsSync(full) ? full : typed, 'utf8');
 };
 const NAME = /'([a-z][A-Za-z0-9-]*(?:\.[A-Za-z0-9-]+)+)'/g;
-const names = text => [...text.matchAll(NAME)].map(m => m[1]);
-const listed = type => {
+const names = (text: any) => [...text.matchAll(NAME)].map(m => m[1]);
+const listed = (type: any) => {
   const block = read('types/mutate.d.ts').match(new RegExp(`export type ${type} =([^;]*);`));
   assert.ok(block, type + ' not found');
   return new Set<any>(names(block[1]));
@@ -24,7 +24,7 @@ const listed = type => {
 const MUTATE = listed('MutateAction'),
   PLAN = listed('PlanAction');
 // A method's body in src/store.cjs: from its first line to the next method at class level.
-const method = (signature, next): any => {
+const method = (signature: any, next: any): any => {
   const text = read('src/store.cjs'),
     start = text.indexOf(signature),
     end = text.indexOf(next, start);
@@ -59,7 +59,7 @@ test('every save action the store handles is listed in MutateAction', () => {
 });
 
 test('every preview the store handles is listed in PlanAction', () => {
-  const handled = names(method('\n  plan(action, p', '\n  packCarChange('));
+  const handled = names(method('\n  plan(action', '\n  packCarChange('));
   assert.deepEqual(
     handled.filter(n => !PLAN.has(n)),
     [],
@@ -69,7 +69,7 @@ test('every preview the store handles is listed in PlanAction', () => {
 
 test('every action the interface sends is a listed save action', () => {
   const sent = new Set<any>();
-  for (const file of fs.readdirSync(path.join(ROOT, 'renderer')).filter(f => /\.[jt]s$/.test(f))) {
+  for (const file of fs.readdirSync(path.join(ROOT, 'renderer')).filter((f: any) => /\.[jt]s$/.test(f))) {
     const text = fs.readFileSync(path.join(ROOT, 'renderer', file), 'utf8');
     for (const m of text.matchAll(/\b(?:change|api\('mutate',)\s*\(?\s*'([a-z][A-Za-z0-9.-]+)'/g)) sent.add(m[1]);
     for (const m of text.matchAll(/\bplanningChange\(\s*'([a-z][A-Za-z0-9.-]+)'/g)) sent.add('planning.' + m[1]);
@@ -87,8 +87,8 @@ test('every action the interface sends is a listed save action', () => {
 test('every listed action still exists in the code', () => {
   const source = fs
     .readdirSync(path.join(ROOT, 'src'))
-    .filter(f => /\.c[jt]s$/.test(f))
-    .map(f => read('src/' + f))
+    .filter((f: any) => /\.c[jt]s$/.test(f))
+    .map((f: any) => read('src/' + f))
     .join('\n');
   const gone = [...MUTATE, ...PLAN].filter(n => !source.includes(`'${n}'`));
   assert.deepEqual(gone, [], 'Remove these from types/mutate.d.ts or restore them');

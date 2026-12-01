@@ -8,12 +8,12 @@ const fs = require('node:fs'),
 const { Store, migrate } = require('../src/store.cjs'),
   { RendererMedia } = require('../src/renderer-media.cjs');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-sqlite-benchmark-'));
-const measure = fn => {
+const measure = (fn: any) => {
   const start = performance.now(),
     value = fn();
   return { ms: Math.round(performance.now() - start), value };
 };
-async function run(count) {
+async function run(count: any) {
   const seed = new Store(),
     id = seed.mutate('car.save', {
       data: { name: 'Synthetic car', technical: { motor: '21.5k', pinion: '9', gear: '27' } }
@@ -57,7 +57,7 @@ async function run(count) {
     payloadBytes = Buffer.byteLength(JSON.stringify(projection.value));
   projection.value = null;
   const start = performance.now();
-  await store.transactAsync(db => {
+  await store.transactAsync((db: any) => {
     db.cars[0].livery = 'Benchmark edit';
     db.cars[0].revision++;
   });

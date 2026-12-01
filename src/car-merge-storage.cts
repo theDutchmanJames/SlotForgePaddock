@@ -10,7 +10,7 @@ const S = require('./sqlite-storage.cjs'),
   R = require('./command-receipts.cjs'),
   B = require('./portable-backup.cjs');
 const { cloneJSON: clone } = require('./json-data.cjs');
-const fail = (code, message) => {
+const fail = (code: any, message: any) => {
   throw Object.assign(Error(message), { code });
 };
 const enabled = () => require('./car-merge-activation.json').enabled === true;
@@ -20,7 +20,7 @@ function execute() {
     'Merging is not activated. Complete Review and client compatibility qualification first.'
   );
 }
-function validate(data, before, qualification = true) {
+function validate(data: any, before: any, qualification = true) {
   // Schema 12 is reserved for these disposable qualification files. Old engines
   // reject it rather than silently dropping new identity/archive invariants.
   if (data.schema !== (qualification ? 12 : 11))
@@ -28,7 +28,7 @@ function validate(data, before, qualification = true) {
   require('./store.cjs').validateDatabase({ ...data, schema: 11 });
   if (data.mergeMeta) M.validate(data, before);
 }
-function openQualification(directory) {
+function openQualification(directory: any) {
   const root = fs.realpathSync(directory),
     tmp = fs.realpathSync(os.tmpdir()),
     relative = path.relative(tmp, root);
@@ -42,19 +42,19 @@ function openQualification(directory) {
   const file = path.join(root, 'qualification.sqlite');
   return repository(file, root, true);
 }
-function openHost(file) {
+function openHost(file: any) {
   // The path comes from the already-open Store, never renderer arguments.
   const actual = fs.realpathSync(file);
   return repository(actual, path.join(path.dirname(actual), 'merge-recovery'), false);
 }
-function repository(file, root, qualification) {
-  const check = (data, before?) => validate(data, before, qualification);
+function repository(file: any, root: any, qualification: any) {
+  const check = (data: any, before?: any) => validate(data, before, qualification);
   function read() {
     const data = S.read(file, false, true);
     check(data);
     return data;
   }
-  function state() {
+  function state(): any {
     // Pair metadata and recovery generation across independent SQLite reads.
     // A restore can preserve the visible revision while replacing its epoch.
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -73,7 +73,7 @@ function repository(file, root, qualification) {
   }
   return {
     file,
-    initialize(data) {
+    initialize(data: any) {
       if (!qualification) execute();
       if (fs.existsSync(file)) throw Error('Qualification file already exists.');
       const next = clone(data);
@@ -84,8 +84,8 @@ function repository(file, root, qualification) {
     },
     read,
     state,
-    command(command, { afterBackup, beforeCommit }: Record<string, any> = {}) {
-      if (!qualification && state().data.club?.replica)
+    command(command: any, { afterBackup, beforeCommit }: Record<string, any> = {}) {
+      if (!qualification && state()!.data.club?.replica)
         fail(
           'MERGE_AUTHORITY_REQUIRED',
           'Open merge Review on the dealership computer. This downloaded copy cannot approve or edit merges.'
@@ -101,10 +101,10 @@ function repository(file, root, qualification) {
       try {
         existing = R.lookupFile(file, receiptCommand);
       } catch (e) {
-        if (e.code !== 'COMMAND_EPOCH_CHANGED') throw e;
+        if ((e as any).code !== 'COMMAND_EPOCH_CHANGED') throw e;
         const current = state();
         fail(
-          current.data.id !== command.databaseId ? 'DATABASE_MISMATCH' : 'RECOVERY_CHANGED',
+          current!.data.id !== command.databaseId ? 'DATABASE_MISMATCH' : 'RECOVERY_CHANGED',
           'The collection was replaced. Reopen merge Review before saving again.'
         );
       }
@@ -134,33 +134,33 @@ function repository(file, root, qualification) {
             dependencyToken
           };
         } catch (e) {
-          fail('MERGE_BACKUP_FAILED', 'No merge applied: ' + e.message);
+          fail('MERGE_BACKUP_FAILED', 'No merge applied: ' + (e as any).message);
         }
         afterBackup?.();
       }
       const current = state();
-      if (current.recoveryId !== command.recoveryId)
+      if (current!.recoveryId !== command.recoveryId)
         fail('RECOVERY_CHANGED', 'The collection was restored during this operation.');
       if (backup) {
         try {
           if (B.verify(backup.path).digest !== backup.digest) throw Error('Recovery copy changed.');
         } catch (e) {
-          fail('MERGE_BACKUP_FAILED', 'No merge applied: ' + e.message);
+          fail('MERGE_BACKUP_FAILED', 'No merge applied: ' + (e as any).message);
         }
       }
-      if (!qualification && current.data.club?.replica)
+      if (!qualification && current!.data.club?.replica)
         fail('MERGE_AUTHORITY_REQUIRED', 'This collection is now a dealership copy. Reopen the review on its host.');
-      const prepared = M.prepare(current.data, command, { recoveryId: current.recoveryId, backup });
-      check(prepared.data, current.data);
-      const packed = S.packChanges(current.data, prepared.data);
+      const prepared = M.prepare(current!.data, command, { recoveryId: current!.recoveryId, backup });
+      check(prepared.data, current!.data);
+      const packed = S.packChanges(current!.data, prepared.data);
       packed.commandReceipt = R.receipt(receiptCommand, prepared.result);
       beforeCommit?.(packed);
-      S.write(file, packed, JSON.stringify([current.data.id, current.data.revision]));
+      S.write(file, packed, JSON.stringify([current!.data.id, current!.data.revision]));
       return { result: prepared.result, duplicate: false };
     },
     // Tests exercise arrivals, ordinary edits, and restore epochs without touching
     // an installed app, discovery file, shared-library registry or user profile.
-    change(fn, { restore = false }: Record<string, any> = {}) {
+    change(fn: any, { restore = false }: Record<string, any> = {}) {
       if (!qualification) execute();
       const before = read(),
         next = clone(before);

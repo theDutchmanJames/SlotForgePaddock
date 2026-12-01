@@ -2,7 +2,7 @@
 require('./typescript-dev.cjs'); // Development: load converted .cts files (see that file).
 const { parentPort } = require('node:worker_threads'),
   { Reader } = require('./sqlite-query.cjs');
-parentPort.on('message', job => {
+parentPort.on('message', (job: any) => {
   let reader;
   try {
     reader = new Reader(job.file, job.packed);
@@ -13,7 +13,7 @@ parentPort.on('message', job => {
       throw Error('SQLite integrity check failed.');
     parentPort.postMessage({ id: job.id, value: true });
   } catch (error) {
-    parentPort.postMessage({ id: job.id, error: error.message });
+    parentPort.postMessage({ id: job.id, error: (error as any).message });
   } finally {
     reader?.close();
   }

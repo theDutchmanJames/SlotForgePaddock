@@ -6,7 +6,7 @@ const Q = require('./sqlite-query.cjs'),
   M = require('./car-merge-model.cjs'),
   A = require('./car-merge-archive.cjs');
 const { cloneJSON: clone } = require('./json-data.cjs');
-function prepare(store, prepared) {
+function prepare(store: any, prepared: any) {
   if (prepared.noop || !store.file || ['backup.restore', 'replica.sync'].includes(prepared.scope?.kind))
     return prepared;
   if (prepared.scope?.kind !== 'scoped') {
@@ -32,11 +32,11 @@ function prepare(store, prepared) {
       // with null + asset references, which must not change the evidence digest.
       const bucket = JSON.stringify(path.slice(0, -1));
       if (!buckets.has(bucket)) {
-        const values = path.slice(0, -1).reduce((v, k) => v[k], scope.after);
+        const values = path.slice(0, -1).reduce((v: any, k: any) => v[k], scope.after);
         buckets.set(
           bucket,
           new Map<any, any>(
-            values.map((v, i) => [
+            values.map((v: any, i: any) => [
               typeof v?.id === 'string'
                 ? 'id:' + v.id
                 : path[0] === 'timing' && v?.payload
@@ -58,13 +58,13 @@ function prepare(store, prepared) {
     .filter(r => r.path[0] === 'libraryExtras' && r.value.namespace === 'timing.historyOriginals')
     .map(r => r.value);
   if (!sessions.length && !origins.length && !extras.length) return prepared;
-  const context = Q.read(store, null, r => {
+  const context = Q.read(store, null, (r: any) => {
     if (!r.merges.active) return null;
-    const all = bucket =>
+    const all = (bucket: any) =>
       r.db
         .prepare('SELECT key FROM records WHERE bucket=?')
         .all(JSON.stringify([bucket]))
-        .map(k => r.record(k.key));
+        .map((k: any) => r.record(k.key));
     const rawOrigins = new Map<any, any>(origins.map(o => [o.id, o]));
     for (const extra of extras) {
       const keys = r.db
@@ -102,7 +102,7 @@ function prepare(store, prepared) {
           });
         }
       }
-    const keys = [...new Set<any>(rows.map(row => row.key))];
+    const keys = [...new Set<any>(rows.map((row: any) => row.key))];
     const selected = r.db
       .prepare(
         `SELECT i.key FROM records i JOIN record_fields k ON k.record=i.key AND k.path='["key"]' WHERE i.bucket='["mergeInclusions"]' AND k.json IN (SELECT json_quote(value) FROM json_each(?))`
@@ -112,7 +112,7 @@ function prepare(store, prepared) {
       rows,
       mergeMappings: all('mergeMappings'),
       mergeMeta: r.scalar('mergeMeta'),
-      mergeInclusions: selected.map(k => r.record(k.key))
+      mergeInclusions: selected.map((k: any) => r.record(k.key))
     };
   }).value;
   if (!context) return prepared;

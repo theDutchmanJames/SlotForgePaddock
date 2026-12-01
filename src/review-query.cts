@@ -37,24 +37,24 @@ const plans = new Set<any>([
   'choices.catalogue',
   'custom.usage'
 ]);
-function workspace(store) {
+function workspace(store: any) {
   const s = new (require('./store.cjs').Store)();
   for (const k of common) s.data[k] = store.data[k];
   return s;
 }
-function keys(store, bucket) {
+function keys(store: any, bucket: any) {
   let n = JSON.parse(store.deferredState.manifest);
   for (const k of bucket.split('.')) n = new Map<any, any>(n.object).get(k);
-  return (n?.array || []).map(x => x.record);
+  return (n?.array || []).map((x: any) => x.record);
 }
 // Only requested scalar/array fields are projected; photographs and unrelated
 // specifications are never decoded merely to find candidate records.
-function projection(store, r, bucket, paths) {
+function projection(store: any, r: any, bucket: any, paths: any) {
   const rows = r.db
     .prepare(
       'SELECT f.record,f.path,f.json FROM records r JOIN record_fields f ON f.record=r.key WHERE r.bucket=? AND f.path IN(SELECT value FROM json_each(?))'
     )
-    .all(JSON.stringify(bucket.split('.')), JSON.stringify(paths.map(p => JSON.stringify(p))));
+    .all(JSON.stringify(bucket.split('.')), JSON.stringify(paths.map((p: any) => JSON.stringify(p))));
   const byKey = new Map<any, any>();
   for (const row of rows) {
     let obj = byKey.get(row.record);
@@ -63,55 +63,55 @@ function projection(store, r, bucket, paths) {
     for (const k of path.slice(0, -1)) obj = obj[k] ??= {};
     obj[path.at(-1)] = JSON.parse(row.json);
   }
-  return keys(store, bucket).map(key => ({ key, value: byKey.get(key) || {} }));
+  return keys(store, bucket).map((key: any) => ({ key, value: byKey.get(key) || {} }));
 }
-function add(s, r, bucket, id) {
+function add(s: any, r: any, bucket: any, id: any) {
   const list = s.data[bucket];
-  let item = list.find(x => x.id === id);
+  let item = list.find((x: any) => x.id === id);
   if (!item) {
     item = r.record(JSON.stringify([bucket, 'id:' + id]), { assetHandle: true });
     if (item) list.push(item);
   }
   return item;
 }
-function choiceProjection(store, r, db, field?) {
-  const fields = field ? [field] : collection.metadata(db, meta()).choices.map(f => f.key);
-  const path = k =>
+function choiceProjection(store: any, r: any, db: any, field?: any) {
+  const fields = field ? [field] : collection.metadata(db, meta()).choices.map((f: any) => f.key);
+  const path = (k: any) =>
     k.startsWith('tech_') ? ['technical', k.slice(5)] : k.startsWith('custom_') ? ['custom', k.slice(7)] : [k];
   const paths = [
     ['id'],
     ...fields.map(path),
-    ...fields.filter(k => k.startsWith('tech_')).map(k => ['factory', k.slice(5)])
+    ...fields.filter((k: any) => k.startsWith('tech_')).map((k: any) => ['factory', k.slice(5)])
   ];
-  const cars = projection(store, r, 'cars', paths).map(x => ({ technical: {}, custom: {}, factory: {}, ...x.value }));
-  const setups = fields.includes('track') ? projection(store, r, 'setups', [['track']]).map(x => x.value) : [];
-  const tests = fields.some(k => ['track', 'driver'].includes(k))
-    ? projection(store, r, 'tests', [['track'], ['driver']]).map(x => x.value)
+  const cars = projection(store, r, 'cars', paths).map((x: any) => ({ technical: {}, custom: {}, factory: {}, ...x.value }));
+  const setups = fields.includes('track') ? projection(store, r, 'setups', [['track']]).map((x: any) => x.value) : [];
+  const tests = fields.some((k: any) => ['track', 'driver'].includes(k))
+    ? projection(store, r, 'tests', [['track'], ['driver']]).map((x: any) => x.value)
     : [];
   return { ...db, cars, setups, tests };
 }
-function choiceWorkspace(store, r, p) {
+function choiceWorkspace(store: any, r: any, p: any) {
   const s = workspace(store);
-  if (!collection.metadata(s.data, meta()).choices.some(f => f.key === p.field)) throw Error('Unknown choice field.');
+  if (!collection.metadata(s.data, meta()).choices.some((f: any) => f.key === p.field)) throw Error('Unknown choice field.');
   const projected = choiceProjection(store, r, s.data, p.field),
     values = collection.valuesFor(projected, p.field);
   if (p.updateCars === true) {
     const sources = new Set<any>([
       p.from,
-      ...s.data.choiceAliases.filter(a => a.field === p.field && a.to === p.from).map(a => a.from)
+      ...s.data.choiceAliases.filter((a: any) => a.field === p.field && a.to === p.from).map((a: any) => a.from)
     ]);
-    const at = c =>
+    const at = (c: any) =>
       p.field.startsWith('tech_')
         ? c.technical[p.field.slice(5)]
         : p.field.startsWith('custom_')
           ? c.custom[p.field.slice(7)]
           : c[p.field];
     for (const c of projected.cars)
-      if ((Array.isArray(at(c)) ? at(c) : [at(c)]).some(v => sources.has(v))) add(s, r, 'cars', c.id);
+      if ((Array.isArray(at(c)) ? at(c) : [at(c)]).some((v: any) => sources.has(v))) add(s, r, 'cars', c.id);
     if (p.field.startsWith('tech_'))
       return {
         s: require('./car-detail-write.cjs').context(store, '@choice', {
-          ids: s.data.cars.map(c => c.id),
+          ids: s.data.cars.map((c: any) => c.id),
           field: p.field.slice(5)
         }).store,
         values
@@ -119,16 +119,16 @@ function choiceWorkspace(store, r, p) {
   }
   return { s, values };
 }
-function cataloguePreview(store, r, s, input) {
+function cataloguePreview(store: any, r: any, s: any, input: any) {
   const paths = ['id', 'name', 'maker', 'reference', 'quantity', 'location', 'archived']
     .map(k => [k])
     .concat(['name', 'manufacturer', 'reference'].map(k => ['catalogue', 'product', k]));
   const records = ['parts', 'supplies'].flatMap(b =>
-    projection(store, r, b, paths).map(x => ({ kind: b === 'parts' ? 'part' : 'supply', value: x.value }))
+    projection(store, r, b, paths).map((x: any) => ({ kind: b === 'parts' ? 'part' : 'supply', value: x.value }))
   );
   return catalogue.preview(s.data, input, {
     records,
-    isUnchanged: (record, product) => {
+    isUnchanged: (record: any, product: any) => {
       const full = add(s, r, record.kind === 'part' ? 'parts' : 'supplies', record.value.id);
       return require('node:util').isDeepStrictEqual(full?.catalogue?.product, product);
     }
@@ -145,7 +145,7 @@ const referenceLabels = [
   ['buildDrafts', 'saved build drafts'],
   ['parts', 'stock returned from this part']
 ];
-function deletion(store, r, p, many) {
+function deletion(store: any, r: any, p: any, many: any) {
   const ids = many ? p.ids : [p.id];
   if (
     many &&
@@ -157,11 +157,11 @@ function deletion(store, r, p, many) {
   )
     throw Error('Select between 1 and 200 unique parts.');
   const s = workspace(store),
-    reasons = new Map<any, any>(ids.map(id => [id, new Set<any>()]));
+    reasons = new Map<any, any>(ids.map((id: any) => [id, new Set<any>()]));
   // Find both top-level fields and references nested in historical snapshots.
   // This scans relevant metadata in SQL, not complete records/media in JS.
   for (const [bucket, label] of many
-    ? [...referenceLabels.slice(1, -1), referenceLabels[0], referenceLabels.at(-1)]
+    ? [...referenceLabels.slice(1, -1), referenceLabels[0], referenceLabels.at(-1)!]
     : referenceLabels) {
     const rows = r.db
       .prepare(
@@ -170,7 +170,7 @@ function deletion(store, r, p, many) {
       .all(JSON.stringify(bucket.split('.')), JSON.stringify(ids));
     for (const row of rows) if (bucket !== 'parts' || row.identity !== 'id:' + row.id) reasons.get(row.id).add(label);
   }
-  const rows = ids.map(id => {
+  const rows = ids.map((id: any) => {
     const part = add(s, r, 'parts', id);
     if (!part) throw Error('Part not found.');
     return {
@@ -183,20 +183,20 @@ function deletion(store, r, p, many) {
   const model = many
     ? {
         revision: s.data.revision,
-        eligible: rows.filter(x => !x.reasons.length),
-        blocked: rows.filter(x => x.reasons.length)
+        eligible: rows.filter((x: any) => !x.reasons.length),
+        blocked: rows.filter((x: any) => x.reasons.length)
       }
     : { ...rows[0], revision: s.data.revision };
   return { s, model };
 }
-function plan(store, action, p) {
+function plan(store: any, action: any, p: any) {
   if (['setup.preview', 'build.preview', 'car.delete'].includes(action)) {
-    const mapped = { 'setup.preview': 'setup.apply', 'build.preview': 'build.create', 'car.delete': 'car.delete' }[
+    const mapped = ({ 'setup.preview': 'setup.apply', 'build.preview': 'build.create', 'car.delete': 'car.delete' } as Record<string, string>)[
       action
     ];
     return require('./physical-write.cjs').context(store, mapped, p).store.plan(action, p);
   }
-  return store.deferredState.read(r => {
+  return store.deferredState.read((r: any) => {
     if (action === 'setup.options') {
       const s = workspace(store);
       add(s, r, 'setups', p.id);
@@ -211,20 +211,20 @@ function plan(store, action, p) {
           r,
           bucket,
           fields.map(k => [k])
-        ).map(x => x.value);
+        ).map((x: any) => x.value);
       return require('./workshop.cjs').setupOptions(s.data, p.id);
     }
     if (action.startsWith('part.delete')) return deletion(store, r, p, action === 'part.deleteMany').model;
     if (action === 'custom.usage') {
       // How many cars hold a value for each custom field, without loading the cars.
-      const ids = store.data.customFields.map(f => f.id),
-        counts = Object.fromEntries(ids.map(id => [id, 0]));
+      const ids = store.data.customFields.map((f: any) => f.id),
+        counts = Object.fromEntries(ids.map((id: any) => [id, 0]));
       if (ids.length)
         for (const row of r.db
           .prepare(
             "SELECT f.path,count(*) n FROM records r JOIN record_fields f ON f.record=r.key WHERE r.bucket='[\"cars\"]' AND f.path IN (SELECT value FROM json_each(?)) AND trim(COALESCE(json_extract(f.json,'$'),''))<>'' GROUP BY f.path"
           )
-          .all(JSON.stringify(ids.map(id => JSON.stringify(['custom', id])))))
+          .all(JSON.stringify(ids.map((id: any) => JSON.stringify(['custom', id])))))
           counts[JSON.parse(row.path)[1]] = row.n;
       return { revision: store.data.revision, counts };
     }
@@ -248,9 +248,9 @@ function plan(store, action, p) {
     return action === 'catalogue.selection' ? catalogue.selected(s.data, p, model) : model;
   });
 }
-function prepare(store, action, p) {
-  return store.deferredState.read(r => {
-    let s, model, values;
+function prepare(store: any, action: any, p: any) {
+  return store.deferredState.read((r: any) => {
+    let s, model: any, values: any;
     if (action === 'supply.delete') {
       s = workspace(store);
       add(s, r, 'supplies', p.id);
@@ -284,23 +284,23 @@ function prepare(store, action, p) {
     const before = s.data;
     let result;
     if (action === 'choice.rename')
-      s.transact(db => {
+      s.transact((db: any) => {
         result = collection.renameChoice(db, p, meta(), false, values);
         for (const row of result.rows)
           collection.rememberChoices(
             db,
-            db.cars.find(c => c.id === row.id),
+            db.cars.find((c: any) => c.id === row.id),
             meta()
           );
       });
     else if (action === 'catalogue.apply')
-      s.transact(db => {
+      s.transact((db: any) => {
         result = catalogue.apply(db, p, model);
       });
     else result = s.mutate(action, p, { snapshot: false }).result;
     return require('./scoped-write.cjs').prepare(store, before, s.data, result);
   });
 }
-const api = { supports: a => commands.has(a), supportsPlan: a => plans.has(a), plan, prepare };
+const api = { supports: (a: any) => commands.has(a), supportsPlan: (a: any) => plans.has(a), plan, prepare };
 module.exports = api;
 export type ReviewQueryApi = typeof api;

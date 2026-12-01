@@ -13,7 +13,7 @@ function validate(settings: Settings, columns: string[] = []) {
       'Invalid spotlight car.'
     );
   check(
-    Theme.THEMES.some(([key]) => key === settings.theme),
+    Theme.THEMES.some(([key]: any) => key === settings.theme),
     'Invalid theme.'
   );
   if (settings.customColors !== undefined) {

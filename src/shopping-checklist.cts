@@ -2,17 +2,17 @@
 // Checklist state is additive. Original order/receipt quantities remain an audit
 // trail; changing a checklist never reverses stock or erases a delivery.
 const P = require('./purchasing.cjs');
-const check = (ok, message) => {
+const check = (ok: any, message: any) => {
   if (!ok) throw Error(message);
 };
-const quantity = line => line.purchase?.checklist?.quantity ?? line.quantity;
-const done = line => line.purchase?.checklist?.done ?? line.received >= line.quantity;
-const deleted = line => line.purchase?.checklist?.deleted === true;
-const outstanding = line => (deleted(line) || done(line) ? 0 : Math.max(0, quantity(line) - line.received));
-function init(line) {
+const quantity = (line: any) => line.purchase?.checklist?.quantity ?? line.quantity;
+const done = (line: any) => line.purchase?.checklist?.done ?? line.received >= line.quantity;
+const deleted = (line: any) => line.purchase?.checklist?.deleted === true;
+const outstanding = (line: any) => (deleted(line) || done(line) ? 0 : Math.max(0, quantity(line) - line.received));
+function init(line: any) {
   return (line.purchase.checklist ??= { version: 1, quantity: line.quantity, done: done(line), deleted: false });
 }
-function validate(line) {
+function validate(line: any) {
   const c = line.purchase?.checklist;
   if (c === undefined) return;
   check(
@@ -27,9 +27,9 @@ function validate(line) {
     'Invalid shopping checklist.'
   );
 }
-function mutate(db, action, p, stamp) {
+function mutate(db: any, action: any, p: any, stamp: any) {
   P.upgrade(db);
-  const line = db.planning.shopping.find(s => s.id === p.id);
+  const line = db.planning.shopping.find((s: any) => s.id === p.id);
   check(line, 'Shopping item not found.');
   const c = init(line);
   if (action === 'planning.checklist.delete') {
@@ -47,14 +47,14 @@ function mutate(db, action, p, stamp) {
           n <= 1000000,
         'Enter a positive whole quantity.'
       );
-      const part = db.parts.find(x => x.id === line.partId);
+      const part = db.parts.find((x: any) => x.id === line.partId);
       check(part?.tracking !== 'individual' || n === 1, 'An individually tracked part can only contain one item.');
       if (c.quantity !== n) c.manualQuantity = true;
       c.quantity = n;
     }
     if (p.listId !== undefined) {
       check(
-        db.planning.shoppingLists.some(l => l.id === p.listId),
+        db.planning.shoppingLists.some((l: any) => l.id === p.listId),
         'Choose a shopping list.'
       );
       line.purchase.listId = p.listId;

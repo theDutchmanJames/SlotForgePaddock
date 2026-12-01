@@ -1,7 +1,7 @@
 const {Store}=require('../../src/store.cjs');
 const {Network}=require('../../src/network.cjs');
 const store=new Store(),network=new Network(store);let dropAck=false;
-const request=network.request.bind(network);network.request=async(...args)=>{const result=await request(...args);if(dropAck&&args[2]==='/v1/submissions'){dropAck=false;throw Error('Simulated lost acknowledgement');}return result;};
+const request=network.request.bind(network);network.request=async(...args: any[])=>{const result=await request(...args);if(dropAck&&args[2]==='/v1/submissions'){dropAck=false;throw Error('Simulated lost acknowledgement');}return result;};
 process.on('message',async message=>{try{let value;
   switch((message as any).action){
     case 'start':value=await network.start();break;
@@ -15,6 +15,6 @@ process.on('message',async message=>{try{let value;
     case 'inspect':value={database:store.snapshot(),status:network.status()};break;
     case 'stop':await network.stop();network.disconnect();value=true;break;
     default:throw Error('Unknown test operation');
-  }process.send({id:(message as any).id,value});
-}catch(e){process.send({id:(message as any).id,error:e.message});}});
+  }process.send!({id:(message as any).id,value});
+}catch(e){process.send!({id:(message as any).id,error:(e as any).message});}});
 process.on('disconnect',()=>{network.close();process.exit(0);});

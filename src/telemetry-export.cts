@@ -13,16 +13,16 @@ const capability = {
   pageSize: PAGE_SIZE
 };
 const manifests = new WeakMap<any, any>();
-function manifest(db) {
+function manifest(db: any) {
   let value = manifests.get(db);
   if (value) return value;
   const entries = db.timing.sessions
-    .filter(record => record.format !== 'history-v1')
-    .map(record => {
+    .filter((record: any) => record.format !== 'history-v1')
+    .map((record: any) => {
       const p = record.payload,
         active = p.state === 'active';
       const carIds = active
-        ? p.participants.filter(p => p.kind === 'physical' && p.carId).map(p => p.carId)
+        ? p.participants.filter((p: any) => p.kind === 'physical' && p.carId).map((p: any) => p.carId)
         : record.carIds;
       return {
         sourceId: p.source.id,
@@ -53,7 +53,7 @@ function manifest(db) {
   manifests.set(db, value);
   return value;
 }
-function authorize(db, method, access, expected) {
+function authorize(db: any, method: any, access: any, expected: any) {
   if (!expected) throw timing.fault('DATABASE_REQUIRED', 'Pair with this Paddock database first.');
   if (expected !== db.id) throw timing.fault('DATABASE_MISMATCH', 'A different database is at this address.', 409);
   if (!access.timingResults)
@@ -64,7 +64,7 @@ function authorize(db, method, access, expected) {
     );
   if (method !== 'GET') throw timing.fault('NOT_FOUND', 'This interface is read-only.', 404);
 }
-function parameters(url, allowed) {
+function parameters(url: any, allowed: any) {
   const seen = new Set<any>();
   for (const key of url.searchParams.keys()) {
     if (!allowed.includes(key) || seen.has(key))
@@ -72,7 +72,7 @@ function parameters(url, allowed) {
     seen.add(key);
   }
 }
-function handle(db, method, url, access, expected) {
+function handle(db: any, method: any, url: any, access: any, expected: any) {
   authorize(db, method, access, expected);
   if (url.pathname === '/v1/telemetry/status') {
     parameters(url, []);
@@ -121,7 +121,7 @@ function handle(db, method, url, access, expected) {
       throw timing.fault('INVALID_QUERY', 'from must not be later than to.');
     // Withdrawals stay visible even when their former track/date no longer exists.
     const entries = view.entries.filter(
-      e =>
+      (e: any) =>
         e.state === 'withdrawn' ||
         ((!filters.carId || e.carIds.includes(filters.carId)) &&
           (!filters.sourceId || e.sourceId === filters.sourceId) &&
@@ -155,7 +155,7 @@ function handle(db, method, url, access, expected) {
   }
   if (revision === null && snapshot === null)
     throw timing.fault('REVISION_REQUIRED', 'Read the result index before downloading a session.');
-  const record = db.timing.sessions.find(r => r.payload.source.id === match[1] && r.payload.sessionId === match[2]);
+  const record = db.timing.sessions.find((r: any) => r.payload.source.id === match[1] && r.payload.sessionId === match[2]);
   if (record?.format === 'history-v1')
     throw timing.fault('RESULT_REQUIRES_SHARED_HISTORY', 'Read this session through the shared-history API.', 409);
   if (!record) throw timing.fault('SESSION_NOT_FOUND', 'This session no longer exists.', 404);
@@ -170,7 +170,7 @@ class Events {
   declare waiters: any;
   declare pending: any;
   declare unsubscribe: any;
-  constructor(network) {
+  constructor(network: any) {
     this.network = network;
     this.clients = new Set<any>();
     this.waiters = new Set<any>();
@@ -183,21 +183,21 @@ class Events {
       });
     });
   }
-  valid(client) {
+  valid(client: any) {
     return this.network.store.data.id === client.databaseId && this.network.access(client.code)?.timingResults;
   }
-  cleanup(client) {
+  cleanup(client: any) {
     client.closed = true;
     clearTimeout(client.timer);
     clearInterval(client.timer);
     this.clients.delete(client);
     this.waiters.delete(client);
   }
-  end(client) {
+  end(client: any) {
     this.cleanup(client);
     if (!client.res.destroyed && !client.res.writableEnded) client.res.end();
   }
-  write(client, text) {
+  write(client: any, text: any) {
     if (client.closed || client.res.destroyed || client.res.writableEnded) {
       this.cleanup(client);
       return;
@@ -216,7 +216,7 @@ class Events {
       client.res.destroy();
     }
   }
-  track(client, set) {
+  track(client: any, set: any) {
     set.add(client);
     client.res.once('close', () => this.cleanup(client));
     client.res.once('error', () => {
@@ -228,7 +228,7 @@ class Events {
     if (this.clients.size + this.waiters.size >= 10)
       throw timing.fault('STREAM_LIMIT', 'Maximum 10 Telemetry notification connections.', 429);
   }
-  finishWait(client) {
+  finishWait(client: any) {
     if (client.closed || client.res.destroyed || client.res.writableEnded) {
       this.cleanup(client);
       return;
@@ -261,7 +261,7 @@ class Events {
       client.res.destroy();
     }
   }
-  wait(req, res, url, access, code) {
+  wait(req: any, res: any, url: any, access: any, code: any) {
     const db = this.network.store.data;
     authorize(db, req.method, access, req.headers['x-slotforge-database']);
     parameters(url, ['since', 'wait']);
@@ -301,7 +301,7 @@ class Events {
     for (const c of this.clients) if (!this.valid(c)) this.end(c);
     for (const c of this.waiters) if (!this.valid(c)) this.finishWait(c);
   }
-  open(req, res, url, access, code) {
+  open(req: any, res: any, url: any, access: any, code: any) {
     const db = this.network.store.data;
     authorize(db, req.method, access, req.headers['x-slotforge-database']);
     parameters(url, []);
@@ -324,10 +324,10 @@ class Events {
     for (const c of [...this.clients, ...this.waiters]) this.end(c);
   }
 }
-function handleStore(store, method, url, access, expected) {
+function handleStore(store: any, method: any, url: any, access: any, expected: any) {
   if (!store.file || store.expectedIdentity === null) return handle(store.data, method, url, access, expected);
   authorize(store.data, method, access, expected);
-  return require('./sqlite-query.cjs').read(store, null, r => {
+  return require('./sqlite-query.cjs').read(store, null, (r: any) => {
     const model = {
       id: store.data.id,
       revision: store.data.revision,
@@ -341,7 +341,7 @@ function handleStore(store, method, url, access, expected) {
       const record = require('./query-timing.cjs').full(r, match[1], match[2]);
       if (record) {
         const index = model.timing.sessions.findIndex(
-          s => s.payload.source.id === match[1] && s.payload.sessionId === match[2]
+          (s: any) => s.payload.source.id === match[1] && s.payload.sessionId === match[2]
         );
         model.timing.sessions[index] = record;
       }

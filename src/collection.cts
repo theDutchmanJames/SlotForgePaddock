@@ -39,15 +39,15 @@ const BULK_FIELDS = [
   'condition',
   'packaging'
 ];
-const check = (ok, message) => {
+const check = (ok: any, message: any) => {
   if (!ok) throw Error(message);
 };
 const { cloneJSON: clone } = require('./json-data.cjs');
-const title = key => key.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase());
-function metadata(db, context) {
+const title = (key: any) => key.replace(/([A-Z])/g, ' $1').replace(/^./, (c: any) => c.toUpperCase());
+function metadata(db: any, context: any) {
   const custom = db.customFields
-    .filter(f => f.type === 'choice')
-    .map(f => ({ key: 'custom_' + f.id, label: f.label, group: 'Custom choices' }));
+    .filter((f: any) => f.type === 'choice')
+    .map((f: any) => ({ key: 'custom_' + f.id, label: f.label, group: 'Custom choices' }));
   const choices = [
     ...CHOICE_FIELDS.map(key => ({
       key,
@@ -55,57 +55,57 @@ function metadata(db, context) {
       group: ['track', 'driver'].includes(key) ? 'Tracks and drivers' : 'Car details'
     })),
     ...context.techFields
-      .filter(k => !['technicalNotes', 'measuredDate'].includes(k))
-      .map(k => ({ key: 'tech_' + k, label: title(k), group: 'Technical values' })),
+      .filter((k: any) => !['technicalNotes', 'measuredDate'].includes(k))
+      .map((k: any) => ({ key: 'tech_' + k, label: title(k), group: 'Technical values' })),
     ...custom
   ];
   const columns = [
-    ...context.textFields.map(key => ({ key, label: title(key), group: 'Car details' })),
+    ...context.textFields.map((key: any) => ({ key, label: title(key), group: 'Car details' })),
     ...['usage', 'tags', 'picture'].map(key => ({ key, label: title(key), group: 'Car details' })),
-    ...context.techFields.map(key => ({ key: 'tech_' + key, label: title(key), group: 'Technical specifications' })),
-    ...db.customFields.map(f => ({ key: 'custom_' + f.id, label: f.label, group: 'Custom fields' }))
+    ...context.techFields.map((key: any) => ({ key: 'tech_' + key, label: title(key), group: 'Technical specifications' })),
+    ...db.customFields.map((f: any) => ({ key: 'custom_' + f.id, label: f.label, group: 'Custom fields' }))
   ];
   return { choices, columns, bulkFields: BULK_FIELDS, defaultColumns: DEFAULT_COLUMNS };
 }
-function canonical(db, field, value) {
-  const alias = db.choiceAliases.find(a => a.field === field && a.from === value);
+function canonical(db: any, field: any, value: any) {
+  const alias = db.choiceAliases.find((a: any) => a.field === field && a.from === value);
   return alias ? alias.to : value;
 }
-function valueAt(car, key) {
+function valueAt(car: any, key: any) {
   if (key.startsWith('tech_')) return car.technical[key.slice(5)];
   if (key.startsWith('custom_')) return car.custom[key.slice(7)];
   return car[key];
 }
-function setValue(car, key, value) {
+function setValue(car: any, key: any, value: any) {
   if (key.startsWith('tech_')) car.technical[key.slice(5)] = value;
   else if (key.startsWith('custom_')) car.custom[key.slice(7)] = value;
   else car[key] = value;
 }
-function rememberValue(db, key, value) {
+function rememberValue(db: any, key: any, value: any) {
   if (typeof value === 'string' && value.trim())
     db.choices[key] = [...new Set<any>([...(db.choices[key] || []), canonical(db, key, value)])];
 }
-function rememberChoices(db, car, context) {
+function rememberChoices(db: any, car: any, context: any) {
   for (const field of metadata(db, context).choices) {
     const value = valueAt(car, field.key);
     for (const v of Array.isArray(value) ? value : [value]) rememberValue(db, field.key, v);
     if (field.key.startsWith('tech_')) rememberValue(db, field.key, car.factory[field.key.slice(5)]);
   }
 }
-function valuesFor(db, field) {
+function valuesFor(db: any, field: any) {
   const values = [...(db.choices[field] || [])];
   for (const c of db.cars) {
     const v = valueAt(c, field);
     values.push(...(Array.isArray(v) ? v : [v]));
     if (field.startsWith('tech_')) values.push(c.factory[field.slice(5)]);
   }
-  if (field === 'track') values.push(...db.setups.map(s => s.track), ...db.tests.map(t => t.track));
-  if (field === 'driver') values.push(...db.tests.map(t => t.driver));
+  if (field === 'track') values.push(...db.setups.map((s: any) => s.track), ...db.tests.map((t: any) => t.track));
+  if (field === 'driver') values.push(...db.tests.map((t: any) => t.driver));
   return [
     ...new Set<any>(values.filter(v => typeof v === 'string' && v.trim()).map(v => canonical(db, field, v)))
   ].sort((a, b) => a.localeCompare(b));
 }
-function catalogue(db, context) {
+function catalogue(db: any, context: any) {
   const meta = metadata(db, context);
   return {
     ...meta,
@@ -115,17 +115,17 @@ function catalogue(db, context) {
         f.key,
         valuesFor(db, f.key).map(value => ({
           value,
-          cars: db.cars.filter(c => {
+          cars: db.cars.filter((c: any) => {
             const v = valueAt(c, f.key);
             return (Array.isArray(v) ? v : [v]).some(x => x && canonical(db, f.key, x) === value);
           }).length,
-          aliases: db.choiceAliases.filter(a => a.field === f.key && a.to === value).map(a => a.from)
+          aliases: db.choiceAliases.filter((a: any) => a.field === f.key && a.to === value).map((a: any) => a.from)
         }))
       ])
     )
   };
 }
-function validateColumns(db, columns, context) {
+function validateColumns(db: any, columns: any, context: any) {
   const allowed = new Set<any>(metadata(db, context).columns.map(c => c.key));
   check(
     Array.isArray(columns) &&
@@ -138,7 +138,7 @@ function validateColumns(db, columns, context) {
   );
   return columns;
 }
-function validateCollection(db, context) {
+function validateCollection(db: any, context: any) {
   validateColumns(db, db.settings.columns, context);
   for (const view of db.views) validateColumns(db, view.columns, context);
   check(Array.isArray(db.choiceAliases) && db.choiceAliases.length <= 20000, 'Invalid choice aliases.');
@@ -164,10 +164,10 @@ function validateCollection(db, context) {
   for (const a of db.choiceAliases)
     check(!seen.has(JSON.stringify([a.field, a.to])), 'Choice aliases must point directly to a current value.');
 }
-function ensureRevision(db, p) {
+function ensureRevision(db: any, p: any) {
   check(db.revision === p.revision, 'The database changed. Reopen this action and review the current records.');
 }
-function journal(db, car, title, notes, changes) {
+function journal(db: any, car: any, title: any, notes: any, changes: any) {
   car.revision++;
   car.updated = new Date().toISOString();
   db.events.unshift({
@@ -180,7 +180,7 @@ function journal(db, car, title, notes, changes) {
     ...(changes ? { changes: clone(changes) } : {})
   });
 }
-function renameChoice(db, p, context, preview = false, knownValues = null) {
+function renameChoice(db: any, p: any, context: any, preview = false, knownValues: any = null) {
   ensureRevision(db, p);
   check(
     metadata(db, context).choices.some(f => f.key === p.field),
@@ -190,14 +190,14 @@ function renameChoice(db, p, context, preview = false, knownValues = null) {
   check(typeof p.from === 'string' && values.includes(p.from), 'That choice no longer exists.');
   check(typeof p.to === 'string' && p.to.trim() && p.to.length <= 160, 'Enter a choice of 1–160 characters.');
   const requested = p.to.trim(),
-    prior = db.choiceAliases.find(a => a.field === p.field && a.from === requested),
+    prior = db.choiceAliases.find((a: any) => a.field === p.field && a.from === requested),
     to = prior?.to === p.from ? requested : canonical(db, p.field, requested);
   check(to !== p.from, 'Choose a different value.');
   check(!['usage', 'tags'].includes(p.field) || !to.includes(','), 'Usage labels and tags cannot contain commas.');
   if (!preview) check(p.confirmed === true, 'Confirm the reviewed choice change.');
   const merging = values.includes(to),
     sources = new Set<any>(
-      [p.from, ...db.choiceAliases.filter(a => a.field === p.field && a.to === p.from).map(a => a.from)].filter(
+      [p.from, ...db.choiceAliases.filter((a: any) => a.field === p.field && a.to === p.from).map((a: any) => a.from)].filter(
         v => v !== to
       )
     ),
@@ -209,7 +209,7 @@ function renameChoice(db, p, context, preview = false, knownValues = null) {
       if (!(Array.isArray(before) ? before : [before]).some(v => sources.has(v))) continue;
       if (
         p.field.startsWith('tech_') &&
-        db.installations.some(i => i.carId === c.id && !i.removed && i.field === p.field.slice(5))
+        db.installations.some((i: any) => i.carId === c.id && !i.removed && i.field === p.field.slice(5))
       ) {
         skipped.push({
           id: c.id,
@@ -221,7 +221,7 @@ function renameChoice(db, p, context, preview = false, knownValues = null) {
       const after = Array.isArray(before) ? [...new Set<any>(before.map(v => (sources.has(v) ? to : v)))] : to;
       setValue(c, p.field, after);
       rows.push({ id: c.id, name: c.name, before: clone(before), after: clone(after) });
-      const summary = value => {
+      const summary = (value: any) => {
         const text = JSON.stringify(value);
         return text.length > 200 ? text.slice(0, 200) + '…' : text;
       };
@@ -230,14 +230,14 @@ function renameChoice(db, p, context, preview = false, knownValues = null) {
       ]);
     }
   if (p.updateCars === true && p.field === 'usage')
-    for (const view of db.views) view.usage = [...new Set<any>(view.usage.map(v => (sources.has(v) ? to : v)))];
-  db.choiceAliases = db.choiceAliases.filter(a => !(a.field === p.field && a.from === to));
+    for (const view of db.views) view.usage = [...new Set<any>(view.usage.map((v: any) => (sources.has(v) ? to : v)))];
+  db.choiceAliases = db.choiceAliases.filter((a: any) => !(a.field === p.field && a.from === to));
   for (const a of db.choiceAliases) if (a.field === p.field && sources.has(a.to)) a.to = to;
   db.choiceAliases.push({ field: p.field, from: p.from, to });
-  db.choices[p.field] = [...new Set<any>([...(db.choices[p.field] || []).filter(v => !sources.has(v)), to])];
+  db.choices[p.field] = [...new Set<any>([...(db.choices[p.field] || []).filter((v: any) => !sources.has(v)), to])];
   return { field: p.field, from: p.from, to, merging, rows, skipped, updateCars: p.updateCars === true };
 }
-function applyBulk(db, p, preview = false) {
+function applyBulk(db: any, p: any, preview = false) {
   ensureRevision(db, p);
   check(
     Array.isArray(p.ids) && p.ids.length > 0 && p.ids.length <= 1000 && new Set<any>(p.ids).size === p.ids.length,
@@ -267,14 +267,14 @@ function applyBulk(db, p, preview = false) {
         ['add', 'remove', 'replace'].includes(edit.mode) &&
         Array.isArray(edit.values) &&
         edit.values.length <= 100 &&
-        edit.values.every(v => typeof v === 'string' && v.trim() && v.length <= 160) &&
+        edit.values.every((v: any) => typeof v === 'string' && v.trim() && v.length <= 160) &&
         (edit.mode === 'replace' || edit.values.length > 0),
       'Invalid label change.'
     );
   if (!preview) check(p.confirmed === true, 'Confirm the reviewed bulk changes.');
   const rows = [];
   for (const id of p.ids) {
-    const c = db.cars.find(c => c.id === id);
+    const c = db.cars.find((c: any) => c.id === id);
     check(c, 'A selected car no longer exists.');
     const changes = [];
     for (const [key, after] of Object.entries(updates)) {
@@ -286,12 +286,12 @@ function applyBulk(db, p, preview = false) {
     }
     for (const [key, edit] of Object.entries(labels) as [string, any][]) {
       const before = clone(c[key]),
-        values = [...new Set<any>(edit.values.map(v => v.trim()))],
+        values = [...new Set<any>(edit.values.map((v: any) => v.trim()))],
         after =
           edit.mode === 'add'
             ? [...new Set<any>([...before, ...values])]
             : edit.mode === 'remove'
-              ? before.filter(v => !values.includes(v))
+              ? before.filter((v: any) => !values.includes(v))
               : values;
       check(after.length <= 100, 'A car cannot have more than 100 labels.');
       if (JSON.stringify(before) !== JSON.stringify(after)) {
@@ -301,7 +301,7 @@ function applyBulk(db, p, preview = false) {
     }
     if (changes.length) {
       rows.push({ id: c.id, name: c.name, changes });
-      const describe = v => (Array.isArray(v) ? v.length + ' label(s)' : JSON.stringify(v));
+      const describe = (v: any) => (Array.isArray(v) ? v.length + ' label(s)' : JSON.stringify(v));
       journal(
         db,
         c,
@@ -313,7 +313,7 @@ function applyBulk(db, p, preview = false) {
   }
   return { selected: p.ids.length, changed: rows.length, rows };
 }
-function mutateCollection(db, action, p, context) {
+function mutateCollection(db: any, action: any, p: any, context: any) {
   if (action === 'car.bulk') return applyBulk(db, p);
   if (action === 'choice.rename') return renameChoice(db, p, context);
   ensureRevision(db, p);

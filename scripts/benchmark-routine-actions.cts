@@ -12,7 +12,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-routine-bench-'));
 try {
   const file = path.join(dir, 'db.sqlite'),
     s = new Store(file),
-    act = (a, p = {}) => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result;
+    act = (a: any, p = {}) => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result;
   const car = act('car.save', { data: { name: 'Benchmark car' } }),
     part = act('part.save', {
       data: {
@@ -35,7 +35,7 @@ try {
   const supply = act('supply.save', {
     data: { name: 'Oil', kind: 'Consumable', category: 'Cleaning & lubrication', quantity: 2 }
   });
-  s.transact(d => {
+  s.transact((d: any) => {
     for (let i = 1; i < 500; i++) d.cars.push({ ...d.cars[0], id: 'car-' + i });
     for (let i = 1; i < 3000; i++)
       d.parts.push({ ...d.parts[0], id: 'part-' + i, name: 'Part ' + i, notes: 'Catalogue description. '.repeat(50) });
@@ -45,8 +45,8 @@ try {
       d.planning.jobs.unshift({ ...JSON.parse(JSON.stringify(d.planning.jobs.at(-1))), jobId: 'job-' + i });
     }
   });
-  const reports = [];
-  function measure(name, fn) {
+  const reports: any[] = [];
+  function measure(name: any, fn: any) {
     const samples = [];
     for (let i = 0; i < 3; i++) {
       const store = new Store(file, { deferred: true }),
@@ -58,23 +58,23 @@ try {
     reports.push({ name, samples });
   }
   const payload = { jobId: job, id: 'step', done: true, revision: s.data.revision };
-  measure('Previous broad job-plan preparation', store => {
+  measure('Previous broad job-plan preparation', (store: any) => {
     const c = scoped.context(store, '@baseline'),
       before = c.data,
       result = c.mutate('planning.job.check', payload, { snapshot: false }).result;
     scoped.prepare(store, before, c.data, result);
   });
-  measure('Targeted job-plan preparation', store => scoped.command(store, 'planning.job.check', payload));
-  measure('Targeted part appearance preparation', store =>
+  measure('Targeted job-plan preparation', (store: any) => scoped.command(store, 'planning.job.check', payload));
+  measure('Targeted part appearance preparation', (store: any) =>
     scoped.command(store, 'part.appearance', { id: part, data: { iconColour: 'blue' }, revision: store.data.revision })
   );
-  measure('Targeted supply archive preparation', store =>
+  measure('Targeted supply archive preparation', (store: any) =>
     scoped.command(store, 'supply.archive', { id: supply, revision: store.data.revision })
   );
-  measure('Targeted progress note preparation', store =>
+  measure('Targeted progress note preparation', (store: any) =>
     scoped.command(store, 'job.note', { id: job, note: 'Checked', revision: store.data.revision })
   );
-  measure('Part editor with catalogue suggestions', store =>
+  measure('Part editor with catalogue suggestions', (store: any) =>
     view(store, { page: 'Parts', partsTab: 'Stock', partId: part, editor: { action: 'edit-part', id: part } })
   );
   const store = new Store(file, { deferred: true }),

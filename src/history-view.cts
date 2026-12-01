@@ -4,19 +4,19 @@
 const Q = require('./sqlite-query.cjs'),
   H = require('./shared-history-read.cjs'),
   T = require('./timing-integration.cjs');
-const fail = (code, message) => {
+const fail = (code: any, message: any) => {
   throw T.fault(code, message, 409);
 };
 const owner = require('./car-merge-query.cjs').owner;
-const resultJoin = r => (r.merges.active ? '' : ' JOIN query_car_results c ON c.key=s.key AND c.car_id=?');
-const url = (route, values: Record<string, any> = {}) =>
+const resultJoin = (r: any) => (r.merges.active ? '' : ' JOIN query_car_results c ON c.key=s.key AND c.car_id=?');
+const url = (route: any, values: Record<string, any> = {}) =>
   'http://localhost/v1/shared-history/' +
   route +
   '?' +
   new URLSearchParams(Object.entries(values).filter(([, v]) => v !== undefined));
 // The car's participants are selected first (one pass over the sessions), then their laps are found by index;
 // joining laps to every session's participant list made this grow with the whole history.
-function consistency(r, carId, { sourceId, sessionId, participantId, driverId, lane }: Record<string, any> = {}) {
+function consistency(r: any, carId: any, { sourceId, sessionId, participantId, driverId, lane }: Record<string, any> = {}) {
   const conditions = [
       "json_extract(p.value,'$.kind')='physical'",
       owner() + '=?',
@@ -64,7 +64,7 @@ function consistency(r, carId, { sourceId, sessionId, participantId, driverId, l
     slowestValidMs: row.slowest
   };
 }
-function linked(r, id) {
+function linked(r: any, id: any) {
   if (!id) return null;
   const row = r.db
     .prepare(
@@ -73,7 +73,7 @@ function linked(r, id) {
     .get(JSON.stringify(['cars', 'id:' + id]));
   return row ? { id, ...row } : null;
 }
-function laneRecords(r, carId, offset = 0) {
+function laneRecords(r: any, carId: any, offset = 0) {
   const rows = r.db
     .prepare(
       `WITH parts AS MATERIALIZED (
@@ -107,7 +107,7 @@ function laneRecords(r, carId, offset = 0) {
     nextOffset: rows.length && offset + rows.length < rows[0].total ? offset + rows.length : null
   };
 }
-function read(store, input) {
+function read(store: any, input: any) {
   if (['originals', 'original'].includes(input?.operation))
     return require('./shared-library-originals.cjs').read(store, input);
   if (input?.operation?.startsWith?.('pace-')) return require('./history-pace.cjs').read(store, input);
@@ -138,7 +138,7 @@ function read(store, input) {
   for (const k of ['page', 'resultToken'])
     if (input[k] !== undefined && (typeof input[k] !== 'string' || input[k].length > 4000))
       fail('INVALID_QUERY', 'Invalid page token.');
-  return Q.read(store, null, r => {
+  return Q.read(store, null, (r: any) => {
     if (input.databaseId !== r.id) fail('DATABASE_MISMATCH', 'The collection changed. Reopen its history.');
     if (input.recoveryId !== r.epoch) fail('RECOVERY_CHANGED', 'The collection was restored. Reopen its history.');
     let value;
@@ -150,7 +150,7 @@ function read(store, input) {
         return { databaseId: r.id, recoveryId: r.epoch, ...laneRecords(r, input.carId, input.offset || 0) };
       }
       const list = H.readWith(r, url('sessions', { carId: input.carId, limit: 10, page: input.page }));
-      const entries = list.entries.map(e => {
+      const entries = list.entries.map((e: any) => {
         const row = r.db
           .prepare(
             `SELECT json_extract(json,'$.receivedAt') receivedAt,json_array_length(json,'$.history') corrections,json_extract(json,'$.payload.reason') reason,json_extract(json,'$._query.requiresCorrection') quarantined,
@@ -188,23 +188,23 @@ function read(store, input) {
         const history = JSON.parse(row.history),
           race = head.body?.race || head.body?.payload,
           participants = race?.participants || [];
-        if (input.participantId && !participants.some(p => p.id === input.participantId))
+        if (input.participantId && !participants.some((p: any) => p.id === input.participantId))
           fail('PARTICIPANT_NOT_FOUND', 'This participant is no longer in the session.');
-        const resolved = p =>
+        const resolved = (p: any) =>
           p?.carId
             ? r.merges.contribution(input.sourceId, input.sessionId, p.id, p.carId, head.body?.format || 'timing-v1')
             : null;
-        const matches = p => {
+        const matches = (p: any) => {
           const v = resolved(p);
           return v?.status === 'included' && v.canonicalCarId === input.carId;
         };
-        const p = participants.find(p => p.id === input.participantId) || participants.find(matches) || participants[0],
+        const p = participants.find((p: any) => p.id === input.participantId) || participants.find(matches) || participants[0],
           ownership = resolved(p),
           car =
             p?.kind === 'physical'
               ? linked(r, ownership?.status === 'included' ? ownership.canonicalCarId : p.carId)
               : null;
-        if (input.driverId && !p?.drivers.some(d => d.id === input.driverId)) fail('INVALID_QUERY', 'Unknown driver.');
+        if (input.driverId && !p?.drivers.some((d: any) => d.id === input.driverId)) fail('INVALID_QUERY', 'Unknown driver.');
         const filter = {
           sourceId: input.sourceId,
           sessionId: input.sessionId,
@@ -223,8 +223,8 @@ function read(store, input) {
           requestedCarAbsent: !!input.carId && !participants.some(matches),
           linkedCars: Object.fromEntries(
             participants
-              .filter(p => p.carId)
-              .map(p => [p.carId, linked(r, resolved(p)?.status === 'included' ? resolved(p).canonicalCarId : p.carId)])
+              .filter((p: any) => p.carId)
+              .map((p: any) => [p.carId, linked(r, resolved(p)?.status === 'included' ? resolved(p).canonicalCarId : p.carId)])
           ),
           statistics,
           consistency: car ? consistency(r, car.id, filter) : null

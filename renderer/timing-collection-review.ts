@@ -15,20 +15,20 @@ function renderTimingCollection() {
       'No Timing collection items awaiting approval',
       'Start “Use existing Timing collection” in Timing. After approving cars here, keep both apps open while Timing prepares their old sessions. Progress and any blocked items are shown in Timing.'
     );
-  const sources = [...new Set<any>(rows.map(r => r.sourceId))];
+  const sources = [...new Set<any>(rows.map((r: any) => r.sourceId))];
   return (
     `<div data-timing-collection="${esc(info.databaseId)}"><p class="note info"><strong>1. Bring across cars → 2. Bring across their racing history</strong><br>Timing keeps its original IDs and history. Explicit links connect to existing Paddock cars without overwriting their details. Old sessions keep unknown configurations and cannot create personal or track records.</p>${info.total > rows.length ? '<p class="note warning">Showing the first 1,000 pending items. Further items appear after this selection is processed.</p>' : ''}<div class="actions">${btn('Select all displayed', 'timing-collection-select')}${btn('Clear selection', 'timing-collection-clear')}${btn('Approve selected…', 'timing-collection-approve', 'primary')}${btn('Reject selected…', 'timing-collection-reject')}</div>` +
     sources
       .map(source =>
         panel(
           'Timing collection',
-          `<p class="tiny muted">Timing installation: ${esc(source)}</p>${rows.map((r, i) => (r.sourceId === source ? `<div class="list-row"><label><input type="checkbox" data-collection-key="${esc(JSON.stringify([r.kind, r.id, r.carId, r.requestHash]))}" data-collection-item="${i}" ${r.recoveryChanged || (r.kind === 'history' && !info.approvalEnabled) ? 'disabled' : ''}> <strong>${esc(r.name)}</strong> ${badge(r.kind === 'car' ? (r.action === 'link' ? 'Link existing car' : 'Add car') : 'Historical session', r.kind === 'car' ? 'info' : '')}</label><div>${r.kind === 'history' ? `<span class="muted">${esc(r.track || 'Unknown track')} · ${r.laps} laps</span>` : ''} ${btn('Inspect', 'timing-collection-inspect', 'small', String(i))}</div>${r.recoveryChanged ? '<p class="note warning">This item predates a library restore. Reconcile it in Timing.</p>' : ''}</div>` : '')).join('')}`
+          `<p class="tiny muted">Timing installation: ${esc(source)}</p>${rows.map((r: any, i: any) => (r.sourceId === source ? `<div class="list-row"><label><input type="checkbox" data-collection-key="${esc(JSON.stringify([r.kind, r.id, r.carId, r.requestHash]))}" data-collection-item="${i}" ${r.recoveryChanged || (r.kind === 'history' && !info.approvalEnabled) ? 'disabled' : ''}> <strong>${esc(r.name)}</strong> ${badge(r.kind === 'car' ? (r.action === 'link' ? 'Link existing car' : 'Add car') : 'Historical session', r.kind === 'car' ? 'info' : '')}</label><div>${r.kind === 'history' ? `<span class="muted">${esc(r.track || 'Unknown track')} · ${r.laps} laps</span>` : ''} ${btn('Inspect', 'timing-collection-inspect', 'small', String(i))}</div>${r.recoveryChanged ? '<p class="note warning">This item predates a library restore. Reconcile it in Timing.</p>' : ''}</div>` : '')).join('')}`
         )
       )
       .join('')
   );
 }
-async function timingCollectionAction(action, id) {
+async function timingCollectionAction(action: any, id: any) {
   if (!action.startsWith('timing-collection-')) return false;
   if (action === 'timing-collection-open') {
     openReview('Timing collection');

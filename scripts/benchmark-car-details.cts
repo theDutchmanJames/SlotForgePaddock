@@ -10,7 +10,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-car-detail-bench-'));
 try {
   const file = path.join(dir, 'db.sqlite'),
     s = new Store(file),
-    act = (a, p = {}) => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result;
+    act = (a: any, p = {}) => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result;
   const car = act('car.save', {
     data: { name: 'Benchmark car', picture: 'data:image/png;base64,AAAA', technical: { weight: '80' } }
   });
@@ -18,7 +18,7 @@ try {
   act('part.install', { carId: car, partId: part, quantity: 1, field: 'motor' });
   act('setup.save', { carId: car, name: 'Original' });
   act('test.add', { carId: car, track: 'Circuit', lane: '1', best: '6' });
-  s.transact(d => {
+  s.transact((d: any) => {
     for (let i = 1; i < 500; i++) d.cars.push({ ...d.cars[0], id: 'car-' + i });
     for (let i = 1; i < 3000; i++) d.parts.push({ ...d.parts[0], id: 'part-' + i, notes: 'Description '.repeat(80) });
     for (let i = 1; i < 2000; i++) d.tests.push({ ...d.tests[0], id: 'test-' + i, carId: 'car-' + (1 + (i % 499)) });

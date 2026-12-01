@@ -1,14 +1,14 @@
 const { createHash } = require('node:crypto');
 const { makePackage } = require('./store.cjs');
 const { gearRatio } = require('../renderer/domain.js');
-const identity = (...parts) => 'paddock-' + createHash('sha256').update(JSON.stringify(parts)).digest('hex');
+const identity = (...parts: any[]) => 'paddock-' + createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 
 // Timing's version-1 file importer creates new copies and remaps class IDs.
 // Only explicitly supported public fields cross this boundary; no live-link data.
 function timingExport(db: import('../types/domain.js').Collection, ids: string[], options: { photos?: boolean } = {}) {
   const pack = makePackage(db, ids, { photos: options.photos === true }),
     classes = new Map();
-  const slotcars = pack.cars.map(car => {
+  const slotcars = pack.cars.map((car: any) => {
     const t = car.technical || {},
       label = (car.raceClass || '').trim();
     if (label && !classes.has(label))
@@ -26,7 +26,7 @@ function timingExport(db: import('../types/domain.js').Collection, ids: string[]
       gearing: gearRatio(t.pinion, t.gear) !== null ? `${Number(t.pinion)}/${Number(t.gear)}` : '',
       weight: t.weight || '',
       picture: car.picture || '',
-      extraPictures: (car.photos || []).map(p => p.data),
+      extraPictures: (car.photos || []).map((p: any) => p.data),
       custom: {}
     };
     return row;

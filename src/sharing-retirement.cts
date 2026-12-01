@@ -4,7 +4,7 @@ const path = require('node:path'),
   crypto = require('node:crypto');
 const M = require('./club-model.cjs'),
   recovery = require('./submission-recovery.cjs');
-const check = (ok, message) => {
+const check = (ok: any, message: any) => {
   if (!ok) throw Error(message);
 };
 class SharingRetirement {
@@ -15,7 +15,7 @@ class SharingRetirement {
   declare token: any;
   declare record: any;
   declare loadError: any;
-  constructor(network, club, folder) {
+  constructor(network: any, club: any, folder: any) {
     this.network = network;
     this.club = club;
     this.file = path.join(folder, 'sharing-migration.json');
@@ -39,10 +39,10 @@ class SharingRetirement {
         'The saved migration guidance could not be read. Existing connections remain available. Keep sharing-migration.json for recovery before starting another migration.';
     }
   }
-  assertIdle(token?) {
+  assertIdle(token?: any) {
     check(!this.busy || token === this.token, 'Sharing migration is in progress. Wait for it to finish.');
   }
-  save(record) {
+  save(record: any) {
     M.write(this.file, record);
     this.record = record;
   }
@@ -59,7 +59,7 @@ class SharingRetirement {
       error: r.error || ''
     };
   }
-  async host(p) {
+  async host(p: any) {
     this.assertIdle();
     check(!this.loadError, this.loadError);
     check(p?.confirmed === true, 'Confirm full Dealership access before migrating.');
@@ -110,7 +110,7 @@ class SharingRetirement {
       n.notify();
     }
   }
-  async browser(p) {
+  async browser(p: any) {
     this.assertIdle();
     const n = this.network,
       remote = n.remote;
@@ -127,7 +127,7 @@ class SharingRetirement {
       n.notify();
     }
   }
-  acknowledge(p) {
+  acknowledge(p: any) {
     this.assertIdle();
     const s = this.status();
     check(

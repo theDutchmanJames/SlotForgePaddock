@@ -7,9 +7,6 @@ interface Window {
   slotforge: import('./ipc.js').SlotforgeBridge;
 }
 
-/** Defined only when the tests load an interface file in Node; `typeof module === 'object'` checks it. */
-declare var module: { exports: any } | undefined;
-
 // Shared helpers the interface scripts publish on the window (`root.Name = api` when not loaded as a
 // module). Loose for now; typed precisely in the strict phase.
 declare var BuildModel: any;

@@ -2,15 +2,15 @@
   const timing =
     typeof module === 'object' && module.exports ? require('./timing-results-model.js') : root.TimingResultsModel;
   const unknown = 'Unknown',
-    key = value => JSON.stringify(value),
-    positive = v => (v !== '' && Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : null);
-  function median(values) {
+    key = (value: any) => JSON.stringify(value),
+    positive = (v: any) => (v !== '' && Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : null);
+  function median(values: any) {
     if (!values.length) return null;
     const a = [...values].sort((a, b) => a - b),
       i = Math.floor(a.length / 2);
     return a.length % 2 ? a[i] : (a[i - 1] + a[i]) / 2;
   }
-  function measured(laps, recordsOnly = false) {
+  function measured(laps: any, recordsOnly = false) {
     const ordered = recordsOnly ? laps : [...laps].sort((a, b) => a.endedAtMs - b.endedAtMs);
     let bestLap = null,
       validLaps = 0,
@@ -30,7 +30,7 @@
             bestLap = lap;
         }
       }
-    function sustained(n) {
+    function sustained(n: any) {
       let window = [],
         best = null,
         previous = null;
@@ -71,9 +71,9 @@
   }
   // A caller building one session projection can reuse its checked eligibility.
   // This argument is calculated internally, never accepted from an API payload.
-  function sessionRuns(s, carId, recordsOnly = false, safe?, cachedMeasurements?) {
-    const out = [];
-    if (s.state !== 'active' || (carId && !s.participants.some(p => p.kind === 'physical' && p.carId === carId)))
+  function sessionRuns(s: any, carId: any, recordsOnly = false, safe?: any, cachedMeasurements?: any) {
+    const out: any[] = [];
+    if (s.state !== 'active' || (carId && !s.participants.some((p: any) => p.kind === 'physical' && p.carId === carId)))
       return out;
     if (safe === undefined) safe = !timing.requiresCorrection(s);
     if (!safe) return out;
@@ -102,9 +102,9 @@
           sourceId: s.source.id,
           trackId: s.track.id,
           sessionId: s.sessionId,
-          driver: p.drivers.find(d => d.id === stint.driverId)?.name || unknown,
+          driver: p.drivers.find((d: any) => d.id === stint.driverId)?.name || unknown,
           lane: String(stint.lane),
-          heat: s.heats.find(h => h.id === stint.heatId)?.name || '',
+          heat: s.heats.find((h: any) => h.id === stint.heatId)?.name || '',
           direction: unknown,
           voltage: unknown,
           magnetStatus: unknown,
@@ -118,7 +118,7 @@
     }
     return out;
   }
-  function runs(db, carId, recordsOnly = false) {
+  function runs(db: any, carId: any, recordsOnly = false) {
     const out = [];
     for (const record of db.timing?.sessions || [])
       if (record.format !== 'history-v1')
@@ -157,18 +157,18 @@
     }
     return out;
   }
-  function compatible(reference, candidate, { sameLane = true, sameDriver = true }: Record<string, any> = {}) {
+  function compatible(reference: any, candidate: any, { sameLane = true, sameDriver = true }: Record<string, any> = {}) {
     return (
       ['trackKey', 'direction', 'voltage', 'magnetStatus'].every(k => reference[k] === candidate[k]) &&
       (!sameLane || reference.lane === candidate.lane) &&
       (!sameDriver || reference.driver === candidate.driver)
     );
   }
-  function laneRecords(db, carId) {
-    if (!db.cars.some(c => c.id === carId)) return [];
+  function laneRecords(db: any, carId: any) {
+    if (!db.cars.some((c: any) => c.id === carId)) return [];
     return laneRecordsFromRuns(runs(db, carId, true));
   }
-  function laneRecordsFromRuns(all) {
+  function laneRecordsFromRuns(all: any) {
     const fastest = new Map<any, any>();
     for (const run of all) {
       if (run.best === null || run.best <= 0 || run.lane === unknown) continue;
@@ -192,9 +192,9 @@
     );
   }
   function compare(
-    all,
-    cars,
-    referenceId,
+    all: any,
+    cars: any,
+    referenceId: any,
     { metric = 'best', tolerance = 0.2, sameLane = true, sameDriver = true }: Record<string, any> = {}
   ) {
     if (
@@ -204,8 +204,8 @@
       tolerance > 60
     )
       throw Error('Choose a valid pace metric and tolerance between 0 and 60 seconds.');
-    const reference = all.find(r => r.id === referenceId),
-      carMap = new Map<any, any>(cars.filter(c => !c.archived).map(c => [c.id, c]));
+    const reference = all.find((r: any) => r.id === referenceId),
+      carMap = new Map<any, any>(cars.filter((c: any) => !c.archived).map((c: any) => [c.id, c]));
     if (!reference || !carMap.has(reference.carId) || reference[metric] === null)
       return { reference, rows: [], unavailable: true };
     const fastest = new Map<any, any>();

@@ -14,14 +14,14 @@ const APPLICATION = 0x53464250,
   CHUNK = 1024 * 1024,
   MAX_RECORD = 32 * CHUNK,
   MAX_ASSET = 28 * CHUNK;
-const check = (v, m) => {
+const check = (v: any, m: any) => {
     if (!v) throw Error(m);
   },
-  hash = v => crypto.createHash('sha256').update(v).digest('hex');
-function guard(options) {
+  hash = (v: any) => crypto.createHash('sha256').update(v).digest('hex');
+function guard(options: any) {
   if (options.cancel?.()) throw Object.assign(Error('Backup operation cancelled.'), { code: 'CANCELLED' });
 }
-function space(folder, required, options: Record<string, any> = {}) {
+function space(folder: any, required: any, options: Record<string, any> = {}) {
   const stat = fs.statfsSync(folder),
     available = options.freeBytes ?? stat.bavail * stat.bsize;
   check(
@@ -29,7 +29,7 @@ function space(folder, required, options: Record<string, any> = {}) {
     'Not enough free disk space for the backup, staging files and recovery copy.'
   );
 }
-function open(file, readOnly = false) {
+function open(file: any, readOnly = false) {
   const db = new DatabaseSync(file, { readOnly, timeout: 5000 });
   try {
     db.exec('PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA synchronous=FULL;');
@@ -39,10 +39,10 @@ function open(file, readOnly = false) {
     throw error;
   }
 }
-function keysOf(manifest) {
+function keysOf(manifest: any) {
   const keys = new Set<any>();
   let count = 0;
-  function visit(n, depth = 0) {
+  function visit(n: any, depth = 0) {
     check(
       depth < 64 && ++count < 2000000 && n && typeof n === 'object' && !Array.isArray(n),
       'Invalid backup manifest.'
@@ -52,7 +52,7 @@ function keysOf(manifest) {
     if (Object.hasOwn(n, 'record')) {
       check(typeof n.record === 'string' && !keys.has(n.record), 'Duplicate backup record reference.');
       keys.add(n.record);
-    } else if (Array.isArray(n.array)) n.array.forEach(x => visit(x, depth + 1));
+    } else if (Array.isArray(n.array)) n.array.forEach((x: any) => visit(x, depth + 1));
     else if (Array.isArray(n.object)) {
       const names = new Set<any>();
       for (const pair of n.object) {
@@ -72,7 +72,7 @@ function keysOf(manifest) {
   visit(JSON.parse(manifest));
   return keys;
 }
-function envelope(json) {
+function envelope(json: any) {
   check(Buffer.byteLength(json) <= MAX_RECORD, 'Backup record exceeds 32 MiB.');
   const e = JSON.parse(json);
   check(e && Object.keys(e).sort().join() === 'refs,value' && Array.isArray(e.refs), 'Invalid backup record.');
@@ -100,7 +100,7 @@ function envelope(json) {
   }
   return e;
 }
-function assetHash(db, schema, id, size, options) {
+function assetHash(db: any, schema: any, id: any, size: any, options: any) {
   check(Number.isSafeInteger(size) && size > 0 && size <= MAX_ASSET, 'Backup attachment exceeds 28 MiB.');
   const digest = crypto.createHash('sha256'),
     get = db.prepare('SELECT substr(value,?,?) bytes FROM ' + schema + 'assets WHERE hash=?');
@@ -112,7 +112,7 @@ function assetHash(db, schema, id, size, options) {
   }
   check(digest.digest('hex') === id, 'Backup attachment checksum mismatch.');
 }
-function header(db, prefix = '') {
+function header(db: any, prefix = '') {
   const schema = prefix ? prefix.slice(0, -1) : 'main';
   check(
     db.prepare('PRAGMA ' + schema + '.application_id').get().application_id === APPLICATION &&
@@ -122,7 +122,7 @@ function header(db, prefix = '') {
   const objects = db.prepare('SELECT type,name FROM ' + prefix + "sqlite_master WHERE name NOT LIKE 'sqlite_%'").all();
   check(
     objects.length === 3 &&
-      objects.every(x => x.type === 'table' && ['metadata', 'records', 'assets'].includes(x.name)),
+      objects.every((x: any) => x.type === 'table' && ['metadata', 'records', 'assets'].includes(x.name)),
     'Unexpected backup database schema.'
   );
   for (const [table, columns] of [
@@ -132,9 +132,9 @@ function header(db, prefix = '') {
   ]) {
     const info = db.prepare('PRAGMA ' + schema + '.table_info(' + table + ')').all();
     check(
-      info.map(x => x.name).join() === columns &&
+      info.map((x: any) => x.name).join() === columns &&
         info.every(
-          (x, i) =>
+          (x: any, i: any) =>
             x.type === (table === 'assets' && i === 1 ? 'BLOB' : 'TEXT') &&
             x.notnull === 1 &&
             x.pk === (i === 0 ? 1 : 0)
@@ -142,7 +142,7 @@ function header(db, prefix = '') {
         db
           .prepare('PRAGMA ' + schema + '.table_list')
           .all()
-          .some(x => x.name === table && x.strict === 1 && x.ncol === info.length),
+          .some((x: any) => x.name === table && x.strict === 1 && x.ncol === info.length),
       'Invalid backup table.'
     );
   }
@@ -160,7 +160,7 @@ function header(db, prefix = '') {
     db
       .prepare('SELECT name,value FROM ' + prefix + 'metadata')
       .all()
-      .map(x => [x.name, x.value])
+      .map((x: any) => [x.name, x.value])
   );
   check(
     Object.keys(meta).sort().join() === 'assetCount,created,digest,identity,manifest,recordCount',
@@ -187,7 +187,7 @@ function header(db, prefix = '') {
   );
   return meta;
 }
-function verify(file, options: Record<string, any> = {}) {
+function verify(file: any, options: Record<string, any> = {}) {
   guard(options);
   const db = open(file, true);
   try {
@@ -233,7 +233,7 @@ function verify(file, options: Record<string, any> = {}) {
 // journal behind. Each export clears such leftovers in its own folder once they are a day old; younger
 // ones may belong to another computer writing to a shared folder right now.
 const LEFTOVER = /^\.slotforge-backup-[0-9a-f-]{36}\.tmp(-journal)?$/;
-function sweepLeftovers(folder, now = Date.now()) {
+function sweepLeftovers(folder: any, now = Date.now()) {
   let names;
   try {
     names = fs.readdirSync(folder);
@@ -256,7 +256,7 @@ function sweepLeftovers(folder, now = Date.now()) {
   }
   return removed;
 }
-function exportBackup(source, destination, options: Record<string, any> = {}) {
+function exportBackup(source: any, destination: any, options: Record<string, any> = {}) {
   check(fs.existsSync(source), 'Save the database before backing it up.');
   check(
     ![source, ...(options.protectedFiles || [])].some(f => sameFile(f, destination)),
@@ -266,7 +266,7 @@ function exportBackup(source, destination, options: Record<string, any> = {}) {
   space(path.dirname(destination), fs.statSync(source).size * 1.2 + 16 * CHUNK, options);
   guard(options);
   const temp = path.join(path.dirname(destination), '.slotforge-backup-' + crypto.randomUUID() + '.tmp');
-  let db;
+  let db: any;
   try {
     fs.closeSync(fs.openSync(temp, 'wx'));
     db = open(temp);
@@ -274,7 +274,7 @@ function exportBackup(source, destination, options: Record<string, any> = {}) {
     db.exec(
       `PRAGMA application_id=${APPLICATION};PRAGMA user_version=${VERSION};CREATE TABLE metadata(name TEXT PRIMARY KEY,value TEXT NOT NULL) STRICT;CREATE TABLE records(key TEXT PRIMARY KEY,json TEXT NOT NULL,digest TEXT NOT NULL) STRICT;CREATE TABLE assets(hash TEXT PRIMARY KEY,value BLOB NOT NULL) STRICT;BEGIN;`
     );
-    const state = name => db.prepare('SELECT value FROM original.state WHERE key=?').get(name)?.value;
+    const state = (name: any) => db.prepare('SELECT value FROM original.state WHERE key=?').get(name)?.value;
     check(
       !options.expectedIdentity || state('identity') === options.expectedIdentity,
       'Database changed before backup; try again.'
@@ -306,7 +306,7 @@ function exportBackup(source, destination, options: Record<string, any> = {}) {
         check(row, 'Backup has a missing record.');
         json = F.merge(
           row.json,
-          fieldsOf.all(key).map(f => [f.path, f.json])
+          fieldsOf.all(key).map((f: any) => [f.path, f.json])
         );
       }
       const e = envelope(json);
@@ -323,7 +323,7 @@ function exportBackup(source, destination, options: Record<string, any> = {}) {
       db.prepare('INSERT INTO assets SELECT hash,value FROM original.assets WHERE hash=?').run(id);
       options.progress?.({ phase: 'Saving photos and documents', done: ++done, total: assets.size });
     }
-    const value = key =>
+    const value = (key: any) =>
         JSON.parse(db.prepare('SELECT json FROM records WHERE key=?').get(JSON.stringify([key])).json).value,
       identity = JSON.stringify([value('id'), value('revision')]),
       created = new Date().toISOString(),
@@ -359,7 +359,7 @@ function exportBackup(source, destination, options: Record<string, any> = {}) {
     for (const file of [temp, temp + '-journal']) if (fs.existsSync(file)) fs.unlinkSync(file);
   }
 }
-function stageBackup(source, destination, options: Record<string, any> = {}) {
+function stageBackup(source: any, destination: any, options: Record<string, any> = {}) {
   check(!fs.existsSync(destination), 'Backup staging file already exists.');
   space(path.dirname(destination), fs.statSync(source).size * 3 + 64 * CHUNK, options);
   const meta: Record<string, any> = verify(source, options);
@@ -423,7 +423,7 @@ function stageBackup(source, destination, options: Record<string, any> = {}) {
         split.header
       );
       for (const [p, j] of split.fields) db.prepare('INSERT INTO record_fields VALUES(?,?,?)').run(row.key, p, j);
-      for (const id of new Set<any>(e.refs.map(r => r.hash)))
+      for (const id of new Set<any>(e.refs.map((r: any) => r.hash)))
         db.prepare('INSERT INTO asset_refs VALUES(?,?)').run(row.key, id);
       options.progress?.({ phase: 'Staging records', done: ++done, total: Number(meta.recordCount) });
     }

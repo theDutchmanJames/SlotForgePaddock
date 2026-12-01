@@ -1,11 +1,11 @@
-let overviewDraft = null;
+let overviewDraft: any = null;
 const overviewPanelTitles = { details: 'Car details', configuration: 'Current configuration' };
-function overviewFieldLabel(key) {
+function overviewFieldLabel(key: any) {
   return (
-    { gearing: 'Gearing', gearRatio: 'Gear ratio', raceClass: 'Class', tech_weight: 'Weight' }[key] || columnLabel(key)
+    ({ gearing: 'Gearing', gearRatio: 'Gear ratio', raceClass: 'Class', tech_weight: 'Weight' } as Record<string, string>)[key] || columnLabel(key)
   );
 }
-function overviewFieldValue(c, key) {
+function overviewFieldValue(c: any, key: any) {
   if (key === 'gearing') {
     const t = c.technical || {};
     return t.pinion || t.gear ? (t.pinion || '—') + ' / ' + (t.gear || '—') : '';
@@ -17,20 +17,20 @@ function overviewFieldValue(c, key) {
     return /^\d+(?:[.,]\d+)?$/.test(String(value).trim()) ? value + ' g' : value;
   return String(value);
 }
-function renderOverviewPanel(c, section) {
+function renderOverviewPanel(c: any, section: any) {
   // Shared cars use the standard public presentation; local layout choices stay private.
   const keys = OverviewLayout.read(local() ? db.settings : null)[section],
-    title = overviewPanelTitles[section];
-  return `<section class="panel section-panel overview-details-panel" data-overview-panel="${section}"><div class="panel-heading"><h2>${icon(uiPanelIcon(title))}${title}</h2>${local() ? btn(icon('edit') + ' Choose fields', 'overview-fields', 'small ghost', section) : ''}</div><div class="panel-content">${keys.length ? dl(keys.map(k => [k === 'price' && slotforgeDomain.isWishlist(c) ? 'Price' : overviewFieldLabel(k), overviewFieldValue(c, k)])) : '<p class="muted">No fields selected. Choose fields to personalise this panel.</p>'}${section === 'configuration' ? btn('View technical details ' + icon('next'), 'section', 'small ghost', 'Technical & parts') : ''}</div></section>`;
+    title = (overviewPanelTitles as any)[section];
+  return `<section class="panel section-panel overview-details-panel" data-overview-panel="${section}"><div class="panel-heading"><h2>${icon(uiPanelIcon(title))}${title}</h2>${local() ? btn(icon('edit') + ' Choose fields', 'overview-fields', 'small ghost', section) : ''}</div><div class="panel-content">${keys.length ? dl(keys.map((k: any) => [k === 'price' && slotforgeDomain.isWishlist(c) ? 'Price' : overviewFieldLabel(k), overviewFieldValue(c, k)])) : '<p class="muted">No fields selected. Choose fields to personalise this panel.</p>'}${section === 'configuration' ? btn('View technical details ' + icon('next'), 'section', 'small ghost', 'Technical & parts') : ''}</div></section>`;
 }
 function overviewEditorBody() {
   return faBody(faContext('overview'));
 }
-function editOverviewFields(section) {
+function editOverviewFields(section: any) {
   if (!local() || !Object.hasOwn(overviewPanelTitles, section)) return;
   overviewDraft = { section, layout: OverviewLayout.read(db.settings), revision: db.revision };
   modal(
-    'Choose fields · ' + overviewPanelTitles[section],
+    'Choose fields · ' + (overviewPanelTitles as any)[section],
     `<div id="overview-fields-editor">${overviewEditorBody()}</div>`,
     async () => {
       await change('settings.save', { revision: overviewDraft.revision, overviewLayout: overviewDraft.layout });
@@ -40,7 +40,7 @@ function editOverviewFields(section) {
   );
   faOpen();
 }
-function overviewAction(action, id?) {
+function overviewAction(action: any, id?: any) {
   if (action === 'overview-fields') {
     editOverviewFields(id);
     return true;
@@ -55,7 +55,7 @@ function overviewAction(action, id?) {
     if (
       keys.length < 16 &&
       !keys.includes(key) &&
-      OverviewLayout.fields(collectionMeta.columns, overviewDraft.section).some(f => f.key === key)
+      OverviewLayout.fields(collectionMeta.columns, overviewDraft.section).some((f: any) => f.key === key)
     )
       keys.push(key);
   }

@@ -2,11 +2,11 @@
 // Snapshot-bound identity and contribution resolution. This reads only small
 // mapping/decision records; it never hydrates cars, lap arrays or archives.
 const ID = /^[a-zA-Z0-9_-]{1,100}$/;
-const rawParticipant = id => 'raw-car-' + require('./car-merge-archive.cjs').digest(id).slice(0, 48);
-const fail = (code, message) => {
+const rawParticipant = (id: any) => 'raw-car-' + require('./car-merge-archive.cjs').digest(id).slice(0, 48);
+const fail = (code: any, message: any) => {
   throw Object.assign(Error(message), { code });
 };
-function install(reader) {
+function install(reader: any) {
   const db = reader.db,
     edges = new Map<any, any>(),
     decisions = new Map<any, any>(),
@@ -18,7 +18,7 @@ function install(reader) {
     edges.set(edge.retiredCarId, edge);
   }
   const meta = edges.size ? reader.scalar('mergeMeta') : null;
-  function path(id) {
+  function path(id: any) {
     const chain = [],
       seen = new Set<any>();
     let current = id;
@@ -35,15 +35,15 @@ function install(reader) {
   for (const id of edges.keys()) path(id);
   const decisionRows = db.prepare(`SELECT r.key FROM records r JOIN record_fields f ON f.record=r.key
   WHERE r.bucket='["mergeInclusions"]' AND f.path='["key"]' AND f.json=? ORDER BY r.key`);
-  function forContribution(key) {
+  function forContribution(key: any) {
     if (!decisions.has(key))
       decisions.set(
         key,
-        decisionRows.all(JSON.stringify(key)).map(row => reader.record(row.key))
+        decisionRows.all(JSON.stringify(key)).map((row: any) => reader.record(row.key))
       );
     return decisions.get(key);
   }
-  function contribution(sourceId, sessionId, participantId, originalCarId, format = 'timing-v1') {
+  function contribution(sourceId: any, sessionId: any, participantId: any, originalCarId: any, format = 'timing-v1') {
     const cacheKey = JSON.stringify([sourceId, sessionId, participantId, originalCarId, format]);
     if (resolved.has(cacheKey)) return resolved.get(cacheKey);
     const { current, chain } = path(originalCarId),
@@ -51,10 +51,10 @@ function install(reader) {
     let status = 'included';
     if (edges.size) {
       const items = forContribution(key);
-      if (items.some(i => i.originalCarId !== originalCarId || i.format !== format)) status = 'conflict';
+      if (items.some((i: any) => i.originalCarId !== originalCarId || i.format !== format)) status = 'conflict';
       else
         for (const edge of chain) {
-          const matches = items.filter(i => i.mergeId === edge.id);
+          const matches = items.filter((i: any) => i.mergeId === edge.id);
           if (matches.length > 1) fail('MERGE_LINEAGE_CONFLICT', 'Duplicate contribution decision.');
           const item = matches[0];
           if (!item || item.status === 'pending') {
@@ -71,9 +71,9 @@ function install(reader) {
     resolved.set(cacheKey, result);
     return result;
   }
-  function identity(carId) {
+  function identity(carId: any) {
     if (typeof carId !== 'string' || !ID.test(carId)) fail('INVALID_QUERY', 'Choose a valid car identity.');
-    const exists = id => !!db.prepare('SELECT 1 FROM records WHERE key=?').get(JSON.stringify(['cars', 'id:' + id]));
+    const exists = (id: any) => !!db.prepare('SELECT 1 FROM records WHERE key=?').get(JSON.stringify(['cars', 'id:' + id]));
     if (!exists(carId)) fail('CAR_NOT_FOUND', 'Car no longer exists.');
     const { current, chain } = path(carId);
     if (!exists(current)) fail('MERGE_LINEAGE_CONFLICT', 'The main car is missing.');
@@ -88,12 +88,12 @@ function install(reader) {
       mergeIds: chain.map(e => e.id)
     };
   }
-  db.function('sf_history_car', { deterministic: true }, (source, session, participant, car, format) => {
+  db.function('sf_history_car', { deterministic: true }, (source: any, session: any, participant: any, car: any, format: any) => {
     if (car === null) return null;
     const result = contribution(source, session, participant, car, format || 'timing-v1');
     return result.status === 'included' ? result.canonicalCarId : null;
   });
-  db.function('sf_history_withdrawal', { deterministic: true }, (source, session, carIds, target) => {
+  db.function('sf_history_withdrawal', { deterministic: true }, (source: any, session: any, carIds: any, target: any) => {
     const ids = JSON.parse(carIds || '[]');
     if (ids.includes(target) && !edges.has(target)) return 1;
     if (!edges.size) return 0;
@@ -114,7 +114,7 @@ function install(reader) {
     }
     return 0;
   });
-  db.function('sf_original_car', { deterministic: true }, (source, session, car) => {
+  db.function('sf_original_car', { deterministic: true }, (source: any, session: any, car: any) => {
     if (car === null) return null;
     const result = contribution(source, session, rawParticipant(car), car, 'raw-only');
     return result.status === 'included' ? result.canonicalCarId : null;
@@ -124,7 +124,7 @@ function install(reader) {
     contribution,
     active: edges.size > 0,
     revision: meta?.revision || 0,
-    mappings: input =>
+    mappings: (input: any) =>
       require('./car-merge-model.cjs').mappingPage(
         {
           id: reader.id,
@@ -134,7 +134,7 @@ function install(reader) {
         reader.epoch,
         input
       ),
-    originalIds: target =>
+    originalIds: (target: any) =>
       edges.has(target) ? [] : [target, ...[...edges.keys()].filter(id => path(id).current === target)]
   };
   return reader.merges;
@@ -145,7 +145,7 @@ const owner = (s = 's', p = 'p') =>
 const rawMember = (record = 'r', ids = 'c.json') => `EXISTS(SELECT 1 FROM json_each(${ids}) j WHERE sf_original_car(
  (SELECT json_extract(ms.json,'$') FROM record_fields ms WHERE ms.record=${record}.key AND ms.path='["sourceId"]'),
  (SELECT json_extract(mn.json,'$') FROM record_fields mn WHERE mn.record=${record}.key AND mn.path='["sessionId"]'),j.value)=?)`;
-function assertWritable(reader, id) {
+function assertWritable(reader: any, id: any) {
   const value = reader.merges.identity(id);
   if (value.state === 'merged')
     throw Object.assign(Error('This car was merged. Reopen the main car before making a new change.'), {
@@ -153,7 +153,7 @@ function assertWritable(reader, id) {
       details: { identity: value }
     });
 }
-function contributions(store, input) {
+function contributions(store: any, input: any) {
   const allowed = ['sourceId', 'sessionId', 'offset', 'limit', 'token'];
   if (
     !input ||
@@ -181,18 +181,18 @@ function contributions(store, input) {
   if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100)
     fail('INVALID_QUERY', 'Choose a bounded contribution page.');
   if (offset && !input.token) fail('SNAPSHOT_REQUIRED', 'Continue with the first page token.');
-  return require('./sqlite-query.cjs').read(store, input.token, r => {
+  return require('./sqlite-query.cjs').read(store, input.token, (r: any) => {
     const head = r.db
       .prepare('SELECT json FROM query_sessions WHERE source=? AND session=?')
       .get(input.sourceId, input.sessionId);
-    let rows, format, state;
+    let rows, format: any, state;
     if (head) {
       const s = JSON.parse(head.json);
       format = s.format || 'timing-v1';
       state = s.payload.state;
       rows = (s.payload.participants || [])
-        .filter(p => p.carId)
-        .map(p => ({
+        .filter((p: any) => p.carId)
+        .map((p: any) => ({
           participantId: p.id,
           ...r.merges.contribution(input.sourceId, input.sessionId, p.id, p.carId, format)
         }));
@@ -204,14 +204,14 @@ function contributions(store, input) {
         )
         .all(JSON.stringify(input.sourceId), JSON.stringify(input.sessionId));
       const originals = keys
-        .map(k => r.record(k.key))
-        .filter(o => o.entity === 'session' && o.projectionStatus === 'raw-only');
+        .map((k: any) => r.record(k.key))
+        .filter((o: any) => o.entity === 'session' && o.projectionStatus === 'raw-only');
       if (!originals.length) fail('SESSION_NOT_FOUND', 'Session not found.');
       if (originals.length !== 1) fail('MERGE_LINEAGE_CONFLICT', 'Ambiguous original session identity.');
       const o = originals[0];
       format = 'raw-only';
       state = o.state || 'active';
-      rows = (o.carIds || []).map(id => ({
+      rows = (o.carIds || []).map((id: any) => ({
         participantId: rawParticipant(id),
         ...r.merges.contribution(input.sourceId, input.sessionId, rawParticipant(id), id, format)
       }));

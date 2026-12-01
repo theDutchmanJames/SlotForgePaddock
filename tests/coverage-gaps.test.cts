@@ -8,13 +8,13 @@ const test = require('node:test'),
   os = require('node:os'),
   path = require('node:path');
 const { Store } = require('../src/store.cjs');
-const tmp = t => {
+const tmp = (t: any) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-gaps-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
 };
 
-test('a document chosen from disk is read, typed by its extension and checked against its content', t => {
+test('a document chosen from disk is read, typed by its extension and checked against its content', (t: any) => {
   const { readDocument } = require('../src/documents.cjs'),
     dir = tmp(t);
   const pdf = path.join(dir, 'Receipt.PDF');
@@ -36,7 +36,7 @@ test('a document chosen from disk is read, typed by its extension and checked ag
 });
 
 // Minimal image headers: only the parts a dimension reader looks at.
-function jpeg(width, height, { progressive = false, padding = false }: Record<string, any> = {}): any {
+function jpeg(width: any, height: any, { progressive = false, padding = false }: Record<string, any> = {}): any {
   const app0 = Buffer.from([0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]);
   const sof = Buffer.alloc(19);
   sof[0] = 0xff;
@@ -54,7 +54,7 @@ function jpeg(width, height, { progressive = false, padding = false }: Record<st
     Buffer.from([0xff, 0xd9])
   ]);
 }
-function webp(kind, width, height): any {
+function webp(kind: any, width: any, height: any): any {
   const b = Buffer.alloc(40);
   b.write('RIFF', 0);
   b.writeUInt32LE(32, 4);
@@ -90,11 +90,11 @@ test('phone and assembly photos report width and height for JPEG and every WebP 
   assert.throws(() => P.dimensions(jpeg(10, 10).subarray(0, 12)), /could not be read/);
 });
 
-test('leaving a club keeps a backup of the copy and forgets the pairing', async t => {
+test('leaving a club keeps a backup of the copy and forgets the pairing', async (t: any) => {
   const { Network } = require('../src/network.cjs'),
     { Club } = require('../src/club.cjs'),
     root = tmp(t),
-    all = [];
+    all: any[] = [];
   t.after(async () => {
     for (const x of all) {
       x.club.close();
@@ -102,7 +102,7 @@ test('leaving a club keeps a backup of the copy and forgets the pairing', async 
       x.net.close();
     }
   });
-  const make = name => {
+  const make = (name: any) => {
     const dir = path.join(root, name),
       store = new Store(path.join(dir, 'db.sqlite'));
     store.mutate('car.save', { data: { name } });
@@ -128,21 +128,21 @@ test('leaving a club keeps a backup of the copy and forgets the pairing', async 
   assert.equal(c.store.data.cars[0].name, 'member', 'the computer’s own collection is untouched');
 });
 
-test('a finished spreadsheet import can be removed from the list; others stay', async t => {
+test('a finished spreadsheet import can be removed from the list; others stay', async (t: any) => {
   const SpreadsheetImports = require('../src/spreadsheet-import.cjs').SpreadsheetImports,
     dir = tmp(t);
   const store = new Store(path.join(dir, 'cars.sqlite'));
   store.persist(store.data);
   const service = new SpreadsheetImports({ profile: path.join(dir, 'profile'), getStore: () => store });
   t.after(() => service.close());
-  const pick = (name, text): any => {
+  const pick = (name: any, text: any): any => {
     const file = path.join(dir, name);
     fs.writeFileSync(file, text);
     return service.pick(file);
   };
   const a = await pick('a.csv', 'Name\nFirst car\n'),
     b = await pick('b.csv', 'Name\nSecond car\n');
-  const ids = service.list ? service.list().map(j => j.id) : null;
+  const ids = service.list ? service.list().map((j: any) => j.id) : null;
   if (ids) assert.ok(ids.includes(a.id) && ids.includes(b.id));
   assert.deepEqual(service.discard(a.id), { removed: true });
   assert.throws(() => service.get(a.id));

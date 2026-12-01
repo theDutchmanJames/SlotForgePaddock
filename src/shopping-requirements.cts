@@ -1,22 +1,22 @@
 'use strict';
 const { randomUUID } = require('node:crypto');
 const purchasing = require('./purchasing.cjs');
-const add = (map, id, quantity) => map.set(id, (map.get(id) || 0) + quantity);
-function buildDemand(draft) {
+const add = (map: any, id: any, quantity: any) => map.set(id, (map.get(id) || 0) + quantity);
+function buildDemand(draft: any) {
   const totals = new Map<any, any>();
   for (const row of draft.data.parts) add(totals, row.partId, row.quantity);
   return totals;
 }
-function jobDemand(db, job) {
+function jobDemand(db: any, job: any) {
   const totals = new Map<any, any>();
   if (job.status === 'active' && job.kind !== 'general')
     for (const row of require('./jobs.cjs').model(db, job.id, [], { choices: false, requirementsOnly: true }).rows)
       if (!row.done && row.kind === 'part') add(totals, row.partId, row.quantity);
   return totals;
 }
-function inventory(db, items = db.parts) {
-  const parts = new Map<any, any>(items.map(p => [p.id, p])),
-    available = new Map<any, any>(items.map(p => [p.id, p.quantity])),
+function inventory(db: any, items = db.parts) {
+  const parts = new Map<any, any>(items.map((p: any) => [p.id, p])),
+    available = new Map<any, any>(items.map((p: any) => [p.id, p.quantity])),
     assembled = new Set<any>();
   for (const i of db.installations) if (!i.removed) add(available, i.partId, -i.quantity);
   for (const a of db.assemblies)
@@ -27,16 +27,16 @@ function inventory(db, items = db.parts) {
       }
   return { parts, available, assembled };
 }
-function calculate(db, origin, totals, stamp, state = 'active', stock = inventory(db)) {
+function calculate(db: any, origin: any, totals: any, stamp: any, state = 'active', stock = inventory(db)) {
   purchasing.upgrade(db);
-  const matches = line =>
+  const matches = (line: any) =>
     origin.kind === 'build'
       ? line.buildId === origin.id
       : !line.buildId && line.purchase?.requirement?.kind === 'job' && line.purchase.requirement.id === origin.id;
   const existing = db.planning.shopping.filter(matches),
     parts = stock.parts;
   // Retain every receipt and order even if older data contains duplicate requirements.
-  for (const partId of new Set<any>([...totals.keys(), ...existing.map(l => l.partId)])) {
+  for (const partId of new Set<any>([...totals.keys(), ...existing.map((l: any) => l.partId)])) {
     const part = parts.get(partId),
       demand = totals.get(partId) || 0;
     let needed = state === 'active' && part ? Math.max(0, demand - stock.available.get(partId)) : 0;
@@ -49,12 +49,12 @@ function calculate(db, origin, totals, stamp, state = 'active', stock = inventor
           1 -
             part.quantity -
             db.planning.shopping
-              .filter(l => l.partId === partId && !matches(l))
-              .reduce((n, l) => n + require('./shopping-checklist.cjs').outstanding(l), 0)
+              .filter((l: any) => l.partId === partId && !matches(l))
+              .reduce((n: any, l: any) => n + require('./shopping-checklist.cjs').outstanding(l), 0)
         )
       );
     if (stock.assembled.has(partId)) needed = 0;
-    const lines = existing.filter(l => l.partId === partId);
+    const lines = existing.filter((l: any) => l.partId === partId);
     let line = lines[0];
     if (!line && needed) {
       line = {
@@ -75,7 +75,7 @@ function calculate(db, origin, totals, stamp, state = 'active', stock = inventor
       lines.push(line);
     }
     if (!line) continue;
-    const ordered = lines.reduce((n, l) => n + l.purchase.ordered, 0);
+    const ordered = lines.reduce((n: any, l: any) => n + l.purchase.ordered, 0);
     for (const [index, l] of lines.entries()) {
       // Outstanding orders cover a requirement once, including orders on older duplicate lines.
       const target = l.purchase.ordered + (index === 0 ? Math.max(0, needed - ordered) : 0);
@@ -93,31 +93,31 @@ function calculate(db, origin, totals, stamp, state = 'active', stock = inventor
     }
   }
   db.planning.shopping = db.planning.shopping.filter(
-    l => !matches(l) || l.quantity > 0 || require('./purchase-orders.cjs').history(l)
+    (l: any) => !matches(l) || l.quantity > 0 || require('./purchase-orders.cjs').history(l)
   );
   // Only generated list names follow their project; manually chosen lists stay intact.
   for (const list of db.planning.shoppingLists) {
     if (origin.kind === 'build' && !origin.jobId && list.source.kind === 'build' && list.source.id === origin.id)
       list.name = origin.name;
     if (origin.jobId && list.source.kind === 'job' && list.source.id === origin.jobId) {
-      const j = db.jobs.find(j => j.id === origin.jobId),
-        c = j && db.cars.find(c => c.id === j.carId);
+      const j = db.jobs.find((j: any) => j.id === origin.jobId),
+        c = j && db.cars.find((c: any) => c.id === j.carId);
       if (j) list.name = [c?.name, j.name].filter(Boolean).join(' · ').slice(0, 200);
     }
   }
 }
-const key = o => o.kind + ':' + o.id;
-const matches = (o, l) =>
+const key = (o: any) => o.kind + ':' + o.id;
+const matches = (o: any, l: any) =>
   o.kind === 'build'
     ? l.buildId === o.id
     : !l.buildId && l.purchase?.requirement?.kind === 'job' && l.purchase.requirement.id === o.id;
 // The list a build or job buys into (a rebuild's build shares its job's list). Creating it does not
 // mark the plan as generated: its first planned parts still fill it.
-function ensureList(db, origin) {
+function ensureList(db: any, origin: any) {
   purchasing.upgrade(db);
   const listKind = origin.jobId ? 'job' : origin.kind,
     listKey = origin.jobId || origin.id;
-  if (!db.planning.shoppingLists.some(l => l.source.kind === listKind && l.source.id === listKey))
+  if (!db.planning.shoppingLists.some((l: any) => l.source.kind === listKind && l.source.id === listKey))
     db.planning.shoppingLists.push({
       id:
         'purchase-' +
@@ -129,11 +129,11 @@ function ensureList(db, origin) {
       source: { kind: listKind, id: listKey }
     });
 }
-function sync(db, origin, totals, stamp, state = 'active', stock = inventory(db)) {
+function sync(db: any, origin: any, totals: any, stamp: any, state = 'active', stock = inventory(db)) {
   ensureList(db, origin);
   const sources = (db.planning.shoppingChecklistSources ??= []);
-  const existing = db.planning.shopping.filter(l => matches(origin, l));
-  if (!sources.some(o => key(o) === key(origin))) {
+  const existing = db.planning.shopping.filter((l: any) => matches(origin, l));
+  if (!sources.some((o: any) => key(o) === key(origin))) {
     // First generation can populate a new list. Existing lists are adopted as-is. A rebuild plan with no
     // parts yet is not marked as generated: its first planned parts always fill its list, even when an
     // unrelated stock change refreshed every plan in between.
@@ -142,7 +142,7 @@ function sync(db, origin, totals, stamp, state = 'active', stock = inventory(db)
     if (!emptyRebuild) sources.push({ kind: origin.kind, id: origin.id });
   }
   const C = require('./shopping-checklist.cjs');
-  for (const l of db.planning.shopping.filter(l => matches(origin, l))) {
+  for (const l of db.planning.shopping.filter((l: any) => matches(origin, l))) {
     C.init(l);
     if (origin.kind === 'build') l.buildName = origin.name;
     if (state !== 'active' && l.purchase.requirement) l.purchase.requirement.state = state;
@@ -151,38 +151,38 @@ function sync(db, origin, totals, stamp, state = 'active', stock = inventory(db)
     if (origin.kind === 'build' && !origin.jobId && list.source.kind === 'build' && list.source.id === origin.id)
       list.name = origin.name;
     if (origin.jobId && list.source.kind === 'job' && list.source.id === origin.jobId) {
-      const j = db.jobs.find(j => j.id === origin.jobId),
-        c = j && db.cars.find(c => c.id === j.carId);
+      const j = db.jobs.find((j: any) => j.id === origin.jobId),
+        c = j && db.cars.find((c: any) => c.id === j.carId);
       if (j) list.name = [c?.name, j.name].filter(Boolean).join(' · ').slice(0, 200);
     }
   }
 }
-function sourceContext(db, kind, id) {
+function sourceContext(db: any, kind: any, id: any) {
   if (kind === 'build') {
-    const d = db.buildDrafts.find(d => d.id === id);
+    const d = db.buildDrafts.find((d: any) => d.id === id);
     if (!d) throw Error('This build is no longer active.');
     return {
       origin: { kind, id, jobId: d.data.rebuild?.jobId || '', name: d.data.name || 'Untitled build' },
       totals: buildDemand(d)
     };
   }
-  const j = kind === 'job' && db.jobs.find(j => j.id === id && j.status === 'active');
+  const j = kind === 'job' && db.jobs.find((j: any) => j.id === id && j.status === 'active');
   if (!j || j.kind === 'general') throw Error('Choose an active setup job.');
   return { origin: { kind, id, jobId: id, name: j.name }, totals: jobDemand(db, j) };
 }
-function preview(db, kind, id) {
+function preview(db: any, kind: any, id: any) {
   const { origin, totals } = sourceContext(db, kind, id),
     stock = inventory(db),
     C = require('./shopping-checklist.cjs');
-  const existing = db.planning.shopping.filter(l => matches(origin, l)),
+  const existing = db.planning.shopping.filter((l: any) => matches(origin, l)),
     rows = [];
-  for (const partId of new Set<any>([...totals.keys(), ...existing.map(l => l.partId)])) {
+  for (const partId of new Set<any>([...totals.keys(), ...existing.map((l: any) => l.partId)])) {
     const part = stock.parts.get(partId);
     if (!part) continue;
-    const lines = existing.filter(l => l.partId === partId),
+    const lines = existing.filter((l: any) => l.partId === partId),
       line = lines[0];
     // Deleted and completed requirements are explicit user decisions, not deficits.
-    if (lines.some(l => C.deleted(l) || C.done(l))) continue;
+    if (lines.some((l: any) => C.deleted(l) || C.done(l))) continue;
     let needed = Math.max(0, (totals.get(partId) || 0) - (stock.available.get(partId) || 0));
     if (stock.assembled.has(partId)) needed = 0;
     if (part.tracking === 'individual')
@@ -193,8 +193,8 @@ function preview(db, kind, id) {
           1 -
             part.quantity -
             db.planning.shopping
-              .filter(l => l.partId === partId && !matches(origin, l))
-              .reduce((n, l) => n + C.outstanding(l), 0)
+              .filter((l: any) => l.partId === partId && !matches(origin, l))
+              .reduce((n: any, l: any) => n + C.outstanding(l), 0)
         )
       );
     const proposed = (line?.received || 0) + needed,
@@ -213,7 +213,7 @@ function preview(db, kind, id) {
   }
   return { kind, id, name: origin.name, rows };
 }
-function apply(db, p, stamp) {
+function apply(db: any, p: any, stamp: any) {
   if (!Array.isArray(p.partIds) || p.partIds.length > 1000 || new Set<any>(p.partIds).size !== p.partIds.length)
     throw Error('Choose up to 1,000 requirement changes.');
   const offered = preview(db, p.kind, p.sourceId),
@@ -221,11 +221,11 @@ function apply(db, p, stamp) {
   if (selected.length !== p.partIds.length) throw Error('Requirements changed. Reopen the comparison.');
   const { origin } = sourceContext(db, p.kind, p.sourceId),
     C = require('./shopping-checklist.cjs');
-  if (p.kind === 'job') db.jobs.find(j => j.id === p.sourceId).shoppingRequirements = true;
+  if (p.kind === 'job') db.jobs.find((j: any) => j.id === p.sourceId).shoppingRequirements = true;
   purchasing.upgrade(db);
   for (const row of selected) {
     if (row.duplicate) throw Error('This plan has duplicate requirements. Manage those checklist rows individually.');
-    let line = db.planning.shopping.find(l => l.id === row.id);
+    let line = db.planning.shopping.find((l: any) => l.id === row.id);
     if (!line) {
       line = {
         id: randomUUID(),
@@ -256,10 +256,10 @@ function apply(db, p, stamp) {
     line.updated = stamp;
   }
   const sources = (db.planning.shoppingChecklistSources ??= []);
-  if (!sources.some(o => key(o) === key(origin))) sources.push({ kind: origin.kind, id: origin.id });
+  if (!sources.some((o: any) => key(o) === key(origin))) sources.push({ kind: origin.kind, id: origin.id });
   return selected.length;
 }
-function build(db, draft, stamp, state = 'active', stock) {
+function build(db: any, draft: any, stamp: any, state = 'active', stock: any) {
   sync(
     db,
     { kind: 'build', id: draft.id, jobId: draft.data.rebuild?.jobId || '', name: draft.data.name || 'Untitled build' },
@@ -269,11 +269,11 @@ function build(db, draft, stamp, state = 'active', stock) {
     stock
   );
 }
-function job(db, j, stamp, stock) {
+function job(db: any, j: any, stamp: any, stock: any) {
   if (db.planning.shoppingLists)
     for (const list of db.planning.shoppingLists)
       if (list.source.kind === 'job' && list.source.id === j.id)
-        list.name = [db.cars.find(c => c.id === j.carId)?.name, j.name].filter(Boolean).join(' · ').slice(0, 200);
+        list.name = [db.cars.find((c: any) => c.id === j.carId)?.name, j.name].filter(Boolean).join(' · ').slice(0, 200);
   if (j.shoppingRequirements)
     sync(
       db,
@@ -284,21 +284,21 @@ function job(db, j, stamp, stock) {
       stock
     );
 }
-function refresh(db, stamp, partId = null) {
+function refresh(db: any, stamp: any, partId: any = null) {
   // Stock receipts affect one dependency neighbourhood. Other stock operations
   // retain their broader refresh; explicit requirement approvals are unchanged.
-  const linked = db.planning.shopping.filter(l => l.partId === partId);
+  const linked = db.planning.shopping.filter((l: any) => l.partId === partId);
   const builds = db.buildDrafts.filter(
-    d => !partId || d.data.parts.some(p => p.partId === partId) || linked.some(l => l.buildId === d.id)
+    (d: any) => !partId || d.data.parts.some((p: any) => p.partId === partId) || linked.some((l: any) => l.buildId === d.id)
   );
   const jobs = db.jobs.filter(
-    j =>
+    (j: any) =>
       j.shoppingRequirements &&
       j.status === 'active' &&
       (!partId ||
-        j.target?.installations.some(i => i.partId === partId) ||
+        j.target?.installations.some((i: any) => i.partId === partId) ||
         linked.some(
-          l => l.jobId === j.id || (l.purchase?.requirement?.kind === 'job' && l.purchase.requirement.id === j.id)
+          (l: any) => l.jobId === j.id || (l.purchase?.requirement?.kind === 'job' && l.purchase.requirement.id === j.id)
         ))
   );
   if (!builds.length && !jobs.length) return;
@@ -306,9 +306,9 @@ function refresh(db, stamp, partId = null) {
   for (const draft of builds) build(db, draft, stamp, 'active', stock);
   for (const j of jobs) job(db, j, stamp, stock);
 }
-function conflicts(db, partForId = null) {
+function conflicts(db: any, partForId: any = null) {
   const demands = new Map<any, any>();
-  const collect = (name, totals) => {
+  const collect = (name: any, totals: any) => {
     for (const [id, quantity] of totals) {
       let d = demands.get(id);
       if (!d) {
@@ -335,7 +335,7 @@ function conflicts(db, partForId = null) {
   }
   return result;
 }
-const affects = action =>
+const affects = (action: any) =>
   [
     'part.save',
     'part.install',

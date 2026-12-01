@@ -23,9 +23,9 @@ const PROJECTS = [
   'tsconfig.tools.json'
 ];
 // Scripts a browser page loads directly (not CommonJS modules).
-const browserScript = rel => /^(renderer|assets)\//.test(rel);
+const browserScript = (rel: any) => /^(renderer|assets)\//.test(rel);
 
-function javascript(dir, out = []) {
+function javascript(dir: any, out: any[] = []) {
   for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
     const rel = path.posix.join(dir, entry.name);
     if (entry.isDirectory() && entry.name !== 'node_modules') javascript(rel, out);
@@ -43,7 +43,7 @@ function syntax() {
       if (browserScript(rel)) new vm.Script(code, { filename: rel });
       else vm.compileFunction(code, ['exports', 'require', 'module', '__filename', '__dirname'], { filename: rel });
     } catch (error) {
-      errors.push(`${rel}: ${error.message}`);
+      errors.push(`${rel}: ${(error as any).message}`);
     }
   }
   for (const error of errors) console.log(error);

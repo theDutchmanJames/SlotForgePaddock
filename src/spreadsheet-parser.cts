@@ -3,9 +3,9 @@ const MAX_FILE = 16 * 1024 * 1024,
   MAX_ROWS = 5001,
   MAX_COLS = 200,
   MAX_CELLS = 500000;
-function csv(text, separator) {
-  const rows = [],
-    row = [];
+function csv(text: any, separator: any) {
+  const rows: any[] = [],
+    row: any[] = [];
   let value = '',
     quoted = false,
     closed = false;
@@ -58,7 +58,7 @@ function csv(text, separator) {
   if (value || row.length || closed) line();
   return rows;
 }
-function zipBudget(bytes) {
+function zipBudget(bytes: any) {
   let end = -1;
   for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--)
     if (bytes.readUInt32LE(i) === 0x06054b50) {

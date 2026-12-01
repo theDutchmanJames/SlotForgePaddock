@@ -7,7 +7,7 @@ let partCategory = '',
   supplyArchived = false,
   supplyLow = false,
   inventoryPhoto = '';
-function itemVisual(p, large = false) {
+function itemVisual(p: any, large = false) {
   return (
     '<div class="item-visual ' +
     (large ? 'large ' : '') +
@@ -19,7 +19,7 @@ function itemVisual(p, large = false) {
     '</div>'
   );
 }
-function categorySelect(name, label, value, values, blank = false) {
+function categorySelect(name: any, label: any, value: any, values: any, blank = false) {
   return (
     '<label class="field">' +
     esc(label) +
@@ -30,12 +30,12 @@ function categorySelect(name, label, value, values, blank = false) {
     '">' +
     (blank ? '<option value="">All categories</option>' : '') +
     values
-      .map(v => '<option value="' + esc(v) + '" ' + (v === value ? 'selected' : '') + '>' + esc(v) + '</option>')
+      .map((v: any) => '<option value="' + esc(v) + '" ' + (v === value ? 'selected' : '') + '>' + esc(v) + '</option>')
       .join('') +
     '</select></label>'
   );
 }
-function photoEditor(item) {
+function photoEditor(item: any) {
   return (
     '<div class="row mt"><div id="item-photo-preview">' +
     itemVisual({ ...item, name: 'Selected photograph', picture: inventoryPhoto }) +
@@ -45,18 +45,18 @@ function photoEditor(item) {
     '</div>'
   );
 }
-function stockSuggestions(kind, key) {
+function stockSuggestions(kind: any, key: any) {
   return (
     db._view?.[kind === 'parts' ? 'partSuggestions' : 'supplySuggestions']?.[key] ||
-    db[kind].map(p => p[key]).filter(Boolean)
+    db[kind].map((p: any) => p[key]).filter(Boolean)
   );
 }
-function partTypeInput(category, value = '') {
+function partTypeInput(category: any, value = '') {
   return field('partType', 'Part type', value, 'text', [
     ...(slotforgeCatalogue.parts[category] || []),
     ...(db._view?.partSuggestions?.typesByCategory || db.parts)
-      .filter(p => p.category === category)
-      .map(p => p.partType)
+      .filter((p: any) => p.category === category)
+      .map((p: any) => p.partType)
       .filter(Boolean)
   ]);
 }
@@ -67,17 +67,17 @@ function partTypeInput(category, value = '') {
 const partConditions = ['New', 'Used', 'Needs inspection'],
   partScales = ['1:24', '1:32', '1:43', 'HO'];
 let partAgain = false;
-function partTypeChips(category, value = '') {
+function partTypeChips(category: any, value = '') {
   const types = (slotforgeCatalogue.parts[category] || []).slice(0, 10);
   return types.length
-    ? `<div class="ps-types" role="group" aria-label="Common part types">${types.map(t => `<button type="button" class="${t === value ? 'on' : ''}" data-action="ps-type" data-id="${esc(t)}" aria-pressed="${t === value}">${esc(t)}</button>`).join('')}</div>`
+    ? `<div class="ps-types" role="group" aria-label="Common part types">${types.map((t: any) => `<button type="button" class="${t === value ? 'on' : ''}" data-action="ps-type" data-id="${esc(t)}" aria-pressed="${t === value}">${esc(t)}</button>`).join('')}</div>`
     : '';
 }
-function partSwitch(name, value, options, label) {
+function partSwitch(name: any, value: any, options: any, label: any) {
   const all = value && !options.includes(value) ? [...options, value] : options;
-  return `<input type="hidden" name="${name}" value="${esc(value || '')}"><div class="ps-seg" role="group" aria-label="${esc(label)}" data-ps-for="${name}">${all.map(o => `<button type="button" class="${o === value ? 'on' : ''}" data-action="ps-pick" data-id="${esc(name + '|' + o)}" aria-pressed="${o === value}">${esc(o)}</button>`).join('')}</div>`;
+  return `<input type="hidden" name="${name}" value="${esc(value || '')}"><div class="ps-seg" role="group" aria-label="${esc(label)}" data-ps-for="${name}">${all.map((o: any) => `<button type="button" class="${o === value ? 'on' : ''}" data-action="ps-pick" data-id="${esc(name + '|' + o)}" aria-pressed="${o === value}">${esc(o)}</button>`).join('')}</div>`;
 }
-function partCategoryTiles(value) {
+function partCategoryTiles(value: any) {
   return `<input type="hidden" name="category" value="${esc(value)}"><div class="ps-cats" role="group" aria-label="Category" data-ps-for="category">${Object.keys(
     slotforgeCatalogue.parts
   )
@@ -87,15 +87,15 @@ function partCategoryTiles(value) {
     )
     .join('')}</div>`;
 }
-function partTrackingCards(value) {
-  const card = (v, title, text) =>
+function partTrackingCards(value: any) {
+  const card = (v: any, title: any, text: any) =>
     `<button type="button" class="${v === value ? 'on' : ''}" data-action="ps-pick" data-id="tracking|${v}" aria-pressed="${v === value}"><b>${title}</b><small>${text}</small></button>`;
   return `<input type="hidden" name="tracking" value="${esc(value)}"><div class="ps-track" role="group" aria-label="How you keep this part" data-ps-for="tracking">${card('quantity', 'Count identical pieces', 'For screws, tyres, gears… you keep a number of the same part.')}${card('individual', 'One tracked piece', 'For a numbered motor or a tuned part you follow on its own.')}</div>`;
 }
 function partSheetTitle() {
   const form = $('#modal-form');
   if (!form?.querySelector('.part-sheet')) return;
-  const v = n => form.elements.namedItem(n)?.value?.trim() || '';
+  const v = (n: any) => form.elements.namedItem(n)?.value?.trim() || '';
   $('#ps-title').textContent = v('name') || 'New part';
   $('#ps-title').classList.toggle('muted', !v('name'));
   $('#ps-sub').textContent =
@@ -107,7 +107,7 @@ function partSheetTitle() {
   $('#ps-qty-unit').textContent = v('tracking') === 'individual' ? 'tracked piece' : 'identical pieces';
 }
 // Keep the tiles and switches in step with their hidden value (also after a value is set from outside).
-function partSheetSync(name) {
+function partSheetSync(name: any) {
   const input = $(`#modal-form .part-sheet input[type=hidden][name="${name}"]`);
   if (!input) return;
   document.querySelectorAll(`[data-ps-for="${name}"] [data-action="ps-pick"]`).forEach(b => {
@@ -117,12 +117,12 @@ function partSheetSync(name) {
   });
   partSheetTitle();
 }
-function editPart(id?, defaults: Record<string, any> = {}) {
+function editPart(id?: any, defaults: Record<string, any> = {}) {
   partAgain = false;
   const fromLibrary = page === 'Library' && libraryTab === 'parts',
     revision = db.revision,
     p = id
-      ? db.parts.find(p => p.id === id)
+      ? db.parts.find((p: any) => p.id === id)
       : {
           quantity: 1,
           tracking: 'quantity',
@@ -133,11 +133,11 @@ function editPart(id?, defaults: Record<string, any> = {}) {
   inventoryPhoto = p.picture || '';
   const fitted = id
       ? (current().installations || [])
-          .filter(i => i.partId === id && !i.removed)
-          .map(i => ({ car: db.cars.find(c => c.id === i.carId), i }))
-          .filter(x => x.car)
+          .filter((i: any) => i.partId === id && !i.removed)
+          .map((i: any) => ({ car: db.cars.find((c: any) => c.id === i.carId), i }))
+          .filter((x: any) => x.car)
       : [],
-    section = (title, note, html) =>
+    section = (title: any, note: any, html: any) =>
       `<section class="ps-sec"><h3>${title}${note ? ` <small>${note}</small>` : ''}</h3>${html}</section>`;
   modal(
     id ? 'Edit part' : fromLibrary ? 'Add catalogue entry' : 'Add parts',
@@ -162,11 +162,11 @@ function editPart(id?, defaults: Record<string, any> = {}) {
         ? section(
             'Fitted to',
             fitted.length === 1 ? '1 car' : fitted.length + ' cars',
-            `<div class="ps-fitted">${fitted.map(({ car, i }) => `<div><span class="ps-fitted-th">${car.picture ? `<img src="${esc(car.picture)}" alt="">` : ''}</span><span><b>${esc(car.name)}</b><small>${esc(i.position || (typeof techLabels !== 'undefined' && techLabels[i.field]) || 'Fitted')} · ${i.quantity} ${i.quantity === 1 ? 'piece' : 'pieces'}</small></span></div>`).join('')}</div>`
+            `<div class="ps-fitted">${fitted.map(({ car, i }: any) => `<div><span class="ps-fitted-th">${car.picture ? `<img src="${esc(car.picture)}" alt="">` : ''}</span><span><b>${esc(car.name)}</b><small>${esc(i.position || (typeof techLabels !== 'undefined' && techLabels[i.field]) || 'Fitted')} · ${i.quantity} ${i.quantity === 1 ? 'piece' : 'pieces'}</small></span></div>`).join('')}</div>`
           )
         : ''
     }</div></div>`,
-    async values => {
+    async (values: any) => {
       const again = partAgain;
       partAgain = false;
       partId = await change('part.save', { id, revision, data: { ...values, picture: inventoryPhoto } });
@@ -178,7 +178,7 @@ function editPart(id?, defaults: Record<string, any> = {}) {
       }
       page = 'Parts';
       partsTab = 'Stock';
-      const saved = db.parts.find(item => item.id === partId) || {
+      const saved = db.parts.find((item: any) => item.id === partId) || {
         quantity: Number(values.quantity) || 0,
         category: values.category || ''
       };
@@ -206,11 +206,11 @@ function editPart(id?, defaults: Record<string, any> = {}) {
   $('#dialog [name=name]').focus();
 }
 document.addEventListener('click', event => {
-  if (event.target.id !== 'ps-again') return;
+  if (event.target!.id !== 'ps-again') return;
   partAgain = true;
   $('#modal-form').requestSubmit();
 });
-function partSheetAction(action, id) {
+function partSheetAction(action: any, id: any) {
   if (action === 'ps-pick') {
     const [name, ...rest] = id.split('|'),
       value = rest.join('|'),
@@ -238,28 +238,28 @@ function partSheetAction(action, id) {
 }
 document.addEventListener('input', event => {
   const el = event.target;
-  if (!el.closest?.('.part-sheet')) return;
-  if (el.type === 'hidden') partSheetSync(el.name);
-  else if (el.name === 'partType')
+  if (!el!.closest?.('.part-sheet')) return;
+  if (el!.type === 'hidden') partSheetSync(el!.name);
+  else if (el!.name === 'partType')
     document.querySelectorAll('.ps-types [data-action="ps-type"]').forEach(b => {
-      b.classList.toggle('on', b.dataset.id === el.value);
-      b.setAttribute('aria-pressed', String(b.dataset.id === el.value));
+      b.classList.toggle('on', b.dataset.id === el!.value);
+      b.setAttribute('aria-pressed', String(b.dataset.id === el!.value));
     });
   partSheetTitle();
 });
 let stockScope = 'owned',
   partsLayout = 'list';
-const stockItems = () => db.parts.filter(p => stockScope !== 'owned' || p.quantity > 0);
+const stockItems = () => db.parts.filter((p: any) => stockScope !== 'owned' || p.quantity > 0);
 // The one control row of the Parts page (Control Strip): what to show, then search and manufacturer.
 function partsScopeSwitch() {
   const assemblies = db._view?.assemblies ?? liveAssemblies().length,
-    on = (kind, id) =>
+    on = (kind: any, id: any) =>
       kind === 'tab'
         ? id === 'Stock'
           ? partsTab === 'Stock' && stockScope === 'owned'
           : partsTab === id
         : partsTab === 'Stock' && stockScope === id;
-  const one = (kind, id, label, extra = '') =>
+  const one = (kind: any, id: any, label: any, extra = '') =>
     `<button type="button" class="btn ${on(kind, id) ? 'on active' : ''}" data-action="${kind === 'tab' ? 'parts-tab' : 'stock-scope'}" data-id="${id}" aria-pressed="${on(kind, id)}">${label}${extra}</button>`;
   return `<span class="segment parts-scope" role="group" aria-label="Show">${one('tab', 'Stock', 'My stock')}${one('scope', 'catalogue', 'Catalogue')}${one('tab', 'Assemblies', 'Assemblies', ` <span class="mono">${assemblies}</span>`)}</span>`;
 }
@@ -285,16 +285,16 @@ function partGroups() {
   return [
     ...new Set<any>([
       ...Object.keys(slotforgeCatalogue.parts),
-      ...(db._view?.groups?.map(g => g.category) || db.parts.map(p => p.category))
+      ...(db._view?.groups?.map((g: any) => g.category) || db.parts.map((p: any) => p.category))
     ])
   ];
 }
-function partGroupFigures(category) {
-  const items = stockItems().filter(p => p.category === category),
-    g = db._view?.groups?.find(g => g.category === category),
+function partGroupFigures(category: any) {
+  const items = stockItems().filter((p: any) => p.category === category),
+    g = db._view?.groups?.find((g: any) => g.category === category),
     count = g?.count ?? items.length,
-    free = g?.available ?? items.reduce((n, p) => n + available(p), 0),
-    total = g?.quantity ?? items.reduce((n, p) => n + p.quantity, 0);
+    free = g?.available ?? items.reduce((n: any, p: any) => n + available(p), 0),
+    total = g?.quantity ?? items.reduce((n: any, p: any) => n + p.quantity, 0);
   return { count, free, fitted: total - free };
 }
 // The overview: one Entry Card per main group.
@@ -402,16 +402,16 @@ function partLayoutSwitch() {
     '</span>'
   );
 }
-function partSubline(p, searching) {
+function partSubline(p: any, searching: any) {
   return [searching ? p.category : '', p.location].filter(Boolean).join(' · ');
 }
-function partList(list, searching) {
+function partList(list: any, searching: any) {
   if (partsLayout === 'grid')
     return (
       '<div class="part-cards">' +
       list
         .map(
-          p =>
+          (p: any) =>
             '<button type="button" class="part-card part-select-row ' +
             (p.id === partId ? 'selected' : '') +
             '" data-action="select-part" data-id="' +
@@ -442,7 +442,7 @@ function partList(list, searching) {
     '<div class="table-wrap part-sheet"><table><thead><tr><th>Part</th><th>Type</th><th>Manufacturer</th><th>Reference</th><th class="num">Available</th><th class="num">Fitted / reserved</th></tr></thead><tbody>' +
     list
       .map(
-        p =>
+        (p: any) =>
           '<tr data-action="select-part" data-id="' +
           esc(p.id) +
           '" class="part-select-row ' +
@@ -468,7 +468,7 @@ function partList(list, searching) {
     '</tbody></table></div>'
   );
 }
-function partInspector(p) {
+function partInspector(p: any) {
   if (!p)
     return '<aside class="part-inspector is-empty"><p class="muted">Choose a part to see its photograph, specifications, stock and where it is fitted.</p></aside>';
   const rows = [
@@ -484,7 +484,7 @@ function partInspector(p) {
     ['Available', String(available(p)), 'mono'],
     ['Fitted / reserved', String(p.quantity - available(p)), 'mono']
   ].filter(([, v]) => v);
-  const history = db.installations.filter(i => i.partId === p.id);
+  const history = db.installations.filter((i: any) => i.partId === p.id);
   return (
     '<aside class="part-inspector">' +
     itemVisual(p, true) +
@@ -508,9 +508,9 @@ function partInspector(p) {
     (history.length
       ? history
           .map(
-            i =>
+            (i: any) =>
               '<div class="list-row"><div>' +
-              esc(db.cars.find(c => c.id === i.carId)?.name) +
+              esc(db.cars.find((c: any) => c.id === i.carId)?.name) +
               '<div class="tiny muted">' +
               i.quantity +
               ' piece(s) · ' +
@@ -537,7 +537,7 @@ function renderStock() {
   const searching = !!partQuery.trim(),
     folders = !partCategory && !searching && !partTypeFilter && !partMakerFilter,
     list = stockItems().filter(
-      p =>
+      (p: any) =>
         (!db._view?.partIds || db._view.partIds.includes(p.id)) &&
         (!partCategory || p.category === partCategory) &&
         (!partTypeFilter || p.partType === partTypeFilter) &&
@@ -547,14 +547,14 @@ function renderStock() {
           .toLowerCase()
           .includes(partQuery.trim().toLowerCase())
     ),
-    p = folders ? null : db.parts.find(p => p.id === partId);
+    p = folders ? null : db.parts.find((p: any) => p.id === partId);
   const makers =
     db._view?.partMakers ||
     [
       ...new Map<any, any>(
         stockItems()
-          .filter(p => p.maker)
-          .map(p => [p.maker.toLowerCase(), p.maker])
+          .filter((p: any) => p.maker)
+          .map((p: any) => [p.maker.toLowerCase(), p.maker])
       ).values()
     ].sort((a, b) => a.localeCompare(b));
   const makerFilter =
@@ -581,7 +581,7 @@ function renderStock() {
     '" aria-label="Search all parts"></label>' +
     makerFilter +
     '</div></div>';
-  const total = db._view?.groups?.reduce((n, g) => n + g.count, 0) ?? stockItems().length;
+  const total = db._view?.groups?.reduce((n: any, g: any) => n + g.count, 0) ?? stockItems().length;
   if (folders)
     return (
       partsHeading() +
@@ -605,13 +605,13 @@ function renderStock() {
     [
       ...new Set<any>(
         db.parts
-          .filter(p => !partCategory || p.category === partCategory)
-          .map(p => p.partType)
+          .filter((p: any) => !partCategory || p.category === partCategory)
+          .map((p: any) => p.partType)
           .filter(Boolean)
       )
     ].sort()
   )
-    .map(t => '<option ' + (t === partTypeFilter ? 'selected' : '') + '>' + esc(t) + '</option>')
+    .map((t: any) => '<option ' + (t === partTypeFilter ? 'selected' : '') + '>' + esc(t) + '</option>')
     .join('');
   const groupHead =
     '<div class="parts-group-head"><div><span class="parts-group-eye">' +
@@ -687,9 +687,9 @@ function renderWorkshop() {
       ? renderSupplies()
       : renderWorkshopJobs();
 }
-const lowSupply = s =>
+const lowSupply = (s: any) =>
   s.kind === 'Consumable' && s.remaining !== null && s.minimum !== null && s.remaining <= s.minimum;
-function supplyAmount(s) {
+function supplyAmount(s: any) {
   return s.kind === 'Consumable'
     ? s.remaining === null
       ? 'Amount not recorded'
@@ -698,7 +698,7 @@ function supplyAmount(s) {
 }
 function supplyCards() {
   const list = db.supplies.filter(
-    s =>
+    (s: any) =>
       s.archived === supplyArchived &&
       (!supplyCategory || s.category === supplyCategory) &&
       (!supplyLow || lowSupply(s)) &&
@@ -708,7 +708,7 @@ function supplyCards() {
     ? '<div class="toolbox-grid">' +
         list
           .map(
-            s =>
+            (s: any) =>
               '<section class="panel supply-card ' +
               (lowSupply(s) ? 'is-low' : '') +
               '"><div class="supply-pic">' +
@@ -728,7 +728,7 @@ function supplyCards() {
               ]
                 .filter(r => r && r[1])
                 .map(
-                  ([l, v, k]) =>
+                  ([l, v, k]: any) =>
                     '<div class="card-row"><span>' + l + '</span><b class="' + k + '">' + esc(v) + '</b></div>'
                 )
                 .join('') +
@@ -747,7 +747,7 @@ function supplyCards() {
                     .slice()
                     .reverse()
                     .map(
-                      h =>
+                      (h: any) =>
                         '<p class="tiny">' +
                         date(h.date) +
                         ' · ' +
@@ -803,10 +803,10 @@ function renderSupplies() {
     '</div>'
   );
 }
-function editSupply(id?) {
+function editSupply(id?: any) {
   const revision = db.revision,
     s = id
-      ? db.supplies.find(s => s.id === id)
+      ? db.supplies.find((s: any) => s.id === id)
       : {
           category: 'Hand tools',
           kind: 'Tool / equipment',
@@ -841,7 +841,7 @@ function editSupply(id?) {
       '</div><p class="tiny muted">Keep the same unit when updating amounts. Changes are retained in history.</p></section>' +
       appearanceEditor(s) +
       photoEditor(s),
-    async values => {
+    async (values: any) => {
       await change('supply.save', {
         id,
         revision,
@@ -861,7 +861,7 @@ function editSupply(id?) {
     input.min = '0';
   }
 }
-async function inventoryAction(action, id) {
+async function inventoryAction(action: any, id: any) {
   if (partSheetAction(action, id)) return true;
   switch (action) {
     case 'parts-layout':
@@ -918,7 +918,7 @@ async function inventoryAction(action, id) {
       return true;
     }
     case 'delete-supply': {
-      const item = db.supplies.find(s => s.id === id),
+      const item = db.supplies.find((s: any) => s.id === id),
         revision = db.revision;
       modal(
         'Delete workshop supply?',
@@ -944,7 +944,7 @@ async function inventoryAction(action, id) {
       editSupply(id);
       return true;
     case 'archive-supply': {
-      const s = db.supplies.find(s => s.id === id),
+      const s = db.supplies.find((s: any) => s.id === id),
         revision = db.revision;
       modal(
         s.archived ? 'Restore toolbox item' : 'Archive toolbox item',
@@ -976,44 +976,44 @@ async function inventoryAction(action, id) {
 }
 document.addEventListener('change', event => {
   const el = event.target;
-  if (el.name === 'category' && el.closest?.('.part-sheet') && $('#part-type-field')) {
+  if (el!.name === 'category' && el!.closest?.('.part-sheet') && $('#part-type-field')) {
     const type = $('#dialog [name=partType]')?.value || '';
-    $('#part-type-field').innerHTML = partTypeInput(el.value, type) + partTypeChips(el.value, type);
+    $('#part-type-field').innerHTML = partTypeInput(el!.value, type) + partTypeChips(el!.value, type);
     partSheetSync('category');
-  } else if (el.type === 'hidden' && el.closest?.('.part-sheet')) partSheetSync(el.name);
-  if (el.name === 'kind' && $('#consumable-fields')) $('#consumable-fields').hidden = el.value !== 'Consumable';
-  if (el.id === 'part-category-filter') {
-    partCategory = el.value;
+  } else if (el!.type === 'hidden' && el!.closest?.('.part-sheet')) partSheetSync(el!.name);
+  if (el!.name === 'kind' && $('#consumable-fields')) $('#consumable-fields').hidden = el!.value !== 'Consumable';
+  if (el!.id === 'part-category-filter') {
+    partCategory = el!.value;
     partTypeFilter = '';
-    if (db.parts.find(p => p.id === partId)?.category !== partCategory) partId = null;
+    if (db.parts.find((p: any) => p.id === partId)?.category !== partCategory) partId = null;
     render();
   }
-  if (el.id === 'part-maker-filter') {
-    partMakerFilter = el.value;
+  if (el!.id === 'part-maker-filter') {
+    partMakerFilter = el!.value;
     partId = null;
     render();
   }
-  if (el.id === 'part-type-filter') {
-    partTypeFilter = el.value;
-    if (partTypeFilter && db.parts.find(p => p.id === partId)?.partType !== partTypeFilter) partId = null;
+  if (el!.id === 'part-type-filter') {
+    partTypeFilter = el!.value;
+    if (partTypeFilter && db.parts.find((p: any) => p.id === partId)?.partType !== partTypeFilter) partId = null;
     render();
   }
-  if (el.id === 'supply-category-filter') {
-    supplyCategory = el.value;
+  if (el!.id === 'supply-category-filter') {
+    supplyCategory = el!.value;
     render();
   }
-  if (el.id === 'supply-low') {
-    supplyLow = el.checked;
+  if (el!.id === 'supply-low') {
+    supplyLow = el!.checked;
     render();
   }
-  if (el.id === 'supply-archived') {
-    supplyArchived = el.checked;
+  if (el!.id === 'supply-archived') {
+    supplyArchived = el!.checked;
     render();
   }
 });
 document.addEventListener('input', event => {
-  if (event.target.id === 'supply-search') {
-    supplyQuery = event.target.value;
+  if (event.target!.id === 'supply-search') {
+    supplyQuery = event.target!.value;
     if (local() && db._view) scheduleView();
     else $('#supply-results').innerHTML = supplyCards();
   }

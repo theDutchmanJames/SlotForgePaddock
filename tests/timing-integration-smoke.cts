@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {fixtures}=require('./support/timing-fixtures.cjs');
 const integration=require('../src/timing-integration.cjs');
-module.exports=async({win,store,network,js,wait,click,qa})=>{
+module.exports=async({win,store,network,js,wait,click,qa}: any)=>{
   await network.stop();const f=fixtures();store.data=f.store.snapshot();store.persist(store.data);
   store.mutate('test.add',{carId:'car-a',track:'Independent manual test',best:'9.5'});
   const reload=async(): Promise<any>=>{await js(`(async()=>{const r=await api('read');db=r.data;net=r.network;collectionMeta=r.collection;switchCollection('local');page='Cars';carId='car-a';section='Performance';render();})()`);};

@@ -9,13 +9,13 @@ function empty() {
       validLaps: 0,
       recordEligibleLaps: 0,
       bestLapMs: null,
-      averageLapMs: null,
+      averageLapMs: null as number | null,
       measuredTimeMs: 0,
       distanceM: 0,
       distanceComplete: true,
       wins: 0
     },
-    lanes: [],
+    lanes: [] as any[],
     total: 0
   };
 }
@@ -40,7 +40,7 @@ function flush(db: DatabaseSync) {
       value.total++;
       const s = JSON.parse(row.json as string);
       for (const k of ['sessions', 'validLaps', 'recordEligibleLaps', 'measuredTimeMs', 'distanceM', 'wins'])
-        a[k] += s[k];
+        (a as any)[k] += s[k];
       if (s.bestLapMs !== null) a.bestLapMs = a.bestLapMs === null ? s.bestLapMs : Math.min(a.bestLapMs, s.bestLapMs);
       a.distanceComplete &&= s.distanceComplete;
       for (const r of JSON.parse(row.lanes as string)) {

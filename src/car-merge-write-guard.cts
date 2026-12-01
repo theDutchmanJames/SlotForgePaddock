@@ -1,9 +1,9 @@
 'use strict';
 // Last-line storage protection, shared by full, scoped and worker writes.
 // Verified restore/reset intentionally replaces a complete recovery generation.
-function check(bucket, before, after, db) {
+function check(bucket: any, before: any, after: any, db: any) {
   if (!before) return;
-  const fail = message => {
+  const fail = (message: any) => {
     throw Object.assign(Error(message), { code: 'MERGE_IMMUTABLE' });
   };
   if (bucket === '["cars"]' && before.merge)
@@ -37,7 +37,7 @@ function check(bucket, before, after, db) {
    JOIN record_fields c ON c.record=r.key AND c.path='["carId"]' WHERE r.bucket='["libraryOrigins"]'`
       )
       .all(JSON.stringify(before.sourceId), JSON.stringify(before.originalId));
-    if (origins.some(o => protectedCar(JSON.parse(o.car), before.sourceId, db)))
+    if (origins.some((o: any) => protectedCar(JSON.parse(o.car), before.sourceId, db)))
       fail('Original Timing settings remain preserved; edit the effective settings binding.');
   }
   if (bucket === '["mergeCompanions"]') {
@@ -52,7 +52,7 @@ function check(bucket, before, after, db) {
     require('./car-merge-settings.cjs').validateFields(after.fields);
   }
 }
-function protectedCar(carId, sourceId, db) {
+function protectedCar(carId: any, sourceId: any, db: any) {
   return !!db
     .prepare(
       `SELECT 1 FROM records r JOIN record_fields c ON c.record=r.key WHERE

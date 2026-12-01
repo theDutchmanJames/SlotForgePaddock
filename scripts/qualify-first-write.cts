@@ -8,10 +8,10 @@ const fs = require('node:fs'),
   { spawnSync } = require('node:child_process');
 const { Store } = require('../src/store.cjs'),
   queries = require('../src/sqlite-query.cjs');
-async function measure(file, mode) {
+async function measure(file: any, mode: any) {
   const s = new Store(file, { deferred: true }),
     state = s.deferredState,
-    car = queries.read(s, null, r => r.one('cars', 'car-a')).value;
+    car = queries.read(s, null, (r: any) => r.one('cars', 'car-a')).value;
   const start = performance.now();
   if (mode === 'full') await s.ensureLoadedAsync();
   await s.mutateAsync(

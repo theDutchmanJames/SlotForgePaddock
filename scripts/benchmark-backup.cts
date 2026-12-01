@@ -8,7 +8,7 @@ const fs = require('node:fs'),
   { DatabaseSync } = require('node:sqlite');
 const B = require('../src/portable-backup.cjs'),
   { Store } = require('../src/store.cjs');
-const hash = x => crypto.createHash('sha256').update(x).digest('hex');
+const hash = (x: any) => crypto.createHash('sha256').update(x).digest('hex');
 if (process.argv[2] === '--child') {
   const [action, source, destination] = process.argv.slice(3);
   const start = performance.now();
@@ -41,10 +41,10 @@ if (process.argv[2] === '--child') {
       db
         .prepare('SELECT name,value FROM metadata')
         .all()
-        .map(x => [x.name, x.value])
+        .map((x: any) => [x.name, x.value])
     ),
     manifest = JSON.parse(meta.manifest),
-    cars = manifest.object.find(x => x[0] === 'cars')[1].array,
+    cars = manifest.object.find((x: any) => x[0] === 'cars')[1].array,
     template = JSON.parse(db.prepare('SELECT json FROM records WHERE key=?').get(cars[0].record).json).value;
   const png = fs.readFileSync(path.join(__dirname, '../assets/icon.png')),
     padding = Buffer.alloc(6 * 1024 * 1024 - png.length - 4);
@@ -95,7 +95,7 @@ if (process.argv[2] === '--child') {
   // Both archives must represent identical record envelopes and exact originals.
   const a = new DatabaseSync(archive),
     b = new DatabaseSync(output),
-    list = d => d.prepare('SELECT key,digest FROM records ORDER BY key').all();
+    list = (d: any) => d.prepare('SELECT key,digest FROM records ORDER BY key').all();
   require('node:assert/strict').deepEqual(list(a), list(b));
   require('node:assert/strict').deepEqual(
     a.prepare('SELECT hash,length(value) size FROM assets ORDER BY hash').all(),
@@ -107,8 +107,8 @@ if (process.argv[2] === '--child') {
   try {
     new Store(stage);
   } catch (e) {
-    if (!/200 M(?:i)?B/.test(e.message)) throw e;
-    activeLimit = e.message;
+    if (!/200 M(?:i)?B/.test((e as any).message)) throw e;
+    activeLimit = (e as any).message;
   }
   const result = {
     attachments: count,

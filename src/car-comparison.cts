@@ -1,13 +1,13 @@
 'use strict';
 const Pace = require('../renderer/pace-model.js'),
   lazy = require('./lazy-assets.cjs');
-function compare(store, ids) {
+function compare(store: any, ids: any) {
   if (!Array.isArray(ids) || ids.length !== 2 || ids.some(id => typeof id !== 'string') || ids[0] === ids[1])
     throw Error('Choose two different cars.');
   const db = store.data,
     choose = (read?: any) => {
       const cars = ids.map(id => {
-        const c = read ? read.one('cars', id) : db.cars.find(c => c.id === id);
+        const c = read ? read.one('cars', id) : db.cars.find((c: any) => c.id === id);
         if (!c) throw Error('A selected car no longer exists. Choose again.');
         const out = {};
         for (const k of [
@@ -25,7 +25,7 @@ function compare(store, ids) {
           'technical',
           'custom'
         ])
-          if (Object.hasOwn(c, k)) out[k] = c[k];
+          if (Object.hasOwn(c, k)) (out as any)[k] = c[k];
         lazy.copyProperty(out, 'picture', c);
         return out;
       });
@@ -41,15 +41,15 @@ function compare(store, ids) {
             }
             return rows;
           })
-        : db.tests.filter(t => ids.includes(t.carId));
+        : db.tests.filter((t: any) => ids.includes(t.carId));
       const timing = read
         ? read.db
             .prepare(
               "SELECT value FROM (SELECT DISTINCT key FROM query_car_results WHERE car_id IN (?,?)) selected JOIN query_sessions s ON s.key=selected.key, json_each(json_extract(s.json,'$._query.runs')) WHERE json_extract(value,'$.carId') IN (?,?)"
             )
             .all(...ids, ...ids)
-            .map(r => JSON.parse(r.value))
-        : Pace.runs({ ...db, tests: [] }).filter(r => ids.includes(r.carId));
+            .map((r: any) => JSON.parse(r.value))
+        : Pace.runs({ ...db, tests: [] }).filter((r: any) => ids.includes(r.carId));
       const runs = [...timing, ...Pace.runs({ cars, tests, timing: { sessions: [] } })].sort((a, b) =>
         b.date.localeCompare(a.date)
       );

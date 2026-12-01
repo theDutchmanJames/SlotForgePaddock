@@ -49,8 +49,8 @@ class StringCache<V = any> {
       bucket = this.buckets.get(index),
       entry = bucket?.get(key);
     if (!entry) return false;
-    bucket.delete(key);
-    if (!bucket.size) this.buckets.delete(index);
+    bucket!.delete(key);
+    if (!bucket!.size) this.buckets.delete(index);
     this.order.delete(entry);
     return true;
   }

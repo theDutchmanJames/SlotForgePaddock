@@ -2,12 +2,12 @@
 const fs = require('node:fs'),
   path = require('node:path');
 const dir = path.join(__dirname, '../renderer/icons');
-const p = d => `<path d="${d}"/>`,
-  c = (x, y, r, fill = false) =>
+const p = (d: any) => `<path d="${d}"/>`,
+  c = (x: any, y: any, r: any, fill = false) =>
     `<circle cx="${x}" cy="${y}" r="${r}"${fill ? ' fill="currentColor" stroke="none"' : ''}/>`,
-  rect = (x, y, w, h, r = 0, fill = false) =>
+  rect = (x: any, y: any, w: any, h: any, r = 0, fill = false) =>
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"${fill ? ' fill="currentColor" stroke="none"' : ''}/>`;
-const coil = (x, y) =>
+const coil = (x: any, y: any) =>
   p(
     `M${x + 18} ${y - 12}V${y}M${x} ${y}H${x + 36}L${x} ${y + 18}L${x + 36} ${y + 36}L${x} ${y + 54}H${x + 36}M${x + 18} ${y + 54}V${y + 66}`
   );
@@ -227,7 +227,7 @@ for (const [id, geometry] of Object.entries(additions))
 const art = {};
 for (const filename of fs
   .readdirSync(dir)
-  .filter(f => f.endsWith('.svg'))
+  .filter((f: any) => f.endsWith('.svg'))
   .sort()) {
   const svg = fs.readFileSync(path.join(dir, filename), 'utf8');
   if (/<script|<foreignObject|\bon\w+\s*=|\bhref\s*=|url\(/i.test(svg))
@@ -236,7 +236,7 @@ for (const filename of fs
     .replace(/^[\s\S]*?<svg\b[^>]*>/, '')
     .replace(/<\/svg>\s*$/, '')
     .replace(/<title>[\s\S]*?<\/title>/g, '');
-  art[filename.slice(0, -4)] = inner;
+  (art as any)[filename.slice(0, -4)] = inner;
 }
 fs.writeFileSync(
   path.join(__dirname, '../renderer/icon-art.js'),

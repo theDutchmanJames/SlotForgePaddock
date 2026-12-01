@@ -16,8 +16,8 @@ const root = path.resolve(__dirname, '..'),
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-benchmark-')),
   s = new Store(path.join(dir, 'database.json')),
   report: Record<string, any> = {};
-let club, net;
-const measure = (name, fn) => {
+let club: any, net;
+const measure = (name: any, fn: any) => {
   const start = performance.now(),
     v = fn();
   report[name] = Math.round(performance.now() - start);
@@ -26,7 +26,7 @@ const measure = (name, fn) => {
 (async () => {
   try {
     for (let i = 0; i < 40; i++) s.mutate('car.save', { data: { name: 'Benchmark car ' + i } });
-    s.transact(db => {
+    s.transact((db: any) => {
       for (const [i, car] of db.cars.entries())
         car.picture = 'data:image/jpeg;base64,' + Buffer.alloc(512 * 1024, 72 + i).toString('base64');
     });

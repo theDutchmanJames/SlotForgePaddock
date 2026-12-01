@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict');
-module.exports=async({store,js,wait,click})=>{
+module.exports=async({store,js,wait,click}: any)=>{
  const checks=[],saved=store.snapshot();
  try{
   const id=store.mutate('car.save',{data:{name:'Selection review car',maker:'Example',reference:'GT-1'}}).result;

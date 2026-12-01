@@ -4,16 +4,16 @@ const id = { ...str(100), pattern: '^[a-zA-Z0-9_-]+$' };
 const text = (maxLength = 2000) => ({ type: 'string', maxLength });
 const number = (maximum = 1e9) => ({ type: 'number', minimum: 0, maximum });
 const integer = (maximum = Number.MAX_SAFE_INTEGER, minimum = 0) => ({ type: 'integer', minimum, maximum });
-const nullable = s => ({ anyOf: [s, { type: 'null' }] });
+const nullable = (s: any) => ({ anyOf: [s, { type: 'null' }] });
 const date = { ...str(24), format: 'date-time', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$' };
-const array = (items, maxItems, minItems = 0) => ({ type: 'array', items, maxItems, minItems });
-const object = properties => ({
+const array = (items: any, maxItems: any, minItems = 0) => ({ type: 'array', items, maxItems, minItems });
+const object = (properties: any) => ({
   type: 'object',
   properties,
   required: Object.keys(properties),
   additionalProperties: false
 });
-const ref = name => ({ $ref: '#/$defs/' + name });
+const ref = (name: any) => ({ $ref: '#/$defs/' + name });
 const hash = { type: 'string', pattern: '^[a-f0-9]{64}$' };
 // Explicit public specification fields. Free-form technical notes are deliberately absent.
 const fields = [
@@ -362,8 +362,8 @@ schema.$defs.telemetryChanges = object({
 // tried several shapes for every field of every lap (17 s for 150 races). Patterns are compiled once. What is valid has not changed.
 const MISMATCH = { mismatch: true },
   patterns = new Map<any, any>();
-function validate(value, definition: any = schema, path = '$', quiet = false) {
-  const fail = message => {
+function validate(value: any, definition: any = schema, path = '$', quiet = false) {
+  const fail = (message: any) => {
     if (quiet) throw MISMATCH;
     const e: any = Error((path + ': ' + message).slice(0, 1800));
     e.apiCode = 'INVALID_PAYLOAD';
@@ -402,7 +402,7 @@ function validate(value, definition: any = schema, path = '$', quiet = false) {
   if (t === 'array') {
     if (value.length > (definition.maxItems ?? Infinity) || value.length < (definition.minItems ?? 0))
       fail('invalid item count');
-    value.forEach((v, i) => validate(v, definition.items, quiet ? path : path + '[' + i + ']', quiet));
+    value.forEach((v: any, i: any) => validate(v, definition.items, quiet ? path : path + '[' + i + ']', quiet));
   }
   if (t === 'string') {
     // UTF-16 length bounds Unicode code-point length. Most strings (especially
@@ -413,7 +413,7 @@ function validate(value, definition: any = schema, path = '$', quiet = false) {
     let length = value.length;
     if (length > max || length < min * 2) {
       length = 0;
-      for (const character of value) {
+      for (const _character of value) {
         length++;
         if (length > max) fail('invalid text length');
       }

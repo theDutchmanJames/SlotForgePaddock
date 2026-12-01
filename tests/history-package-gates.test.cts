@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{spawnSync}=require('node:child_process'),asar=require('@electron/asar');
 const project=path.resolve(__dirname,'..');
-for(const release of [false,true])for(const enabled of [false,true])test(`QA archive gate verification: release=${release}, prepared=${enabled}`,async t=>{
+for(const release of [false,true])for(const enabled of [false,true])test(`QA archive gate verification: release=${release}, prepared=${enabled}`,async (t: any)=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'sf-package-gates-')),qa=path.join(root,'.qa/installed-history');
  t.after(()=>{assert.equal(path.dirname(root),os.tmpdir());assert(path.basename(root).startsWith('sf-package-gates-'));fs.rmSync(root,{recursive:true,force:true});});
  for(const name of ['scripts/verify-installed-history.cts','tests/support/history-gates.cjs','tests/support/installed-history-bootstrap.cjs']){const dest=path.join(root,name);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.copyFileSync(path.join(project,name),dest);}

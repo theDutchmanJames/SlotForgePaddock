@@ -1,8 +1,8 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{shell}=require('electron');
-module.exports=async({win,store,js,wait,click,qa})=>{
- const opened=[],original=shell.openExternal;let fail=false;
- shell.openExternal=async url=>{if(fail)throw Error('Browser could not be opened.');opened.push(url);};
+module.exports=async({win,store,js,wait,click,qa}: any)=>{
+ const opened: any[]=[],original=shell.openExternal;let fail=false;
+ shell.openExternal=async (url: any)=>{if(fail)throw Error('Browser could not be opened.');opened.push(url);};
  try{
   const ids=[store.mutate('car.save',{data:{name:'Owned BMW',maker:'Sideways',marque:'BMW',model:'M1',reference:'SW85',privateNotes:'Never send this'}}).result,store.mutate('car.save',{data:{name:'Wanted vintage car',collectionStatus:'wishlist'}}).result],before=store.snapshot();
   for(let i=0;i<ids.length;i++){

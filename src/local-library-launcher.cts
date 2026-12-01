@@ -5,27 +5,27 @@ const fs = require('node:fs'),
   path = require('node:path'),
   crypto = require('node:crypto');
 const PREFIX = '--slotforge-library-start=';
-const key = profile => crypto.createHash('sha256').update(path.resolve(profile)).digest('hex');
-function noRedirect(file) {
+const key = (profile: any) => crypto.createHash('sha256').update(path.resolve(profile)).digest('hex');
+function noRedirect(file: any) {
   for (let p = file; ; p = path.dirname(p)) {
     if (fs.existsSync(p) && fs.lstatSync(p).isSymbolicLink()) throw Error('Redirected local launcher path.');
     if (p === path.dirname(p)) break;
   }
 }
-function command({ packaged, execPath = process.execPath, appPath, env = process.env }) {
+function command({ packaged, execPath = process.execPath, appPath, env = process.env }: any) {
   const executable = packaged ? env.PORTABLE_EXECUTABLE_FILE || env.APPIMAGE || execPath : execPath;
   if (!path.isAbsolute(executable) || !fs.statSync(executable).isFile())
     throw Error('Local launcher executable is unavailable.');
   return { executable: path.resolve(executable), args: packaged ? [] : [path.resolve(appPath)] };
 }
-function privateFile(file) {
+function privateFile(file: any) {
   noRedirect(file);
   const stat = fs.lstatSync(file);
   if (!stat.isFile() || stat.size > 16384) throw Error('Invalid local launcher file.');
   if (process.platform !== 'win32') {
     for (const target of [file, path.dirname(file)]) {
       const s = fs.statSync(target);
-      if (s.uid !== process.getuid() || (s.mode & 0o077) !== 0)
+      if (s.uid !== process.getuid!() || (s.mode & 0o077) !== 0)
         throw Error('Unsafe local launcher ownership or permissions.');
     }
     return;
@@ -50,7 +50,7 @@ class Launcher {
   declare file: any;
   declare command: any;
   declare ready: any;
-  constructor({ folder, profile, command: launch }) {
+  constructor({ folder, profile, command: launch }: any) {
     this.folder = path.join(folder, 'launchers');
     this.profile = path.resolve(profile);
     this.key = key(profile);
@@ -62,7 +62,7 @@ class Launcher {
     await require('./local-library-security.cjs').secureDirectory(this.folder);
     this.ready = true;
   }
-  publish(store) {
+  publish(store: any) {
     if (!this.ready) return;
     const value = {
       format: 'slotforge-local-library-launcher',
@@ -93,8 +93,8 @@ class Launcher {
     }
   }
 }
-function readStart(argv, { folder, command: launch }) {
-  const flags = argv.filter(a => a.startsWith(PREFIX));
+function readStart(argv: any, { folder, command: launch }: any) {
+  const flags = argv.filter((a: any) => a.startsWith(PREFIX));
   if (!flags.length) return null;
   if (flags.length !== 1 || !/^[a-f0-9]{64}$/.test(flags[0].slice(PREFIX.length)))
     throw Error('Invalid local library startup request.');

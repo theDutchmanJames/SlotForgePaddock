@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {initial}=require('../src/store.cjs'),catalogue=require('../renderer/catalogue.js');
-module.exports=async({win,store,js,wait,click,fill,submit,qa})=>{
+module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
   const checks=[];store.data=initial();store.persist(store.data);
   const groups=Object.keys(catalogue.parts),ids=[];
   for(let i=0;i<100;i++){const category=groups[Math.floor(i/10)];ids.push(store.mutate('part.save',{data:{name:`Inventory part ${String(i+1).padStart(3,'0')}`,category,partType:catalogue.parts[category][i%catalogue.parts[category].length],quantity:2,tracking:'quantity',reference:`REF-${i+1}`}}).result);}

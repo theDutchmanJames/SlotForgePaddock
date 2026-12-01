@@ -12,23 +12,23 @@ const showroom: Record<string, any> = {
 const showroomKey = () => source + ':' + current().id;
 const showroomSequence = () => {
   if (!showroom.viewer?.ids) return (local() && current()._view?.showroomChoices) || showroomCars();
-  const byId = new Map<any, any>(showroomAllChoices().map(c => [c.id, c]));
-  return showroom.viewer.ids.map(id => byId.get(id)).filter(Boolean);
+  const byId = new Map<any, any>(showroomAllChoices().map((c: any) => [c.id, c]));
+  return showroom.viewer.ids.map((id: any) => byId.get(id)).filter(Boolean);
 };
-const showroomCar = id => current().cars.find(c => c.id === id);
+const showroomCar = (id: any) => current().cars.find((c: any) => c.id === id);
 const showroomCars = () => {
   if (local() && current()._view?.galleryIds) return current()._view.galleryIds.map(showroomCar).filter(Boolean);
   const list = ShowroomModel.cars(current(), { ...showroom, favourites: local() && showroom.favourites }),
-    shelf = local() && db.planning.shelves.find(s => s.id === showroom.shelf);
-  return shelf ? shelf.carIds.map(id => list.find(c => c.id === id)).filter(Boolean) : list;
+    shelf = local() && db.planning.shelves.find((s: any) => s.id === showroom.shelf);
+  return shelf ? shelf.carIds.map((id: any) => list.find((c: any) => c.id === id)).filter(Boolean) : list;
 };
-function showroomPhoto(c, large = false) {
+function showroomPhoto(c: any, large = false) {
   const p = ShowroomModel.photos(c)[0];
   return p
     ? `<img src="${esc(large ? p.data : thumbnailSource(p.data))}" data-focus-car="${esc(c.id)}" data-focus-photo="${esc(photoKey(c, p))}" alt="${esc(c.name)}" ${large ? '' : 'loading="lazy"'} decoding="async">`
     : `<div class="showroom-placeholder">${icon('car')}<span>No photograph yet</span></div>`;
 }
-function showroomStar(c) {
+function showroomStar(c: any) {
   return local()
     ? `<button class="showroom-star ${c.favourite ? 'is-favourite' : ''}" data-action="showroom-favourite" data-id="${esc(c.id)}" aria-label="${c.favourite ? 'Remove' : 'Add'} ${esc(c.name)} ${c.favourite ? 'from' : 'to'} favourites" aria-pressed="${!!c.favourite}">${c.favourite ? '★' : '☆'}</button>`
     : '';
@@ -49,29 +49,29 @@ function showroomGallery() {
   const list = showroomCars();
   if (!list.length)
     return empty(
-      (current()._view?.activeCars ?? current().cars.filter(c => !c.archived).length) > 0
+      (current()._view?.activeCars ?? current().cars.filter((c: any) => !c.archived).length) > 0
         ? 'No cars match your selection'
         : 'Your showroom is ready',
-      (current()._view?.activeCars ?? current().cars.filter(c => !c.archived).length) > 0
+      (current()._view?.activeCars ?? current().cars.filter((c: any) => !c.archived).length) > 0
         ? 'Try another search or clear the filters.'
         : 'Cars added to your collection will appear here. Add photographs on each car’s Photos & documents page.',
       btn(
-        (current()._view?.activeCars ?? current().cars.filter(c => !c.archived).length) > 0
+        (current()._view?.activeCars ?? current().cars.filter((c: any) => !c.archived).length) > 0
           ? 'Clear filters'
           : 'Browse cars',
-        (current()._view?.activeCars ?? current().cars.filter(c => !c.archived).length) > 0 ? 'showroom-clear' : 'nav',
+        (current()._view?.activeCars ?? current().cars.filter((c: any) => !c.archived).length) > 0 ? 'showroom-clear' : 'nav',
         '',
-        (current()._view?.activeCars ?? current().cars.filter(c => !c.archived).length) > 0 ? '' : 'Cars'
+        (current()._view?.activeCars ?? current().cars.filter((c: any) => !c.archived).length) > 0 ? '' : 'Cars'
       )
     );
   return `<div class="showroom-grid per-row" data-per-row="showroom" ${CardColumns.style('showroom')}>${list
     .map(
-      c =>
+      (c: any) =>
         `<article class="showroom-card"><button class="showroom-card-open" data-action="showroom-open" data-id="${esc(c.id)}" aria-label="View photographs of ${esc(c.name)}"><div class="showroom-card-photo">${showroomPhoto(c)}</div><div class="showroom-card-caption"><h3>${esc(c.name)}</h3><p>${esc([c.maker, c.scale].filter(Boolean).join(' · '))}</p><div class="row">${(
           c.usage || []
         )
           .slice(0, 2)
-          .map(u => badge(u, 'usage'))
+          .map((u: any) => badge(u, 'usage'))
           .join('')}</div></div></button>${showroomStar(c)}</article>`
     )
     .join('')}</div>`;
@@ -82,11 +82,11 @@ function renderShowroom() {
     [
       ...new Set<any>(
         current()
-          .cars.filter(c => !c.archived)
-          .flatMap(c => c.usage || [])
+          .cars.filter((c: any) => !c.archived)
+          .flatMap((c: any) => c.usage || [])
       )
     ].sort();
-  return `<div class="showroom-page">${heading('Showroom', 'Your collection, on display.', btn('Cover options', 'showroom-cover-options', 'outline') + btn('Presentation', 'showroom-presentation') + btn(document.fullscreenElement ? 'Exit full screen' : 'Full screen', 'showroom-fullscreen'))}${shelfControls()}<div id="showroom-featured">${showroomFeatured()}</div><div class="showroom-collection-head"><h2>The collection <span id="showroom-count" class="muted">${current()._view?.list?.total ?? showroomCars().length} cars</span></h2><div class="showroom-controls"><label class="search">${icon('search')}<input id="showroom-search" value="${esc(showroom.query)}" placeholder="Search the showroom…" aria-label="Search showroom"></label>${local() ? `<div class="segment"><button class="btn ${!showroom.favourites ? 'on' : ''}" data-action="showroom-filter" data-id="all" aria-pressed="${!showroom.favourites}">All cars</button><button class="btn ${showroom.favourites ? 'on' : ''}" data-action="showroom-filter" data-id="favourites" aria-pressed="${showroom.favourites}">Favourites</button></div>` : ''}<select id="showroom-usage" aria-label="Filter showroom by usage"><option value="">All uses</option>${usages.map(u => `<option ${showroom.usage === u ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select>${CardColumns.control('showroom')}<select id="showroom-sort" ${showroom.shelf ? 'disabled' : ''} aria-label="Sort showroom">${[
+  return `<div class="showroom-page">${heading('Showroom', 'Your collection, on display.', btn('Cover options', 'showroom-cover-options', 'outline') + btn('Presentation', 'showroom-presentation') + btn(document.fullscreenElement ? 'Exit full screen' : 'Full screen', 'showroom-fullscreen'))}${shelfControls()}<div id="showroom-featured">${showroomFeatured()}</div><div class="showroom-collection-head"><h2>The collection <span id="showroom-count" class="muted">${current()._view?.list?.total ?? showroomCars().length} cars</span></h2><div class="showroom-controls"><label class="search">${icon('search')}<input id="showroom-search" value="${esc(showroom.query)}" placeholder="Search the showroom…" aria-label="Search showroom"></label>${local() ? `<div class="segment"><button class="btn ${!showroom.favourites ? 'on' : ''}" data-action="showroom-filter" data-id="all" aria-pressed="${!showroom.favourites}">All cars</button><button class="btn ${showroom.favourites ? 'on' : ''}" data-action="showroom-filter" data-id="favourites" aria-pressed="${showroom.favourites}">Favourites</button></div>` : ''}<select id="showroom-usage" aria-label="Filter showroom by usage"><option value="">All uses</option>${usages.map((u: any) => `<option ${showroom.usage === u ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select>${CardColumns.control('showroom')}<select id="showroom-sort" ${showroom.shelf ? 'disabled' : ''} aria-label="Sort showroom">${[
     ['name', 'Name A–Z'],
     ['maker', 'Manufacturer'],
     ['updated', 'Recently changed']
@@ -96,7 +96,7 @@ function renderShowroom() {
       ''
     )}</select></div></div><div id="showroom-gallery">${showroomGallery()}${viewPager(current()._view?.list)}</div></div>`;
 }
-function refreshShowroom() {
+function refreshShowroom(): any {
   if (page !== 'Showroom') return;
   if (local() && current()._view) return loadView();
   $('#showroom-featured').innerHTML = showroomFeatured();
@@ -130,7 +130,7 @@ function closeShowroom() {
 }
 function prepareShowroom() {
   showroomContext();
-  if (local() && showroom.shelf && !db.planning.shelves.some(s => s.id === showroom.shelf)) showroom.shelf = '';
+  if (local() && showroom.shelf && !db.planning.shelves.some((s: any) => s.id === showroom.shelf)) showroom.shelf = '';
   if (page !== 'Showroom') closeShowroom();
   else {
     if (showroom.viewer) {
@@ -158,7 +158,7 @@ function renderShowroomViewer() {
     focusVisible = !!document.activeElement?.matches?.(':focus-visible');
   if (state.presentation) dialog.innerHTML = renderShowroomBroadcast(c, state, photos, list);
   else
-    dialog.innerHTML = `<div class="showroom-viewer-head"><div><h2 id="showroom-viewer-title">${esc(c.name)}</h2><p class="muted">${esc([c.maker, c.scale].filter(Boolean).join(' · '))} · Car ${list.findIndex(x => x.id === c.id) + 1} of ${list.length}</p></div><button class="btn" data-action="showroom-close" aria-label="Close photo viewer">✕ Close</button></div><div class="showroom-viewer-stage ${state.layout === 'history' ? 'with-story' : ''}">${state.layout === 'history' ? showroomStory(c) : ''}<div class="showroom-viewer-image">${photo ? `<img src="${esc(photo.data)}" data-focus-car="${esc(c.id)}" data-focus-photo="${esc(photoKey(c, photo))}" alt="${esc(c.name + ' · ' + photo.name)}">` : `<div class="showroom-placeholder">${icon('car')}<span>No photograph yet</span><p>Add photographs from this car’s Photos & documents section.</p></div>`}</div></div><div class="showroom-viewer-footer"><div class="actions">${btn('← Previous car', 'showroom-prev')}${btn('Next car →', 'showroom-next')}</div><div class="actions">${photos.length > 1 ? btn('‹ Photo', 'showroom-photo-prev') + `<span class="tiny muted">Photo ${state.photo + 1} / ${photos.length}</span>` + btn('Photo ›', 'showroom-photo-next') : ''}</div><div class="actions">${local() ? btn('Frame photo', 'viewer-photo-focus', '', c.id) : ''}${btn(state.playing ? 'Pause' : 'Play', 'showroom-toggle-play')}${btn(document.fullscreenElement ? 'Exit full screen' : 'Full screen', 'showroom-fullscreen')}${btn('View car →', 'showroom-car', 'primary', c.id)}</div></div><p class="showroom-viewer-hint muted">Arrow keys: previous / next car · P: pause / play · Escape: close${state.playing ? ' · Advances every ' + (state.seconds || showroom.preferences.presentation.seconds) + ' seconds' : ''}</p>`;
+    dialog.innerHTML = `<div class="showroom-viewer-head"><div><h2 id="showroom-viewer-title">${esc(c.name)}</h2><p class="muted">${esc([c.maker, c.scale].filter(Boolean).join(' · '))} · Car ${list.findIndex((x: any) => x.id === c.id) + 1} of ${list.length}</p></div><button class="btn" data-action="showroom-close" aria-label="Close photo viewer">✕ Close</button></div><div class="showroom-viewer-stage ${state.layout === 'history' ? 'with-story' : ''}">${state.layout === 'history' ? showroomStory(c) : ''}<div class="showroom-viewer-image">${photo ? `<img src="${esc(photo.data)}" data-focus-car="${esc(c.id)}" data-focus-photo="${esc(photoKey(c, photo))}" alt="${esc(c.name + ' · ' + photo.name)}">` : `<div class="showroom-placeholder">${icon('car')}<span>No photograph yet</span><p>Add photographs from this car’s Photos & documents section.</p></div>`}</div></div><div class="showroom-viewer-footer"><div class="actions">${btn('← Previous car', 'showroom-prev')}${btn('Next car →', 'showroom-next')}</div><div class="actions">${photos.length > 1 ? btn('‹ Photo', 'showroom-photo-prev') + `<span class="tiny muted">Photo ${state.photo + 1} / ${photos.length}</span>` + btn('Photo ›', 'showroom-photo-next') : ''}</div><div class="actions">${local() ? btn('Frame photo', 'viewer-photo-focus', '', c.id) : ''}${btn(state.playing ? 'Pause' : 'Play', 'showroom-toggle-play')}${btn(document.fullscreenElement ? 'Exit full screen' : 'Full screen', 'showroom-fullscreen')}${btn('View car →', 'showroom-car', 'primary', c.id)}</div></div><p class="showroom-viewer-hint muted">Arrow keys: previous / next car · P: pause / play · Escape: close${state.playing ? ' · Advances every ' + (state.seconds || showroom.preferences.presentation.seconds) + ' seconds' : ''}</p>`;
   dialog.classList.toggle('presentation', !!state.presentation);
   dialog.classList.toggle('broadcast', !!state.presentation);
   dialog.classList.toggle('with-history', state.layout === 'history');
@@ -183,14 +183,14 @@ function scheduleShowroom() {
         scheduleShowroom();
       } catch (e) {
         pauseShowroom();
-        toast(e.message, true);
+        toast((e as any).message, true);
       }
     },
     (showroom.viewer.seconds || showroom.preferences.presentation.seconds) * 1000
   );
   broadcastProgress();
 }
-async function moveShowroom(direction) {
+async function moveShowroom(direction: any) {
   if (!showroom.viewer || showroom.moving) return;
   const list = showroomSequence();
   if (!list.length) {
@@ -199,7 +199,7 @@ async function moveShowroom(direction) {
   }
   showroom.moving = true;
   try {
-    const index = list.findIndex(c => c.id === showroom.viewer.id),
+    const index = list.findIndex((c: any) => c.id === showroom.viewer.id),
       next = list[(index + direction + list.length) % list.length];
     const change = async () => {
       if (!showroom.viewer) return;
@@ -214,12 +214,12 @@ async function moveShowroom(direction) {
     showroom.moving = false;
   }
 }
-async function openShowroom(id, playing = false, options: Record<string, any> = {}) {
+async function openShowroom(id: any, playing = false, options: Record<string, any> = {}) {
   let list = (local() && current()._view?.showroomChoices) || showroomCars();
   if (options.ids) {
-    const byId = new Map<any, any>(showroomAllChoices().map(c => [c.id, c]));
-    list = options.ids.map(id => byId.get(id)).filter(Boolean);
-  } else if (id && !list.some(c => c.id === id)) list = showroomAllChoices();
+    const byId = new Map<any, any>(showroomAllChoices().map((c: any) => [c.id, c]));
+    list = options.ids.map((id: any) => byId.get(id)).filter(Boolean);
+  } else if (id && !list.some((c: any) => c.id === id)) list = showroomAllChoices();
   if (!list.length) {
     toast('No cars match this showroom selection.');
     return;
@@ -227,8 +227,8 @@ async function openShowroom(id, playing = false, options: Record<string, any> = 
   pauseShowroom();
   const opened = (showroom.viewer = {
     ...options,
-    ids: list.map(c => c.id),
-    id: list.find(c => c.id === id)?.id || list[0].id,
+    ids: list.map((c: any) => c.id),
+    id: list.find((c: any) => c.id === id)?.id || list[0].id,
     photo: 0,
     playing
   });
@@ -261,10 +261,10 @@ async function fullscreenShowroom() {
     if (generation !== showroom.fullscreenGeneration && document.fullscreenElement) await document.exitFullscreen();
   } catch (error) {
     showroom.fullscreen = false;
-    throw Error('Full screen is unavailable: ' + error.message);
+    throw Error('Full screen is unavailable: ' + (error as any).message);
   }
 }
-async function showroomAction(action, id?) {
+async function showroomAction(action: any, id?: any) {
   if (['showroom-photo-next', 'showroom-photo-prev', 'showroom-toggle-play'].includes(action) && !showroom.viewer)
     return true;
   switch (action) {
@@ -352,7 +352,7 @@ async function showroomAction(action, id?) {
       render();
       return true;
     case 'showroom-favourite': {
-      const c = db.cars.find(c => c.id === id);
+      const c = db.cars.find((c: any) => c.id === id);
       await change('car.favourite', { id, revision: c.revision, value: !c.favourite });
       await refreshShowroom();
       document
@@ -364,8 +364,8 @@ async function showroomAction(action, id?) {
   return false;
 }
 document.addEventListener('input', event => {
-  if (event.target.id === 'showroom-search') {
-    showroom.query = event.target.value;
+  if (event.target!.id === 'showroom-search') {
+    showroom.query = event.target!.value;
     if (local() && current()._view) scheduleView();
     else refreshShowroom();
   }
@@ -373,17 +373,17 @@ document.addEventListener('input', event => {
 document.addEventListener('change', async event => {
   const el = event.target;
   try {
-    if (el.id === 'showroom-usage') {
-      showroom.usage = el.value;
+    if (el!.id === 'showroom-usage') {
+      showroom.usage = el!.value;
       await refreshShowroom();
     }
-    if (el.id === 'showroom-sort') {
-      showroom.sort = el.value;
+    if (el!.id === 'showroom-sort') {
+      showroom.sort = el!.value;
       await refreshShowroom();
     }
   } catch (error) {
     if (!finishClubQueued(error)) {
-      toast(error.message, true);
+      toast((error as any).message, true);
       refreshShowroom();
     }
   }
@@ -396,18 +396,18 @@ document.addEventListener('keydown', event => {
     showroomAction(action).catch(e => toast(e.message, true));
   } else if (
     !event.repeat &&
-    (event.key.toLowerCase() === 'p' || (event.code === 'Space' && event.target.tagName !== 'BUTTON'))
+    (event.key.toLowerCase() === 'p' || (event.code === 'Space' && event.target!.tagName !== 'BUTTON'))
   ) {
     event.preventDefault();
     showroomAction('showroom-toggle-play').catch(e => toast(e.message, true));
   }
 });
-document.getElementById('showroom-viewer').addEventListener('cancel', event => {
+document.getElementById('showroom-viewer')!.addEventListener('cancel', event => {
   event.preventDefault();
   closeShowroom();
 });
-document.getElementById('showroom-viewer').addEventListener('close', event => {
-  if (!event.target.open && showroom.viewer) closeShowroom();
+document.getElementById('showroom-viewer')!.addEventListener('close', event => {
+  if (!event.target!.open && showroom.viewer) closeShowroom();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {

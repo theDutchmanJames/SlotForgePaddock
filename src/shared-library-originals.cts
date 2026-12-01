@@ -3,15 +3,15 @@
 // racing statistics. Desktop-only; raw app metadata is never exposed on LAN APIs.
 const Q = require('./sqlite-query.cjs'),
   T = require('./timing-integration.cjs');
-const fail = (code, message) => {
+const fail = (code: any, message: any) => {
   throw Object.assign(Error(message), { code });
 };
 // (Timing 2.4.0, speed) from the few "raw-only" origins through record_fields_lookup, not through every origin of the library
 const WHERE = `FROM record_fields p CROSS JOIN records r ON r.key=p.record JOIN record_fields c ON c.record=r.key AND c.path='["carIds"]' WHERE p.path='["projectionStatus"]' AND p.json='"raw-only"' AND length(p.json)<=512 AND r.bucket='["libraryOrigins"]' AND ${require('./car-merge-query.cjs').rawMember()}`;
-function count(r, carId) {
+function count(r: any, carId: any) {
   return r.db.prepare('SELECT count(*) n ' + WHERE).get(carId).n;
 }
-function read(store, input) {
+function read(store: any, input: any) {
   if (
     !['originals', 'original'].includes(input.operation) ||
     Object.keys(input).some(k => !['operation', 'databaseId', 'recoveryId', 'carId', 'originId', 'offset'].includes(k))
@@ -19,7 +19,7 @@ function read(store, input) {
     fail('INVALID_QUERY', 'Invalid original history view.');
   const offset = input.offset ?? 0;
   if (!Number.isSafeInteger(offset) || offset < 0) fail('INVALID_QUERY', 'Invalid original history offset.');
-  return Q.read(store, null, r => {
+  return Q.read(store, null, (r: any) => {
     if (input.databaseId !== r.id || input.recoveryId !== r.epoch)
       fail('RECOVERY_CHANGED', 'The collection changed. Reopen its history.');
     if (!r.one('cars', input.carId)) fail('CAR_NOT_FOUND', 'This car no longer exists.');
@@ -28,11 +28,11 @@ function read(store, input) {
         rows = r.db
           .prepare('SELECT r.key ' + WHERE + ' ORDER BY r.key LIMIT 20 OFFSET ?')
           .all(input.carId, offset)
-          .map(x => r.record(x.key));
+          .map((x: any) => r.record(x.key));
       return { rows, total, offset, nextOffset: offset + rows.length < total ? offset + rows.length : null };
     }
     const origin = r.record(JSON.stringify(['libraryOrigins', 'id:' + input.originId]));
-    const selected = (origin?.carIds || []).filter(id => {
+    const selected = (origin?.carIds || []).filter((id: any) => {
       const v = r.merges.contribution(
         origin.sourceId,
         origin.sessionId,
@@ -57,16 +57,16 @@ function read(store, input) {
         `SELECT json_extract(f.json,'$') originalId FROM records x JOIN record_fields f ON f.record=x.key AND f.path='["originalId"]' JOIN record_fields s ON s.record=x.key AND s.path='["sourceId"]' JOIN record_fields c ON c.record=x.key AND c.path='["carId"]' WHERE x.bucket='["libraryOrigins"]' AND s.json=? AND c.json IN (SELECT json_quote(value) FROM json_each(?))`
       )
       .all(JSON.stringify(origin.sourceId), JSON.stringify(selected))
-      .map(x => x.originalId);
+      .map((x: any) => x.originalId);
     const linked = new Set<any>([...selected, ...ids]),
-      laps = (raw.laps || []).filter(l => linked.has(l.carId) && !l.virtual && !l.virtualRival),
+      laps = (raw.laps || []).filter((l: any) => linked.has(l.carId) && !l.virtual && !l.virtualRival),
       total = laps.length;
     return {
       origin,
       total,
       offset,
       nextOffset: offset + 100 < total ? offset + 100 : null,
-      laps: laps.slice(offset, offset + 100).map(l => ({
+      laps: laps.slice(offset, offset + 100).map((l: any) => ({
         number: l.lapNumber ?? null,
         lane: l.lane ?? null,
         driver: l.driverName ?? null,

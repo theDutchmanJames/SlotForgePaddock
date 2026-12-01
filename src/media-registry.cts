@@ -5,7 +5,7 @@ const { randomUUID } = require('node:crypto'),
   fs = require('node:fs'),
   path = require('node:path'),
   lazy = require('./lazy-assets.cjs');
-const childContext = (object, key, literal): [any, boolean] => {
+const childContext = (object: any, key: any, literal: any): [any, boolean] => {
   const patch = key === 'value' && Array.isArray(object.path),
     field = patch ? object.path.at(-1) : key;
   return [
@@ -13,10 +13,10 @@ const childContext = (object, key, literal): [any, boolean] => {
     literal ||
       field === 'custom' ||
       field === 'choices' ||
-      (patch && object.path.some(k => k === 'custom' || k === 'choices'))
+      (patch && object.path.some((k: any) => k === 'custom' || k === 'choices'))
   ];
 };
-const photoContext = (key, literal) => !literal && (key === undefined || key === 'picture' || key === 'data');
+const photoContext = (key: any, literal: any) => !literal && (key === undefined || key === 'picture' || key === 'data');
 class RendererMedia {
   declare clock: any;
   declare grace: any;
@@ -51,22 +51,22 @@ class RendererMedia {
     this.lease = null;
     this.stagedBytes = 0;
   }
-  removeStage(entry) {
+  removeStage(entry: any) {
     if (!entry.staged) return;
     try {
       fs.unlinkSync(entry.staged);
       this.stagedBytes -= entry.meta.encodedBytes;
     } catch (error) {
-      if (error.code === 'ENOENT') this.stagedBytes -= entry.meta.encodedBytes;
+      if ((error as any).code === 'ENOENT') this.stagedBytes -= entry.meta.encodedBytes;
       else this.retired.set(entry.staged, entry.meta.encodedBytes);
     }
     delete entry.staged;
   }
-  leaseOpen(open) {
+  leaseOpen(open: any) {
     if (open && !this.lease) this.lease = new Set<any>(this.byUrl.keys());
     if (!open) this.lease = null;
   }
-  register(value) {
+  register(value: any) {
     const source = typeof value === 'string' ? null : value,
       meta = source?.meta || lazy.metadata(value);
     let url = this.byHash.get(meta.hash),
@@ -94,10 +94,10 @@ class RendererMedia {
     this.lease?.add(url);
     return url;
   }
-  project(value, key, literal = false) {
+  project(value: any, key: any, literal = false): any {
     if (photoContext(key, literal) && typeof value === 'string' && /^data:image\/(png|jpeg|webp);base64,/.test(value))
       return this.register(value);
-    if (Array.isArray(value)) return value.map(v => this.project(v, key, literal));
+    if (Array.isArray(value)) return value.map((v): any => this.project(v, key, literal));
     if (key === 'cars' && !literal && value && typeof value.id === 'string') {
       const asset = lazy.property(value, 'picture');
       if (asset?.meta.photo) {
@@ -110,7 +110,7 @@ class RendererMedia {
     }
     if (value && typeof value === 'object')
       return Object.fromEntries(
-        Object.keys(value).map(k => {
+        Object.keys(value).map((k): any => {
           const context = childContext(value, k, literal),
             a = lazy.property(value, k);
           return [k, a?.meta.photo && photoContext(...context) ? this.register(a) : this.project(value[k], ...context)];
@@ -118,7 +118,7 @@ class RendererMedia {
       );
     return value;
   }
-  original(entry) {
+  original(entry: any) {
     const value = entry.source
       ? entry.source.read()
       : entry.staged
@@ -127,13 +127,13 @@ class RendererMedia {
     if (lazy.digest(value) !== entry.meta.hash) throw Error('Photograph integrity check failed.');
     return value;
   }
-  expand(value, key, literal = false) {
+  expand(value: any, key: any, literal = false): any {
     if (photoContext(key, literal) && typeof value === 'string' && value.startsWith('paddock-media:')) {
       const e = this.byUrl.get(value);
       if (!e) throw Error('This photograph reference expired. Reopen the page and try again.');
       return this.original(e);
     }
-    if (Array.isArray(value)) return value.map(v => this.expand(v, key, literal));
+    if (Array.isArray(value)) return value.map((v): any => this.expand(v, key, literal));
     if (value && typeof value === 'object') {
       const out: Record<string, any> = {};
       for (const k of Object.keys(value)) {
@@ -153,7 +153,7 @@ class RendererMedia {
     }
     return value;
   }
-  lookup(url) {
+  lookup(url: any) {
     let p;
     try {
       p = new URL(url);
@@ -173,7 +173,7 @@ class RendererMedia {
     const entry = this.byUrl.get(p.protocol + '//' + p.host + p.pathname);
     return entry ? { entry, thumbnail: !!p.search } : null;
   }
-  response(url) {
+  response(url: any) {
     const found = this.lookup(url);
     if (!found) return null;
     found.entry.touched = this.clock();
@@ -185,7 +185,7 @@ class RendererMedia {
       thumbnail: found.thumbnail
     };
   }
-  async responseAsync(url) {
+  async responseAsync(url: any) {
     const found = this.lookup(url);
     if (!found) return null;
     const e = found.entry;
@@ -201,9 +201,9 @@ class RendererMedia {
     const value = await this.reader.write(e.staged || e.source.file, { hash: e.meta.hash, staged: !!e.staged }, null);
     return { ...value, thumbnail: found.thumbnail };
   }
-  retain(roots) {
+  retain(roots: any) {
     const live = new Set<any>();
-    const visit = (value, key?, literal = false) => {
+    const visit = (value: any, key?: any, literal = false) => {
       const deferred = require('./deferred-store.cjs').state(value);
       if (deferred) {
         const entries = [...this.byUrl].filter(([, e]) => e.source?.file === deferred.file),
@@ -243,7 +243,7 @@ class RendererMedia {
         this.stagedBytes -= bytes;
         this.retired.delete(file);
       } catch (error) {
-        if (error.code === 'ENOENT') {
+        if ((error as any).code === 'ENOENT') {
           this.stagedBytes -= bytes;
           this.retired.delete(file);
         }

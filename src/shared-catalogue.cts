@@ -12,7 +12,7 @@ function read(store: any, options: any, input: Record<string, any> = {}) {
     (input.offset && !input.token)
   )
     throw Error('Invalid overview page.');
-  return Q.read(store, input.token, r => {
+  return Q.read(store, input.token, (r: any) => {
     const page = r.list('cars', {
       collectionStatus: 'collection',
       offset: input.offset || 0,
@@ -22,7 +22,7 @@ function read(store: any, options: any, input: Record<string, any> = {}) {
       archived: false
     });
     const definitions = store.data.customFields;
-    const cars = page.rows.map(car => {
+    const cars = page.rows.map((car: any) => {
       const binding = require('./car-merge-settings-store.cjs').load(r, {
         carId: car.id,
         sourceId: options.installationId

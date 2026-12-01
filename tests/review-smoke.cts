@@ -2,13 +2,13 @@ const fs=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 const {Store,makePackage}=require('../src/store.cjs');
-module.exports=async({win,store,js,wait,click,fill,submit,qa,dialog})=>{
+module.exports=async({win,store,js,wait,click,fill,submit,qa,dialog}: any)=>{
   const checks=[];
   await click('[data-action="nav"][data-id="Cars"]');await click('[data-action="open-car"]');await click('[data-action="edit-car"]');
   await click('[data-action="form-tab"][data-id="Collection"]');await fill({price:'-1'});await click('[data-action="form-tab"][data-id="Identity"]');
   await js(`document.querySelector('#modal-form').requestSubmit()`);await wait(`!document.querySelector('[data-form-panel="Collection"]').hidden`);assert.equal(await js(`document.querySelector('#dialog').open`),true);await click('[data-action="close-modal"]');checks.push('hidden invalid fields reveal their tab');
   await click('[data-action="nav"][data-id="Cars"]');await click('[data-action="add-car"]');await fill({name:'Duplicate submit probe'});
-  await js(`{const f=document.querySelector('#modal-form');f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));}`);await wait(`!document.querySelector('#dialog').open`);assert.equal(store.data.cars.filter(c=>c.name==='Duplicate submit probe').length,1);checks.push('duplicate submit prevention');
+  await js(`{const f=document.querySelector('#modal-form');f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));f.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));}`);await wait(`!document.querySelector('#dialog').open`);assert.equal(store.data.cars.filter((c: any)=>c.name==='Duplicate submit probe').length,1);checks.push('duplicate submit prevention');
   const member=new Store(),memberId=member.mutate('car.save',{data:{name:'Preserved review',technical:{motor:'Do not accept'}}}).result;
   const pack=makePackage(member.data,[memberId]),importPath=path.join(qa,'review-package.json');fs.writeFileSync(importPath,JSON.stringify(pack));dialog.showOpenDialog=async()=>({canceled:false,filePaths:[importPath]});
   await click('[data-action="nav"][data-id="Import & Export"]');await click('[data-action="import"]');await wait('!actionBusy&&!viewPendingKey');
@@ -16,7 +16,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa,dialog})=>{
   await js('render();undefined');assert.equal(await js(`document.querySelector('[data-review-field="technical.motor"]').checked`),false);assert.equal(await js(`document.querySelector('#review-note').value`),'Keep my choices');
   const other=new Store(),otherId=other.mutate('car.save',{data:{name:'New arrival'}}).result;store.mutate('submission.add',{package:makePackage(other.data,[otherId])});win.webContents.send('sf:changed');
   await wait(`document.querySelector('#toast').textContent.includes('new club submission')`);assert.equal(await js(`document.querySelector('[data-review-field="technical.motor"]').checked`),false);assert.equal(await js(`document.querySelector('#review-note').value`),'Keep my choices');
-  await click('[data-action="accept-review"]');assert.deepEqual(store.data.cars.find(c=>c.id===memberId).technical,{});assert.equal(store.data.submissions.find(s=>s.package.packageId===pack.packageId).outcomes[memberId].note,'Keep my choices');checks.push('incoming submissions preserve review choices and notes');
+  await click('[data-action="accept-review"]');assert.deepEqual(store.data.cars.find((c: any)=>c.id===memberId).technical,{});assert.equal(store.data.submissions.find((s: any)=>s.package.packageId===pack.packageId).outcomes[memberId].note,'Keep my choices');checks.push('incoming submissions preserve review choices and notes');
   await click('[data-action="nav"][data-id="Connections"]');await js(`legacyRecoveryEnabled=true;openConnectionSettings();render();`);await wait('!viewPendingKey');await click('[data-action="start-sharing"]');
   const before=store.snapshot(),invalid=structuredClone(before);delete invalid.submissions[0].outcomes;const invalidPath=path.join(qa,'invalid-backup.json');fs.writeFileSync(invalidPath,JSON.stringify({format:'slotforge-backup',version:1,database:invalid}));dialog.showOpenDialog=async()=>({canceled:false,filePaths:[invalidPath]});
   let confirmations=0;dialog.showMessageBox=async()=>{confirmations++;return {response:1};};await click('[data-action="nav"][data-id="Import & Export"]');await click('[data-action="restore-backup"]');await wait('!actionBusy');assert.deepEqual(store.snapshot(),before);assert.equal(confirmations,0);assert.equal((await js(`window.slotforge.read()`)).value.network.sharing,true);checks.push('invalid restore preserves database and sharing');

@@ -1,46 +1,46 @@
 let collectionMeta: any = null,
   tableColumns = ['name', 'maker', 'scale', 'usage', 'location', 'availability'],
-  columnDraft = [],
-  choiceCatalogue = null,
+  columnDraft: any[] = [],
+  choiceCatalogue: any = null,
   choiceField = 'maker',
   choiceQuery = '',
-  choiceDraft = null,
-  bulkDraft = null;
-function choiceSuggestions(name, values) {
+  choiceDraft: any = null,
+  bulkDraft: any = null;
+function choiceSuggestions(name: any, values: any) {
   const key = name
     .replace(/^(technical|factory)\./, 'tech_')
     .replace(/^custom\./, 'custom_')
     .replace(/^(value|labels)_/, '');
   const all = [...values];
-  if (collectionMeta?.choices.some(f => f.key === key)) {
+  if (collectionMeta?.choices.some((f: any) => f.key === key)) {
     all.push(...(db.choices[key] || []));
-    if (key === 'track') all.push(...db.setups.map(s => s.track), ...db.tests.map(t => t.track));
-    if (key === 'driver') all.push(...db.tests.map(t => t.driver));
+    if (key === 'track') all.push(...db.setups.map((s: any) => s.track), ...db.tests.map((t: any) => t.track));
+    if (key === 'driver') all.push(...db.tests.map((t: any) => t.driver));
   }
   return [
     ...new Set<any>(
       all
         .filter(v => typeof v === 'string' && v.trim())
-        .map(value => db?.choiceAliases?.find(a => a.field === key && a.from === value)?.to || value)
+        .map(value => db?.choiceAliases?.find((a: any) => a.field === key && a.from === value)?.to || value)
     )
   ];
 }
-function columnLabel(key) {
+function columnLabel(key: any) {
   if (key === 'price' && wishlistTab()) return 'Price';
   if (key.startsWith('tech_')) return techLabels[key.slice(5)] || key.slice(5);
-  if (key.startsWith('custom_')) return db.customFields.find(f => f.id === key.slice(7))?.label || 'Custom field';
+  if (key.startsWith('custom_')) return db.customFields.find((f: any) => f.id === key.slice(7))?.label || 'Custom field';
   return fieldLabel(key);
 }
-function columnValue(c, key) {
+function columnValue(c: any, key: any) {
   if (key.startsWith('tech_')) return c.technical?.[key.slice(5)] || '';
   if (key.startsWith('custom_')) return c.custom?.[key.slice(7)] || '';
   return c[key] ?? '';
 }
-function renderCollectionTable(list, check) {
+function renderCollectionTable(list: any, check: any) {
   const columns = local() ? tableColumns : ['name', 'maker', 'scale', 'usage', 'raceClass'];
   return `<div class="table-wrap"><table><thead><tr><th></th>${columns.map(k => `<th>${esc(columnLabel(k))}</th>`).join('')}</tr></thead><tbody>${list
     .map(
-      c =>
+      (c: any) =>
         `<tr><td>${check(c)}</td>${columns
           .map(k => {
             const v = columnValue(c, k);
@@ -74,14 +74,14 @@ function refreshColumnEditor() {
 async function loadChoices() {
   choiceCatalogue = await api('plan', 'choices.catalogue');
   collectionMeta = choiceCatalogue;
-  if (!choiceCatalogue.choices.some(f => f.key === choiceField)) choiceField = choiceCatalogue.choices[0].key;
+  if (!choiceCatalogue.choices.some((f: any) => f.key === choiceField)) choiceField = choiceCatalogue.choices[0].key;
 }
 function renderChoiceRows() {
-  const rows = (choiceCatalogue.values[choiceField] || []).filter(row =>
+  const rows = (choiceCatalogue.values[choiceField] || []).filter((row: any) =>
     [row.value, ...row.aliases].join(' ').toLowerCase().includes(choiceQuery.toLowerCase())
   );
   return rows.length
-    ? `<div class="table-wrap"><table><thead><tr><th>Reusable value</th><th>Current car records</th><th></th></tr></thead><tbody>${rows.map(row => `<tr><td><strong>${esc(row.value)}</strong>${row.aliases.length ? `<div class="tiny muted">Previous spellings: ${row.aliases.map(esc).join(', ')}</div>` : ''}</td><td>${row.cars}</td><td>${btn('Rename / merge…', 'rename-choice', 'small', row.value)}</td></tr>`).join('')}</tbody></table></div>`
+    ? `<div class="table-wrap"><table><thead><tr><th>Reusable value</th><th>Current car records</th><th></th></tr></thead><tbody>${rows.map((row: any) => `<tr><td><strong>${esc(row.value)}</strong>${row.aliases.length ? `<div class="tiny muted">Previous spellings: ${row.aliases.map(esc).join(', ')}</div>` : ''}</td><td>${row.cars}</td><td>${btn('Rename / merge…', 'rename-choice', 'small', row.value)}</td></tr>`).join('')}</tbody></table></div>`
     : empty(
         'No saved values in this field',
         'Values appear as you enter cars. You can also add an option now.',
@@ -112,18 +112,18 @@ function renderLibrary() {
       btn('Add option', 'add-choice', 'primary') + btn('Refresh', 'reload-choices', 'outline')
     ) +
     libraryTabs() +
-    `<div class="library-layout">${libraryRail()}<div class="library-content"><div class="toolbar"><label class="field">Field<select id="library-field">${choiceCatalogue.choices.map(f => `<option value="${f.key}" ${f.key === choiceField ? 'selected' : ''}>${esc(f.group + ' · ' + (f.key.startsWith('tech_') ? columnLabel(f.key) : f.label))}</option>`).join('')}</select></label><label class="search">${icon('search')}<input id="choice-search" placeholder="Find a value or previous spelling…" value="${esc(choiceQuery)}" aria-label="Find reusable choices"></label></div><div class="note info">Renames update suggestions. You can also correct matching current car values after reviewing the changes. Saved setups, test records, factory references and previous history stay unchanged. Inventory component names are managed in Parts.</div><div id="choice-results">${renderChoiceRows()}</div></div></div>`
+    `<div class="library-layout">${libraryRail()}<div class="library-content"><div class="toolbar"><label class="field">Field<select id="library-field">${choiceCatalogue.choices.map((f: any) => `<option value="${f.key}" ${f.key === choiceField ? 'selected' : ''}>${esc(f.group + ' · ' + (f.key.startsWith('tech_') ? columnLabel(f.key) : f.label))}</option>`).join('')}</select></label><label class="search">${icon('search')}<input id="choice-search" placeholder="Find a value or previous spelling…" value="${esc(choiceQuery)}" aria-label="Find reusable choices"></label></div><div class="note info">Renames update suggestions. You can also correct matching current car values after reviewing the changes. Saved setups, test records, factory references and previous history stay unchanged. Inventory component names are managed in Parts.</div><div id="choice-results">${renderChoiceRows()}</div></div></div>`
   );
 }
 function addChoice() {
   const revision = choiceCatalogue.revision,
     fieldKey = choiceField;
-  simpleForm('Add reusable option', field('value', 'New value', ''), async values => {
+  simpleForm('Add reusable option', field('value', 'New value', ''), async (values: any) => {
     await change('choice.add', { revision, field: fieldKey, value: values.value });
     await loadChoices();
   });
 }
-function renameChoice(value) {
+function renameChoice(value: any) {
   choiceDraft = { field: choiceField, from: value, revision: choiceCatalogue.revision };
   modal(
     'Rename or merge a choice',
@@ -132,7 +132,7 @@ function renameChoice(value) {
       'New or existing value',
       '',
       'text',
-      (choiceCatalogue.values[choiceField] || []).map(r => r.value).filter(v => v !== value)
+      (choiceCatalogue.values[choiceField] || []).map((r: any) => r.value).filter((v: any) => v !== value)
     )}<label class="check-row"><input name="updateCars" type="checkbox" checked>Also correct matching current car values, including archived cars</label><p class="tiny muted">Tracked component fields are skipped. Track and driver history is preserved. Choosing an existing value merges the suggestions.</p>${btn('Review changes →', 'preview-choice', 'primary')}`,
     null
   );
@@ -144,13 +144,13 @@ async function previewChoice() {
     plan = await api('plan', 'choice.preview', payload);
   } catch (e) {
     $('#form-error').hidden = false;
-    $('#form-error').textContent = e.message;
+    $('#form-error').textContent = (e as any).message;
     return;
   }
   modal(
     plan.merging ? 'Review merge' : 'Review rename',
-    `<p><strong>${esc(plan.from)}</strong> → <strong>${esc(plan.to)}</strong></p><p>${plan.rows.length} current car record(s) will change. Future suggestions will use the new value.</p>${plan.rows.length ? `<div class="table-wrap"><table><thead><tr><th>Car</th><th>Before</th><th>After</th></tr></thead><tbody>${plan.rows.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(Array.isArray(r.before) ? r.before.join(', ') : r.before)}</td><td>${esc(Array.isArray(r.after) ? r.after.join(', ') : r.after)}</td></tr>`).join('')}</tbody></table></div>` : ''}${plan.skipped.length ? `<div class="note mt"><strong>Left unchanged: ${plan.skipped.length} tracked car(s)</strong>${plan.skipped.map(r => `<p>${esc(r.name)}: ${esc(r.reason)}</p>`).join('')}</div>` : ''}<label class="check-row mt"><input name="confirmed" type="checkbox" required>I confirm the reviewed change.</label>`,
-    async values => {
+    `<p><strong>${esc(plan.from)}</strong> → <strong>${esc(plan.to)}</strong></p><p>${plan.rows.length} current car record(s) will change. Future suggestions will use the new value.</p>${plan.rows.length ? `<div class="table-wrap"><table><thead><tr><th>Car</th><th>Before</th><th>After</th></tr></thead><tbody>${plan.rows.map((r: any) => `<tr><td>${esc(r.name)}</td><td>${esc(Array.isArray(r.before) ? r.before.join(', ') : r.before)}</td><td>${esc(Array.isArray(r.after) ? r.after.join(', ') : r.after)}</td></tr>`).join('')}</tbody></table></div>` : ''}${plan.skipped.length ? `<div class="note mt"><strong>Left unchanged: ${plan.skipped.length} tracked car(s)</strong>${plan.skipped.map((r: any) => `<p>${esc(r.name)}: ${esc(r.reason)}</p>`).join('')}</div>` : ''}<label class="check-row mt"><input name="confirmed" type="checkbox" required>I confirm the reviewed change.</label>`,
+    async (values: any) => {
       await change('choice.rename', { ...payload, confirmed: !!values.confirmed });
       await loadChoices();
       toast('Reusable choices updated.');
@@ -162,7 +162,7 @@ async function previewChoice() {
 // selected cars have now and Keep / Set to… / Clear; Usage labels and Tags with Keep / Add / Remove / Replace;
 // a live preview of what will change on the right, and one confirm and Apply instead of a second window.
 // Form names stay: use_<field> (checked = change it), value_<field>, mode_<labels>, labels_<labels>, confirmed.
-let bulkPreviewTimer = null,
+let bulkPreviewTimer: any = null,
   bulkPreviewSerial = 0;
 const bulkGroups: any[] = [
   ['Collection & ownership', ['owner', 'location', 'ownership', 'availability', 'condition', 'packaging']],
@@ -170,10 +170,10 @@ const bulkGroups: any[] = [
 ];
 function bulkSelectedCars() {
   const ids = new Set<any>(bulkDraft.ids);
-  return db.cars.filter(c => ids.has(c.id));
+  return db.cars.filter((c: any) => ids.has(c.id));
 }
 // "James 30 · Club 6 · empty 12" for the cars we have loaded.
-function bulkDistribution(cars, key, labels = false) {
+function bulkDistribution(cars: any, key: any, labels = false) {
   const counts = new Map<any, any>();
   let empty = 0;
   for (const c of cars) {
@@ -188,7 +188,7 @@ function bulkDistribution(cars, key, labels = false) {
     shown = top.slice(0, 4);
   return `<div class="bk-dist">${shown.map(([v, n]) => `<span>${esc(v)}<b>${n}</b></span>`).join('')}${top.length > 4 ? `<span class="more">+${top.length - 4} more</span>` : ''}${empty ? `<span class="empty">empty<b>${empty}</b></span>` : ''}</div>`;
 }
-function bulkFieldRow(cars, k) {
+function bulkFieldRow(cars: any, k: any) {
   return `<tr class="bk-row" data-bulk-field="${k}"><td class="bk-name"><b>${esc(fieldLabel(k))}</b></td><td>${bulkDistribution(cars, k)}</td><td><input type="checkbox" name="use_${k}" hidden><div class="bk-act" role="group" aria-label="${esc(fieldLabel(k))}">${[
     ['keep', 'Keep'],
     ['set', 'Set to…'],
@@ -200,10 +200,10 @@ function bulkFieldRow(cars, k) {
     )
     .join(
       ''
-    )}</div></td><td class="bk-new"><div class="bk-value">${field('value_' + k, fieldLabel(k), '', 'text', db.cars.map(c => c[k]).filter(Boolean))}</div><span class="bk-cleared">Emptied on every selected car</span></td></tr>`;
+    )}</div></td><td class="bk-new"><div class="bk-value">${field('value_' + k, fieldLabel(k), '', 'text', db.cars.map((c: any) => c[k]).filter(Boolean))}</div><span class="bk-cleared">Emptied on every selected car</span></td></tr>`;
 }
-function bulkLabelRow(cars, k) {
-  const known = [...new Set<any>([...(db.choices[k] || []), ...cars.flatMap(c => c[k] || [])])].slice(0, 12);
+function bulkLabelRow(cars: any, k: any) {
+  const known = [...new Set<any>([...(db.choices[k] || []), ...cars.flatMap((c: any) => c[k] || [])])].slice(0, 12);
   return `<tr class="bk-row" data-bulk-labels="${k}"><td class="bk-name"><b>${esc(fieldLabel(k))}</b></td><td>${bulkDistribution(cars, k, true)}</td><td><input type="hidden" name="mode_${k}" value="keep"><div class="bk-act" role="group" aria-label="${esc(fieldLabel(k))}">${[
     ['keep', 'Keep'],
     ['add', 'Add'],
@@ -225,21 +225,21 @@ function bulkEdit() {
     shown = cars.slice(0, 10);
   modal(
     'Edit selected cars',
-    `<div class="bulk-sheet"><div class="bk-strip">${shown.map(c => `<span class="bk-thumb" title="${esc(c.name)}">${photo(c, true)}</span>`).join('')}${n > shown.length ? `<span class="bk-more mono">+${n - shown.length}</span>` : ''}<span class="bk-strip-text"><b class="mono">${n}</b> ${n === 1 ? 'car' : 'cars'} selected · only the fields you change are touched${cars.length < n ? ` · current values shown for the <b class="mono">${cars.length}</b> on this page` : ''}</span></div><div class="bk-body"><div class="bk-main"><table class="bk-table"><thead><tr><th>Field</th><th>Now, across the selection</th><th>Change</th><th>New value</th></tr></thead><tbody>${bulkGroups
+    `<div class="bulk-sheet"><div class="bk-strip">${shown.map((c: any) => `<span class="bk-thumb" title="${esc(c.name)}">${photo(c, true)}</span>`).join('')}${n > shown.length ? `<span class="bk-more mono">+${n - shown.length}</span>` : ''}<span class="bk-strip-text"><b class="mono">${n}</b> ${n === 1 ? 'car' : 'cars'} selected · only the fields you change are touched${cars.length < n ? ` · current values shown for the <b class="mono">${cars.length}</b> on this page` : ''}</span></div><div class="bk-body"><div class="bk-main"><table class="bk-table"><thead><tr><th>Field</th><th>Now, across the selection</th><th>Change</th><th>New value</th></tr></thead><tbody>${bulkGroups
       .map(
         ([g, keys]) =>
           `<tr class="bk-group"><td colspan="4">${esc(g)}</td></tr>${keys
-            .filter(k => collectionMeta.bulkFields.includes(k))
-            .map(k => bulkFieldRow(cars, k))
+            .filter((k: any) => collectionMeta.bulkFields.includes(k))
+            .map((k: any) => bulkFieldRow(cars, k))
             .join('')}`
       )
       .join('')}${collectionMeta.bulkFields
-      .filter(k => !bulkGroups.some(([, keys]) => keys.includes(k)))
-      .map(k => bulkFieldRow(cars, k))
+      .filter((k: any) => !bulkGroups.some(([, keys]) => keys.includes(k)))
+      .map((k: any) => bulkFieldRow(cars, k))
       .join(
         ''
       )}<tr class="bk-group"><td colspan="4">Labels</td></tr>${['usage', 'tags'].map(k => bulkLabelRow(cars, k)).join('')}</tbody></table><p class="bk-foot-note">Inventory and technical specifications are managed through the workshop. Replace with no labels clears the label list.</p></div><aside class="bk-side"><div class="bk-sh"><div class="eye">Live preview</div><h3>What will change</h3><p>Updated as you choose. Nothing is saved until you apply.</p></div><div class="bk-sb" id="bulk-preview"></div><div class="bk-sf">${btn('Refresh preview', 'preview-bulk', 'small ghost')}<label class="check-row"><input type="checkbox" name="confirmed" required>I confirm these changes to the selected cars</label></div></aside></div></div>`,
-    async values => {
+    async (values: any) => {
       const payload = bulkPayload(values);
       if (!Object.keys(payload.updates).length && !Object.keys(payload.labels).length)
         throw Error('Choose at least one change.');
@@ -260,12 +260,12 @@ function bulkPayload(values = Object.fromEntries(new FormData($('#modal-form')))
     if (values['use_' + k]) {
       const value = values['value_' + k] || '',
         row = document.querySelector(`[data-bulk-field="${k}"]`);
-      if (value || !row || row.dataset.clear === '1') updates[k] = value;
+      if (value || !row || row.dataset.clear === '1') (updates as any)[k] = value;
     }
   for (const k of ['usage', 'tags']) {
     const mode = values['mode_' + k],
       list = comma(values['labels_' + k]);
-    if (mode && mode !== 'keep' && (list.length || mode === 'replace')) labels[k] = { mode, values: list };
+    if (mode && mode !== 'keep' && (list.length || mode === 'replace')) (labels as any)[k] = { mode, values: list };
   }
   return { ...bulkDraft, updates, labels };
 }
@@ -280,7 +280,7 @@ function bulkSync() {
       act = !use ? 'keep' : row.dataset.clear === '1' && !value ? 'clear' : 'set';
     row.classList.toggle('changing', use);
     row.classList.toggle('clearing', act === 'clear');
-    row.querySelectorAll('[data-action="bk-act"]').forEach(b => {
+    row.querySelectorAll('[data-action="bk-act"]').forEach((b: any) => {
       const on = b.dataset.id === k + '|' + act;
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', String(on));
@@ -290,7 +290,7 @@ function bulkSync() {
     const k = row.dataset.bulkLabels,
       mode = form.elements.namedItem('mode_' + k).value;
     row.classList.toggle('changing', mode !== 'keep');
-    row.querySelectorAll('[data-action="bk-mode"]').forEach(b => {
+    row.querySelectorAll('[data-action="bk-mode"]').forEach((b: any) => {
       const on = b.dataset.id === k + '|' + mode;
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', String(on));
@@ -318,7 +318,7 @@ async function bulkRefreshPreview() {
   try {
     plan = await api('plan', 'bulk.preview', payload);
   } catch (e) {
-    if (serial === bulkPreviewSerial) box.innerHTML = `<p class="bk-error">${esc(e.message)}</p>`;
+    if (serial === bulkPreviewSerial) box.innerHTML = `<p class="bk-error">${esc((e as any).message)}</p>`;
     return;
   }
   if (serial !== bulkPreviewSerial || !$('#bulk-preview')) return;
@@ -330,12 +330,12 @@ async function bulkRefreshPreview() {
       p.count++;
       if (p.examples.length < 2) p.examples.push({ name: r.name, ...c });
     }
-  const show = v => (Array.isArray(v) ? v.join(', ') : v) || 'empty',
-    title = k => {
+  const show = (v: any) => (Array.isArray(v) ? v.join(', ') : v) || 'empty',
+    title = (k: any) => {
       if (k in payload.updates)
         return payload.updates[k] ? `${fieldLabel(k)} → ${payload.updates[k]}` : `${fieldLabel(k)} cleared`;
       const l = payload.labels[k];
-      return `${fieldLabel(k)} ${{ add: '+', remove: '−', replace: '=' }[l.mode]} ${l.values.join(', ') || 'none'}`;
+      return `${fieldLabel(k)} ${({ add: '+', remove: '−', replace: '=' } as Record<string, string>)[l.mode]} ${l.values.join(', ') || 'none'}`;
     };
   box.innerHTML = `<div class="bk-big"><div><b class="mono">${plan.changed}</b><small>${plan.changed === 1 ? 'car changes' : 'cars change'}</small></div><div><b class="mono">${plan.selected - plan.changed}</b><small>already match</small></div></div>${[
     ...Object.keys(payload.updates),
@@ -344,11 +344,11 @@ async function bulkRefreshPreview() {
     .map(k => {
       const p = per.get(k) || { count: 0, examples: [] },
         cleared = k in payload.updates && !payload.updates[k];
-      return `<div class="bk-chg ${cleared ? 'clear' : ''}"><div class="h"><b>${esc(title(k))}</b><span class="mono">${p.count} ${p.count === 1 ? 'car' : 'cars'}</span></div>${p.examples.map(x => `<div class="ex"><span class="car">${esc(x.name)}</span><s>${esc(show(x.before))}</s><span aria-hidden="true">→</span><em>${esc(show(x.after))}</em></div>`).join('') || '<div class="ex none">Already matches on every selected car</div>'}</div>`;
+      return `<div class="bk-chg ${cleared ? 'clear' : ''}"><div class="h"><b>${esc(title(k))}</b><span class="mono">${p.count} ${p.count === 1 ? 'car' : 'cars'}</span></div>${p.examples.map((x: any) => `<div class="ex"><span class="car">${esc(x.name)}</span><s>${esc(show(x.before))}</s><span aria-hidden="true">→</span><em>${esc(show(x.after))}</em></div>`).join('') || '<div class="ex none">Already matches on every selected car</div>'}</div>`;
     })
     .join(
       ''
-    )}${plan.rows.length ? `<details class="bk-all"><summary>See every car (${plan.rows.length})</summary><div class="table-wrap"><table><thead><tr><th>Car</th><th>Field</th><th>Before</th><th>After</th></tr></thead><tbody>${plan.rows.flatMap(r => r.changes.map(c => `<tr><td>${esc(r.name)}</td><td>${esc(fieldLabel(c.key))}</td><td>${esc(show(c.before))}</td><td>${esc(show(c.after))}</td></tr>`)).join('')}</tbody></table></div></details>` : ''}`;
+    )}${plan.rows.length ? `<details class="bk-all"><summary>See every car (${plan.rows.length})</summary><div class="table-wrap"><table><thead><tr><th>Car</th><th>Field</th><th>Before</th><th>After</th></tr></thead><tbody>${plan.rows.flatMap((r: any) => r.changes.map((c: any) => `<tr><td>${esc(r.name)}</td><td>${esc(fieldLabel(c.key))}</td><td>${esc(show(c.before))}</td><td>${esc(show(c.after))}</td></tr>`)).join('')}</tbody></table></div></details>` : ''}`;
   if (submit)
     submit.textContent = plan.changed
       ? `Apply to ${plan.changed} ${plan.changed === 1 ? 'car' : 'cars'}`
@@ -362,7 +362,7 @@ async function previewBulk() {
   clearTimeout(bulkPreviewTimer);
   await bulkRefreshPreview();
 }
-function bulkAction(action, id) {
+function bulkAction(action: any, id: any) {
   if (!['bk-act', 'bk-mode', 'bk-label'].includes(action) || !$('.bulk-sheet')) return false;
   const [k, value] = [id.slice(0, id.indexOf('|')), id.slice(id.indexOf('|') + 1)],
     form = $('#modal-form');
@@ -391,8 +391,8 @@ function bulkAction(action, id) {
   return true;
 }
 document.addEventListener('input', e => {
-  if (!e.target.closest?.('.bulk-sheet')) return;
-  const name = e.target.name || '';
+  if (!e.target!.closest?.('.bulk-sheet')) return;
+  const name = e.target!.name || '';
   // Typing a value means "Set to…" this field.
   if (name.startsWith('value_')) {
     const k = name.slice(6),
@@ -400,41 +400,41 @@ document.addEventListener('input', e => {
     use.checked = true;
     $(`[data-bulk-field="${k}"]`).dataset.clear = '';
   }
-  if (name.startsWith('labels_') && e.target.value.trim()) {
+  if (name.startsWith('labels_') && e.target!.value.trim()) {
     const mode = $('#modal-form').elements.namedItem('mode_' + name.slice(7));
     if (mode.value === 'keep') mode.value = 'add';
   }
   bulkSync();
 });
 document.addEventListener('change', e => {
-  if (e.target.closest?.('.bulk-sheet') && e.target.name !== 'confirmed') bulkSync();
+  if (e.target!.closest?.('.bulk-sheet') && e.target!.name !== 'confirmed') bulkSync();
 });
-function renderDocuments(c) {
+function renderDocuments(c: any) {
   if (!local()) return '';
-  const docs = db.documents.filter(d => d.carId === c.id);
-  return `<div class="page-head mt"><div><h2>Private documents</h2><p>Manuals, receipts, setup sheets and inspection records.</p></div>${btn('Attach document', 'attach-document', 'primary', c.id)}</div><div class="note info">Documents are stored inside complete backups. They are excluded from car exports and public browsing. Dealership copies share the complete collection. Up to 20 MB per file. Guides are also available in Workshop → Manuals and Part Guides.</div>${docs.length ? `<div class="stack">${docs.map(d => panel(d.title, `<div class="row">${badge(d.category)}${badge('Private')}<span class="tiny muted">${esc(d.name)} · ${(d.size / 1024).toFixed(1)} KB · ${date(d.added)}</span></div><div class="actions mt">${btn('Open copy', 'open-document', '', d.id)}${btn('Export copy', 'export-document', '', d.id)}${btn('Remove…', 'remove-document', 'small', d.id)}</div>`)).join('')}</div>` : '<p class="muted">No documents attached yet.</p>'}<p class="tiny muted mt">Open copy uses your default document app. Edits made there are not saved back into this database; export a copy to keep external edits.</p>`;
+  const docs = db.documents.filter((d: any) => d.carId === c.id);
+  return `<div class="page-head mt"><div><h2>Private documents</h2><p>Manuals, receipts, setup sheets and inspection records.</p></div>${btn('Attach document', 'attach-document', 'primary', c.id)}</div><div class="note info">Documents are stored inside complete backups. They are excluded from car exports and public browsing. Dealership copies share the complete collection. Up to 20 MB per file. Guides are also available in Workshop → Manuals and Part Guides.</div>${docs.length ? `<div class="stack">${docs.map((d: any) => panel(d.title, `<div class="row">${badge(d.category)}${badge('Private')}<span class="tiny muted">${esc(d.name)} · ${(d.size / 1024).toFixed(1)} KB · ${date(d.added)}</span></div><div class="actions mt">${btn('Open copy', 'open-document', '', d.id)}${btn('Export copy', 'export-document', '', d.id)}${btn('Remove…', 'remove-document', 'small', d.id)}</div>`)).join('')}</div>` : '<p class="muted">No documents attached yet.</p>'}<p class="tiny muted mt">Open copy uses your default document app. Edits made there are not saved back into this database; export a copy to keep external edits.</p>`;
 }
-async function attachDocument(id) {
-  const c = db.cars.find(c => c.id === id),
+async function attachDocument(id: any) {
+  const c = db.cars.find((c: any) => c.id === id),
     revision = c.revision;
   const document = await api('file', 'document.pick');
   if (!document) return;
   modal(
     'Attach private document',
-    `<p>${esc(document.name)} · ${(document.size / 1024).toFixed(1)} KB</p><div class="form-grid">${field('title', 'Document title', document.name.slice(0, 200))}${field('category', 'Category', 'Document', 'text', ['Manual', 'Receipt', 'Setup sheet', 'Inspection', 'Document', ...db.documents.map(d => d.category)])}</div>`,
-    async values => {
+    `<p>${esc(document.name)} · ${(document.size / 1024).toFixed(1)} KB</p><div class="form-grid">${field('title', 'Document title', document.name.slice(0, 200))}${field('category', 'Category', 'Document', 'text', ['Manual', 'Receipt', 'Setup sheet', 'Inspection', 'Document', ...db.documents.map((d: any) => d.category)])}</div>`,
+    async (values: any) => {
       await change('document.add', { carId: id, revision, document, title: values.title, category: values.category });
     },
     'Attach document'
   );
 }
-function removeDocument(id) {
-  if (db.documents.find(d => d.id === id)?.guide) {
+function removeDocument(id: any) {
+  if (db.documents.find((d: any) => d.id === id)?.guide) {
     removeGuide(id);
     return;
   }
-  const doc = db.documents.find(d => d.id === id),
-    c = db.cars.find(c => c.id === doc.carId);
+  const doc = db.documents.find((d: any) => d.id === id),
+    c = db.cars.find((c: any) => c.id === doc.carId);
   modal(
     'Remove document',
     `<p>Remove <strong>${esc(doc.title)}</strong> from this car? The original file on your computer and earlier complete backups are unchanged.</p>`,
@@ -443,14 +443,14 @@ function removeDocument(id) {
   );
 }
 document.addEventListener('input', e => {
-  if (e.target.id === 'choice-search') {
-    choiceQuery = e.target.value;
+  if (e.target!.id === 'choice-search') {
+    choiceQuery = e.target!.value;
     $('#choice-results').innerHTML = renderChoiceRows();
   }
 });
 document.addEventListener('change', e => {
-  if (e.target.id === 'library-field') {
-    choiceField = e.target.value;
+  if (e.target!.id === 'library-field') {
+    choiceField = e.target!.value;
     choiceQuery = '';
     render();
   }

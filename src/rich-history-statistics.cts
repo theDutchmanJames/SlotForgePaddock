@@ -1,8 +1,8 @@
 'use strict';
 // SQL over one participant's indexed laps; null timing/eligibility stays unknown.
-function participant(db, key, id, { lane, driverId }: Record<string, any> = {}) {
+function participant(db: any, key: any, id: any, { lane, driverId }: Record<string, any> = {}) {
   const valid = 'duration IS NOT NULL AND valid=1 AND pit=0';
-  const eligible = kind => valid + ' AND ' + kind + '_eligible=1';
+  const eligible = (kind: any) => valid + ' AND ' + kind + '_eligible=1';
   const where = ['key=?', 'participant=?'],
     args = [key, id];
   if (lane !== undefined) {

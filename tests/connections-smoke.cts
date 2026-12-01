@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {Store,makePackage}=require('../src/store.cjs');
 const {Network}=require('../src/network.cjs');
-module.exports=async({win,store,network,js,wait,click,fill,submit,qa})=>{
+module.exports=async({win,store,network,js,wait,click,fill,submit,qa}: any)=>{
   const hs=new Store();hs.mutate('settings.save',{name:'QA Club Database'});hs.mutate('car.save',{data:{name:'Club Porsche',privateNotes:'Never visible to members',technical:{motor:'Club motor'}}});const host=new Network(hs),status=await host.start();
   try{
     await js(`workshopJob=null;source='local';legacyRecoveryEnabled=true;openConnectionSettings();render();`);
@@ -24,8 +24,8 @@ module.exports=async({win,store,network,js,wait,click,fill,submit,qa})=>{
     await click('[data-action="nav"][data-id="Connections"]');await click('[data-action="connection-settings"]');await js('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');fs.writeFileSync(path.join(qa,'connection-offline.png'),(await win.webContents.capturePage()).toPNG());network.request=request;
     await click('[data-action="refresh-remote"]');assert.equal(network.remote.state,'connected');await click('[data-action="toggle-auto"]');assert.equal(network.remote.autoRefresh,false);await click('[data-action="toggle-auto"]');assert.equal(network.remote.autoRefresh,true);
     host.controls({rotate:true});network.nextPoll=0;await network.poll();await wait(`document.querySelector('#main').textContent.includes('New code required')`);await click('[data-action="connect"]');await fill({code:host.code});await submit();
-    await js(`switchCollection('local');page='Cars';carId=null;query='';usage=[];archived=false;render();`);const member=store.data.cars.find(c=>!c.archived);await click(`[data-action="open-car"][data-id="${member.id}"]`);await click('[data-action="car-more"]');await click('[data-action="send-car"]');
-    network.request=async(...args)=>{const result=await request(...args);if(args[2]==='/v1/submissions')throw Error('Lost acknowledgement after receipt');return result;};await js(`document.querySelector('#modal-form').requestSubmit()`);await wait(`!document.querySelector('#form-error').hidden`);assert.equal(hs.data.submissions.length,1);assert.ok(network.pending);await click('[data-action="close-modal"]');network.request=request;
+    await js(`switchCollection('local');page='Cars';carId=null;query='';usage=[];archived=false;render();`);const member=store.data.cars.find((c: any)=>!c.archived);await click(`[data-action="open-car"][data-id="${member.id}"]`);await click('[data-action="car-more"]');await click('[data-action="send-car"]');
+    network.request=async(...args: any[])=>{const result=await request(...args);if(args[2]==='/v1/submissions')throw Error('Lost acknowledgement after receipt');return result;};await js(`document.querySelector('#modal-form').requestSubmit()`);await wait(`!document.querySelector('#form-error').hidden`);assert.equal(hs.data.submissions.length,1);assert.ok(network.pending);await click('[data-action="close-modal"]');network.request=request;
     await click('[data-action="nav"][data-id="Connections"]');await click('[data-action="connection-settings"]');await wait(`document.querySelector('#main').textContent.includes('Submission awaiting acknowledgement')`);await click('[data-action="retry-submission"]');assert.equal(network.pending,null);assert.equal(hs.data.submissions.length,1);
     // A background read must not reset the host's review choices or note field.
     // Retry clears network.pending before its readScreen/render completes. Wait

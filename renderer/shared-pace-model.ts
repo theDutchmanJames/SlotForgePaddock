@@ -1,18 +1,18 @@
 (function (root) {
   'use strict';
-  const canonical = v =>
+  const canonical = (v: any): any =>
     v && typeof v === 'object'
       ? Array.isArray(v)
         ? v.map(canonical)
         : Object.fromEntries(
             Object.keys(v)
               .sort()
-              .map(k => [k, canonical(v[k])])
+              .map((k): any => [k, canonical(v[k])])
           )
       : v;
-  const present = v => v !== null && v !== undefined && v !== '';
-  const text = v => (!present(v) ? 'Unknown' : typeof v === 'object' ? JSON.stringify(canonical(v)) : String(v));
-  function differences(left, right) {
+  const present = (v: any) => v !== null && v !== undefined && v !== '';
+  const text = (v: any) => (!present(v) ? 'Unknown' : typeof v === 'object' ? JSON.stringify(canonical(v)) : String(v));
+  function differences(left: any, right: any) {
     const a = left?.technical || {},
       b = right?.technical || {},
       rows = [...new Set<any>([...Object.keys(a), ...Object.keys(b)])].sort().map(key => ({
@@ -21,17 +21,17 @@
         right: text(b[key]),
         status: !present(a[key]) || !present(b[key]) ? 'unknown' : text(a[key]) === text(b[key]) ? 'same' : 'different'
       }));
-    const components = c =>
+    const components = (c: any) =>
       c?.components
-        ? JSON.stringify(c.components.map(canonical).sort((x, y) => JSON.stringify(x).localeCompare(JSON.stringify(y))))
+        ? JSON.stringify(c.components.map(canonical).sort((x: any, y: any) => JSON.stringify(x).localeCompare(JSON.stringify(y))))
         : null;
-    const describe = c =>
+    const describe = (c: any) =>
       !c?.components
         ? 'Unknown'
         : c.components.length
           ? c.components
               .map(
-                x =>
+                (x: any) =>
                   (x.position ? x.position + ': ' : '') + (x.name || 'Unnamed part') + ' × ' + (x.quantity ?? 'Unknown')
               )
               .sort()
@@ -47,7 +47,7 @@
     });
     return rows;
   }
-  function warnings(a, b) {
+  function warnings(a: any, b: any) {
     const notes = [];
     if (!a.track.id || !b.track.id)
       notes.push('Track identity is missing. Matching names do not establish the same circuit.');
@@ -63,9 +63,9 @@
     else if (am.lanes[0] !== bm.lanes[0]) notes.push('Different lanes are selected.');
     if (
       am.lanes.some(
-        lane =>
+        (lane: any) =>
           bm.lanes.includes(lane) &&
-          a.track.lanes.find(l => l.lane === lane)?.lengthM !== b.track.lanes.find(l => l.lane === lane)?.lengthM
+          a.track.lanes.find((l: any) => l.lane === lane)?.lengthM !== b.track.lanes.find((l: any) => l.lane === lane)?.lengthM
       )
     )
       notes.push('Recorded lane lengths differ. The circuit may have changed between these sessions.');

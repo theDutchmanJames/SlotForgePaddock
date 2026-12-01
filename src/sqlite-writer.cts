@@ -1,5 +1,4 @@
 'use strict';
-const path = require('node:path');
 const { Worker } = require('node:worker_threads');
 // A single persistent writer avoids starting a Node runtime for every keystroke.
 // SQLite connections still open/close per commit so shutdown and backups never
@@ -28,7 +27,7 @@ class Writer {
     this.active = null;
     this.sequence = 0;
   }
-  write(file, packed, expected) {
+  write(file: any, packed: any, expected: any) {
     if (this.queue.length + (this.active ? 1 : 0) >= this.maxQueue)
       return Promise.reject(
         Object.assign(Error('Database worker queue is full. Retry shortly.'), { code: 'WORKER_BUSY' })
@@ -49,7 +48,7 @@ class Writer {
         return;
       }
       this.worker = worker;
-      worker.on('message', message => {
+      worker.on('message', (message: any) => {
         if (this.worker !== worker) return;
         const job = this.active;
         if (!job || message.id !== job.id) {
@@ -71,8 +70,8 @@ class Writer {
         if (this.queue.length) this.pump();
         else worker.unref();
       });
-      worker.on('error', error => this.failed(worker, error));
-      worker.on('exit', code => {
+      worker.on('error', (error: any) => this.failed(worker, error));
+      worker.on('exit', (code: any) => {
         if (this.worker === worker)
           this.failed(worker, Error('SQLite writer stopped before acknowledging the save (' + code + ').'));
       });
@@ -90,7 +89,7 @@ class Writer {
       this.failed(this.worker, error);
     }
   }
-  failed(worker, error) {
+  failed(worker: any, error: any) {
     if (this.worker !== worker) return;
     clearTimeout(this.timer);
     error.code = 'WRITE_UNCERTAIN';

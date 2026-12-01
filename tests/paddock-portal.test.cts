@@ -9,7 +9,7 @@ const { Store } = require('../src/store.cjs'),
   { PaddockPortal, privateIP, MAX_BODY } = require('../src/paddock-portal.cjs');
 const bytes = fs.readFileSync(path.join(__dirname, '../assets/icon.png')),
   picture = require('../src/photo-import.cjs').originalPhoto(bytes);
-async function fixture(t): Promise<any> {
+async function fixture(t: any): Promise<any> {
   const root = require('./support/temp-dir.cjs')('portal-'),
     store = new Store(path.join(root, 'collection.sqlite'));
   store.persist(store.data);
@@ -18,7 +18,7 @@ async function fixture(t): Promise<any> {
   const portal = new PaddockPortal({
     getStore: () => store,
     available: () => available,
-    validatePhoto: b => {
+    validatePhoto: (b: any) => {
       assert.deepEqual(b, bytes);
     },
     onChange: () => changes++,
@@ -35,7 +35,7 @@ async function fixture(t): Promise<any> {
     token = '';
   // Fixtures deliberately stop/restart servers and may immediately reuse a port.
   // Do not let Node's process-wide fetch pool reuse a socket from a stopped server.
-  const call = async (route, body?, headers: Record<string, any> = {}): Promise<any> => {
+  const call = async (route: any, body?: any, headers: Record<string, any> = {}): Promise<any> => {
     const response = await fetch(base + route, {
       method: body ? 'POST' : 'GET',
       headers: {
@@ -48,12 +48,12 @@ async function fixture(t): Promise<any> {
     });
     return { status: response.status, value: await response.json() };
   };
-  const auth = async input => {
+  const auth = async (input: any) => {
     const r = await call('/api/session', input || { code: portal.status().code });
     if (r.status === 200) token = r.value.token;
     return r;
   };
-  const car = extra => ({
+  const car = (extra: any) => ({
     operationId: crypto.randomUUID(),
     manufacturer: 'NSR',
     model: 'Mosler MT900R',
@@ -84,7 +84,7 @@ async function fixture(t): Promise<any> {
     }
   };
 }
-test('Portal authenticates QR and short-code access independently; exposes no general database API', async t => {
+test('Portal authenticates QR and short-code access independently; exposes no general database API', async (t: any) => {
   const f = await fixture(t);
   assert.equal(f.portal.status().enabled, true);
   assert.match(f.portal.status().addresses[0].qr, /<svg/);
@@ -98,7 +98,7 @@ test('Portal authenticates QR and short-code access independently; exposes no ge
   assert.equal((await f.call('/api/cars', f.car(), { Origin: 'http://evil.example' })).status, 403);
   assert.equal((await f.call('/api/cars', f.car(), { 'Sec-Fetch-Site': 'cross-site' })).status, 403);
   const invalidHost = await new Promise<any>((resolve, reject) => {
-    const req = http.get(f.base + '/api/info', { headers: { Host: 'evil.example' } }, res => {
+    const req = http.get(f.base + '/api/info', { headers: { Host: 'evil.example' } }, (res: any) => {
       res.resume();
       resolve(res.statusCode);
     });
@@ -111,7 +111,7 @@ test('Portal authenticates QR and short-code access independently; exposes no ge
   assert.equal(html.headers.get('cache-control'), 'no-store');
   assert.doesNotMatch(await html.text(), new RegExp(f.portal.status().code));
 });
-test('Portal saves one complete car, preserves original bytes and choices, with durable retry receipts after restart', async t => {
+test('Portal saves one complete car, preserves original bytes and choices, with durable retry receipts after restart', async (t: any) => {
   const f = await fixture(t);
   await f.auth();
   const input = f.car();
@@ -142,7 +142,7 @@ test('Portal saves one complete car, preserves original bytes and choices, with 
   assert.equal(f.store.data.cars[0].name, 'Mosler MT900R');
   assert.ok(oldCode);
 });
-test('Portal validates fields, photos and upload bounds before creating anything', async t => {
+test('Portal validates fields, photos and upload bounds before creating anything', async (t: any) => {
   const f = await fixture(t);
   await f.auth();
   for (const change of [
@@ -168,7 +168,7 @@ test('Portal validates fields, photos and upload bounds before creating anything
   assert.equal(result.status, 401);
   assert.ok(MAX_BODY < 13 * 1024 * 1024);
 });
-test('stopping revokes sessions; restart starts fresh and saved originals remain', async t => {
+test('stopping revokes sessions; restart starts fresh and saved originals remain', async (t: any) => {
   const f = await fixture(t);
   const auth = await f.auth();
   const initial = f.portal.status();
@@ -180,7 +180,7 @@ test('stopping revokes sessions; restart starts fresh and saved originals remain
   assert.equal((await f.call('/api/info', null, { Authorization: 'Bearer ' + auth.value.token })).status, 401);
   assert.ok(initial.port);
 });
-test('collection changes and restoration block uploads and receipt replay', async t => {
+test('collection changes and restoration block uploads and receipt replay', async (t: any) => {
   const f = await fixture(t);
   await f.auth();
   const input = f.car();
@@ -192,7 +192,7 @@ test('collection changes and restoration block uploads and receipt replay', asyn
   assert.equal(response.value.code, 'PORTAL_COLLECTION_CHANGED');
   assert.equal(f.store.data.cars.length, 1);
 });
-test('Portal stops a partial upload promptly and does not create a partial car', async t => {
+test('Portal stops a partial upload promptly and does not create a partial car', async (t: any) => {
   const f = await fixture(t);
   const auth = await f.auth();
   let req;
@@ -216,10 +216,10 @@ test('Portal stops a partial upload promptly and does not create a partial car',
   });
   await opened;
   await f.portal.stop();
-  req.destroy();
+  req!.destroy();
   assert.equal(f.store.data.cars.length, 0);
 });
-test('short-code guessing is rate limited, and public network addresses are not accepted', async t => {
+test('short-code guessing is rate limited, and public network addresses are not accepted', async (t: any) => {
   const f = await fixture(t);
   for (let i = 0; i < 8; i++) assert.equal((await f.auth({ code: '000000' })).status, 401);
   assert.equal((await f.auth()).status, 429);
@@ -234,14 +234,14 @@ test('original photo dimension guard rejects malformed and huge image headers', 
   large.writeUInt32BE(100000, 16);
   assert.throws(
     () => photo.check(large),
-    e => e.code === 'PHOTO_DIMENSIONS'
+    (e: any) => e.code === 'PHOTO_DIMENSIONS'
   );
   assert.throws(
     () => photo.check(Buffer.from([255, 216, 255])),
-    e => e.code === 'INVALID_PHOTO'
+    (e: any) => e.code === 'INVALID_PHOTO'
   );
 });
-test('Portal writes coexist with another shared-file writer and remain direct on a Dealership authority', async t => {
+test('Portal writes coexist with another shared-file writer and remain direct on a Dealership authority', async (t: any) => {
   const f = await fixture(t),
     { Network } = require('../src/network.cjs'),
     { Club } = require('../src/club.cjs');
@@ -265,19 +265,19 @@ test('Portal writes coexist with another shared-file writer and remain direct on
   ]);
   assert.equal(upload.status, 200, JSON.stringify(upload.value));
   const read = await Store.open(f.store.file);
-  assert.deepEqual(read.data.cars.map(c => c.name).sort(), ['Another app car', 'Mosler MT900R']);
+  assert.deepEqual(read.data.cars.map((c: any) => c.name).sort(), ['Another app car', 'Mosler MT900R']);
   assert.equal(read.data.club.proposals.length, 0);
   assert.equal(read.data.submissions.length, 0);
 });
-test('Portal rejects an over-limit HTTP body and unsupported request types before saving', async t => {
+test('Portal rejects an over-limit HTTP body and unsupported request types before saving', async (t: any) => {
   const f = await fixture(t),
     auth = await f.auth();
-  const request = options =>
+  const request = (options: any) =>
     new Promise<any>((resolve, reject) => {
       const req = http.request(
         f.base + '/api/cars',
         { method: 'POST', headers: { Origin: f.base, Authorization: 'Bearer ' + auth.value.token, ...options } },
-        res => {
+        (res: any) => {
           res.resume();
           resolve(res.statusCode);
         }
@@ -290,10 +290,10 @@ test('Portal rejects an over-limit HTTP body and unsupported request types befor
   assert.equal(await request({ 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' }), 413);
   assert.equal(f.store.data.cars.length, 0);
 });
-test('a stopped Portal cannot finish a photo validation into a new car', async t => {
+test('a stopped Portal cannot finish a photo validation into a new car', async (t: any) => {
   const f = await fixture(t);
   await f.auth();
-  let release, entered;
+  let release, entered: any;
   const ready = new Promise<any>(r => {
     entered = r;
   });
@@ -305,17 +305,17 @@ test('a stopped Portal cannot finish a photo validation into a new car', async t
   const upload = f.call('/api/cars', f.car());
   await ready;
   const stopped = f.portal.stop();
-  release();
+  release!();
   const response = await upload;
   await stopped;
   assert.equal(response.status, 409);
   assert.equal(f.store.data.cars.length, 0);
 });
-test('a lost response is recovered through its receipt without duplicating the car', async t => {
+test('a lost response is recovered through its receipt without duplicating the car', async (t: any) => {
   const f = await fixture(t),
     auth = await f.auth(),
     input = f.car();
-  let release, entered;
+  let release, entered: any;
   const ready = new Promise<any>(r => {
     entered = r;
   });
@@ -330,13 +330,13 @@ test('a lost response is recovered through its receipt without duplicating the c
       method: 'POST',
       headers: { Origin: f.base, 'Content-Type': 'application/json', Authorization: 'Bearer ' + auth.value.token }
     },
-    res => res.resume()
+    (res: any) => res.resume()
   );
   req.on('error', () => {});
   req.end(JSON.stringify(input));
   await ready;
   req.destroy();
-  release();
+  release!();
   await f.portal.active.work.idle();
   assert.equal(f.store.data.cars.length, 1);
   assert.equal((await f.call('/api/receipts/' + input.operationId)).value.carId, f.store.data.cars[0].id);
@@ -347,7 +347,7 @@ test('a lost response is recovered through its receipt without duplicating the c
   assert.equal(f.store.data.cars.length, 1);
 });
 
-const appendInput = (c, extra: Record<string, any> = {}): any => ({
+const appendInput = (c: any, extra: Record<string, any> = {}): any => ({
   operationId: crypto.randomUUID(),
   carId: c.id,
   revision: c.revision,
@@ -357,13 +357,13 @@ const appendInput = (c, extra: Record<string, any> = {}): any => ({
   ],
   ...extra
 });
-async function existing(f, data: Record<string, any> = {}): Promise<any> {
+async function existing(f: any, data: Record<string, any> = {}): Promise<any> {
   const r = await f.call('/api/cars', f.car());
   assert.equal(r.status, 200, JSON.stringify(r.value));
   if (Object.keys(data).length) f.store.mutate('car.save', { id: r.value.carId, revision: 1, data });
-  return f.store.data.cars.find(c => c.id === r.value.carId);
+  return f.store.data.cars.find((c: any) => c.id === r.value.carId);
 }
-test('existing-car list is paged, searchable only by public identification, and omits private fields and full photos', async t => {
+test('existing-car list is paged, searchable only by public identification, and omits private fields and full photos', async (t: any) => {
   const f = await fixture(t);
   await f.auth();
   const c = await existing(f, {
@@ -392,7 +392,7 @@ test('existing-car list is paged, searchable only by public identification, and 
     'LIST_CHANGED'
   );
 });
-test('gallery batch is atomic, preserves main and existing photos, and receipts survive restart and later edits', async t => {
+test('gallery batch is atomic, preserves main and existing photos, and receipts survive restart and later edits', async (t: any) => {
   const f = await fixture(t);
   await f.auth();
   const c = await existing(f, {
@@ -410,8 +410,8 @@ test('gallery batch is atomic, preserves main and existing photos, and receipts 
   assert.equal(saved.picture, picture);
   assert.equal(saved.owner, 'Private owner');
   assert.equal(saved.technical.motor, 'Original motor');
-  assert.ok(saved.photos.every(p => p.data === picture));
-  assert.equal(new Set<any>(saved.photos.map(p => p.id)).size, 3);
+  assert.ok(saved.photos.every((p: any) => p.data === picture));
+  assert.equal(new Set<any>(saved.photos.map((p: any) => p.id)).size, 3);
   assert.equal(saved.revision, c.revision + 1);
   assert.equal(f.store.data.submissions.length, 0);
   f.store.mutate('car.save', { id: saved.id, revision: saved.revision, data: { name: 'Renamed afterwards' } });
@@ -426,7 +426,7 @@ test('gallery batch is atomic, preserves main and existing photos, and receipts 
   assert.equal(receipt.carId, c.id);
   assert.equal((await f.call('/api/photos', { ...input, photos: [{ name: 'Changed', data: picture }] })).status, 409);
 });
-test('gallery validation, capacity and stale car rejection never partially save', async t => {
+test('gallery validation, capacity and stale car rejection never partially save', async (t: any) => {
   const f = await fixture(t);
   await f.auth();
   const c = await existing(f),
@@ -456,7 +456,7 @@ test('gallery validation, capacity and stale car rejection never partially save'
   assert.equal((await f.call('/api/photos', appendInput(full))).value.code, 'CAR_ARCHIVED');
   assert.equal((await f.call('/api/car-list', {})).value.total, 0);
 });
-test('a decoder failure on the final photo rolls the entire batch back', async t => {
+test('a decoder failure on the final photo rolls the entire batch back', async (t: any) => {
   const f = await fixture(t);
   await f.auth();
   const c = await existing(f);
@@ -470,11 +470,11 @@ test('a decoder failure on the final photo rolls the entire batch back', async t
   assert.equal(f.store.data.cars[0].photos.length, 0);
   assert.equal((await f.call('/api/receipts/' + input.operationId)).value.found, false);
 });
-test('competing desktop edits are retained and stop a stale pending gallery upload', async t => {
+test('competing desktop edits are retained and stop a stale pending gallery upload', async (t: any) => {
   const f = await fixture(t);
   await f.auth();
   const c = await existing(f);
-  let entered, release;
+  let entered: any, release;
   const ready = new Promise<any>(r => (entered = r));
   f.portal.validatePhoto = () =>
     new Promise<any>(r => {
@@ -486,7 +486,7 @@ test('competing desktop edits are retained and stop a stale pending gallery uplo
   await ready;
   const other = await Store.open(f.store.file);
   other.mutate('car.save', { id: c.id, revision: c.revision, data: { reference: 'Changed on desktop' } });
-  release();
+  release!();
   const result = await upload;
   assert.equal(result.value.code, 'CAR_CHANGED');
   const fresh = await Store.open(f.store.file);
@@ -494,14 +494,14 @@ test('competing desktop edits are retained and stop a stale pending gallery uplo
   assert.equal(fresh.data.cars[0].photos.length, 0);
 });
 
-test('merged cars reject gallery uploads instead of redirecting to the main car', async t => {
+test('merged cars reject gallery uploads instead of redirecting to the main car', async (t: any) => {
   const f = await fixture(t);
   await f.auth();
   const old = await existing(f),
     main = await existing(f);
   const repo = require('../src/car-merge-storage.cjs').openHost(f.store.file);
   let n = 0;
-  const send = (action, payload): any =>
+  const send = (action: any, payload: any): any =>
     repo.command({
       databaseId: repo.read().id,
       recoveryId: repo.state().recoveryId,
@@ -512,17 +512,17 @@ test('merged cars reject gallery uploads instead of redirecting to the main car'
     }).result;
   const proposal = send('create', { mainCarId: main.id, retiredCarId: old.id });
   send('approve', { id: proposal.id, expectedRevision: proposal.revision });
-  const priorPhotos = repo.read().cars.find(c => c.id === main.id).photos.length;
+  const priorPhotos = repo.read().cars.find((c: any) => c.id === main.id).photos.length;
   const result = await f.call('/api/photos', appendInput(old));
   assert.equal(result.value.code, 'CAR_MERGED');
-  assert.equal(f.store.data.cars.find(c => c.id === main.id).photos.length, priorPhotos);
+  assert.equal(f.store.data.cars.find((c: any) => c.id === main.id).photos.length, priorPhotos);
   const list = (await f.call('/api/car-list', {})).value;
   assert.deepEqual(
-    list.cars.map(c => c.id),
+    list.cars.map((c: any) => c.id),
     [main.id]
   );
 });
-test('gallery receipt failure rolls back every photo, revision and new attachment', async t => {
+test('gallery receipt failure rolls back every photo, revision and new attachment', async (t: any) => {
   const f = await fixture(t);
   await f.auth();
   const c = await existing(f),
@@ -548,7 +548,7 @@ test('gallery receipt failure rolls back every photo, revision and new attachmen
   }
   assert.equal((await f.call('/api/photos', input)).status, 200);
 });
-test('an upload refused before it is read still gets its reason, not a broken connection', async t => {
+test('an upload refused before it is read still gets its reason, not a broken connection', async (t: any) => {
   const f = await fixture(t);
   await f.auth();
   const auth = await f.auth();
@@ -567,7 +567,7 @@ test('an upload refused before it is read still gets its reason, not a broken co
           'Content-Length': size
         }
       },
-      res => {
+      (res: any) => {
         res.resume();
         res.on('end', () => resolve(res.statusCode));
       }
@@ -583,7 +583,7 @@ test('an upload refused before it is read still gets its reason, not a broken co
   });
   assert.equal(status, 409);
 });
-test('five-photo maximum is accepted and partial uploads/restore cannot create a partial gallery', async t => {
+test('five-photo maximum is accepted and partial uploads/restore cannot create a partial gallery', async (t: any) => {
   const f = await fixture(t);
   await f.auth();
   const c = await existing(f),
@@ -602,7 +602,7 @@ test('five-photo maximum is accepted and partial uploads/restore cannot create a
           'Content-Length': 100000
         }
       },
-      res => res.resume()
+      (res: any) => res.resume()
     );
   req.on('error', () => {});
   req.write('{');

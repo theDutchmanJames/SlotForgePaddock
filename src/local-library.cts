@@ -48,7 +48,7 @@ class LocalLibrary {
     unavailableReason = () => 'The local library is temporarily unavailable.',
     onStatus = () => {},
     onChange = () => {}
-  }) {
+  }: any) {
     this.launcher = launcher
       ? new (require('./local-library-launcher.cjs').Launcher)({ folder, profile, command: launcher })
       : null;
@@ -237,13 +237,13 @@ class LocalLibrary {
         }
       });
     } catch (error) {
-      this.error = 'Local connection unavailable: ' + error.message;
+      this.error = 'Local connection unavailable: ' + (error as any).message;
       await this.network.stop();
       this.remove();
     }
     return this.status();
   }
-  async setEnabled(enabled) {
+  async setEnabled(enabled: any) {
     if (typeof enabled !== 'boolean') throw Error('Choose whether local access is enabled.');
     if (this.terminating) throw Error('Paddock is closing.');
     if (this.changing) throw Error('Wait for the local connection to finish changing.');

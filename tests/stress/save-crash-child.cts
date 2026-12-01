@@ -10,8 +10,8 @@ const { Store } = require(SRC + '/store.cjs'),
 const [file, ackFile, mode, seedText] = process.argv.slice(2);
 let s = Number(seedText) || 1;
 const rnd = (): any => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
-const pick = a => a[Math.floor(rnd() * a.length)];
-const ack = text => {
+const pick = (a: any) => a[Math.floor(rnd() * a.length)];
+const ack = (text: any) => {
   const fd = fs.openSync(ackFile, 'a');
   fs.writeSync(fd, text + '\n');
   fs.fsyncSync(fd);
@@ -55,7 +55,7 @@ const ack = text => {
       await store.mutateAsync(action, payload, { snapshot: false });
       ack('rev ' + store.data.revision);
     } catch (e) {
-      ack('refused ' + action + ' ' + e.message.slice(0, 120));
+      ack('refused ' + action + ' ' + (e as any).message.slice(0, 120));
     }
     // Reopen now and then, as a new worker job does.
     if (i % 7 === 6) store = new Store(file, { deferred: true });

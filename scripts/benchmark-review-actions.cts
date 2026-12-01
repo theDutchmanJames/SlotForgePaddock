@@ -13,7 +13,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-review-bench-'));
 try {
   const file = path.join(dir, 'db.sqlite'),
     s = new Store(file),
-    act = (a, p = {}) => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result;
+    act = (a: any, p = {}) => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result;
   const car = act('car.save', { data: { name: 'Benchmark car', maker: 'Old maker' } }),
     part = act('part.save', {
       data: { name: 'Motor', maker: 'Example', reference: 'M1', quantity: 5, tracking: 'quantity' }
@@ -21,7 +21,7 @@ try {
   act('part.install', { carId: car, partId: part, quantity: 1, field: 'motor' });
   act('setup.save', { carId: car, name: 'Setup' });
   const setup = s.data.setups[0].id;
-  s.transact(d => {
+  s.transact((d: any) => {
     for (let i = 1; i < 500; i++) d.cars.push({ ...d.cars[0], id: 'car-' + i, maker: 'Other' });
     for (let i = 1; i < 3000; i++)
       d.parts.push({ ...d.parts[0], id: 'part-' + i, reference: 'M' + (i + 1), notes: 'Description '.repeat(80) });
@@ -57,22 +57,22 @@ try {
       'Bulk preview',
       'bulk.preview',
       { ids: [car], updates: { location: 'Shelf' } },
-      (store, p) => collection.applyBulk(store.snapshot(), p, true)
+      (store: any, p: any) => collection.applyBulk(store.snapshot(), p, true)
     ],
     [
       'Choice preview',
       'choice.preview',
       { field: 'maker', from: 'Old maker', to: 'Correct maker', updateCars: true },
-      (store, p) => collection.renameChoice(store.snapshot(), p, context, true)
+      (store: any, p: any) => collection.renameChoice(store.snapshot(), p, context, true)
     ],
     [
       'Setup preview',
       'setup.preview',
       { id: setup, selections: { 0: 'p:' + part } },
-      (store, p) => workshop.applySetup(store.snapshot(), p, true)
+      (store: any, p: any) => workshop.applySetup(store.snapshot(), p, true)
     ],
-    ['Part deletion preview', 'part.delete', { id: part }, (store, p) => inventory.deletion(store.data, p.id)],
-    ['Catalogue preview', 'catalogue.preview', { input }, (store, p) => catalogue.preview(store.data, p.input)]
+    ['Part deletion preview', 'part.delete', { id: part }, (store: any, p: any) => inventory.deletion(store.data, p.id)],
+    ['Catalogue preview', 'catalogue.preview', { input }, (store: any, p: any) => catalogue.preview(store.data, p.input)]
   ];
   const reports = [];
   for (const [name, action, input, old] of cases as any[])

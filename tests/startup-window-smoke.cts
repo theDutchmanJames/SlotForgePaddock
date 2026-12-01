@@ -18,8 +18,8 @@ if(mode==='large'){
  store.mutate('car.save',{data:{name:'Startup fixture',maker:'Test'}});
  const data=store.snapshot(),car=data.cars[0];data.events=[];data.cars=Array.from({length:1000},(_,i)=>({...structuredClone(car),id:'startup-car-'+i,name:'Startup car '+i}));store.replace(data);
 }
-let splash,main,shown=false,finished=false;const errors=[];
-dialog.showErrorBox=(title,message)=>{errors.push({title,message});};
+let splash: any,main: any,shown=false,finished=false;const errors: any[]=[];
+dialog.showErrorBox=(title: any,message: any)=>{errors.push({title,message});};
 const guard=setTimeout(()=>{console.error('Startup window qualification timed out',mode,errors);app.exit(1);},60000);
 if(mode==='background'){
  const launcher=require(root+'/src/local-library-launcher.cjs');launcher.readStart=()=>({profile:app.getPath('userData')});
@@ -27,7 +27,7 @@ if(mode==='background'){
 if(mode==='database-error'){
  const {Store}=require(root+'/src/store.cjs');Store.open=async()=>{throw Error('Isolated simulated database-open failure');};
 }
-app.on('browser-window-created',(_event,win)=>{
+app.on('browser-window-created',(_event: any,win: any)=>{
  if(!splash){
   splash=win;win.on('show',()=>{shown=true;if(mode==='cancel')win.close();});
   if(mode==='normal')win.webContents.once('did-finish-load',async()=>{try{const image=await win.webContents.capturePage();fs.writeFileSync(path.join(isolated,'loading.png'),image.toPNG());}catch{}});

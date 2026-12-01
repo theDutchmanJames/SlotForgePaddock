@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),vm=require('node:vm');
 const {compile}=require('./support/history-gates.cjs'),{Store}=require('../src/store.cjs'),T=require('../src/timing-integration.cjs');
 const {host,request}=require('./support/local-recovery-qualification.cjs'),BASE='/v1/shared-history';
-const ok=r=>{assert.equal(r.status,200,JSON.stringify(r.value));return r.value;};
+const ok=(r: any)=>{assert.equal(r.status,200,JSON.stringify(r.value));return r.value;};
 const gates: any[]=['rich-history-gate.cjs','historical-approval-gate.cjs'].map(n=>path.join(__dirname,'../src',n));
 test('test compilation exercises both states from either release value without editing source or allowing runtime overrides',()=>{
  for(const file of gates){const original=fs.readFileSync(file,'utf8');for(const release of [false,true])for(const enabled of [false,true]){
@@ -12,9 +12,9 @@ test('test compilation exercises both states from either release value without e
  for(const code of ['', 'const VERIFIED = false;\nconst VERIFIED = true;', 'const VERIFIED = process.env.ON;'])assert.throws(()=>compile(code,true),/exactly one/);
  assert.throws(()=>compile('const VERIFIED = false;',1),/exactly one/);
 });
-for(const rich of [false,true])for(const historical of [false,true])test(`HTTP/owner-worker gate matrix: rich=${rich}, historical=${historical}`,{timeout:60000},async t=>{
+for(const rich of [false,true])for(const historical of [false,true])test(`HTTP/owner-worker gate matrix: rich=${rich}, historical=${historical}`,{timeout:60000},async (t: any)=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'sf-local-qualify-gates-')),seed=require('./support/timing-fixtures.cjs').fixtures(),file=path.join(root,'database.sqlite');new Store(file).replace(seed.store.snapshot());
- const originals=gates.map(f=>fs.readFileSync(f));let h;
+ const originals=gates.map(f=>fs.readFileSync(f));let h: any;
  t.after(async()=>{await h?.kill();gates.forEach((f,i)=>assert.deepEqual(fs.readFileSync(f),originals[i]));assert.equal(path.dirname(root),os.tmpdir());assert(path.basename(root).startsWith('sf-local-qualify-gates-'));fs.rmSync(root,{recursive:true,force:true});});
  const preloads: any[]=[...(rich?[path.join(__dirname,'support/rich-delivery-preload.cjs')]:[]),...(historical?[path.join(__dirname,'support/historical-approval-preload.cjs')]:[])];
  h=await host(root,{preloads});const state=ok(await request(h,BASE+'/status'));
@@ -30,7 +30,7 @@ for(const rich of [false,true])for(const historical of [false,true])test(`HTTP/o
  const route=BASE+'/imports/'+batch.editor.installationId+'/'+batch.operationId;
  assert.notEqual((await request(h,route+'/approve',input)).status,200,'Remote clients never own approval');
  const inspected=await h.command('history-review',{...input,action:'inspect'});assert.equal(inspected.approvalEnabled,historical);
- if(historical)assert.equal((await h.command('history-review',input)).status,'approved');else await assert.rejects(h.command('history-review',{...input,approvalEnabled:true}),e=>e.code==='UNSUPPORTED_COVERAGE');
+ if(historical)assert.equal((await h.command('history-review',input)).status,'approved');else await assert.rejects(h.command('history-review',{...input,approvalEnabled:true}),(e: any)=>e.code==='UNSUPPORTED_COVERAGE');
  assert.equal(ok(await statistics()).historicalSessions,historical?1:0);
  const receipt=ok(await request(h,route+'?recoveryId='+batch.recoveryId));
  // Roll back both write gates on restart: accepted history and original

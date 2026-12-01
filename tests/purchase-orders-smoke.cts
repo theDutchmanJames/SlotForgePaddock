@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
-module.exports=async({store,js,wait,click,submit})=>{
- const act=(a,p: Record<string, any>={}): any=>store.mutate(a,{revision:store.data.revision,...p}).result;
+module.exports=async({store,js,wait,click,submit}: any)=>{
+ const act=(a: any,p: Record<string, any>={}): any=>store.mutate(a,{revision:store.data.revision,...p}).result;
  const part=act('part.save',{data:{name:'Legacy tyres',quantity:0,tracking:'quantity'}}),line=act('planning.shopping.add',{partId:part,quantity:4,supplier:'Original supplier'});
  act('planning.order.place',{entries:[{id:line,quantity:4}],confirmed:true});act('planning.receive',{partId:part,shoppingId:line,quantity:2,confirmed:true});
  await js(`(async()=>{page='Shopping List';source='local';await loadView();render()})()`);await wait(`!!document.querySelector('[data-shopping-row]')&&!viewPendingKey`);

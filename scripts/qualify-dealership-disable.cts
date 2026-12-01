@@ -10,7 +10,7 @@ fs.mkdirSync(profile);
 fs.mkdirSync(path.join(root, 'profiles'));
 const store = new (require('../src/store.cjs').Store)(path.join(profile, 'database.sqlite'));
 store.mutate('car.save', { data: { name: 'Preserved car' } });
-store.scopedTransact('@club', db => {
+store.scopedTransact('@club', (db: any) => {
   db.club = { id: 'offline-dealership', proposals: [] };
 });
 fs.writeFileSync(

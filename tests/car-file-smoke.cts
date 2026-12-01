@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-module.exports=async ctx=>{
+module.exports=async (ctx: any)=>{
  const {win,store,js,wait,click,submit,qa,dialog}=ctx;
  const checks=await require('./timing-export-smoke.cjs')(ctx);
  const wish=store.mutate('car.save',{data:{name:'Export Wishlist QA',collectionStatus:'wishlist',maker:'NSR'}}).result;
@@ -20,7 +20,7 @@ module.exports=async ctx=>{
   // A new source identity exercises the actual file importer and Review UI.
   out.packageId='wishlist-ui-import';out.cars[0].id='wishlist-ui-new-car';fs.writeFileSync(file,JSON.stringify(out));dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});
   await click('[data-action="nav"][data-id="Import & Export"]');await wait('!viewPendingKey');await click('[data-action="import"]');await wait('document.body.textContent.includes("Destination: Wishlist")');
-  await click('[data-action="accept-review"]');await wait('!actionBusy');assert.equal(store.data.cars.find(c=>c.id==='wishlist-ui-new-car').collectionStatus,'wishlist');assert.equal(store.data.cars.find(c=>c.id==='wishlist-ui-new-car').ownership,'Wanted');
+  await click('[data-action="accept-review"]');await wait('!actionBusy');assert.equal(store.data.cars.find((c: any)=>c.id==='wishlist-ui-new-car').collectionStatus,'wishlist');assert.equal(store.data.cars.find((c: any)=>c.id==='wishlist-ui-new-car').ownership,'Wanted');
   checks.push('Choose cars starts My Cars with export instructions; Wishlist selection and More export work','Wishlist format preserves membership and omits Timing export','Actual JSON import and Review create a Wishlist car without purchasing it');
  }finally{dialog.showSaveDialog=prev;dialog.showOpenDialog=prevOpen;}
  return checks;

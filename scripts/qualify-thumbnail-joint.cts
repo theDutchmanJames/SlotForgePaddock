@@ -42,7 +42,7 @@ const fs = require('node:fs'),
   console.log(root);
   const env: Record<string, any> = { ...process.env, SF_THUMBNAIL_JOINT_ROOT: root };
   delete env.ELECTRON_RUN_AS_NODE;
-  const run = (name, exe, args, extra = {}) => {
+  const run = (name: any, exe: any, args: any, extra = {}) => {
     const result = spawnSync(exe, args, {
       cwd: base,
       env: { ...env, ...extra },

@@ -1,11 +1,11 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const icons=require('../renderer/icon-catalogue.js'),catalogue=require('../renderer/catalogue.js');
 const {Store,migrate}=require('../src/store.cjs');
-const act=(s,action,p): any=>s.mutate(action,{revision:s.data.revision,...p}).result;
-const part=s=>act(s,'part.save',{data:{name:'Motor',category:'Motors & motor parts',partType:'Motor',tracking:'quantity',quantity:4,iconId:'long-can-motor',iconColour:'blue'}});
+const act=(s: any,action: any,p: any): any=>s.mutate(action,{revision:s.data.revision,...p}).result;
+const part=(s: any)=>act(s,'part.save',{data:{name:'Motor',category:'Motors & motor parts',partType:'Motor',tracking:'quantity',quantity:4,iconId:'long-can-motor',iconColour:'blue'}});
 test('Every part and supply type has an automatic icon with bundled vector artwork',()=>{
  const art=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../renderer/icon-art.js'),'utf8')+';slotforgeIconArt');
- assert.equal(icons.icons.length,113);assert.equal(new Set<any>(icons.icons.map(i=>i.id)).size,113);assert.deepEqual(Object.keys(art).sort(),icons.icons.map(i=>i.id).sort());
+ assert.equal(icons.icons.length,113);assert.equal(new Set<any>(icons.icons.map((i: any)=>i.id)).size,113);assert.deepEqual(Object.keys(art).sort(),icons.icons.map((i: any)=>i.id).sort());
  for(const [category,types]of Object.entries({...catalogue.parts,...catalogue.supplies}))for(const partType of (types as any)){assert.ok(Object.hasOwn(icons.types,partType),partType);const id=icons.automatic({category,partType});assert.equal(id,icons.types[partType]);assert.ok(art[id],id);assert.ok(fs.existsSync(path.join(__dirname,'../renderer/icons',id+'.svg')));}
  for(const [id,svg]of Object.entries(art))assert.doesNotMatch(svg,/<script|<foreignObject|\bhref\s*=|\bon\w+\s*=|url\(|#[0-9a-f]{6}/i,id);
 });
@@ -19,7 +19,7 @@ test('Appearance persists through ordinary edits, backup restore and returned st
 });
 test('Reserved assembly components can change appearance without changing inventory',()=>{
  const s=new Store(),id=part(s);act(s,'assembly.create',{name:'Motor assembly',components:[{partId:id,quantity:1,field:'motor',position:'Motor'}]});const reserved=s.data.assemblies[0].components[0].partId,before=s.snapshot();
- act(s,'part.appearance',{id:reserved,data:{iconId:'brushless-motor',iconColour:'purple',quantity:999,name:'Ignored'}});assert.deepEqual(s.data.assemblies,before.assemblies);assert.deepEqual(s.data.installations,before.installations);assert.equal(s.data.parts.reduce((n,p)=>n+p.quantity,0),4);assert.equal(s.data.parts.find(p=>p.id===reserved).name,'Motor');assert.equal(s.data.parts.find(p=>p.id===reserved).iconColour,'purple');
+ act(s,'part.appearance',{id:reserved,data:{iconId:'brushless-motor',iconColour:'purple',quantity:999,name:'Ignored'}});assert.deepEqual(s.data.assemblies,before.assemblies);assert.deepEqual(s.data.installations,before.installations);assert.equal(s.data.parts.reduce((n: any,p: any)=>n+p.quantity,0),4);assert.equal(s.data.parts.find((p: any)=>p.id===reserved).name,'Motor');assert.equal(s.data.parts.find((p: any)=>p.id===reserved).iconColour,'purple');
 });
 test('Supply appearance survives amount changes and does not manufacture amount history',()=>{
  const s=new Store(),id=act(s,'supply.save',{data:{name:'Oil',category:'Cleaning & lubrication',partType:'Bearing oil',kind:'Consumable',quantity:1,remaining:10,unit:'ml',iconId:'bearing-oil',iconColour:'amber'}});

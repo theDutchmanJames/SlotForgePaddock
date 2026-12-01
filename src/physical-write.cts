@@ -32,9 +32,9 @@ const actions = new Set<any>([
   'planning.order.cancel',
   'planning.shopping.applyRequirements'
 ]);
-const supports = (action, p: Record<string, any> = {}) =>
+const supports = (action: any, p: Record<string, any> = {}) =>
   actions.has(action) || (action === 'car.save' && p.stockOverrides !== undefined);
-function context(store, action, p) {
+function context(store: any, action: any, p: any) {
   const { Store, validateDatabase } = require('./store.cjs'),
     s = new Store(),
     data = s.data,
@@ -52,16 +52,16 @@ function context(store, action, p) {
     'customFields'
   ])
     data[key] = source[key];
-  store.deferredState.read(r => {
+  store.deferredState.read((r: any) => {
     const maps = new Map<any, any>(),
-      queues = [],
+      queues: any[] = [],
       stock = new Set<any>(),
       fullCars = new Set<any>(),
       plans = new Set<any>();
     let refreshed = false;
-    const bucketPath = b => b.split('.'),
-      array = b => bucketPath(b).reduce((o, k) => o[k], data);
-    const addKey = (b, key) => {
+    const bucketPath = (b: any) => b.split('.'),
+      array = (b: any) => bucketPath(b).reduce((o: any, k: any) => o[k], data);
+    const addKey = (b: any, key: any) => {
       let map = maps.get(b);
       if (!map) maps.set(b, (map = new Map<any, any>()));
       if (map.has(key)) return map.get(key);
@@ -74,25 +74,25 @@ function context(store, action, p) {
         recordKeys.set(JSON.stringify([...bucketPath(b), 'index:' + (array(b).length - 1)]), key);
       return value;
     };
-    const add = (b, id) => (id ? addKey(b, JSON.stringify([...bucketPath(b), 'id:' + id])) : null);
-    const rows = (b, sql, args = []) =>
+    const add = (b: any, id: any) => (id ? addKey(b, JSON.stringify([...bucketPath(b), 'id:' + id])) : null);
+    const rows = (b: any, sql: any, args: any[] = []) =>
       r.db
         .prepare(sql)
         .all(...args)
-        .map(x => addKey(b, x.key));
-    const related = (b, path, value, active = false) =>
+        .map((x: any) => addKey(b, x.key));
+    const related = (b: any, path: any, value: any, active = false) =>
       rows(
         b,
         `SELECT r.key FROM records r JOIN record_fields f ON f.record=r.key WHERE r.bucket=? AND f.path=? AND f.json=? AND length(f.json)<=512 ${active ? "AND EXISTS(SELECT 1 FROM record_fields x WHERE x.record=r.key AND x.path='[\"removed\"]' AND x.json IN ('null','\"\"'))" : ''}`,
         [JSON.stringify(bucketPath(b)), JSON.stringify(path), JSON.stringify(value)]
       );
-    const contains = (b, path, id, property = 'partId') =>
+    const contains = (b: any, path: any, id: any, property = 'partId') =>
       rows(
         b,
         `SELECT r.key FROM records r JOIN record_fields f ON f.record=r.key WHERE r.bucket=? AND f.path=? AND EXISTS(SELECT 1 FROM json_each(f.json) a WHERE json_extract(a.value,?)=?) ${b === 'jobs' ? `AND EXISTS(SELECT 1 FROM record_fields j WHERE j.record=r.key AND j.path='["shoppingRequirements"]' AND j.json='true') AND EXISTS(SELECT 1 FROM record_fields j WHERE j.record=r.key AND j.path='["status"]' AND j.json='"active"')` : ''}`,
         [JSON.stringify(bucketPath(b)), JSON.stringify(path), '$.' + property, id]
       );
-    const part = id => {
+    const part = (id: any) => {
       if (!id) return;
       add('parts', id);
       if (!stock.has(id)) {
@@ -100,7 +100,7 @@ function context(store, action, p) {
         queues.push(['@stock', id]);
       }
     };
-    const car = id => {
+    const car = (id: any) => {
       if (!id) return;
       add('cars', id);
       if (!fullCars.has(id)) {
@@ -108,7 +108,7 @@ function context(store, action, p) {
         related('installations', ['carId'], id, true);
       }
     };
-    const job = id => {
+    const job = (id: any) => {
       const j = add('jobs', id);
       if (j && !plans.has('job:' + id)) {
         plans.add('job:' + id);
@@ -122,7 +122,7 @@ function context(store, action, p) {
       }
       return j;
     };
-    const draft = id => {
+    const draft = (id: any) => {
       const d = add('buildDrafts', id);
       if (d && !plans.has('build:' + id)) {
         plans.add('build:' + id);
@@ -132,7 +132,7 @@ function context(store, action, p) {
       }
       return d;
     };
-    const inputBuild = d => {
+    const inputBuild = (d: any) => {
       if (!d || typeof d !== 'object') return;
       for (const row of Array.isArray(d.parts) ? d.parts : []) part(row?.partId);
       for (const a of Array.isArray(d.assemblies) ? d.assemblies : []) add('assemblies', a?.id);
@@ -141,7 +141,7 @@ function context(store, action, p) {
         job(d.rebuild.jobId);
       }
     };
-    const selection = value => {
+    const selection = (value: any) => {
       if (typeof value !== 'string') return;
       const [type, id] = value.split(':');
       if (type === 'p') part(id);
@@ -312,7 +312,7 @@ function context(store, action, p) {
       } else if (b === 'jobs') {
         add('cars', v.carId);
         if (v.setupId) add('setups', v.setupId);
-        for (const snap of [v.baseline, v.target, v.actual, ...v.log.map(e => e.actual)].filter(Boolean))
+        for (const snap of [v.baseline, v.target, v.actual, ...v.log.map((e: any) => e.actual)].filter(Boolean))
           for (const i of snap.installations) add('parts', i.partId);
       } else if (b === 'buildDrafts') {
         draft(v.id);
@@ -331,7 +331,7 @@ function context(store, action, p) {
     for (const [b, map] of maps) {
       let node: Record<string, any> = { object: [...roots] };
       for (const k of bucketPath(b)) node = new Map<any, any>(node.object).get(k);
-      const order = new Map<any, any>((node?.array || []).map((n, i) => [n.record, i]));
+      const order = new Map<any, any>((node?.array || []).map((n: any, i: any) => [n.record, i]));
       const entries = [...map].sort((a, b) => order.get(a[0]) - order.get(b[0]));
       array(b).splice(0, array(b).length, ...entries.map(e => e[1]));
       for (const [i, [key]] of entries.entries())
@@ -342,7 +342,7 @@ function context(store, action, p) {
   s.data = validateDatabase(data);
   return { store: s, recordKeys };
 }
-function prepare(store, action, p) {
+function prepare(store: any, action: any, p: any) {
   const scoped = require('./scoped-write.cjs'),
     { store: s, recordKeys } = context(store, action, p),
     before = s.data,
@@ -357,7 +357,7 @@ function prepare(store, action, p) {
     ] as [string, (v: any) => any][]) {
       for (const key of [...afterKeys.keys()]) if (JSON.parse(key)[1] === bucket) afterKeys.delete(key);
       for (const [index, row] of s.data.planning[bucket].entries()) {
-        const old = before.planning[bucket].findIndex(v => identity(v) === identity(row));
+        const old = before.planning[bucket].findIndex((v: any) => identity(v) === identity(row));
         const original = recordKeys.get(JSON.stringify(['planning', bucket, 'index:' + old]));
         if (original) afterKeys.set(JSON.stringify(['planning', bucket, 'index:' + index]), original);
       }

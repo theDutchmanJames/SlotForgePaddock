@@ -11,17 +11,17 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sf-physical-bench-'));
 try {
   const file = path.join(dir, 'db.sqlite'),
     s = new Store(file),
-    act = (a, p = {}) => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result;
+    act = (a: any, p = {}) => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result;
   const car = act('car.save', { data: { name: 'Benchmark car' } }),
     part = act('part.save', { data: { name: 'Motor', quantity: 3, tracking: 'quantity' } }),
     spare = act('part.save', { data: { name: 'Spare', quantity: 4, tracking: 'quantity' } });
   act('part.install', { carId: car, partId: part, quantity: 1, field: 'motor' });
   act('setup.save', { carId: car, name: 'Target' });
   const setup = s.data.setups[0].id;
-  const row = id => ({ key: 'motor', partId: id, name: 'Motor', slot: 'motor', position: 'Motor', quantity: 1 });
+  const row = (id: any) => ({ key: 'motor', partId: id, name: 'Motor', slot: 'motor', position: 'Motor', quantity: 1 });
   const build = { ...M.blank(), name: 'Benchmark draft', parts: [row(spare)] };
   const draft = act('build.draft.save', { data: build });
-  s.transact(d => {
+  s.transact((d: any) => {
     for (let i = 1; i < 500; i++) d.cars.push({ ...d.cars[0], id: 'car-' + i });
     for (let i = 2; i < 3000; i++) d.parts.push({ ...d.parts[0], id: 'part-' + i, notes: 'Description '.repeat(80) });
     for (let i = 1; i < 100; i++)

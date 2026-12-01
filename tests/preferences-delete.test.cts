@@ -2,11 +2,11 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {Store,migrate,makePackage}=require('../src/store.cjs');
 const {Network}=require('../src/network.cjs');
 const Theme=require('../renderer/theme.js');
-const act=(s,a,p: Record<string, any>={}): any=>s.mutate(a,{revision:s.data.revision,...p}).result;
-const part=s=>act(s,'part.save',{data:{name:'Unused motor',quantity:4,tracking:'quantity'}});
-const supply=s=>act(s,'supply.save',{data:{name:'Oil',category:'Cleaning & lubrication',kind:'Consumable',quantity:1,remaining:10,minimum:2,unit:'ml'}});
+const act=(s: any,a: any,p: Record<string, any>={}): any=>s.mutate(a,{revision:s.data.revision,...p}).result;
+const part=(s: any)=>act(s,'part.save',{data:{name:'Unused motor',quantity:4,tracking:'quantity'}});
+const supply=(s: any)=>act(s,'supply.save',{data:{name:'Oil',category:'Cleaning & lubrication',kind:'Consumable',quantity:1,remaining:10,minimum:2,unit:'ml'}});
 const banner: any={line1:'PRIVATE heading',line2:'My garage',line3:'Trackside workshop <b>literal text</b>'};
-test('all Timing themes and custom colours round trip through disk and backups',t=>{
+test('all Timing themes and custom colours round trip through disk and backups',(t: any)=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-preferences-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const s=new Store(path.join(dir,'db.json'));
   for(const [theme]of Theme.THEMES){act(s,'settings.save',{theme});assert.equal(new Store(s.file).data.settings.theme,theme);}
   act(s,'settings.save',{customColors:{...Theme.DEFAULT,accent:'#abc'},banner});const reopened=new Store(s.file);assert.equal(reopened.data.settings.customColors.accent,'#aabbcc');assert.deepEqual(reopened.data.settings.banner,banner);
@@ -18,7 +18,7 @@ test('invalid themes, injected colours and malformed banner data never partially
 });
 test('banner reset restores name-linked defaults; stale settings cannot overwrite newer ones',()=>{const s=new Store();act(s,'settings.save',{banner});const revision=s.data.revision;act(s,'settings.save',{name:'New database name'});assert.throws(()=>s.mutate('settings.save',{revision,banner}),/changed/);act(s,'settings.save',{banner:null});assert.equal(s.data.settings.banner,undefined);assert.equal(s.data.settings.name,'New database name');});
 test('invalid preferences in restored backups are rejected',()=>{const s=new Store();for(const patch of [{theme:'bad'},{customColors:{bg:'#fff'}},{banner:{...banner,line1:123}}]){const bad=s.snapshot();Object.assign(bad.settings,patch);assert.throws(()=>migrate(bad));}});
-test('banner and custom colour preferences stay out of car exports and shared views',async t=>{
+test('banner and custom colour preferences stay out of car exports and shared views',async (t: any)=>{
   const s=new Store();act(s,'settings.save',{banner,theme:'custom',customColors:Theme.DEFAULT});const id=act(s,'car.save',{data:{name:'Public car'}});assert.equal(JSON.stringify(makePackage(s.data,[id])).includes('PRIVATE'),false);
   const network=new Network(s);t.after(()=>network.stop());const host=await network.start();const view=await(await fetch('http://127.0.0.1:'+host.port+'/v1/collection',{headers:{Authorization:'Bearer '+host.code}})).json();assert.deepEqual(view.settings,{name:s.data.settings.name});
 });
@@ -29,7 +29,7 @@ test('both current and removed installations protect their original stock',()=>{
 test('active and dismantled assemblies protect their component records',()=>{const s=new Store(),id=part(s),assembly=act(s,'assembly.create',{name:'Motor unit',components:[{partId:id,quantity:1,field:'motor',position:'Motor'}]});const member=s.data.assemblies[0].components[0].partId;assert.throws(()=>act(s,'part.delete',{id:member}),/assemblies/);act(s,'assembly.dismantle',{id:assembly});assert.throws(()=>act(s,'part.delete',{id:member}),/assemblies/);});
 test('independent historical references are all included in the deletion review',()=>{
   // Isolate each reference type to ensure a coincidental live installation cannot mask it.
-  for(const [key,record,label]of [['setups',id=>({installations:[{partId:id}]}),'saved setups'],['tests',id=>({installations:[{partId:id}]}),'performance'],['jobs',id=>({target:{installations:[{partId:id}]}}),'jobs'],['events',id=>({snapshot:{partId:id}}),'car history'],['assemblies',id=>({history:[{before:[{partId:id}],after:[]}]}),'assemblies'],['parts',id=>({id:'returned',sourcePartId:id}),'stock returned']]){const s=new Store(),id=part(s);(s.data as any)[key as any].push((record as any)(id));assert.ok(s.plan('part.delete',{id}).reasons.some(reason=>reason.includes(label)));assert.throws(()=>act(s,'part.delete',{id}),/linked/);}
+  for(const [key,record,label]of [['setups',(id: any)=>({installations:[{partId:id}]}),'saved setups'],['tests',(id: any)=>({installations:[{partId:id}]}),'performance'],['jobs',(id: any)=>({target:{installations:[{partId:id}]}}),'jobs'],['events',(id: any)=>({snapshot:{partId:id}}),'car history'],['assemblies',(id: any)=>({history:[{before:[{partId:id}],after:[]}]}),'assemblies'],['parts',(id: any)=>({id:'returned',sourcePartId:id}),'stock returned']]){const s=new Store(),id=part(s);(s.data as any)[key as any].push((record as any)(id));assert.ok(s.plan('part.delete',{id}).reasons.some((reason: any)=>reason.includes(label)));assert.throws(()=>act(s,'part.delete',{id}),/linked/);}
 });
-test('supplies with amount history can be deleted, including archived supplies',()=>{for(const archive of [false,true]){const s=new Store(),id=supply(s);act(s,'supply.save',{id,data:{...s.data.supplies[0],remaining:4}});assert.equal(s.data.supplies[0].history.length,1);if(archive)act(s,'supply.archive',{id});const other=supply(s);act(s,'supply.delete',{id});assert.deepEqual(s.data.supplies.map(s=>s.id),[other]);assert.throws(()=>act(s,'supply.delete',{id}),/not found/);}});
+test('supplies with amount history can be deleted, including archived supplies',()=>{for(const archive of [false,true]){const s=new Store(),id=supply(s);act(s,'supply.save',{id,data:{...s.data.supplies[0],remaining:4}});assert.equal(s.data.supplies[0].history.length,1);if(archive)act(s,'supply.archive',{id});const other=supply(s);act(s,'supply.delete',{id});assert.deepEqual(s.data.supplies.map((s: any)=>s.id),[other]);assert.throws(()=>act(s,'supply.delete',{id}),/not found/);}});
 test('supply deletion checks revisions and rolls back failed disk writes',()=>{const s=new Store(),id=supply(s),before=s.snapshot();assert.throws(()=>s.mutate('supply.delete',{id}),/changed/);assert.deepEqual(s.snapshot(),before);s.persist=()=>{throw Error('Disk full');};assert.throws(()=>act(s,'supply.delete',{id}),/Disk full/);assert.deepEqual(s.snapshot(),before);});

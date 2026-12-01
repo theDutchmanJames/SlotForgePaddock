@@ -12,7 +12,7 @@ crypto.randomUUID = () => {
 let clock = Date.parse('2026-01-01T10:00:00.000Z');
 const RealDate = Date;
 (global as any).Date = class extends RealDate {
-  constructor(...a) {
+  constructor(...a: any[]) {
     a.length ? super(...(a as [any])) : super(clock);
   }
   static now() {
@@ -28,7 +28,7 @@ const { Store } = require('../src/store.cjs'),
   T = require('../src/timing-integration.cjs'),
   { fixtures } = require('./support/timing-fixtures.cjs');
 
-function random(seed): any {
+function random(seed: any): any {
   let s = seed >>> 0 || 1;
   return () => {
     s ^= s << 13;
@@ -40,9 +40,9 @@ function random(seed): any {
   };
 }
 const FIELDS: any[] = ['motor', 'rearTyres', 'frontTyres', 'gears', 'guide', 'axle'];
-function actions(db, rnd): any {
-  const pick = list => list[Math.floor(rnd() * list.length)],
-    some = list => (list.length ? pick(list) : null),
+function actions(db: any, rnd: any): any {
+  const pick = (list: any) => list[Math.floor(rnd() * list.length)],
+    some = (list: any) => (list.length ? pick(list) : null),
     word = () => pick(['Alpha', 'Bravo', 'Delta', 'Echo', 'Lima', 'Zulu', '', ' ', 'Ünïcødé', 'x'.repeat(300)]),
     num = () => pick([0, 1, 2, 3, -1, 1.5, '2', 999]);
   const car = some(db.cars),
@@ -147,7 +147,7 @@ function actions(db, rnd): any {
 // The two paths may use generated IDs in a different order, so generated IDs are renamed by where they
 // first appear. The same names are used to translate an ID chosen on one copy to the other copy.
 const GENERATED = /00000000-0000-4000-8000-[0-9a-f]{12}/g;
-function labels(data): any {
+function labels(data: any): any {
   // Numbered without the parts that are set aside below, so they cannot shift the numbering.
   const text = JSON.stringify(data, (k, v) => (k === 'shoppingLists' ? undefined : v)),
     names = new Map<any, any>();
@@ -158,7 +158,7 @@ function labels(data): any {
 // IDs, so lists are compared by what they belong to. The stored name of a job's list may
 // lag behind a car rename on one path; it is never shown, because the Shopping page names a job's list from
 // the car and job as they are now (shopping-query.cjs). So the car-name part of those names is set aside.
-function normalLists(data): any {
+function normalLists(data: any): any {
   const p = data.planning;
   if (!p?.shoppingLists) return data;
   if (Array.isArray(p.shoppingChecklistSources) && !p.shoppingChecklistSources.length)
@@ -174,13 +174,13 @@ function normalLists(data): any {
     if (line.purchase && ids.has(line.purchase.listId)) line.purchase.listId = ids.get(line.purchase.listId);
   return data;
 }
-const comparable = (data, names = labels(data)) =>
+const comparable = (data: any, names = labels(data)) =>
   normalLists(JSON.parse(JSON.stringify(data).replace(GENERATED, id => names.get(id))));
-function translate(payload, from, to): any {
+function translate(payload: any, from: any, to: any): any {
   const back = new Map<any, any>([...to].map(([id, name]) => [name, id]));
   return JSON.parse(JSON.stringify(payload).replace(GENERATED, id => back.get(from.get(id)) || id));
 }
-function firstDifference(a, b, at = ''): any {
+function firstDifference(a: any, b: any, at = ''): any {
   if (JSON.stringify(a) === JSON.stringify(b)) return null;
   if (a && b && typeof a === 'object' && typeof b === 'object') {
     for (const k of new Set<any>([...Object.keys(a), ...Object.keys(b)])) {
@@ -191,7 +191,7 @@ function firstDifference(a, b, at = ''): any {
   return at + ': ' + JSON.stringify(a)?.slice(0, 200) + ' ≠ ' + JSON.stringify(b)?.slice(0, 200);
 }
 
-async function run(t, seed, steps): Promise<any> {
+async function run(t: any, seed: any, steps: any): Promise<any> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-fuzz-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const f = fixtures(),
@@ -204,7 +204,7 @@ async function run(t, seed, steps): Promise<any> {
   const findings: any[] = [];
   let scoped = new Store(file, { deferred: true });
   const rnd = random(seed),
-    log = [];
+    log: any[] = [];
   let accepted = 0,
     refused = 0;
   for (let step = 0; step < steps; step++) {
@@ -220,7 +220,7 @@ async function run(t, seed, steps): Promise<any> {
       full.mutate(action, JSON.parse(JSON.stringify(payload)), { snapshot: false });
       a = 'ok';
     } catch (e) {
-      a = 'refused: ' + e.message;
+      a = 'refused: ' + (e as any).message;
     }
     uuidCounter = start;
     clock = time;
@@ -228,7 +228,7 @@ async function run(t, seed, steps): Promise<any> {
       await scoped.mutateAsync(action, other, { snapshot: false });
       b = 'ok';
     } catch (e) {
-      b = 'refused: ' + e.message;
+      b = 'refused: ' + (e as any).message;
     }
     log.push(step + ' ' + action + ' ' + JSON.stringify(payload).slice(0, 160) + ' → ' + a);
     const context = (): any => '\nseed ' + seed + ', last steps:\n' + log.slice(-8).join('\n');
@@ -256,14 +256,14 @@ const EVERY = Number(process.env.FUZZ_EVERY) || 10;
 const STEPS = Number(process.env.FUZZ_STEPS) || 120;
 const SEEDS = process.env.FUZZ_SEED ? [Number(process.env.FUZZ_SEED)] : [1, 2, 3];
 for (const seed of SEEDS)
-  test('random everyday actions give the same collection through both save paths (seed ' + seed + ')', async t => {
+  test('random everyday actions give the same collection through both save paths (seed ' + seed + ')', async (t: any) => {
     const r = await run(t, seed, STEPS);
     if (process.env.FUZZ_REPORT) {
       for (const x of r.findings) fs.appendFileSync(process.env.FUZZ_REPORT, JSON.stringify(x) + '\n');
       return;
     }
     assert.deepEqual(
-      r.findings.map(x => x.kind + ' ' + x.action + ': ' + (x.difference || x.full + ' / ' + x.scoped) + x.steps),
+      r.findings.map((x: any) => x.kind + ' ' + x.action + ': ' + (x.difference || x.full + ' / ' + x.scoped) + x.steps),
       []
     );
     assert.ok(r.accepted > STEPS / 5, 'Too few actions were accepted to be a useful check: ' + JSON.stringify(r));

@@ -17,14 +17,14 @@ const common = [
   'customFields'
 ];
 const prepend = new Set<any>(['events', 'setups', 'tests', 'submissions']);
-function context(store, action, p: Record<string, any> = {}) {
+function context(store: any, action: any, p: Record<string, any> = {}) {
   const { Store, validateDatabase } = require('./store.cjs'),
     s = new Store(),
     data = s.data,
     source = store.data,
     state = store.deferredState;
   for (const key of common) data[key] = source[key];
-  const oneCar = id => state.read(r => r.record(JSON.stringify(['cars', 'id:' + id]), { assetHandle: true }));
+  const oneCar = (id: any) => state.read((r: any) => r.record(JSON.stringify(['cars', 'id:' + id]), { assetHandle: true }));
   const simpleCar =
     ['car.purchase', 'car.favourite', 'car.archive', 'work.add'].includes(action) ||
     (action === 'car.save' &&
@@ -51,12 +51,12 @@ function context(store, action, p: Record<string, any> = {}) {
   } else if (simpleCar) {
     data.cars = [oneCar(action === 'work.add' ? p.carId : p.id)];
   } else if (action === 'part.appearance')
-    data.parts = state.read(r =>
+    data.parts = state.read((r: any) =>
       [r.record(JSON.stringify(['parts', 'id:' + p.id]), { assetHandle: true })].filter(Boolean)
     );
   else if (['supply.save', 'supply.archive'].includes(action))
     data.supplies = p.id
-      ? state.read(r => [r.record(JSON.stringify(['supplies', 'id:' + p.id]), { assetHandle: true })].filter(Boolean))
+      ? state.read((r: any) => [r.record(JSON.stringify(['supplies', 'id:' + p.id]), { assetHandle: true })].filter(Boolean))
       : [];
   else if (['submission.add', 'submission.cancelLocal'].includes(action)) data.submissions = source.submissions;
   else if (
@@ -90,16 +90,16 @@ function context(store, action, p: Record<string, any> = {}) {
     const roots = new Map<any, any>(JSON.parse(state.manifest).object),
       sessions = new Map<any, any>(roots.get('timing').object).get('sessions').array;
     const key = JSON.stringify(['timing', 'sessions', 'session:' + JSON.stringify([p.source.id, p.sessionId])]);
-    if (sessions.some(n => n.record === key))
-      data.timing.sessions = [state.read(r => r.record(key, { assetHandle: true }))];
+    if (sessions.some((n: any) => n.record === key))
+      data.timing.sessions = [state.read((r: any) => r.record(key, { assetHandle: true }))];
     else if (sessions.length >= 10000) {
       const e: any = Error('Maximum 10,000 imported session identities in this database.');
       e.apiCode = 'CAPACITY_EXCEEDED';
       e.httpStatus = 507;
       throw e;
     }
-    for (const id of new Set<any>((p.participants || []).map(x => x.carId).filter(Boolean))) {
-      if (roots.get('cars').array.some(n => n.record === JSON.stringify(['cars', 'id:' + id])))
+    for (const id of new Set<any>((p.participants || []).map((x: any) => x.carId).filter(Boolean))) {
+      if (roots.get('cars').array.some((n: any) => n.record === JSON.stringify(['cars', 'id:' + id])))
         data.cars.push(oneCar(id));
     }
   } else {
@@ -138,17 +138,17 @@ function context(store, action, p: Record<string, any> = {}) {
   s.data = validateDatabase(data);
   return s;
 }
-function merge(full, before, after, path = []) {
+function merge(full: any, before: any, after: any, path: any[] = []) {
   if (JSON.stringify(before) === JSON.stringify(after)) return full;
   if (before.array && after.array && full.array) {
-    const old = new Set<any>(before.array.map(x => x.record)),
-      next = new Set<any>(after.array.map(x => x.record)),
-      all = new Set<any>(full.array.map(x => x.record));
-    const added = after.array.filter(x => !old.has(x.record));
-    if (added.some(x => all.has(x.record))) throw Error('Duplicate collection record identity.');
+    const old = new Set<any>(before.array.map((x: any) => x.record)),
+      next = new Set<any>(after.array.map((x: any) => x.record)),
+      all = new Set<any>(full.array.map((x: any) => x.record));
+    const added = after.array.filter((x: any) => !old.has(x.record));
+    if (added.some((x: any) => all.has(x.record))) throw Error('Duplicate collection record identity.');
     // A complete array owns its ordering (including index-keyed planning data).
     if (old.size === all.size && [...old].every(k => all.has(k))) return after;
-    const kept = full.array.filter(x => !old.has(x.record) || next.has(x.record));
+    const kept = full.array.filter((x: any) => !old.has(x.record) || next.has(x.record));
     return {
       array:
         prepend.has(path.at(-1)) || (path.length === 1 && ['jobs', 'buildDrafts'].includes(path[0]))
@@ -161,14 +161,14 @@ function merge(full, before, after, path = []) {
       a = new Map<any, any>(after.object),
       f = new Map<any, any>(full.object);
     const entries = full.object
-      .filter(([k]) => !b.has(k) || a.has(k))
-      .map(([k, v]) => [k, b.has(k) && a.has(k) ? merge(v, b.get(k), a.get(k), [...path, k]) : v]);
+      .filter(([k]: any) => !b.has(k) || a.has(k))
+      .map(([k, v]: any) => [k, b.has(k) && a.has(k) ? merge(v, b.get(k), a.get(k), [...path, k]) : v]);
     for (const [k, v] of after.object) if (!f.has(k)) entries.push([k, v]);
     return { object: entries };
   }
   return after;
 }
-function prepare(store, before, after, result, recordKeys = null, afterRecordKeys = recordKeys) {
+function prepare(store: any, before: any, after: any, result: any, recordKeys: any = null, afterRecordKeys = recordKeys) {
   if (before === after) return { noop: true, result };
   if (
     after.id !== store.data.id ||
@@ -182,10 +182,10 @@ function prepare(store, before, after, result, recordKeys = null, afterRecordKey
     packed = sqlite.packChanges(before, after, store.assetHashes, prior.manifest);
   // Index-keyed job plans keep their original directory position in sparse edits.
   if (recordKeys) {
-    const remap = (node, map) => {
+    const remap = (node: any, map: any) => {
       if (node.record) node.record = map.get(node.record) || node.record;
-      else if (node.array) node.array.forEach(n => remap(n, map));
-      else if (node.object) node.object.forEach(([, v]) => remap(v, map));
+      else if (node.array) node.array.forEach((n: any) => remap(n, map));
+      else if (node.object) node.object.forEach(([, v]: any) => remap(v, map));
     };
     for (const pack of [prior, packed]) {
       const map = pack === prior ? recordKeys : afterRecordKeys || recordKeys;
@@ -198,20 +198,20 @@ function prepare(store, before, after, result, recordKeys = null, afterRecordKey
         row.bucket = JSON.stringify(path.slice(0, -1));
         row.identity = path.at(-1);
       }
-      if (pack.removed) pack.removed = pack.removed.map(k => recordKeys.get(k) || k);
+      if (pack.removed) pack.removed = pack.removed.map((k: any) => recordKeys.get(k) || k);
     }
   }
   if (recordKeys && afterRecordKeys !== recordKeys) {
-    const entries = node =>
+    const entries = (node: any) =>
       node.record
         ? [node.record]
         : node.array
           ? node.array.flatMap(entries)
           : node.object
-            ? node.object.flatMap(([, v]) => entries(v))
+            ? node.object.flatMap(([, v]: any) => entries(v))
             : [];
     const next = new Set<any>(entries(JSON.parse(packed.manifest)));
-    packed.removed = entries(JSON.parse(prior.manifest)).filter(k => !next.has(k));
+    packed.removed = entries(JSON.parse(prior.manifest)).filter((k: any) => !next.has(k));
   }
   packed.manifest = JSON.stringify(
     merge(JSON.parse(store.persistedManifest), JSON.parse(prior.manifest), JSON.parse(packed.manifest))
@@ -255,12 +255,12 @@ function prepare(store, before, after, result, recordKeys = null, afterRecordKey
     scope: { kind: 'scoped', packed, state, before, after, recordKeys, afterRecordKeys }
   };
 }
-function compact(store, action, p) {
+function compact(store: any, action: any, p: any) {
   if (action !== 'car.save' || !p?.id) return p;
-  const car = store.deferredState.read(r => r.record(JSON.stringify(['cars', 'id:' + p.id]), { assetHandle: true }));
+  const car = store.deferredState.read((r: any) => r.record(JSON.stringify(['cars', 'id:' + p.id]), { assetHandle: true }));
   return require('./club-model.cjs').compactPayload({ cars: [car] }, action, p);
 }
-function command(store, action, p) {
+function command(store: any, action: any, p: any) {
   if (require('./review-query.cjs').supports(action)) return require('./review-query.cjs').prepare(store, action, p);
   if (require('./physical-write.cjs').supports(action, p))
     return require('./physical-write.cjs').prepare(store, action, p);
@@ -277,7 +277,7 @@ function command(store, action, p) {
   const result = s.mutate(action, p, { snapshot: false }).result;
   return prepare(store, before, s.data, result);
 }
-function clubChange(store, proposalId, fn, baseScope) {
+function clubChange(store: any, _proposalId: any, fn: any, baseScope: any) {
   const before = baseScope?.kind === 'scoped' ? baseScope.before : context(store, '@club').data;
   const base = baseScope?.kind === 'scoped' ? baseScope.after : before;
   const actual = store.data.club;
@@ -287,7 +287,7 @@ function clubChange(store, proposalId, fn, baseScope) {
   require('./club-model.cjs').validate(right);
   return prepare(store, left, right, undefined, baseScope?.recordKeys, baseScope?.afterRecordKeys);
 }
-function receiveTiming(store, input, options) {
+function receiveTiming(store: any, input: any, options: any) {
   store.assertIdle();
   try {
     const s = context(store, '@timing', input),
@@ -296,8 +296,8 @@ function receiveTiming(store, input, options) {
     const prepared = prepare(store, before, s.data, result);
     return require('./transaction.cjs').run(store, () => prepared, { scoped: true });
   } catch (error) {
-    if (error.apiCode) throw error;
-    const limit = error.code === 'COLLECTION_LIMIT',
+    if ((error as any).apiCode) throw error;
+    const limit = (error as any).code === 'COLLECTION_LIMIT',
       e: any = Error(
         limit
           ? 'Database metadata exceeds its working limit. Archive unneeded records before retrying.'

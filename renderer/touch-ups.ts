@@ -3,10 +3,10 @@
 // hidden) so its saving code and the scripted checks work as before; the new controls set those.
 
 /* ---------- Cover options and Presentation (Showroom) ---------- */
-function showroomOptionsTouch(form, presentation, all) {
+function showroomOptionsTouch(form: any, presentation: any, all: any) {
   const body = form.querySelector('.dialog-body');
   form.querySelector('#dialog .dialog-body > p.muted, .dialog-body > p.muted')?.classList.add('tu-hint');
-  const setSelect = (name, value) => {
+  const setSelect = (name: any, value: any) => {
     const el = form.elements[name];
     if (!el) return;
     el.value = value;
@@ -41,11 +41,11 @@ function showroomOptionsTouch(form, presentation, all) {
     fixed.classList.add('tu-wide');
     fixed.insertAdjacentHTML(
       'beforeend',
-      `<div class="tu-grp">Cover car</div><div class="tu-cover-grid">${all.map(c => carPickCard(c, { action: 'tu-cover-car' })).join('')}</div>`
+      `<div class="tu-grp">Cover car</div><div class="tu-cover-grid">${all.map((c: any) => carPickCard(c, { action: 'tu-cover-car' })).join('')}</div>`
     );
     form
       .querySelectorAll('[data-tu-mode]')
-      .forEach(b => b.addEventListener('click', () => setSelect('mode', b.dataset.tuMode)));
+      .forEach((b: any) => b.addEventListener('click', () => setSelect('mode', b.dataset.tuMode)));
   }
   // Show cars from: a switch instead of a drop-down.
   const source = form.elements.source,
@@ -57,17 +57,17 @@ function showroomOptionsTouch(form, presentation, all) {
   );
   form
     .querySelectorAll('[data-tu-source]')
-    .forEach(b => b.addEventListener('click', () => setSelect('source', b.dataset.tuSource)));
+    .forEach((b: any) => b.addEventListener('click', () => setSelect('source', b.dataset.tuSource)));
   const sync = () => {
     const m = form.elements.mode?.value,
       s = source.value,
       car = form.elements.carId?.value;
-    form.querySelectorAll('[data-tu-mode]').forEach(b => {
+    form.querySelectorAll('[data-tu-mode]').forEach((b: any) => {
       b.classList.toggle('on', b.dataset.tuMode === m);
       b.setAttribute('aria-checked', String(b.dataset.tuMode === m));
     });
-    form.querySelectorAll('[data-tu-source]').forEach(b => b.classList.toggle('on', b.dataset.tuSource === s));
-    form.querySelectorAll('[data-action="tu-cover-car"]').forEach(b => {
+    form.querySelectorAll('[data-tu-source]').forEach((b: any) => b.classList.toggle('on', b.dataset.tuSource === s));
+    form.querySelectorAll('[data-action="tu-cover-car"]').forEach((b: any) => {
       b.classList.toggle('on', b.dataset.id === car);
       b.setAttribute('aria-pressed', String(b.dataset.id === car));
     });
@@ -78,7 +78,7 @@ function showroomOptionsTouch(form, presentation, all) {
 }
 
 /* ---------- Instructions for your AI ---------- */
-function aiInstructionsDialog(prompt) {
+function aiInstructionsDialog(prompt: any) {
   modal(
     'Instructions for your AI',
     `<div class="tu-win tu-ai"><div class="tu-cards tu-c3"><div class="tu-card static"><span class="tu-em">1</span><b>Copy these instructions</b><small>Paste them into your AI chat</small></div><div class="tu-card static"><span class="tu-em">2</span><b>Attach the JSON kit</b><small>Plus the manufacturer or retailer links. For corrections, also attach the existing catalogue.</small></div><div class="tu-card static"><span class="tu-em">3</span><b>Open the finished file</b><small>You review it in Paddock before anything changes</small></div></div><textarea class="catalogue-prompt tu-prompt" readonly aria-label="AI instructions">${esc(prompt)}</textarea></div>`,
@@ -115,15 +115,15 @@ async function aiInstructionsCopy() {
 }
 
 /* ---------- Start a rebuild ---------- */
-function startRebuildDialog(id) {
-  const cars = db.cars.filter(c => slotforgeDomain.activeCar(c) && !c.rebuild?.to),
+function startRebuildDialog(id: any) {
+  const cars = db.cars.filter((c: any) => slotforgeDomain.activeCar(c) && !c.rebuild?.to),
     revision = db.revision;
   if (!cars.length) throw Error('Add an active car before starting a rebuild.');
-  const first = cars.some(c => c.id === id) ? id : '';
+  const first = cars.some((c: any) => c.id === id) ? id : '';
   modal(
     'Start a rebuild',
-    `<div class="tu-win tu-rebuild"><p class="tu-hint">Keep the original car's history and plan a new, linked configuration.</p><select name="carId" hidden><option value="">Choose a car</option>${cars.map(c => `<option value="${esc(c.id)}" ${c.id === first ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select><div id="tu-rebuild-car"></div><div class="tu-rebuild-pick" id="tu-rebuild-pick" ${first ? 'hidden' : ''}><div class="tu-grp">Which car</div><div class="tu-cover-grid">${cars.map(c => carPickCard(c, { action: 'tu-rebuild-car', on: c.id === first })).join('')}</div></div><div class="tu-grp">What happens next</div><div class="tu-flow"><div><b>1 · A Workshop job</b>Checklist, shopping and progress for the rebuild</div><span aria-hidden="true">→</span><div><b>2 · A build draft</b>Choose parts to reuse and replace</div><span aria-hidden="true">→</span><div><b>3 · Complete</b>The new car is created; inventory changes only then</div></div><p class="tu-hint">Already rebuilding this car? This opens the same job. No car or inventory changes until completion.</p></div>`,
-    async values => {
+    `<div class="tu-win tu-rebuild"><p class="tu-hint">Keep the original car's history and plan a new, linked configuration.</p><select name="carId" hidden><option value="">Choose a car</option>${cars.map((c: any) => `<option value="${esc(c.id)}" ${c.id === first ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select><div id="tu-rebuild-car"></div><div class="tu-rebuild-pick" id="tu-rebuild-pick" ${first ? 'hidden' : ''}><div class="tu-grp">Which car</div><div class="tu-cover-grid">${cars.map((c: any) => carPickCard(c, { action: 'tu-rebuild-car', on: c.id === first })).join('')}</div></div><div class="tu-grp">What happens next</div><div class="tu-flow"><div><b>1 · A Workshop job</b>Checklist, shopping and progress for the rebuild</div><span aria-hidden="true">→</span><div><b>2 · A build draft</b>Choose parts to reuse and replace</div><span aria-hidden="true">→</span><div><b>3 · Complete</b>The new car is created; inventory changes only then</div></div><p class="tu-hint">Already rebuilding this car? This opens the same job. No car or inventory changes until completion.</p></div>`,
+    async (values: any) => {
       if (!values.carId) throw Error('Choose the car to rebuild.');
       const draft = await change('rebuild.start', { carId: values.carId, revision });
       await openRebuildJob(draft);
@@ -137,11 +137,11 @@ function rebuildSync() {
   const form = $('#modal-form');
   if (!form?.querySelector('.tu-rebuild')) return;
   const id = form.elements.carId.value,
-    c = db.cars.find(c => c.id === id);
+    c = db.cars.find((c: any) => c.id === id);
   $('#tu-rebuild-car').innerHTML = c
     ? `<div class="tu-carbig"><span class="tu-carbig-pic">${photo(c, true)}</span><div><div class="tu-eye">Rebuilding</div><b>${esc(c.name)}</b><small>${esc([c.maker, c.scale].filter(Boolean).join(' · '))} · its history, setups and tests stay with this car</small>${$('#tu-rebuild-pick').hidden ? btn('Change car…', 'tu-rebuild-change', 'small ghost') : ''}</div></div>`
     : '';
-  form.querySelectorAll('[data-action="tu-rebuild-car"]').forEach(b => {
+  form.querySelectorAll('[data-action="tu-rebuild-car"]').forEach((b: any) => {
     b.classList.toggle('on', b.dataset.id === id);
     b.setAttribute('aria-pressed', String(b.dataset.id === id));
   });
@@ -180,7 +180,7 @@ function planTouch() {
   waiting.querySelector('i').setAttribute('aria-hidden', 'true');
   const editor = $('#checklist-editor');
   const save = modalSubmit;
-  modalSubmit = async values => {
+  modalSubmit = async (values: any) => {
     if (!planAddTyped()) throw Error('A checklist can have up to 50 steps.');
     return save(values);
   };
@@ -194,13 +194,13 @@ function planTouch() {
     'afterend',
     '<label class="tu-newstep"><span aria-hidden="true">+</span><input id="tu-new-step" placeholder="Add a step and press Enter" maxlength="300" autocomplete="off"></label>'
   );
-  form.querySelectorAll('[data-tu-priority]').forEach(b =>
+  form.querySelectorAll('[data-tu-priority]').forEach((b: any) =>
     b.addEventListener('click', () => {
       priority.value = b.dataset.tuPriority;
       planSync();
     })
   );
-  form.querySelectorAll('[data-tu-days]').forEach(b =>
+  form.querySelectorAll('[data-tu-days]').forEach((b: any) =>
     b.addEventListener('click', () => {
       const days = Number(b.dataset.tuDays);
       target.value = days ? localDay(days) : '';
@@ -214,7 +214,7 @@ function planSync() {
   if (!form?.querySelector('.tu-plan')) return;
   form
     .querySelectorAll('[data-tu-priority]')
-    .forEach(b => b.classList.toggle('on', b.dataset.tuPriority === form.elements.priority.value));
+    .forEach((b: any) => b.classList.toggle('on', b.dataset.tuPriority === form.elements.priority.value));
   const rows = [...form.querySelectorAll('#checklist-editor .checklist-editor-row')],
     done = rows.filter(r => r.querySelector('[data-step-done]')?.checked).length;
   $('#tu-plan-bar').style.width = rows.length ? Math.round((done / rows.length) * 100) + '%' : '0';
@@ -230,7 +230,7 @@ function planSync() {
   });
 }
 document.addEventListener('change', e => {
-  if (e.target.closest?.('.tu-plan')) planSync();
+  if (e.target!.closest?.('.tu-plan')) planSync();
 });
 function planAddTyped() {
   const input = $('#tu-new-step'),
@@ -247,30 +247,30 @@ function planAddTyped() {
   return true;
 }
 document.addEventListener('keydown', e => {
-  if (e.target.id !== 'tu-new-step' || e.key !== 'Enter') return;
+  if (e.target!.id !== 'tu-new-step' || e.key !== 'Enter') return;
   e.preventDefault();
   planAddTyped();
-  e.target.focus();
+  e.target!.focus();
 });
 // Drag steps into order.
-let planDrag = null;
+let planDrag: any = null;
 document.addEventListener('dragstart', e => {
-  const row = e.target.closest?.('.tu-plan .checklist-editor-row');
+  const row = e.target!.closest?.('.tu-plan .checklist-editor-row');
   if (!row) return;
   planDrag = row;
   row.classList.add('drag');
-  e.dataTransfer.effectAllowed = 'move';
-  e.dataTransfer.setData('text/plain', 'step');
+  e.dataTransfer!.effectAllowed = 'move';
+  e.dataTransfer!.setData('text/plain', 'step');
 });
 document.addEventListener('dragover', e => {
-  const row = e.target.closest?.('.tu-plan .checklist-editor-row');
+  const row = e.target!.closest?.('.tu-plan .checklist-editor-row');
   if (!row || !planDrag || row === planDrag) return;
   e.preventDefault();
   const r = row.getBoundingClientRect();
   row.parentNode.insertBefore(planDrag, e.clientY < r.top + r.height / 2 ? row : row.nextSibling);
 });
 document.addEventListener('drop', e => {
-  if (planDrag && e.target.closest?.('.tu-plan')) e.preventDefault();
+  if (planDrag && e.target!.closest?.('.tu-plan')) e.preventDefault();
 });
 document.addEventListener('dragend', () => {
   planDrag?.classList.remove('drag');
@@ -278,7 +278,7 @@ document.addEventListener('dragend', () => {
   planSync();
 });
 
-function touchUpAction(action, id) {
+function touchUpAction(action: any, id: any) {
   if (action === 'tu-cover-car') {
     const el = $('#modal-form')?.elements.carId;
     if (el) {
@@ -309,5 +309,5 @@ function touchUpAction(action, id) {
 
 // Steps added or removed with the buttons keep the progress current.
 document.addEventListener('click', e => {
-  if (e.target.closest?.('.tu-plan [data-action^="checklist-"]')) setTimeout(planSync, 0);
+  if (e.target!.closest?.('.tu-plan [data-action^="checklist-"]')) setTimeout(planSync, 0);
 });

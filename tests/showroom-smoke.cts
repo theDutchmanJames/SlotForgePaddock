@@ -2,7 +2,7 @@ const assert = require('node:assert/strict'),
   fs = require('node:fs'),
   path = require('node:path'),
   { focusWindow } = require('./support/window-focus.cts');
-module.exports = async ({ win, store, js, wait, click, fill, submit, qa }) => {
+module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: any) => {
   const checks = [],
     visual = path.join(qa, 'showroom-preview-car.jpg'),
     image = fs.existsSync(visual)
@@ -35,8 +35,8 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }) => {
     name: 'Club racers',
     carIds: [b, a, c]
   }).result;
-  store.transact(db => {
-    db.cars.find(c => c.id === a).realHistory = {
+  store.transact((db: any) => {
+    db.cars.find((c: any) => c.id === a).realHistory = {
       team: 'AC München',
       event: 'Spezial-Tourenwagen-Trophy (STT), Int. Großer Preis der Tourenwagen, Nürburgring, 9 July 1988',
       year: '1988',
@@ -47,26 +47,26 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }) => {
   const before = store.snapshot();
   await js(`(async()=>{page='Showroom';showroom.context='';await loadView()})()`);
   await wait('!!document.querySelector(".showroom-hero")&&!viewPendingKey');
-  const search = async value => {
+  const search = async (value: any) => {
     await js(
       `(()=>{const el=document.querySelector('#showroom-search');el.focus();el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('input',{bubbles:true}));})()`
     );
     await new Promise(r => setTimeout(r, 180));
     await wait('!viewPendingKey');
   };
-  const set = async values => {
+  const set = async (values: any) => {
     for (const [key, value] of Object.entries(values)) {
       await fill({ [key]: value });
       await js(`document.querySelector('[name="${key}"]').dispatchEvent(new Event('change',{bubbles:true}))`);
     }
   };
-  const cover = async values => {
+  const cover = async (values: any) => {
     await click('[data-action="showroom-cover-options"]');
     await set(values);
     await submit();
     await wait('!viewPendingKey');
   };
-  const present = async values => {
+  const present = async (values: any) => {
     await click('[data-action="showroom-presentation"]');
     await set(values);
     await submit();

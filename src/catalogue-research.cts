@@ -312,14 +312,14 @@ Object.assign(extra, {
 function coverage(options: { category: string }[]) {
   return [...new Set(options.map(o => o.category))].map(category => ({
     category,
-    research: coverageByGroup[category]
+    research: (coverageByGroup as any)[category]
   }));
 }
 function groups() {
-  const result = [];
+  const result: any[] = [];
   for (const [kind, categories] of Object.entries({ part: taxonomy.parts, supply: taxonomy.supplies }))
     for (const [category, types] of Object.entries(categories) as [string, string[]][]) {
-      const add = (label, partTypes) =>
+      const add = (label: any, partTypes: any) =>
         result.push({
           id:
             kind +
@@ -343,8 +343,8 @@ function groups() {
     }
   return result;
 }
-function checklists(options) {
-  return options.map(o => ({ ...o, check: [...new Set([...(base[o.category] || []), ...(extra[o.partType] || [])])] }));
+function checklists(options: any) {
+  return options.map((o: any) => ({ ...o, check: [...new Set([...((base as any)[o.category] || []), ...((extra as any)[o.partType] || [])])] }));
 }
 const instructions = `DETAILED RESEARCH: Follow reference.groupCoverage to check for easily missed product ranges and kits, then reference.researchChecklists for each supported part type. These are research questions, not required facts: omit unreported specifications rather than guessing. Store published facts in the existing specifications array with explicit units. Distinguish manufacturer claims from retailer descriptions, and explain conflicts in English reviewNotes.
 VARIANT COVERAGE: Work through every actual product variant in the selected scope, not just one representative of a range. Enumerate tyre compounds first, then every published size within each compound. Record each distinct product/reference, including front/rear variants and pack variants where sold separately. Include compound and size in tyre names so variants are distinguishable. Check motor speed variants, gear tooth counts, axle lengths, wheel sizes and other published variants too. Never generate a Cartesian product of sizes and compounds: only list combinations actually offered. Do not invent SKU suffixes. If distinct variants share one reference, describe the published options and uncertainty in one product rather than inventing separate identities.

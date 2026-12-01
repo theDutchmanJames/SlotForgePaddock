@@ -8,14 +8,14 @@ const bridge = {
   },
   mediaLease: active => ipcRenderer.send('sf:media-lease', active),
   thumbnailResult: (id, result) => ipcRenderer.send('sf:thumbnail-result', id, result),
-  onThumbnail: callback => ipcRenderer.on('sf:thumbnail', (_event, job) => callback(job)),
-  onAssemblyPhoto: callback => ipcRenderer.on('sf:assembly-photo-decode', (_event, job) => callback(job)),
-  onAssemblyPhotoCancel: callback => ipcRenderer.on('sf:assembly-photo-cancel', (_event, id) => callback(id)),
+  onThumbnail: callback => ipcRenderer.on('sf:thumbnail', (_event: any, job: any) => callback(job)),
+  onAssemblyPhoto: callback => ipcRenderer.on('sf:assembly-photo-decode', (_event: any, job: any) => callback(job)),
+  onAssemblyPhotoCancel: callback => ipcRenderer.on('sf:assembly-photo-cancel', (_event: any, id: any) => callback(id)),
   assemblyPhotoResult: (id, result) => ipcRenderer.send('sf:assembly-photo-result', id, result),
   sharedThumbnailReady: () => ipcRenderer.send('sf:shared-thumbnail-ready'),
   sharedThumbnailFailed: () => ipcRenderer.send('sf:shared-thumbnail-failed'),
   sharedThumbnailResult: (id, result) => ipcRenderer.send('sf:shared-thumbnail-result', id, result),
-  onSharedThumbnail: callback => ipcRenderer.on('sf:shared-thumbnail', (_event, job) => callback(job)),
+  onSharedThumbnail: callback => ipcRenderer.on('sf:shared-thumbnail', (_event: any, job: any) => callback(job)),
   read: known => ipcRenderer.invoke('sf:read', known),
   query: (operation, payload) => ipcRenderer.invoke('sf:query', operation, payload),
   carMerge: payload => ipcRenderer.invoke('sf:car-merge', payload),
@@ -41,22 +41,22 @@ const bridge = {
   },
   carSearch: fields => ipcRenderer.invoke('sf:car-search', fields),
   cancelFile: id => ipcRenderer.invoke('sf:file-cancel', id),
-  onFileProgress: callback => ipcRenderer.on('sf:file-progress', (_event, value) => callback(value)),
+  onFileProgress: callback => ipcRenderer.on('sf:file-progress', (_event: any, value: any) => callback(value)),
   file: (action, payload, known) => ipcRenderer.invoke('sf:file', action, payload, known),
   portal: (action, payload) => ipcRenderer.invoke('sf:portal', action, payload),
   network: (action, payload) => ipcRenderer.invoke('sf:network', action, payload),
   onOpenCar: callback => {
-    const handler = (_event, value) => callback(value);
+    const handler = (_event: any, value: any) => callback(value);
     ipcRenderer.on('sf:open-car', handler);
     return () => ipcRenderer.removeListener('sf:open-car', handler);
   },
   onNetwork: callback => {
-    const handler = (_event, value) => callback(value);
+    const handler = (_event: any, value: any) => callback(value);
     ipcRenderer.on('sf:network-state', handler);
     return () => ipcRenderer.removeListener('sf:network-state', handler);
   },
   onChange: callback => {
-    const handler = (_event, change) => callback(change);
+    const handler = (_event: any, change: any) => callback(change);
     ipcRenderer.on('sf:changed', handler);
     return () => ipcRenderer.removeListener('sf:changed', handler);
   }

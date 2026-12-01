@@ -15,8 +15,8 @@ const JobTypes = (() => {
     ['rear-assembly', 'Rear Assembly', 'assembly', 'green'],
     ['bodywork', 'Bodywork', 'car', 'violet']
   ].map(([id, label, icon, tone]) => ({ id, label, icon, tone }));
-  const valid = value => types.some(t => t.id === value),
-    get = value => types.find(t => t.id === value) || types[0];
+  const valid = (value: any) => types.some(t => t.id === value),
+    get = (value: any) => types.find(t => t.id === value) || types[0];
   return { types, valid, get };
 })();
 if (typeof module === 'object') module.exports = JobTypes;

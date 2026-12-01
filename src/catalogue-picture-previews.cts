@@ -5,23 +5,23 @@ const fs = require('node:fs'),
 const C = require('./catalogue-pictures-contract.cjs'),
   P = require('./catalogue-picture-requests.cjs'),
   L = C.limits;
-const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex'),
-  fault = (code, message) => Object.assign(Error(message), { code });
-const pinned = row => require('./catalogue-picture-application.cjs').unresolved(row);
-const locked = row => {
+const hash = (bytes: any) => crypto.createHash('sha256').update(bytes).digest('hex'),
+  fault = (code: any, message: any) => Object.assign(Error(message), { code });
+const pinned = (row: any) => require('./catalogue-picture-application.cjs').unresolved(row);
+const locked = (row: any) => {
   if (pinned(row))
     throw fault(
       'SAVE_UNCONFIRMED',
       'Check the saved outcome first. Pending or uncertain pictures cannot be changed or discarded.'
     );
 };
-const files = row => [row.asset, row.thumbnail, row.currentThumbnail].filter(Boolean);
-const rowFor = (job, id) => {
-  const row = job.rows.find(r => r.itemId === id);
+const files = (row: any) => [row.asset, row.thumbnail, row.currentThumbnail].filter(Boolean);
+const rowFor = (job: any, id: any) => {
+  const row = job.rows.find((r: any) => r.itemId === id);
   if (!row) throw fault('UNKNOWN_ITEM', 'Unknown picture-request row.');
   return row;
 };
-function cancellable(promise, signal) {
+function cancellable(promise: any, signal: any) {
   if (!signal) return promise;
   return new Promise<any>((resolve, reject) => {
     const abort = () => reject(fault('DOWNLOAD_CANCELLED', 'Download stopped.'));
@@ -56,7 +56,7 @@ class PicturePreviews {
     download = require('./catalogue-picture-download.cjs').download,
     clock = Date.now,
     checkSpace = require('./storage-resources.cjs').requireSpace
-  }) {
+  }: any) {
     this.journal = new P.Journal(profile);
     this.folder = path.join(profile, 'catalogue-picture-previews');
     fs.mkdirSync(this.folder, { recursive: true });
@@ -77,23 +77,23 @@ class PicturePreviews {
     this.recover();
   }
   all() {
-    return this.journal.use(db =>
+    return this.journal.use((db: any) =>
       db
         .prepare('SELECT data FROM picture_jobs')
         .all()
-        .map(x => JSON.parse(x.data))
+        .map((x: any) => JSON.parse(x.data))
     );
   }
-  job(id) {
-    return this.journal.use(db => {
+  job(id: any) {
+    return this.journal.use((db: any) => {
       const row = db.prepare('SELECT data FROM picture_jobs WHERE request_id=?').get(id);
       if (!row) throw fault('RESPONSE_NOT_FOUND', 'Import the returned picture JSON first.');
       return JSON.parse(row.data);
     });
   }
-  save(job) {
+  save(job: any) {
     const text = JSON.stringify(job);
-    this.journal.use(db => {
+    this.journal.use((db: any) => {
       db.exec('BEGIN IMMEDIATE');
       try {
         if (!db.prepare('SELECT id FROM requests WHERE id=?').get(job.requestId))
@@ -117,11 +117,11 @@ class PicturePreviews {
       }
     });
   }
-  file(name) {
+  file(name: any) {
     if (typeof name !== 'string' || !/^[a-f0-9-]{36}\.(bin|thumb)$/.test(name)) throw Error('Invalid preview file.');
     return path.join(this.folder, name);
   }
-  exists(asset) {
+  exists(asset: any) {
     try {
       const stat = fs.lstatSync(this.file(asset.name));
       return stat.isFile() && stat.size === asset.size;
@@ -129,17 +129,17 @@ class PicturePreviews {
       return false;
     }
   }
-  remove(asset) {
+  remove(asset: any) {
     if (!asset) return;
     const file = this.file(asset.name);
     try {
       fs.unlinkSync(file);
     } catch (error) {
-      if (error.code !== 'ENOENT') throw error;
+      if ((error as any).code !== 'ENOENT') throw error;
     }
     for (const [url, item] of this.urls) if (item.name === asset.name) this.urls.delete(url);
   }
-  forget(row) {
+  forget(row: any) {
     for (const asset of files(row)) this.remove(asset);
     delete row.asset;
     delete row.thumbnail;
@@ -149,10 +149,10 @@ class PicturePreviews {
     delete row.currentPreviewNote;
     row.selected = false;
   }
-  releaseCompleted(id) {
+  releaseCompleted(id: any) {
     const job = this.job(id);
     let changed = false;
-    const pending = new Map<any, any>((job.cleanupFiles || []).map(a => [a.name, a]));
+    const pending = new Map<any, any>((job.cleanupFiles || []).map((a: any) => [a.name, a]));
     for (const row of job.rows) {
       // Only a durably acknowledged import may release its original. Pending,
       // uncertain and failed saves retain the evidence needed for safe retries.
@@ -188,7 +188,7 @@ class PicturePreviews {
       this.save(job);
     }
   }
-  cleanupCompleted(id) {
+  cleanupCompleted(id: any) {
     try {
       this.releaseCompleted(id);
     } catch {
@@ -269,17 +269,17 @@ class PicturePreviews {
     }
   }
   activeIdentity() {
-    return P.withReader(this.getStore(), (_r, a) => a);
+    return P.withReader(this.getStore(), (_r: any, a: any) => a);
   }
-  descriptor(id) {
+  descriptor(id: any) {
     return this.journal.get(id, this.activeIdentity());
   }
-  idle(id) {
+  idle(id: any) {
     this.application?.assertIdle();
     if (this.discarding.has(id) || this.running.has(id))
       throw fault('DOWNLOAD_BUSY', 'Stop downloads before changing this preview.');
   }
-  prepareImport(bytes, previous?, prepared?) {
+  prepareImport(bytes: any, previous?: any, prepared?: any) {
     const response = C.parse(bytes),
       active = this.activeIdentity(),
       descriptor = prepared || this.journal.get(response.requestId, active);
@@ -289,11 +289,11 @@ class PicturePreviews {
     try {
       job = this.job(response.requestId);
     } catch (error) {
-      if (error.code !== 'RESPONSE_NOT_FOUND') throw error;
+      if ((error as any).code !== 'RESPONSE_NOT_FOUND') throw error;
       job = {
         version: 1,
         requestId: response.requestId,
-        rows: descriptor.request.items.map(r => ({
+        rows: descriptor.request.items.map((r: any) => ({
           itemId: r.itemId,
           status: 'unreturned',
           imageUrl: '',
@@ -321,13 +321,13 @@ class PicturePreviews {
     }
     return job;
   }
-  import(bytes) {
+  import(bytes: any) {
     const job = this.prepareImport(bytes);
     this.save(job);
     this.active = job.requestId;
     return job.requestId;
   }
-  async importAndDownload(bytes) {
+  async importAndDownload(bytes: any) {
     if (this.closed) throw Error('Picture previews are closing.');
     if (this.running.size)
       throw fault('DOWNLOAD_BUSY', 'Finish or stop the current download batch before opening another picture file.');
@@ -337,24 +337,24 @@ class PicturePreviews {
       id = this.import(bytes);
     await this.start(
       id,
-      response.items.map(row => row.itemId),
+      response.items.map((row: any) => row.itemId),
       { automatic: true }
     );
     return this.view(id);
   }
-  read(file, method, p, signal?) {
+  read(file: any, method: any, p: any, signal?: any) {
     const next = this.readTail.catch(() => {}).then(() => P.run(file, method, p, { signal }));
     this.readTail = next.catch(() => {});
     return cancellable(next, signal);
   }
-  async inspect(id) {
+  async inspect(id: any) {
     const descriptor = this.descriptor(id),
       store = this.getStore(),
       result = await this.read(store.file, 'inspect', { journal: descriptor });
     P.identity(this.activeIdentity(), result.active);
     return { descriptor, result };
   }
-  outcome(target, current) {
+  outcome(target: any, current: any) {
     return C.compareTarget(
       {
         version: 1,
@@ -372,21 +372,21 @@ class PicturePreviews {
       current
     );
   }
-  async view(id) {
+  async view(id: any) {
     const { descriptor, result } = await this.inspect(id);
     this.active = id;
     this.cleanupCompleted(id);
     const job = this.job(id),
-      observed = new Map<any, any>(result.rows.map(r => [r.itemId, r.current]));
+      observed = new Map<any, any>(result.rows.map((r: any) => [r.itemId, r.current]));
     let changed = false;
-    const rows = job.rows.map(row => {
+    const rows = job.rows.map((row: any) => {
       if (row.status === 'downloading' && !this.running.has(id)) {
         row.status = 'needs-download';
         row.error = 'Interrupted download. Retry when ready.';
         changed = true;
       }
-      const product = descriptor.request.items.find(x => x.itemId === row.itemId),
-        target = descriptor.targets.find(x => x.itemId === row.itemId),
+      const product = descriptor.request.items.find((x: any) => x.itemId === row.itemId),
+        target = descriptor.targets.find((x: any) => x.itemId === row.itemId),
         current = observed.get(row.itemId),
         conflict = this.outcome({ ...target, ...result.active }, current);
       if (row.selected && (conflict !== 'READY' || !row.thumbnail || !this.exists(row.thumbnail))) {
@@ -433,13 +433,13 @@ class PicturePreviews {
       stagingLimit: L.stagingBytes
     };
   }
-  url(asset) {
+  url(asset: any) {
     for (const [url, a] of this.urls) if (a.name === asset.name) return url;
     const url = 'paddock-media://catalogue-preview/' + crypto.randomUUID();
     this.urls.set(url, asset);
     return url;
   }
-  async response(url) {
+  async response(url: any) {
     const asset = this.urls.get(url);
     if (!asset || !this.exists(asset) || asset.size > L.thumbnailBytes) return null;
     const handle = await fs.promises.open(this.file(asset.name), 'r');
@@ -459,7 +459,7 @@ class PicturePreviews {
     if (bytes.length !== asset.size || hash(bytes) !== asset.hash) return null;
     return { bytes, mime: asset.mime };
   }
-  async write(bytes, extension, mime) {
+  async write(bytes: any, extension: any, mime: any) {
     const asset = { name: crypto.randomUUID() + '.' + extension, size: bytes.length, hash: hash(bytes), mime };
     const file = await fs.promises.open(this.file(asset.name), 'wx');
     try {
@@ -476,7 +476,7 @@ class PicturePreviews {
     }
     return asset;
   }
-  serialDecode(picture, signal) {
+  serialDecode(picture: any, signal: any) {
     const next = this.decodeTail
       .catch(() => {})
       .then(() => {
@@ -486,7 +486,7 @@ class PicturePreviews {
     this.decodeTail = next.catch(() => {});
     return cancellable(next, signal);
   }
-  async start(id, itemIds, { automatic = false }: Record<string, any> = {}) {
+  async start(id: any, itemIds: any, { automatic = false }: Record<string, any> = {}) {
     const generation = this.generation;
     const admit = () => {
       if (this.closed || generation !== this.generation)
@@ -517,9 +517,9 @@ class PicturePreviews {
           repaired = true;
         }
     if (repaired) this.save(job);
-    const currents = new Map<any, any>(result.rows.map(x => [x.itemId, x.current]));
+    const currents = new Map<any, any>(result.rows.map((x: any) => [x.itemId, x.current]));
     const eligible = selected.filter(row => {
-      const target = descriptor.targets.find(x => x.itemId === row.itemId);
+      const target = descriptor.targets.find((x: any) => x.itemId === row.itemId);
       return (
         !row.attempt &&
         !!row.imageUrl &&
@@ -549,17 +549,17 @@ class PicturePreviews {
     }
     this.save(fresh);
     const control = new AbortController(),
-      work = { control, promise: null };
+      work = { control, promise: null as Promise<unknown> | null };
     this.running.set(id, work);
     const queue = [...itemIds],
       file = this.getStore().file;
     work.promise = this.drain(id, queue, descriptor, file, control).finally(() => this.running.delete(id));
     return { started: itemIds.length };
   }
-  async drain(id, queue, descriptor, file, control) {
+  async drain(id: any, queue: any, descriptor: any, file: any, control: any) {
     const inFlight = new Set<any>(),
       reservation = L.sourcePhotoBytes + 2 * L.thumbnailBytes;
-    const pause = (code, message) => {
+    const pause = (code: any, message: any) => {
       const job = this.job(id);
       job.downloadPause = { code, message, remaining: queue.length };
       this.save(job);
@@ -600,7 +600,7 @@ class PicturePreviews {
     } catch (error) {
       control.abort();
       try {
-        pause('QUEUE_ERROR', 'Downloads stopped: ' + error.message);
+        pause('QUEUE_ERROR', 'Downloads stopped: ' + (error as any).message);
       } catch {
         /* Retain row states if the journal itself is unavailable. */
       }
@@ -608,7 +608,7 @@ class PicturePreviews {
       await Promise.allSettled([...inFlight]);
     }
   }
-  async one(id, itemId, descriptor, file, signal) {
+  async one(id: any, itemId: any, descriptor: any, file: any, signal: any) {
     const reservation = L.sourcePhotoBytes + 2 * L.thumbnailBytes;
     this.reserved += reservation;
     const controller = new AbortController(),
@@ -624,14 +624,14 @@ class PicturePreviews {
       row.error = '';
       row.selected = false;
       this.save(job);
-      const target = descriptor.targets.find(t => t.itemId === itemId),
+      const target = descriptor.targets.find((t: any) => t.itemId === itemId),
         download = await this.download(row.imageUrl, { signal: controller.signal }),
         thumb = await this.serialDecode(download.picture, controller.signal);
       if (controller.signal.aborted) throw fault('DOWNLOAD_CANCELLED', 'Download stopped.');
       const inspected = await this.read(file, 'inspect', { journal: descriptor }, controller.signal);
       P.identity(this.activeIdentity(), inspected.active);
       if (this.getStore().file !== file) throw fault('COLLECTION_CHANGED', 'The active collection changed.');
-      const current = inspected.rows.find(x => x.itemId === itemId).current;
+      const current = inspected.rows.find((x: any) => x.itemId === itemId).current;
       if (this.outcome({ ...target, ...inspected.active }, current) !== 'READY')
         throw fault('TARGET_CHANGED', 'The product or picture changed. Create a fresh request.');
       let currentThumb,
@@ -697,10 +697,10 @@ class PicturePreviews {
         row.status = controller.signal.aborted ? 'needs-download' : 'download-failed';
         row.error = controller.signal.aborted
           ? 'Download stopped or timed out. Retry when ready.'
-          : error.code === 'TARGET_CHANGED' || error.code === 'COLLECTION_CHANGED'
-            ? error.message
+          : (error as any).code === 'TARGET_CHANGED' || (error as any).code === 'COLLECTION_CHANGED'
+            ? (error as any).message
             : 'Picture download failed: ' +
-              (error.code || 'IMAGE_INVALID') +
+              ((error as any).code || 'IMAGE_INVALID') +
               '. Check the link and image limits, then retry.';
         row.selected = false;
         this.save(job);
@@ -713,7 +713,7 @@ class PicturePreviews {
       this.reserved -= reservation;
     }
   }
-  async cancel(id) {
+  async cancel(id: any) {
     this.generation++;
     const work = this.running.get(id);
     work?.control.abort();
@@ -731,7 +731,7 @@ class PicturePreviews {
     this.closed = true;
     await this.stop();
   }
-  async edit(id, itemId, imageUrl, imagePageUrl) {
+  async edit(id: any, itemId: any, imageUrl: any, imagePageUrl: any) {
     this.idle(id);
     this.descriptor(id);
     C.link(imageUrl);
@@ -753,7 +753,7 @@ class PicturePreviews {
     for (const asset of old) this.remove(asset);
     return this.view(id);
   }
-  async select(id, itemIds, bulk = false) {
+  async select(id: any, itemIds: any, bulk = false) {
     this.idle(id);
     const view = await this.view(id);
     this.idle(id);
@@ -762,11 +762,11 @@ class PicturePreviews {
       throw Error('Invalid picture selection.');
     const selected = new Set<any>(itemIds);
     for (const key of selected) {
-      const row = view.rows.find(x => x.itemId === key);
+      const row = view.rows.find((x: any) => x.itemId === key);
       if (
         !row ||
         row.status !== 'ready' ||
-        (bulk && !job.rows.find(r => r.itemId === key)?.selected && (row.hasCurrent || row.attention))
+        (bulk && !job.rows.find((r: any) => r.itemId === key)?.selected && (row.hasCurrent || row.attention))
       )
         throw fault('REVIEW_REQUIRED', 'Select existing-picture replacements and uncertain matches individually.');
     }
@@ -774,11 +774,11 @@ class PicturePreviews {
     this.save(job);
     return this.view(id);
   }
-  async clear(id, itemId) {
+  async clear(id: any, itemId: any) {
     this.idle(id);
     this.descriptor(id);
     const job = this.job(id),
-      rows = itemId ? [rowFor(job, itemId)] : job.rows.filter(r => !r.selected && !r.attempt),
+      rows = itemId ? [rowFor(job, itemId)] : job.rows.filter((r: any) => !r.selected && !r.attempt),
       old = rows.flatMap(files);
     for (const row of rows) {
       locked(row);
@@ -794,17 +794,17 @@ class PicturePreviews {
     for (const asset of old) this.remove(asset);
     return this.view(id);
   }
-  async discard(id, databaseId, updateJournal) {
+  async discard(id: any, databaseId: any, updateJournal: any) {
     this.application?.assertIdle();
-    const existing = this.all().find(j => j.requestId === id);
+    const existing = this.all().find((j: any) => j.requestId === id);
     for (const row of existing?.rows || []) locked(row);
     if (this.discarding.has(id)) throw Error('Request is being discarded.');
     this.discarding.add(id);
     try {
       await this.cancel(id);
-      const job = this.all().find(j => j.requestId === id),
+      const job = this.all().find((j: any) => j.requestId === id),
         old = job ? [...job.rows.flatMap(files), ...(job.cleanupFiles || [])] : [];
-      this.journal.use(db => {
+      this.journal.use((db: any) => {
         db.exec('BEGIN IMMEDIATE');
         try {
           const r = db
@@ -828,11 +828,11 @@ class PicturePreviews {
   protectedFiles() {
     return fs
       .readdirSync(this.folder)
-      .filter(n => /^[a-f0-9-]{36}\.(bin|thumb)$/.test(n))
-      .map(n => this.file(n));
+      .filter((n: any) => /^[a-f0-9-]{36}\.(bin|thumb)$/.test(n))
+      .map((n: any) => this.file(n));
   }
 }
-async function readResponse(file) {
+async function readResponse(file: any) {
   const handle = await fs.promises.open(file, 'r');
   try {
     const stat = await handle.stat();

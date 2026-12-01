@@ -1,7 +1,6 @@
 'use strict';
 const closingError = () =>
   Object.assign(Error('Paddock is closing. Reopen it before retrying.'), { code: 'APP_CLOSING' });
-type Task = () => unknown;
 class WorkGate {
   declare closing: boolean;
   declare tasks: Set<Promise<unknown>>;

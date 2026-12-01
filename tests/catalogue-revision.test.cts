@@ -3,9 +3,9 @@ const {Store,migrate,publicCar,PUBLIC_FIELDS,TECH_FIELDS}=require('../src/store.
 const {Network}=require('../src/network.cjs'),{Club}=require('../src/club.cjs');
 const contract=require('../src/timing-schema.cjs'),timing=require('../src/timing-integration.cjs');
 const {fixtures}=require('./support/timing-fixtures.cjs');
-function disk(t): any{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-catalogue-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir;}
-function car(store): any{store.mutate('car.save',{data:{name:'Example'}});return store.data.cars.at(-1).id;}
-function edit(store,id,data): any{const c=store.data.cars.find(c=>c.id===id);store.mutate('car.save',{id,revision:c.revision,data});}
+function disk(t: any): any{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-catalogue-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir;}
+function car(store: any): any{store.mutate('car.save',{data:{name:'Example'}});return store.data.cars.at(-1).id;}
+function edit(store: any,id: any,data: any): any{const c=store.data.cars.find((c: any)=>c.id===id);store.mutate('car.save',{id,revision:c.revision,data});}
 
 test('older databases initialise the optional counter without mutating the input; malformed counters fail',()=>{
  const old=new Store().snapshot();delete old.catalogueRevision;
@@ -31,10 +31,10 @@ test('membership, ordering and collection name change the counter; archived-only
  s.mutate('car.archive',{id,revision:s.data.cars[0].revision});assert.equal(s.data.catalogueRevision,++n);
  edit(s,id,{name:'Archived edit',technical:{motor:'30k'}});assert.equal(s.data.catalogueRevision,n);
  s.mutate('car.archive',{id,revision:s.data.cars[0].revision});assert.equal(s.data.catalogueRevision,++n);
- s.transact(db=>db.cars.reverse());assert.equal(s.data.catalogueRevision,++n);
+ s.transact((db: any)=>db.cars.reverse());assert.equal(s.data.catalogueRevision,++n);
  s.mutate('settings.save',{name:'Club collection'});assert.equal(s.data.catalogueRevision,++n);
  s.mutate('settings.save',{theme:'light'});assert.equal(s.data.catalogueRevision,n);
- s.transact(db=>{db.cars=[];db.events=[];});assert.equal(s.data.catalogueRevision,++n);
+ s.transact((db: any)=>{db.cars=[];db.events=[];});assert.equal(s.data.catalogueRevision,++n);
 });
 
 test('inventory changes refresh only when they alter a public car specification',()=>{
@@ -47,14 +47,14 @@ test('inventory changes refresh only when they alter a public car specification'
 
 test('capture keys and Timing delivery, corrections and withdrawal leave the catalogue unchanged',()=>{
  const f=fixtures(),n=f.store.data.catalogueRevision,revision=f.store.data.revision;
- f.store.transact(db=>db.timing.key=null);timing.profile(f.store,'car-a');assert.equal(f.store.data.catalogueRevision,n);
+ f.store.transact((db: any)=>db.timing.key=null);timing.profile(f.store,'car-a');assert.equal(f.store.data.catalogueRevision,n);
  // Use the original signing key for the historical artificial captures.
- f.store.transact(db=>db.timing.key='1'.repeat(64));
+ f.store.transact((db: any)=>db.timing.key='1'.repeat(64));
  for(const p of [f.normal,f.normal,f.correction,f.withdrawal]){timing.receive(f.store,p);assert.equal(f.store.data.catalogueRevision,n);}
  assert.ok(f.store.data.revision>revision);
 });
 
-test('counter persists across restarts and a failed disk save leaves both revisions unchanged',t=>{
+test('counter persists across restarts and a failed disk save leaves both revisions unchanged',(t: any)=>{
  const s=new Store(path.join(disk(t),'database.json')),id=car(s);edit(s,id,{name:'Persisted'});
  assert.equal(new Store(s.file).data.catalogueRevision,2);const before=s.snapshot();
  s.persist=()=>{throw Error('disk full');};assert.throws(()=>edit(s,id,{name:'Not saved'}),/disk full/);assert.deepEqual(s.data,before);
@@ -75,22 +75,22 @@ test('safe-integer exhaustion rejects a public edit atomically but permits priva
  edit(s,id,{privateNotes:'Still safe'});assert.equal(s.data.catalogueRevision,Number.MAX_SAFE_INTEGER);
 });
 
-test('review queue and rejections are quiet; approving public changes advances exactly once',async t=>{
+test('review queue and rejections are quiet; approving public changes advances exactly once',async (t: any)=>{
  const dir=disk(t),s=new Store(path.join(dir,'database.json')),id=car(s),net=new Network(s),club=new Club(s,net,dir);t.after(()=>{club.close();net.close();});
  const n=s.data.catalogueRevision;club.enable('Club','Club test password');assert.equal(s.data.catalogueRevision,n);
- async function propose(data,decision): Promise<any>{await club.propose('car.save',{id,revision:s.data.cars[0].revision,data});assert.equal(s.data.catalogueRevision,expected);const q=s.data.club.proposals[0],p=club.preview(q.id);club.review({id:q.id,token:p.token,decision});}
+ async function propose(data: any,decision: any): Promise<any>{await club.propose('car.save',{id,revision:s.data.cars[0].revision,data});assert.equal(s.data.catalogueRevision,expected);const q=s.data.club.proposals[0],p=club.preview(q.id);club.review({id:q.id,token:p.token,decision});}
  let expected=n;await propose({name:'Rejected'},'reject');assert.equal(s.data.catalogueRevision,expected);
  await propose({privateNotes:'Approved private note'},'accept');assert.equal(s.data.catalogueRevision,expected);
  await propose({name:'Approved public name'},'accept');assert.equal(s.data.catalogueRevision,++expected);
 });
 
-test('HTTP status, legacy collection and every page expose one counter; pagination still guards private changes',async t=>{
+test('HTTP status, legacy collection and every page expose one counter; pagination still guards private changes',async (t: any)=>{
  const s=new Store();for(let i=0;i<26;i++)car(s);const net=new Network(s);await net.start();t.after(async()=>{await net.stop();net.close();});
- const get=async(route,paged=false): Promise<any>=>{const r=await fetch('http://127.0.0.1:'+net.port+route,{headers:{Authorization:'Bearer '+net.browseCode,...(paged?{'X-SlotForge-Pages':'1'}:{})}});return {status:r.status,body:await r.json()};};
+ const get=async(route: any,paged=false): Promise<any>=>{const r=await fetch('http://127.0.0.1:'+net.port+route,{headers:{Authorization:'Bearer '+net.browseCode,...(paged?{'X-SlotForge-Pages':'1'}:{})}});return {status:r.status,body:await r.json()};};
  const n=s.data.catalogueRevision,status=(await get('/v1/status')).body;contract.validate(status,contract.schema.$defs.status);
  const legacy=(await get('/v1/collection')).body;contract.validate(legacy,contract.schema.$defs.collection);assert.equal(legacy.catalogueRevision,n);
  const first=(await get('/v1/collection',true)).body;assert.equal(first.nextOffset,25);
- const next=p=>'/v1/collection?offset='+p.nextOffset+'&revision='+p.revision+'&database='+p.id;
+ const next=(p: any)=>'/v1/collection?offset='+p.nextOffset+'&revision='+p.revision+'&database='+p.id;
  const second=(await get(next(first),true)).body;assert.equal(second.catalogueRevision,n);assert.equal(second.nextOffset,null);contract.validate(second,contract.schema.$defs.collection);
  edit(s,s.data.cars[0].id,{privateNotes:'Changed during paging'});assert.equal(s.data.catalogueRevision,n);assert.equal((await get(next(first),true)).status,409);
  const retry=(await get('/v1/collection',true)).body;assert.equal(retry.catalogueRevision,n);assert.equal((await get(next(retry),true)).status,200);
@@ -104,7 +104,7 @@ test('response schemas allow old responses and all current public fields without
  assert.deepEqual(Object.keys(c.properties.technical.properties).sort(),[...TECH_FIELDS].sort());
  const f=fixtures();contract.validate(publicCar(f.store.data.cars[0]),c);
  const root=path.join(__dirname,'fixtures','contracts','timing-v1','fixtures');
- const read=n=>JSON.parse(fs.readFileSync(path.join(root,n+'.json')));
+ const read=(n: any)=>JSON.parse(fs.readFileSync(path.join(root,n+'.json')));
  const status=read('status-response');contract.validate(status,contract.schema.$defs.status);
  for(const n of [1,2]){const page=read('collection-page-'+n);contract.validate(page,contract.schema.$defs.collection);assert.equal(page.catalogueRevision,status.catalogueRevision);assert.equal(page.revision,status.revision);delete page.catalogueRevision;contract.validate(page,contract.schema.$defs.collection);}
  delete status.catalogueRevision;contract.validate(status,contract.schema.$defs.status);

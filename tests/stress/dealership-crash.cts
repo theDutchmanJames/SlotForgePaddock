@@ -16,10 +16,10 @@ const { Store } = require(SRC + '/store.cjs'),
 const ROUNDS = Number(process.env.ROUNDS) || 12;
 let seed = Number(process.env.SEED) || 5;
 const rnd = (): any => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-const wait = ms => new Promise(r => setTimeout(r, ms));
+const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
 // A PNG of random pixels does not compress, so it behaves like a real photo in size.
-function noisePng(w, h): any {
-  const chunk = (type, data): any => {
+function noisePng(w: any, h: any): any {
+  const chunk = (type: any, data: any): any => {
     const b = Buffer.alloc(data.length + 12);
     b.writeUInt32BE(data.length);
     b.write(type, 4);
@@ -44,15 +44,15 @@ function noisePng(w, h): any {
     ]).toString('base64')
   );
 }
-function member(dir): any {
+function member(dir: any): any {
   const child = fork(path.join(__dirname, 'dealership-crash-member.cts'), [dir], {
     stdio: ['ignore', 'ignore', 'pipe', 'ipc']
   });
   let stderr = '';
-  child.stderr.on('data', b => (stderr += b));
+  child.stderr.on('data', (b: any) => (stderr += b));
   const pending = new Map();
   let id = 0;
-  child.on('message', m => {
+  child.on('message', (m: any) => {
     const p = pending.get(m.id);
     pending.delete(m.id);
     if (p) m.error ? p.reject(Error(m.error)) : p.resolve(m.result);
@@ -63,7 +63,7 @@ function member(dir): any {
   });
   return {
     child,
-    call: (cmd, arg) =>
+    call: (cmd: any, arg: any) =>
       new Promise((resolve, reject) => {
         const i = ++id;
         pending.set(i, { resolve, reject });
@@ -122,10 +122,10 @@ function member(dir): any {
       else finished++;
       const check = await m.call('verify');
       if (!check.ok) problems.push({ round, kind: 'copy check', check });
-      const left = fs.readdirSync(dir).filter(n => n.startsWith('sync-'));
+      const left = fs.readdirSync(dir).filter((n: any) => n.startsWith('sync-'));
       if (left.length) console.log('round', round, 'temporary leftovers after rejoining:', left.join(', '));
     } catch (e) {
-      problems.push({ round, kind: 'restart failed', detail: e.message.slice(0, 900) });
+      problems.push({ round, kind: 'restart failed', detail: (e as any).message.slice(0, 900) });
     } finally {
       m.child.kill('SIGKILL');
       await m.exited;

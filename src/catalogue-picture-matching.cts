@@ -3,7 +3,7 @@ const C = require('./catalogue-pictures-contract.cjs'),
   P = require('./catalogue-picture-requests.cjs');
 // Existing local AI responses retain strict context/restore validation. Shared
 // responses are rebound once to local targets, then use those same protections.
-async function resolve(previews, source, pending) {
+async function resolve(previews: any, source: any, pending: any) {
   const active = previews.activeIdentity();
   if (source.databaseId === active.databaseId) {
     if (source.recoveryId !== active.recoveryId)
@@ -13,7 +13,7 @@ async function resolve(previews, source, pending) {
     try {
       return { response: source, descriptor: previews.journal.get(source.requestId, active), notices: [] };
     } catch (error) {
-      if (error.code !== 'REQUEST_NOT_FOUND') throw error;
+      if ((error as any).code !== 'REQUEST_NOT_FOUND') throw error;
     }
   }
   // Canonical content makes identical reimports reuse their previews and receipts.
@@ -26,7 +26,7 @@ async function resolve(previews, source, pending) {
     try {
       descriptor = previews.journal.get(id, active);
     } catch (error) {
-      if (error.code !== 'REQUEST_NOT_FOUND') throw error;
+      if ((error as any).code !== 'REQUEST_NOT_FOUND') throw error;
     }
   if (!descriptor) {
     const result = await previews.read(previews.getStore().file, 'matchPictures', {
@@ -39,21 +39,21 @@ async function resolve(previews, source, pending) {
     notices = result.notices;
   }
   if (!descriptor) return { response: null, descriptor: null, notices };
-  const byId = new Map<string, any>(source.items.map(row => [row.itemId, row]));
+  const byId = new Map<string, any>(source.items.map((row: any) => [row.itemId, row]));
   const response = {
     ...descriptor.request,
-    items: descriptor.request.items.map(row => {
+    items: descriptor.request.items.map((row: any) => {
       const original = byId.get(row.itemId);
       if (!original) throw Error('The shared picture file no longer matches its saved mapping.');
       return { ...row, imageUrl: original.imageUrl, imagePageUrl: original.imagePageUrl, notes: original.notes };
     })
   };
   if (!notices.length) {
-    const included = new Set(response.items.map(row => row.itemId));
+    const included = new Set(response.items.map((row: any) => row.itemId));
     notices = source.items
-      .filter(row => !included.has(row.itemId))
+      .filter((row: any) => !included.has(row.itemId))
       .map(
-        row =>
+        (row: any) =>
           `${row.name} (${row.reference || 'no reference'}): skipped — no unique manufacturer/reference match in this saved import.`
       );
   }

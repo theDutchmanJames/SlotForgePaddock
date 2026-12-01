@@ -1,13 +1,13 @@
 const QRCode = require('./vendor/QRCode'),
   level = require('./vendor/QRCode/QRErrorCorrectLevel');
 const { gearRatioText, today } = require('../renderer/domain.js');
-const esc = v =>
+const esc = (v: any) =>
   String(v ?? '').replace(
     /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[c]
   );
-const link = (db, car) => `slotforge-paddock://car/${db.id}/${car.id}`;
-function parseLink(value) {
+const link = (db: any, car: any) => `slotforge-paddock://car/${db.id}/${car.id}`;
+function parseLink(value: any) {
   try {
     const u = new URL(value);
     if (
@@ -27,7 +27,7 @@ function parseLink(value) {
     return null;
   }
 }
-function qr(value) {
+function qr(value: any) {
   const q = new QRCode(-1, level.M);
   q.addData(value);
   q.make();
@@ -41,8 +41,8 @@ function qr(value) {
 const fs = require('node:fs'),
   path = require('node:path');
 const TechGroups: Record<string, [string, string][]> = require('../renderer/tech-groups.js');
-const file = (...p) => path.join(__dirname, '..', ...p);
-const dataUrl = (f, type) => `data:${type};base64,${fs.readFileSync(file(f)).toString('base64')}`;
+const file = (...p: any[]) => path.join(__dirname, '..', ...p);
+const dataUrl = (f: any, type: any) => `data:${type};base64,${fs.readFileSync(file(f)).toString('base64')}`;
 let printCss = null;
 // The PDF has no access to the app's files, so its fonts and the logo travel inside the document.
 function pdfCss() {
@@ -70,55 +70,55 @@ const longMonths = [
   'November',
   'December'
 ];
-const longDate = iso => {
+const longDate = (iso: any) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
   return m ? `${Number(m[3])} ${longMonths[Number(m[2]) - 1]} ${m[1]}` : String(iso || '');
 };
 const labels = Object.fromEntries(Object.values(TechGroups).flat());
-const label = k =>
+const label = (k: any) =>
   labels[k] ||
   k.charAt(0).toUpperCase() +
     k
       .slice(1)
       .replace(/([A-Z])/g, ' $1')
       .toLowerCase();
-const grams = v => (/^\d+(?:[.,]\d+)?$/.test(String(v ?? '').trim()) ? String(v).trim() + ' g' : v);
+const grams = (v: any) => (/^\d+(?:[.,]\d+)?$/.test(String(v ?? '').trim()) ? String(v).trim() + ' g' : v);
 const lanes = ['#e5484d', '#3b82f6', '#f2c230', '#34c77b', '#a855f7', '#f97316'];
 // opts.photo(car, size) gives the image address for a car photo (size: 'card' or 'thumb'), or '' for none.
 // The app passes small versions; without it the stored photo is used as it is.
-function render(db, p: Record<string, any> = {}, opts: Record<string, any> = {}) {
-  const photoOf = (c, size) => (opts.photo ? opts.photo(c, size) : c.picture || '');
+function render(db: any, p: Record<string, any> = {}, opts: Record<string, any> = {}) {
+  const photoOf = (c: any, size: any) => (opts.photo ? opts.photo(c, size) : c.picture || '');
   if (p.revision !== undefined && p.revision !== db.revision)
     throw Error('The database changed. Reopen the report preview.');
   if (!['cards', 'inventory', 'setup', 'scrutineering'].includes(p.kind)) throw Error('Choose a report type.');
   if (!Array.isArray(p.ids) || p.ids.length < 1 || p.ids.length > 500 || new Set<any>(p.ids).size !== p.ids.length)
     throw Error('Choose 1–500 different cars.');
   const cars = p.ids.map(id => {
-    const c = db.cars.find(c => c.id === id);
+    const c = db.cars.find((c: any) => c.id === id);
     if (!c) throw Error('Car no longer exists.');
     return c;
   });
   const setup = p.setupId
-    ? db.setups.find(s => s.id === p.setupId && cars.length === 1 && s.carId === cars[0].id)
+    ? db.setups.find((s: any) => s.id === p.setupId && cars.length === 1 && s.carId === cars[0].id)
     : null;
   if (p.setupId && !setup) throw Error('Choose a setup belonging to this car.');
-  const title = {
+  const title = ({
     cards: 'Car cards',
     inventory: 'Collection inventory',
     setup: 'Setup sheets',
     scrutineering: 'Club scrutineering sheets'
-  }[p.kind];
+  } as Record<string, any>)[p.kind];
   const day = today(),
     [, mm, dd] = day.split('-'),
     collection = db.settings.name || 'My collection',
-    count = n => `${n} ${n === 1 ? 'car' : 'cars'}`;
-  const head = (kick, heading, sub) =>
+    count = (n: any) => `${n} ${n === 1 ? 'car' : 'cars'}`;
+  const head = (kick: any, heading: any, sub: any) =>
     `<div class="rp-rule"></div><div class="rp-head"><div><div class="rp-kick">${esc(kick)}</div><h1 class="rp-title">${esc(heading)}</h1><p class="rp-sub">${esc(sub)}</p></div><img class="rp-logo" src="${logoUrl()}" alt="SlotForge"><div class="rp-date"><b>${Number(dd)}</b><span>${months[Number(mm) - 1]} ${day.slice(0, 4)}</span></div></div><div class="rp-check"></div>`;
-  const tile = (k, v, small = '') =>
+  const tile = (k: any, v: any, small = '') =>
     `<div class="rp-tile"><span class="rp-lab">${esc(k)}</span><b>${esc(v || '—')}</b>${small ? `<small>${esc(small)}</small>` : ''}</div>`;
-  const photoBox = (c, number = true, src = photoOf(c, 'card')) =>
+  const photoBox = (c: any, number = true, src = photoOf(c, 'card')) =>
     `<div class="rp-photo ${src ? '' : 'empty'}">${src ? `<img src="${esc(src)}" alt="${esc(c.name)}">` : 'No photo'}${number && c.number ? `<span class="rp-num">${esc(c.number)}</span>` : ''}</div>`;
-  const qrBlock = c =>
+  const qrBlock = (c: any) =>
     `<div class="rp-qr"><a href="${esc(link(db, c))}">${qr(link(db, c))}</a><span>Open in Paddock on a computer<br>with this collection installed.</span></div>`;
   let body = '<div class="report">';
   if (p.kind === 'cards') {
@@ -138,7 +138,7 @@ function render(db, p: Record<string, any> = {}, opts: Record<string, any> = {})
       for (const c of cars) {
         const n = Number(String(c.price ?? '').replace(',', '.'));
         if (String(c.price ?? '').trim() && Number.isFinite(n))
-          paid[c.currency || '—'] = (paid[c.currency || '—'] || 0) + n;
+          (paid as any)[c.currency || '—'] = ((paid as any)[c.currency || '—'] || 0) + n;
       }
     const paidText = (Object.entries(paid) as [string, number][])
         .map(([cur, n]) => `${cur} ${n.toFixed(2)}`)
@@ -173,9 +173,9 @@ function render(db, p: Record<string, any> = {}, opts: Record<string, any> = {})
         const installs =
           setup && (setup.sourceId || !setup.installations)
             ? null
-            : (setup ? setup.installations : db.installations.filter(i => i.carId === c.id && !i.removed)).map(i => [
+            : (setup ? setup.installations : db.installations.filter((i: any) => i.carId === c.id && !i.removed)).map((i: any) => [
                 i.position || i.field,
-                ((setup ? i.name : db.parts.find(p => p.id === i.partId)?.name) || i.name || 'Part') +
+                ((setup ? i.name : db.parts.find((p: any) => p.id === i.partId)?.name) || i.name || 'Part') +
                   ' × ' +
                   i.quantity
               ]);
@@ -188,7 +188,7 @@ function render(db, p: Record<string, any> = {}, opts: Record<string, any> = {})
               .join(' · ')
           ) +
           `<div class="rp-hero ${hero ? '' : 'nophoto'}">${hero ? photoBox(c, false, hero) : ''}<div class="rp-tiles big">${tile('Ratio', gearRatioText(t.pinion, t.gear), [t.pinion, t.gear].filter(Boolean).join(' / '))}${tile('Weight', grams(t.weight))}${tile('Motor', t.motor)}${tile('Rear tyres', t.rearTyres)}${tile('Guide', t.guide)}${tile('Class', c.raceClass)}</div></div>` +
-          `<div class="rp-grid2 rp-gap">${groups.map(([g, rows]) => `<div class="rp-panel"><span class="rp-lab">${esc(g)}</span><div class="rp-kv">${rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div></div>`).join('') || '<div class="rp-panel"><span class="rp-lab">Specifications</span><p class="rp-note">No specifications recorded.</p></div>'}<div class="rp-panel"><span class="rp-lab">Tracked parts</span>${installs ? (installs.length ? `<div class="rp-kv">${installs.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` : '<p class="rp-note">No tracked parts installed.</p>') : '<p class="rp-note">This historical setup has no tracked-inventory snapshot.</p>'}</div></div><div class="rp-callout">${esc(configText)}</div>`;
+          `<div class="rp-grid2 rp-gap">${groups.map(([g, rows]) => `<div class="rp-panel"><span class="rp-lab">${esc(g)}</span><div class="rp-kv">${rows.map(([k, v]: any) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div></div>`).join('') || '<div class="rp-panel"><span class="rp-lab">Specifications</span><p class="rp-note">No specifications recorded.</p></div>'}<div class="rp-panel"><span class="rp-lab">Tracked parts</span>${installs ? (installs.length ? `<div class="rp-kv">${installs.map(([k, v]: any) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>` : '<p class="rp-note">No tracked parts installed.</p>') : '<p class="rp-note">This historical setup has no tracked-inventory snapshot.</p>'}</div></div><div class="rp-callout">${esc(configText)}</div>`;
       }
       if (p.kind === 'scrutineering') {
         const rows = [

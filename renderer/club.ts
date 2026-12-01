@@ -1,9 +1,9 @@
-let clubState = null;
-let clubReviewContext = null;
-const clubCount = () => db?._view?.review?.club ?? db?.club?.proposals.filter(p => p.status === 'pending').length ?? 0;
-function clubActionLabel(p) {
+let clubState: any = null;
+let clubReviewContext: any = null;
+const clubCount = () => db?._view?.review?.club ?? db?.club?.proposals.filter((p: any) => p.status === 'pending').length ?? 0;
+function clubActionLabel(p: any) {
   return (
-    {
+    ({
       'car.purchase': 'Mark Wishlist car purchased',
       'car.save': p.payload?.id || p.editing ? 'Update car details' : 'Add a car',
       'part.save': p.payload?.id || p.editing ? 'Update inventory part' : 'Add an inventory part',
@@ -19,22 +19,22 @@ function clubActionLabel(p) {
       'setup.save': 'Save a setup',
       'catalogue.apply': 'Import a catalogue',
       'submission.add': 'Add cars to the import inbox'
-    }[p.action] || p.action.split('.').map(fieldLabel).join(' · ')
+    } as Record<string, any>)[p.action] || p.action.split('.').map(fieldLabel).join(' · ')
   );
 }
-function clubFieldLabel(value) {
+function clubFieldLabel(value: any) {
   return value
     .split(' → ')
-    .map((v, i) => (i === 1 ? v : fieldLabel(v)))
+    .map((v: any, i: any) => (i === 1 ? v : fieldLabel(v)))
     .join(' → ');
 }
-function clubReviewIdentity(p, withPhoto = false) {
+function clubReviewIdentity(p: any, withPhoto = false) {
   const c = db._view?.proposalContexts?.[p.id] || ReviewModel.proposalContext(db, p);
   return `<div class="club-review-identity">${withPhoto && c.picture ? `<img src="${esc(c.picture)}" alt="">` : uiTile(c.carId ? 'car' : 'share', 'amber')}<div><h3>${esc(c.name || clubActionLabel(p))}</h3>${c.name ? `<p class="club-review-operation">${esc(clubActionLabel(p))}</p>` : ''}${c.detail && c.detail !== c.name ? `<p>${esc(c.detail)}</p>` : ''}${c.renamedTo ? `<p>Rename to <strong>${esc(c.renamedTo)}</strong></p>` : ''}</div></div>`;
 }
-function clubReviewValue(field, value) {
+function clubReviewValue(field: any, value: any) {
   return field.endsWith(' → carId') && !['Not recorded', 'Empty', ''].includes(value)
-    ? db.cars.find(c => c.id === value)?.name || 'Car no longer in collection'
+    ? db.cars.find((c: any) => c.id === value)?.name || 'Car no longer in collection'
     : value;
 }
 function clubBanner() {
@@ -50,7 +50,7 @@ function renderDealershipExit() {
   if (!db.club || db.club.replica || clubState?.active) return '';
   return `<div class="panel mt club-exit"><h3>Turn off Dealership Mode</h3><p class="muted">Return this collection to ordinary local use. Your cars, history and shared local library with Timing stay available.</p>${btn('Turn off Dealership Mode…', 'club-disable')}<p class="tiny muted">Stopping hosting only pauses network access. Turning the mode off also removes its banner and dealership review rules.</p></div>`;
 }
-function renderDealershipHost(c) {
+function renderDealershipHost(c: any) {
   const hosting = net.sharing && net.hostingMode === 'dealership';
   return (
     '<p>' +
@@ -61,7 +61,7 @@ function renderDealershipHost(c) {
     (hosting
       ? '<h3>Dealership address</h3>' +
         (net.addresses.length
-          ? net.addresses.map(a => '<div class="code">' + esc(a) + '</div>').join('')
+          ? net.addresses.map((a: any) => '<div class="code">' + esc(a) + '</div>').join('')
           : '<div class="code">127.0.0.1:' + net.port + '</div>')
       : '') +
     '<h3>Dealership password</h3>' +
@@ -108,14 +108,14 @@ async function reloadClub() {
   await initMergeReview();
   return r;
 }
-function clubQueued(result) {
+function clubQueued(result: any) {
   if (!result?.queued) return;
   clubState = result.club || clubState;
   const e: any = Error(result.message);
   e.clubQueued = true;
   throw e;
 }
-function finishClubQueued(e) {
+function finishClubQueued(e: any) {
   if (!e.clubQueued) return false;
   if ($('#dialog').open) $('#dialog').close();
   modalSubmit = null;
@@ -135,7 +135,7 @@ function clubJoin() {
   simpleForm(
     'Connect / reconnect to a dealership',
     `<p>Connect to your home or club dealership from a trusted computer. The saved copy includes private ownership, stock, jobs, documents and review history. Your personal collection stays separate.</p>${field('address', 'Dealership address and port', c.address || '')}${field('name', 'This computer’s name', c.device || '')}<label class="field">Dealership password<input name="code" type="password" autocomplete="current-password" value="${esc(c.savedPassword || '')}" minlength="4" maxlength="128" required></label>`,
-    async p => {
+    async (p: any) => {
       await api('club', 'join', p);
       switchCollection('local');
       await reloadClub();
@@ -153,14 +153,14 @@ function renderClubReview() {
       (history
         ? items
             .map(
-              p =>
-                `<div class="panel list-row"><div>${clubReviewIdentity(p)}<p class="tiny muted">${esc(p.device)} · ${date(p.reviewed)}</p>${p.acceptedFields ? `<p class="tiny muted">Applied: ${p.acceptedFields.map(f => esc(clubFieldLabel(f))).join(', ')}. Other proposed fields were not applied.</p>` : ''}</div>${badge(p.status, p.status === 'accepted' ? 'good' : '')}</div>`
+              (p: any) =>
+                `<div class="panel list-row"><div>${clubReviewIdentity(p)}<p class="tiny muted">${esc(p.device)} · ${date(p.reviewed)}</p>${p.acceptedFields ? `<p class="tiny muted">Applied: ${p.acceptedFields.map((f: any) => esc(clubFieldLabel(f))).join(', ')}. Other proposed fields were not applied.</p>` : ''}</div>${badge(p.status, p.status === 'accepted' ? 'good' : '')}</div>`
             )
             .join('') || '<p>No decisions yet.</p>'
         : `<p class="note info">Approval rechecks the current records and stock. Open a comparison to approve or reject.</p>` +
           (items
             .map(
-              p =>
+              (p: any) =>
                 `<article class="panel club-proposal"><div>${clubReviewIdentity(p)}<p class="tiny muted">Submitted by ${esc(p.device)} · ${date(p.received)} · ${p.original.length} change(s)</p></div>${clubState?.role === 'coordinator' ? btn('Review comparison', 'club-compare', 'primary', p.id) : badge('Awaiting review')}</article>`
             )
             .join('') ||
@@ -171,25 +171,25 @@ function renderClubReview() {
     );
   }
 
-  const pending = db.club?.proposals.filter(p => p.status === 'pending') || [],
-    history = db.club?.proposals.filter(p => p.status !== 'pending') || [];
-  return `<p class="note info">New cars, saved setups and bulk changes require approval. Approval rechecks the current records and stock. ${clubState?.role === 'coordinator' ? 'Open a comparison to approve or reject.' : 'Review decisions are made on the dealership computer.'}</p>${pending.length ? `<div class="club-proposals">${pending.map(p => `<article class="panel club-proposal"><div>${clubReviewIdentity(p)}<p class="tiny muted">Submitted by ${esc(p.device)} · ${date(p.received)} · ${p.original.length} change(s)</p></div>${clubState?.role === 'coordinator' ? btn('Review comparison', 'club-compare', 'primary', p.id) : badge('Awaiting review')}</article>`).join('')}</div>` : empty('No pending dealership changes', 'Important collection changes appear here. Routine edits save directly.')}<details class="panel mt"><summary>Reviewed changes (${history.length})</summary>${
+  const pending = db.club?.proposals.filter((p: any) => p.status === 'pending') || [],
+    history = db.club?.proposals.filter((p: any) => p.status !== 'pending') || [];
+  return `<p class="note info">New cars, saved setups and bulk changes require approval. Approval rechecks the current records and stock. ${clubState?.role === 'coordinator' ? 'Open a comparison to approve or reject.' : 'Review decisions are made on the dealership computer.'}</p>${pending.length ? `<div class="club-proposals">${pending.map((p: any) => `<article class="panel club-proposal"><div>${clubReviewIdentity(p)}<p class="tiny muted">Submitted by ${esc(p.device)} · ${date(p.received)} · ${p.original.length} change(s)</p></div>${clubState?.role === 'coordinator' ? btn('Review comparison', 'club-compare', 'primary', p.id) : badge('Awaiting review')}</article>`).join('')}</div>` : empty('No pending dealership changes', 'Important collection changes appear here. Routine edits save directly.')}<details class="panel mt"><summary>Reviewed changes (${history.length})</summary>${
     history
       .slice(0, 50)
       .map(
-        p =>
-          `<div class="list-row"><div>${clubReviewIdentity(p)}<p class="tiny muted">${esc(p.device)} · ${date(p.reviewed)}</p>${p.acceptedFields ? `<p class="tiny muted">Applied: ${p.acceptedFields.map(f => esc(clubFieldLabel(f))).join(', ')}. Other proposed fields were not applied.</p>` : ''}</div>${badge(p.status, p.status === 'accepted' ? 'good' : '')}</div>`
+        (p: any) =>
+          `<div class="list-row"><div>${clubReviewIdentity(p)}<p class="tiny muted">${esc(p.device)} · ${date(p.reviewed)}</p>${p.acceptedFields ? `<p class="tiny muted">Applied: ${p.acceptedFields.map((f: any) => esc(clubFieldLabel(f))).join(', ')}. Other proposed fields were not applied.</p>` : ''}</div>${badge(p.status, p.status === 'accepted' ? 'good' : '')}</div>`
       )
       .join('') || '<p>No decisions yet.</p>'
   }</details>`;
 }
-async function clubComparison(id) {
+async function clubComparison(id: any) {
   const context = { id, databaseId: db.id, path: dataPath },
     v = await api('club', 'preview', { id });
   if (context.databaseId !== db.id || context.path !== dataPath) throw Error('The collection changed. Reopen Review.');
   clubReviewContext = { ...context, token: v.token };
   const rows = v.changes.length ? v.changes : v.original,
-    proposal = db.club.proposals.find(p => p.id === id),
+    proposal = db.club.proposals.find((p: any) => p.id === id),
     details = JSON.stringify(
       proposal?.payload || {},
       (_key, value) =>
@@ -201,10 +201,10 @@ async function clubComparison(id) {
   modal(
     'Review · ' +
       (v.pictureComparison?.name || ReviewModel.proposalContext(db, proposal || v).name || clubActionLabel(v)),
-    `${clubReviewIdentity(proposal || v, true)}${v.pictureComparison ? `<div class="catalogue-preview-pair"><figure><figcaption>Current picture</figcaption>${v.pictureComparison.current.picture ? `<img src="${esc(v.pictureComparison.current.picture)}" alt="Current picture">` : 'No picture'}</figure><figure><figcaption>Selected catalogue picture</figcaption><img src="${esc(v.pictureComparison.proposed.picture)}" alt="Proposed picture"></figure></div><p class="tiny muted catalogue-picture-source">Source: ${esc(v.pictureComparison.imageUrl)}</p>` : ''}<p class="tiny muted">Submitted by ${esc(v.device)}</p>${v.conflict ? '<p class="note">The official collection changed after this proposal was made. This is a fresh comparison against the current collection; nothing has been applied.</p>' : ''}${v.error ? `<p class="note">Cannot approve: ${esc(v.error)}</p>` : ''}${v.selectableFields ? `<fieldset data-review-selection><legend>Choose independent fields to apply</legend>${ReviewSelection.toolbar()}${v.selectableFields.map(f => `<label class="check-row"><input type="checkbox" data-review-choice data-club-accept-field="${esc(f)}" checked>${esc(clubFieldLabel(f))}</label>`).join('')}</fieldset>` : v.pictureComparison ? '<p class="note info">Approval changes only this product’s picture and its source information. Stock and specifications stay unchanged.</p>' : '<p class="note info">These dependent changes are reviewed and applied together.</p>'}<p class="tiny muted">Showing up to 200 changed fields. Review large catalogue imports in smaller batches. History timestamps and reusable suggestions are omitted.</p><div class="club-comparison"><table><thead><tr><th>Field</th><th>Original</th><th>Current</th><th>Proposed</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(clubFieldLabel(r.field))}</td><td>${esc(clubReviewValue(r.field, v.original.find(o => o.field === r.field)?.before || 'Not recorded'))}</td><td>${esc(clubReviewValue(r.field, r.before))}</td><td>${esc(clubReviewValue(r.field, r.after))}</td></tr>`).join('')}</tbody></table></div><details class="club-command"><summary>Full submitted change</summary><pre>${esc(details)}</pre></details>${v.conflict && !v.error ? '<label class="check"><input type="checkbox" name="confirmConflict" required> I have reviewed the changed collection and want to apply this proposal against its current state.</label>' : ''}`,
+    `${clubReviewIdentity(proposal || v, true)}${v.pictureComparison ? `<div class="catalogue-preview-pair"><figure><figcaption>Current picture</figcaption>${v.pictureComparison.current.picture ? `<img src="${esc(v.pictureComparison.current.picture)}" alt="Current picture">` : 'No picture'}</figure><figure><figcaption>Selected catalogue picture</figcaption><img src="${esc(v.pictureComparison.proposed.picture)}" alt="Proposed picture"></figure></div><p class="tiny muted catalogue-picture-source">Source: ${esc(v.pictureComparison.imageUrl)}</p>` : ''}<p class="tiny muted">Submitted by ${esc(v.device)}</p>${v.conflict ? '<p class="note">The official collection changed after this proposal was made. This is a fresh comparison against the current collection; nothing has been applied.</p>' : ''}${v.error ? `<p class="note">Cannot approve: ${esc(v.error)}</p>` : ''}${v.selectableFields ? `<fieldset data-review-selection><legend>Choose independent fields to apply</legend>${ReviewSelection.toolbar()}${v.selectableFields.map((f: any) => `<label class="check-row"><input type="checkbox" data-review-choice data-club-accept-field="${esc(f)}" checked>${esc(clubFieldLabel(f))}</label>`).join('')}</fieldset>` : v.pictureComparison ? '<p class="note info">Approval changes only this product’s picture and its source information. Stock and specifications stay unchanged.</p>' : '<p class="note info">These dependent changes are reviewed and applied together.</p>'}<p class="tiny muted">Showing up to 200 changed fields. Review large catalogue imports in smaller batches. History timestamps and reusable suggestions are omitted.</p><div class="club-comparison"><table><thead><tr><th>Field</th><th>Original</th><th>Current</th><th>Proposed</th></tr></thead><tbody>${rows.map((r: any) => `<tr><td>${esc(clubFieldLabel(r.field))}</td><td>${esc(clubReviewValue(r.field, v.original.find((o: any) => o.field === r.field)?.before || 'Not recorded'))}</td><td>${esc(clubReviewValue(r.field, r.before))}</td><td>${esc(clubReviewValue(r.field, r.after))}</td></tr>`).join('')}</tbody></table></div><details class="club-command"><summary>Full submitted change</summary><pre>${esc(details)}</pre></details>${v.conflict && !v.error ? '<label class="check"><input type="checkbox" name="confirmConflict" required> I have reviewed the changed collection and want to apply this proposal against its current state.</label>' : ''}`,
     v.error
       ? null
-      : async p => {
+      : async (p: any) => {
           if (context.databaseId !== db.id || context.path !== dataPath)
             throw Error('The collection changed. Reopen Review.');
           await api('club', 'review', {
@@ -229,7 +229,7 @@ async function clubComparison(id) {
   $('#dialog .dialog-footer').insertAdjacentHTML('afterbegin', btn('Reject proposal', 'club-reject', 'danger', id));
   $('#dialog .dialog-body').scrollTop = 0;
 }
-async function clubAction(action, id) {
+async function clubAction(action: any, id: any) {
   if (action === 'club-reject') {
     const c = clubReviewContext;
     if (!c || c.id !== id || c.databaseId !== db.id || c.path !== dataPath)
@@ -264,9 +264,9 @@ async function clubAction(action, id) {
     simpleForm(
       'Enable Dealership Mode',
       `<p>This makes <strong>${esc(db.settings.name)}</strong> the official shared collection for your home or club. Everyday edits save directly; new cars, saved setups and bulk imports go through Review. Trusted computers will receive the entire collection, including its private records. A recovery backup is created first.</p>${field('name', 'This computer’s name', clubState?.device || '')}${dealershipPasswordFields()}<label class="check"><input name="confirmed" type="checkbox" required> I want to share this entire collection with my trusted computers.</label>`,
-      async p => {
+      async (p: any) => {
         if (p.password !== p.confirm) throw Error('The passwords do not match.');
-        let error;
+        let error: any;
         try {
           await api('club', 'enable', { name: p.name, password: p.password });
         } catch (e) {
@@ -291,7 +291,7 @@ async function clubAction(action, id) {
     simpleForm(
       'Dealership password',
       dealershipPasswordFields(),
-      async p => {
+      async (p: any) => {
         if (p.password !== p.confirm) throw Error('The passwords do not match.');
         await api('club', 'password', { password: p.password });
         await reloadClub();

@@ -1,5 +1,5 @@
 (function (root) {
-  function compare(a, b) {
+  function compare(a: any, b: any) {
     const technical = [...new Set<any>([...Object.keys(a.technical || {}), ...Object.keys(b.technical || {})])]
       .filter(k => a.technical?.[k] || b.technical?.[k])
       .map(key => ({
@@ -8,7 +8,7 @@
         after: b.technical?.[key] || '',
         changed: (a.technical?.[key] || '') !== (b.technical?.[key] || '')
       }));
-    const inventory = s => {
+    const inventory = (s: any) => {
       const m = new Map<any, any>();
       for (const i of s.installations || []) {
         const key = JSON.stringify([i.partId, i.field || '', i.position || '', i.assemblyId || '']);

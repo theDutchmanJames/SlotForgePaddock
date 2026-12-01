@@ -1,16 +1,16 @@
 'use strict';
 // Revision/epoch/sequence-bound derived size counters. Updated in the same SQL
 // transaction as records; older writers invalidate them by advancing the cursor.
-function overhead(node) {
+function overhead(node: any) {
   if (Object.hasOwn(node, 'record')) return 0;
-  if (node.array) return 2 + Math.max(0, node.array.length - 1) + node.array.reduce((n, c) => n + overhead(c), 0);
+  if (node.array) return 2 + Math.max(0, node.array.length - 1) + node.array.reduce((n: any, c: any) => n + overhead(c), 0);
   return (
     2 +
     Math.max(0, node.object.length - 1) +
-    node.object.reduce((n, [k, c]) => n + Buffer.byteLength(JSON.stringify(k)) + 1 + overhead(c), 0)
+    node.object.reduce((n: any, [k, c]: any) => n + Buffer.byteLength(JSON.stringify(k)) + 1 + overhead(c), 0)
   );
 }
-function cached(db, identity) {
+function cached(db: any, identity: any) {
   try {
     const entry = JSON.parse(
       db.prepare("SELECT value FROM state WHERE key='collection_sizes_v1'").get()?.value || 'null'
@@ -28,7 +28,7 @@ function cached(db, identity) {
   }
   return null;
 }
-function tracker(db, identity, previous, next) {
+function tracker(db: any, identity: any, previous: any, next: any) {
   const size = cached(db, identity);
   if (!size) return null;
   const delta = overhead(JSON.parse(next)) - overhead(JSON.parse(previous));
@@ -38,7 +38,7 @@ function tracker(db, identity, previous, next) {
     assets = new Map();
   return {
     size,
-    change(json, sign) {
+    change(json: any, sign: any) {
       if (!json) return;
       const entry = JSON.parse(json),
         base = Buffer.byteLength(JSON.stringify(entry.value));
@@ -58,7 +58,7 @@ function tracker(db, identity, previous, next) {
     }
   };
 }
-function save(db, identity, manifest, tracking) {
+function save(db: any, identity: any, manifest: any, tracking: any) {
   const size = tracking?.size || require('./deferred-store.cjs').measure(db, JSON.parse(manifest));
   require('./storage-resources.cjs').checkCollectionSize(size.metadataBytes);
   if (!Number.isSafeInteger(size.logicalBytes) || size.logicalBytes < 2) throw Error('Invalid collection size.');

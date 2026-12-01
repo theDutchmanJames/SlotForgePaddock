@@ -4,14 +4,14 @@ const fs = require('node:fs'), path = require('node:path'), crypto = require('no
 const Ajv = require('ajv/dist/2020');
 const C = require('../src/catalogue-pictures-contract.cjs');
 const root = path.join(__dirname, 'fixtures/contracts/catalogue-pictures-v1');
-const read = name => JSON.parse(fs.readFileSync(path.join(root, name + '.json'), 'utf8'));
+const read = (name: any) => JSON.parse(fs.readFileSync(path.join(root, name + '.json'), 'utf8'));
 const copy = structuredClone;
-const fail = (fn, code): any => assert.throws(fn, error => error.code === code);
+const fail = (fn: any, code: any): any => assert.throws(fn, (error: any) => error.code === code);
 const schema = JSON.parse(fs.readFileSync(path.join(__dirname, '../docs/contracts/catalogue-pictures-v1/schema.json')));
 const ajv = new Ajv({strict: false, allErrors: true});
-ajv.addFormat('date-time', {type: 'string', validate: s => Number.isFinite(Date.parse(s)) && new Date(s).toISOString() === s});
+ajv.addFormat('date-time', {type: 'string', validate: (s: any) => Number.isFinite(Date.parse(s)) && new Date(s).toISOString() === s});
 ajv.addSchema(schema);
-function independent(value, name): any {
+function independent(value: any, name: any): any {
   const validate = ajv.compile({$ref: schema.$id + '#/$defs/' + name});
   assert.ok(validate(value), JSON.stringify(validate.errors));
 }
@@ -73,7 +73,7 @@ test('unknown rows and duplicate row identifiers are rejected', () => {
   fail(() => C.validateResponse(value, read('journal'), read('active')), 'DUPLICATE_ITEM');
 });
 test('trusted journal requires complete unique targets and correct product fingerprints', () => {
-  for (const change of [j => j.targets.pop(), j => j.targets[1].recordId = j.targets[0].recordId, j => j.targets[1].itemId = j.targets[0].itemId, j => j.targets[0].expected.productHash = 'f'.repeat(64), j => j.targets[0].kind = 'supply']) {
+  for (const change of [(j: any) => j.targets.pop(), (j: any) => j.targets[1].recordId = j.targets[0].recordId, (j: any) => j.targets[1].itemId = j.targets[0].itemId, (j: any) => j.targets[0].expected.productHash = 'f'.repeat(64), (j: any) => j.targets[0].kind = 'supply']) {
     const journal = read('journal'); change(journal); fail(() => C.validateJournal(journal), 'INVALID_JOURNAL');
   }
 });
@@ -132,7 +132,7 @@ test('source byte budget respects existing encoded-photo limit including the MIM
   const {originalPhoto} = require('../src/photo-import.cjs');
   const bytes = Buffer.alloc(C.limits.sourcePhotoBytes); bytes.set([255,216,255]);
   assert.ok(originalPhoto(bytes).length <= C.limits.encodedPhotoBytes);
-  assert.throws(() => originalPhoto(Buffer.concat([bytes, Buffer.from([0])])), e => e.code === 'PHOTO_TOO_LARGE');
+  assert.throws(() => originalPhoto(Buffer.concat([bytes, Buffer.from([0])])), (e: any) => e.code === 'PHOTO_TOO_LARGE');
   assert.equal(C.limits.decodeConcurrency, 1); assert.equal(C.limits.downloadConcurrency, 2);
 });
 test('validation does not change request, response or intent objects', () => {
@@ -143,7 +143,7 @@ test('validation does not change request, response or intent objects', () => {
 test('response byte budget also applies to validated object callers, not only raw file parsing', () => {
   const journal = read('journal');
   journal.request.items = Array.from({length: 100}, (_, i) => ({...journal.request.items[0], itemId: 'row-' + i}));
-  journal.targets = journal.request.items.map((row,i) => ({itemId: row.itemId, kind: row.kind, recordId: 'record-' + i, expected: {revision: 10, productHash: C.productHash(row), pictureHash: null}}));
+  journal.targets = journal.request.items.map((row: any,i: any) => ({itemId: row.itemId, kind: row.kind, recordId: 'record-' + i, expected: {revision: 10, productHash: C.productHash(row), pictureHash: null}}));
   const response = copy(journal.request);
   for (const row of response.items) {row.imageUrl = 'https://example.invalid/' + '😀'.repeat(4000); row.imagePageUrl = row.imageUrl;}
   fail(() => C.validateResponse(response, journal, read('active')), 'FILE_TOO_LARGE');
@@ -160,7 +160,7 @@ test('timestamps, whitespace-only manufacturers and a mixed-brand request are re
   r.manufacturer = 'Other Brand'; fail(() => C.validateRequest(r), 'INVALID_FILE');
 });
 test('fixture receipt fingerprint is independently reproducible and binds the exact intended change', () => {
-  const canonical = v => v === null || typeof v !== 'object' ? JSON.stringify(v) : Array.isArray(v) ? '[' + v.map(canonical).join(',') + ']' : '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}';
+  const canonical = (v: any): any => v === null || typeof v !== 'object' ? JSON.stringify(v) : Array.isArray(v) ? '[' + v.map(canonical).join(',') + ']' : '{' + Object.keys(v).sort().map((k): any => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}';
   const intent = read('intent');
   const hash = crypto.createHash('sha256').update(canonical(intent)).digest('hex');
   assert.equal(hash, read('receipt').requestHash);

@@ -2,7 +2,7 @@
 // Read-only UI projections. Scalar fields come from the same Reader transaction
 // as counts and visible records; no attachment or complete collection hydration.
 
-function relatedIds(r, bucket, carId, { active = false }: Record<string, any> = {}) {
+function relatedIds(r: any, bucket: any, carId: any, { active = false }: Record<string, any> = {}) {
   const rows = r.db
     .prepare(
       `WITH ordinals AS MATERIALIZED (SELECT json_extract(a.value,'$.record') key,CAST(a.key AS INTEGER) position
@@ -10,11 +10,11 @@ function relatedIds(r, bucket, carId, { active = false }: Record<string, any> = 
  SELECT r.identity FROM ordinals o CROSS JOIN records r ON r.key=o.key CROSS JOIN query_records q ON q.key=r.key WHERE r.bucket=? AND q.car_id=? ${active ? "AND json_extract(q.aux,'$.removed')=0" : ''} ORDER BY o.position`
     )
     .all(bucket, JSON.stringify([bucket]), carId);
-  return rows.map(row => row.identity.slice(3));
+  return rows.map((row: any) => row.identity.slice(3));
 }
-function descriptors(r, bucket, fields, ids = null) {
+function descriptors(r: any, bucket: any, fields: any, ids: any = null) {
   if (ids && !ids.length) return [];
-  const paths = fields.map(f => (Array.isArray(f) ? f : [f]));
+  const paths = fields.map((f: any) => (Array.isArray(f) ? f : [f]));
   const rows = r.db
     .prepare(
       `SELECT r.identity,f.path,f.json FROM records r JOIN record_fields f ON f.record=r.key
@@ -45,7 +45,7 @@ function descriptors(r, bucket, fields, ids = null) {
       `SELECT json_extract(a.value,'$.record') key FROM json_each((SELECT m.value FROM json_each((SELECT value FROM state WHERE key='manifest'),'$.object') m WHERE json_extract(m.value,'$[0]')=?),'$[1].array') a`
     )
     .all(bucket);
-  return order.map(row => map.get(JSON.parse(row.key)[1].slice(3))).filter(Boolean);
+  return order.map((row: any) => map.get(JSON.parse(row.key)[1].slice(3))).filter(Boolean);
 }
 const carFields = [
   'name',
@@ -62,23 +62,23 @@ const carFields = [
   'updated',
   'favourite'
 ];
-function cars(r) {
+function cars(r: any) {
   const photos = new Set<any>(
     r.db
       .prepare(
         `SELECT r.key FROM records r WHERE r.bucket='["cars"]' AND (EXISTS(SELECT 1 FROM json_each(r.json,'$.refs') ref WHERE json_extract(ref.value,'$.path')='["picture"]') OR EXISTS(SELECT 1 FROM record_fields f WHERE f.record=r.key AND f.path='["picture"]' AND f.json<>'""' AND f.json<>'null'))`
       )
       .all()
-      .map(x => x.key)
+      .map((x: any) => x.key)
   );
-  return descriptors(r, 'cars', carFields).map(c => ({
+  return descriptors(r, 'cars', carFields).map((c: any) => ({
     ...c,
     hasPhoto: photos.has(JSON.stringify(['cars', 'id:' + c.id]))
   }));
 }
-function availability(r, parts) {
+function availability(r: any, parts: any) {
   if (!parts.length) return {};
-  const ids = JSON.stringify(parts.map(p => p.id)),
+  const ids = JSON.stringify(parts.map((p: any) => p.id)),
     used = new Map<any, any>();
   for (const row of r.db
     .prepare(
@@ -92,9 +92,9 @@ function availability(r, parts) {
     )
     .all(ids))
     used.set(row.id, (used.get(row.id) || 0) + row.n);
-  return Object.fromEntries(parts.map(p => [p.id, p.quantity - (used.get(p.id) || 0)]));
+  return Object.fromEntries(parts.map((p: any) => [p.id, p.quantity - (used.get(p.id) || 0)]));
 }
-function assemblies(r, partIds = [], ids = [], carId = '') {
+function assemblies(r: any, partIds: any[] = [], ids: any[] = [], carId = '') {
   // Fitted assembly components are not in the reservation index. Read their
   // component field explicitly so they still block loose-part assignment.
   const keys = r.db
@@ -109,9 +109,9 @@ function assemblies(r, partIds = [], ids = [], carId = '') {
       carId,
       JSON.stringify(partIds)
     );
-  return keys.map(k => r.record(k.key));
+  return keys.map((k: any) => r.record(k.key));
 }
-function finder(r, f) {
+function finder(r: any, f: any) {
   const bucket = f.kind === 'supply' ? 'supplies' : 'parts',
     q = (f.query || '').trim().toLowerCase();
   const options = {
@@ -132,7 +132,7 @@ function finder(r, f) {
 // The manufacturer choices do not depend on what is typed, so one answer serves every
 // keystroke until the collection changes (the reader's token changes with every save).
 const makerMemory = new Map<any, any>();
-function finderMakers(r, bucket) {
+function finderMakers(r: any, bucket: any) {
   const key = JSON.stringify([r.file, r.token]),
     known = makerMemory.get(bucket);
   if (known?.key === key) return known.makers;
@@ -141,24 +141,24 @@ function finderMakers(r, bucket) {
       `SELECT min(json_extract(f.json,'$')) name FROM query_records q JOIN record_fields f ON f.record=q.key AND f.path='["maker"]' WHERE q.bucket=? AND q.archived=0 AND q.maker<>'' ${bucket === 'parts' ? `AND substr(json_extract(q.key,'$[1]'),4) NOT IN(SELECT json_extract(part.value,'$.partId') FROM query_records a JOIN record_fields c ON c.record=a.key AND c.path='["components"]',json_each(c.json) part WHERE a.bucket='["assemblies"]' AND json_extract(a.aux,'$.dismantled')=0 AND json_extract(part.value,'$.partId') IS NOT NULL)` : ''} GROUP BY q.maker ORDER BY q.maker`
     )
     .all(JSON.stringify([bucket]))
-    .map(x => x.name);
+    .map((x: any) => x.name);
   makerMemory.set(bucket, { key, makers });
   return makers;
 }
-function rebuild(r, carId) {
+function rebuild(r: any, carId: any) {
   const car = r.one('cars', carId),
     installed = r.db
       .prepare(
         `SELECT key FROM query_records WHERE bucket='["installations"]' AND car_id=? AND json_extract(aux,'$.removed')=0`
       )
       .all(carId)
-      .map(x => r.record(x.key));
+      .map((x: any) => r.record(x.key));
   const fitted = assemblies(r, [], [], carId),
     parts = descriptors(
       r,
       'parts',
       ['name'],
-      installed.map(i => i.partId)
+      installed.map((i: any) => i.partId)
     );
   return require('./rebuild.cjs').context(
     { cars: car ? [car] : [], installations: installed, assemblies: fitted, parts },

@@ -4,9 +4,9 @@ const fs = require('node:fs'),
   assert = require('node:assert/strict');
 // Cars per row: Cars defaults to 4 and the Showroom to 3 on a wide window; the viewer can pick
 // 2–6; a narrow window shows fewer; card titles scale with the card width.
-module.exports = async ({ win, store, js, wait, click, qa }) => {
+module.exports = async ({ win, store, js, wait, click, qa }: any) => {
   const checks = [];
-  const capture = async name => {
+  const capture = async (name: any) => {
     win.webContents.invalidate();
     await new Promise(r => setTimeout(r, 600));
     fs.writeFileSync(
@@ -14,7 +14,7 @@ module.exports = async ({ win, store, js, wait, click, qa }) => {
       (await win.webContents.capturePage(undefined, { stayHidden: true, stayAwake: true })).toPNG()
     );
   };
-  const picture = file => {
+  const picture = (file: any) => {
     const full = path.join(qa, 'showroom-preview', file);
     return fs.existsSync(full)
       ? 'data:image/jpeg;base64,' + fs.readFileSync(full).toString('base64')
@@ -35,11 +35,11 @@ module.exports = async ({ win, store, js, wait, click, qa }) => {
     "(()=>{try{localStorage.removeItem('paddock-per-row-cars');localStorage.removeItem('paddock-per-row-showroom')}catch{}})()"
   );
   // How many cards share the first row of a grid.
-  const firstRow = selector =>
+  const firstRow = (selector: any) =>
     js(
       `(()=>{const cards=[...document.querySelectorAll(${JSON.stringify(selector)})];if(!cards.length)return 0;const top=cards[0].getBoundingClientRect().top;return cards.filter(c=>Math.abs(c.getBoundingClientRect().top-top)<2).length})()`
     );
-  const titleSize = selector =>
+  const titleSize = (selector: any) =>
     js(`parseFloat(getComputedStyle(document.querySelector(${JSON.stringify(selector)})).fontSize)`);
   win.setSize(1600, 1000);
   await js("(async()=>{page='Cars';carId=null;mode='gallery';query='Per row QA';await loadView();render()})()");
@@ -99,7 +99,7 @@ module.exports = async ({ win, store, js, wait, click, qa }) => {
       id,
       revision: store.data.revision,
       confirmed: true,
-      confirmName: store.data.cars.find(c => c.id === id).name
+      confirmName: store.data.cars.find((c: any) => c.id === id).name
     });
   await js("(async()=>{query='';page='Overview';carId=null;await loadView();render()})()");
   win.setSize(1440, 980);

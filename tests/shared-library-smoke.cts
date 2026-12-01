@@ -1,16 +1,16 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-module.exports=async(win,store,root,context)=>{
+module.exports=async(win: any,store: any,root: any,context: any)=>{
  if(fs.existsSync(path.join(root,'connection-settings.json')))return require('./connection-settings-smoke.cjs')(win,store,root,context);
  if(fs.existsSync(path.join(root,'thumbnail-joint.json')))return require('./shared-thumbnails-joint-smoke.cjs')(win,store,root,context);
  if(fs.existsSync(path.join(root,'thumbnails.json')))return require('./shared-thumbnails-smoke.cjs')(win,store,root,context);
  if(fs.existsSync(path.join(root,'native-history.json')))return require('./native-history-smoke.cjs')(win,store,root);
  if(fs.existsSync(path.join(root,'disable-dealership.json')))return require('./dealership-disable-smoke.cjs')(win,store,root);
  if(fs.existsSync(path.join(root,'joint.json')))return require('./shared-library-joint-smoke.cjs')(win,store,root);
- win.webContents.setBackgroundThrottling(false);const errors=[];win.webContents.on('console-message',(_e,...args)=>{for(const a of args)if(typeof a==='string'&&/Uncaught|ReferenceError|TypeError/.test(a))errors.push(a);});
- const js=code=>win.webContents.executeJavaScript(code,true),wait=async expression=>{for(let i=0;i<150;i++){if(await js(expression))return;await new Promise(r=>setTimeout(r,50));}throw Error('Native shared library wait failed: '+expression+'\n'+await js('document.body.innerText'));};
- const click=async selector=>{await wait(`!!document.querySelector(${JSON.stringify(selector)})`);await js(`document.querySelector(${JSON.stringify(selector)}).click()`);await wait('!actionBusy&&!viewPendingKey');};
- await wait("document.body.textContent.includes('On the workbench')");const car=store.data.cars.find(c=>c.reference==='old-reference');assert.ok(car,'Timing-first car must be present before any connection or import');
+ win.webContents.setBackgroundThrottling(false);const errors: any[]=[];win.webContents.on('console-message',(_e: any,...args: any[])=>{for(const a of args)if(typeof a==='string'&&/Uncaught|ReferenceError|TypeError/.test(a))errors.push(a);});
+ const js=(code: any)=>win.webContents.executeJavaScript(code,true),wait=async (expression: any)=>{for(let i=0;i<150;i++){if(await js(expression))return;await new Promise(r=>setTimeout(r,50));}throw Error('Native shared library wait failed: '+expression+'\n'+await js('document.body.innerText'));};
+ const click=async (selector: any)=>{await wait(`!!document.querySelector(${JSON.stringify(selector)})`);await js(`document.querySelector(${JSON.stringify(selector)}).click()`);await wait('!actionBusy&&!viewPendingKey');};
+ await wait("document.body.textContent.includes('On the workbench')");const car=store.data.cars.find((c: any)=>c.reference==='old-reference');assert.ok(car,'Timing-first car must be present before any connection or import');
  await click('[data-action="nav"][data-id="Cars"]');await wait("document.body.textContent.includes('Old Timing car')");await click('[data-action="open-car"][data-id="'+car.id+'"]');await click('[data-action="section"][data-id="Performance"]');await wait("document.body.textContent.includes('Old measured race')");
  await click('[data-action="original-history-list"]');await wait("document.body.textContent.includes('Old token session')");await click('[data-action="original-history-open"]');await wait("document.body.textContent.includes('4000')");await click('#dialog [data-action="close-modal"]');
  await click('[data-action="section"][data-id="Overview"]');

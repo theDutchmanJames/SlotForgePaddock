@@ -49,8 +49,8 @@ class BackgroundMode {
       this.onChange();
     } catch {}
   }
-  attach(win) {
-    win.on('close', event => {
+  attach(win: any) {
+    win.on('close', (event: any) => {
       if (!this.quitting && (this.enabled || this.sessionOnly) && this.status().ready) {
         event.preventDefault();
         win.hide();
@@ -63,7 +63,7 @@ class BackgroundMode {
       this.changed();
     });
     // Windows session end must not be mistaken for the ordinary close button.
-    win.on('query-session-end', event => {
+    win.on('query-session-end', (event: any) => {
       event.preventDefault();
       this.quit();
     });
@@ -102,7 +102,7 @@ class BackgroundMode {
       ])
     );
   }
-  setEnabled(enabled) {
+  setEnabled(enabled: any) {
     if (typeof enabled !== 'boolean') throw Error('Choose whether background mode is enabled.');
     if (this.quitting) throw Error('Paddock is closing.');
     const hadTray = this.status().ready;

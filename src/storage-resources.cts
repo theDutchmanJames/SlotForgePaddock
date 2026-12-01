@@ -23,7 +23,7 @@ function requireSpace(folder: string, bytes: number): void {
 // assets that actually need writing. Existing originals are not charged again.
 function prepareWrite(file: string, db: DatabaseSync, packed: any) {
   let bytes =
-    Buffer.byteLength(packed.manifest) * 4 + packed.records.reduce((n, r) => n + Buffer.byteLength(r.json) * 8, 0);
+    Buffer.byteLength(packed.manifest) * 4 + packed.records.reduce((n: any, r: any) => n + Buffer.byteLength(r.json) * 8, 0);
   const exists = db.prepare('SELECT 1 FROM assets WHERE hash=?');
   for (const [hash, value] of packed.assets)
     if (packed.refreshAssets || !exists.get(hash)) bytes += Buffer.byteLength(value) * 2;
@@ -53,9 +53,9 @@ function usage(file: string, db: DatabaseSync, logicalBytes?: number, metadataBy
       'SELECT count(*) count,coalesce(sum(length(value)),0) bytes FROM assets WHERE hash IN (SELECT hash FROM asset_refs)'
     )
     .get();
-  const retained = db
+  const retained = db!
     .prepare('SELECT coalesce(sum(length(value)),0) bytes FROM assets WHERE hash NOT IN (SELECT hash FROM asset_refs)')
-    .get().bytes;
+    .get()!.bytes;
   let available = null;
   try {
     available = freeBytes(path.dirname(file));
@@ -64,8 +64,8 @@ function usage(file: string, db: DatabaseSync, logicalBytes?: number, metadataBy
   }
   return {
     fileBytes,
-    mediaBytes: media.bytes,
-    mediaCount: media.count,
+    mediaBytes: media!.bytes,
+    mediaCount: media!.count,
     retainedMediaBytes: retained,
     freeBytes: available,
     logicalBytes,

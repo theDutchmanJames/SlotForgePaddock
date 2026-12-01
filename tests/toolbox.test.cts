@@ -3,9 +3,9 @@ const {Store,migrate,makePackage}=require('../src/store.cjs');
 const {Network}=require('../src/network.cjs');
 const catalogue=require('../renderer/catalogue.js');
 const photo='data:image/png;base64,iVBORw0KGgo=';
-const act=(s,action,p: Record<string, any>={}): any=>s.mutate(action,{revision:s.data.revision,...p}).result;
-const part=(s,quantity=4): any=>act(s,'part.save',{data:{name:'Rear tyre',category:'Tyres',quantity,tracking:'quantity',picture:photo,material:'Rubber',dimensions:'20 × 10 mm'}});
-const supply=(s,data: Record<string, any>={}): any=>act(s,'supply.save',{data:{name:'Bearing oil',category:'Cleaning & lubrication',kind:'Consumable',quantity:2,remaining:'30.5',minimum:10,unit:'ml',picture:photo,...data}});
+const act=(s: any,action: any,p: Record<string, any>={}): any=>s.mutate(action,{revision:s.data.revision,...p}).result;
+const part=(s: any,quantity=4): any=>act(s,'part.save',{data:{name:'Rear tyre',category:'Tyres',quantity,tracking:'quantity',picture:photo,material:'Rubber',dimensions:'20 × 10 mm'}});
+const supply=(s: any,data: Record<string, any>={}): any=>act(s,'supply.save',{data:{name:'Bearing oil',category:'Cleaning & lubrication',kind:'Consumable',quantity:2,remaining:'30.5',minimum:10,unit:'ml',picture:photo,...data}});
 test('schema 4 migration preserves identities and custom categories, and leaves input untouched',()=>{
   const s=new Store();const id=part(s),old=s.snapshot();old.schema=4;delete old.supplies;old.parts[0].category='Handmade pickup';delete old.parts[0].partType;
   const next=migrate(old);assert.equal(next.schema,11);assert.deepEqual(next.supplies,[]);assert.equal(next.parts[0].id,id);assert.equal(next.parts[0].category,'Other & custom parts');assert.equal(next.parts[0].partType,'Handmade pickup');assert.equal(next.parts[0].picture,photo);assert.equal(old.schema,4);assert.equal(old.parts[0].category,'Handmade pickup');
@@ -23,11 +23,11 @@ test('amount updates retain prior units and history; archive can be reversed',()
 test('invalid, stale and failed toolbox mutations are atomic',()=>{
   const s=new Store(),id=supply(s),before=s.snapshot();for(const data of [{remaining:-1},{remaining:Infinity},{remaining:true},{quantity:1.5},{quantity:''},{unit:''},{category:'Unknown'}]){assert.throws(()=>act(s,'supply.save',{id,data:{...s.data.supplies[0],...data}}));assert.deepEqual(s.snapshot(),before);}assert.throws(()=>s.mutate('supply.archive',{id,revision:0}));s.persist=()=>{throw Error('Disk full');};assert.throws(()=>act(s,'supply.archive',{id}),/Disk full/);assert.deepEqual(s.snapshot(),before);
 });
-test('supplies survive full backups while public exports and network views exclude them and part photos',async t=>{
+test('supplies survive full backups while public exports and network views exclude them and part photos',async (t: any)=>{
   const s=new Store();supply(s,{name:'PRIVATE toolbox item'});part(s);const c=act(s,'car.save',{data:{name:'Public car'}}),restored=new Store();restored.restore(s.snapshot(),0);assert.deepEqual(restored.data.supplies,s.data.supplies);assert.equal(JSON.stringify(makePackage(s.data,[c])).includes('PRIVATE'),false);const host=new Network(s);t.after(()=>host.stop());const info=await host.start();const body=await(await fetch('http://127.0.0.1:'+info.port+'/v1/collection',{headers:{Authorization:'Bearer '+info.code}})).json();assert.equal(JSON.stringify(body).includes('PRIVATE'),false);assert.equal(JSON.stringify(body).includes(photo),false);
 });
 test('restored toolbox data rejects malformed photo, amounts, identities and histories',()=>{
-  const s=new Store();supply(s);for(const change of [d=>d.supplies.push(structuredClone(d.supplies[0])),d=>d.supplies[0].remaining='30',d=>d.supplies[0].picture='javascript:bad',d=>d.supplies[0].history=[{date:'today',before:{},after:{}}]]){const bad=s.snapshot();change(bad);assert.throws(()=>migrate(bad));}
+  const s=new Store();supply(s);for(const change of [(d: any)=>d.supplies.push(structuredClone(d.supplies[0])),(d: any)=>d.supplies[0].remaining='30',(d: any)=>d.supplies[0].picture='javascript:bad',(d: any)=>d.supplies[0].history=[{date:'today',before:{},after:{}}]]){const bad=s.snapshot();change(bad);assert.throws(()=>migrate(bad));}
 });
 test('Add setup rejects a car changed after its snapshot dialog opened',()=>{
   const s=new Store(),id=act(s,'car.save',{data:{name:'Snapshot car'}}),revision=s.data.cars[0].revision;act(s,'car.save',{id,revision,data:{technical:{weight:'80'}}});assert.throws(()=>s.mutate('setup.save',{carId:id,name:'Stale',carRevision:revision}),/car changed/);assert.equal(s.data.setups.length,0);

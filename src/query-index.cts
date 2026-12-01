@@ -2,7 +2,7 @@
 // Rebuildable search metadata. This is never an authority for mutations or
 // exported fields, and updates share the authoritative record's transaction.
 const fields = require('./sqlite-records.cjs');
-function update(db, key, bucket, value) {
+function update(db: any, key: any, bucket: any, value: any) {
   require('./query-timing.cjs').update(db, key, bucket, value);
   const v = value && typeof value === 'object' ? value : {},
     name = String(v.name || ''),
@@ -33,8 +33,8 @@ function update(db, key, bucket, value) {
     quantity: Number(v.quantity) || 0,
     removed: !!v.removed,
     reserved:
-      Array.isArray(v.components) && !v.dismantled && !v.carId ? v.components.reduce((n, c) => n + c.quantity, 0) : 0,
-    incoming: v.status === 'pending' && v.package?.cars ? v.package.cars.filter(c => !v.outcomes[c.id]).length : 0
+      Array.isArray(v.components) && !v.dismantled && !v.carId ? v.components.reduce((n: any, c: any) => n + c.quantity, 0) : 0,
+    incoming: v.status === 'pending' && v.package?.cars ? v.package.cars.filter((c: any) => !v.outcomes[c.id]).length : 0
   };
   db.prepare(
     `INSERT INTO query_records(key,bucket,car_id,name,maker,updated,date,archived,status,usage,search,type,task,rank,due,aux) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET bucket=excluded.bucket,car_id=excluded.car_id,name=excluded.name,maker=excluded.maker,updated=excluded.updated,date=excluded.date,archived=excluded.archived,status=excluded.status,usage=excluded.usage,search=excluded.search,type=excluded.type,task=excluded.task,rank=excluded.rank,due=excluded.due,aux=excluded.aux`
@@ -59,26 +59,26 @@ function update(db, key, bucket, value) {
     JSON.stringify(aux)
   );
 }
-function identity(db) {
+function identity(db: any) {
   return JSON.stringify(
     ['identity', 'change_epoch', 'change_sequence'].map(
       key => db.prepare('SELECT value FROM state WHERE key=?').get(key)?.value ?? null
     )
   );
 }
-function stamp(db) {
+function stamp(db: any) {
   db.prepare(
     "INSERT INTO state(key,value) VALUES('query_index_identity',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value"
   ).run(identity(db));
 }
-function structure(db) {
+function structure(db: any) {
   const objects = new Map<any, any>(
     db
       .prepare("SELECT name,type FROM sqlite_master WHERE name LIKE 'query_%'")
       .all()
-      .map(row => [row.name, row.type])
+      .map((row: any) => [row.name, row.type])
   );
-  const has = (type, names) => names.every(name => objects.get(name) === type);
+  const has = (type: any, names: any) => names.every((name: any) => objects.get(name) === type);
   return {
     records: has('table', ['query_records', 'query_sessions', 'query_laps', 'query_car_results']),
     totals:
@@ -91,10 +91,10 @@ function structure(db) {
     laps: has('table', ['query_lap_values']) && has('trigger', require('./query-lap-values.cjs').TRIGGERS)
   };
 }
-function objectsReady(db) {
+function objectsReady(db: any) {
   return Object.values(structure(db)).every(Boolean);
 }
-function ensure(db) {
+function ensure(db: any) {
   // These maintenance queries run on every commit. In particular, bytes is
   // stored after the potentially large log JSON; a covering index avoids
   // traversing its overflow pages just to enforce the replay budget.
@@ -141,7 +141,7 @@ function ensure(db) {
   for (const row of db.prepare('SELECT key,bucket,json FROM records').iterate()) {
     const envelope = fields.decode(
       row.json,
-      get.all(row.key).map(f => [f.path, f.json])
+      get.all(row.key).map((f: any) => [f.path, f.json])
     );
     update(db, row.key, row.bucket, envelope.value);
   }

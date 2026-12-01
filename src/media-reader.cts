@@ -6,7 +6,7 @@ const { parentPort } = require('node:worker_threads'),
 const cache = new Map<any, any>();
 let size = 0;
 const LIMIT = 32 * 1024 * 1024;
-parentPort.on('message', job => {
+parentPort.on('message', (job: any) => {
   try {
     const { hash, staged } = job.packed,
       key = job.file + '|' + hash;
@@ -35,6 +35,6 @@ parentPort.on('message', job => {
     }
     parentPort.postMessage({ id: job.id, value });
   } catch (error) {
-    parentPort.postMessage({ id: job.id, error: error.message });
+    parentPort.postMessage({ id: job.id, error: (error as any).message });
   }
 });

@@ -102,8 +102,8 @@ class QuickLinks {
       if (fs.statSync(this.file).size > 1024 * 1024) throw Error('Quick Links preferences are too large.');
       raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
     } catch (e) {
-      if (e.code === 'ENOENT') return { revision: 'initial', links: DEFAULTS.map(x => ({ ...x })), defaults: DEFAULTS };
-      throw Error('Cannot read Quick Links preferences. The saved file has been kept. ' + e.message);
+      if ((e as any).code === 'ENOENT') return { revision: 'initial', links: DEFAULTS.map(x => ({ ...x })), defaults: DEFAULTS };
+      throw Error('Cannot read Quick Links preferences. The saved file has been kept. ' + (e as any).message);
     }
     if (raw.version !== 1 || typeof raw.revision !== 'string')
       throw Error('Unsupported Quick Links preferences; the saved file has been kept.');
@@ -130,7 +130,7 @@ class QuickLinks {
       try {
         fs.unlinkSync(tmp);
       } catch (e) {
-        if (e.code !== 'ENOENT') throw e;
+        if ((e as any).code !== 'ENOENT') throw e;
       }
     }
     return this.read();
@@ -138,7 +138,7 @@ class QuickLinks {
   async open(id: string) {
     const link = this.read().links.find(x => x.id === id && !x.hidden);
     if (!link) throw Error('This Quick Link is no longer available. Reopen the menu.');
-    await this.openExternal(webURL(link.url));
+    await this.openExternal!(webURL(link.url));
     return { opened: true };
   }
 }

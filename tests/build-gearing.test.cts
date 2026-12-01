@@ -1,9 +1,9 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {Store}=require('../src/store.cjs');
 const Model=require('../renderer/build-model.js'),domain=require('../renderer/domain.js');
-const act=(s,a,p): any=>s.mutate(a,{revision:s.data.revision,...p}).result;
-const row=(id,slot): any=>({key:id,partId:id,name:id,slot,position:slot,quantity:1});
-const gear=(id,teeth): any=>({id,name:id,catalogue:{specifications:[{name:'Teeth',value:teeth,unit:'teeth'}]}});
+const act=(s: any,a: any,p: any): any=>s.mutate(a,{revision:s.data.revision,...p}).result;
+const row=(id: any,slot: any): any=>({key:id,partId:id,name:id,slot,position:slot,quantity:1});
+const gear=(id: any,teeth: any): any=>({id,name:id,catalogue:{specifications:[{name:'Teeth',value:teeth,unit:'teeth'}]}});
 
 test('build calculator uses exact gearing before rounding the display',()=>{
   for(const [p,g,expected] of [['9','27','3.00:1'],['8','27','3.375:1'],['13','31','2.385:1']]){
@@ -34,7 +34,7 @@ test('manual gearing survives drafts and backups and reaches car, setup and crea
   const draftId=act(s,'build.draft.save',{data}),restored=new Store();restored.restore(s.snapshot(),0);
   assert.deepEqual(restored.data.buildDrafts[0].data.gearing,data.gearing);
   const carId=act(s,'build.create',{data:s.data.buildDrafts[0].data,draftId,confirmed:true});
-  for(const technical of [s.data.cars.find(c=>c.id===carId).technical,s.data.setups[0].technical,...s.data.events.filter(e=>e.carId===carId).map(e=>e.technical)]){
+  for(const technical of [s.data.cars.find((c: any)=>c.id===carId).technical,s.data.setups[0].technical,...s.data.events.filter((e: any)=>e.carId===carId).map((e: any)=>e.technical)]){
     assert.equal(technical.pinion,'9');assert.equal(technical.gear,'27');
   }
 });

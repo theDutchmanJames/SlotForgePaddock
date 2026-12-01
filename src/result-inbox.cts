@@ -56,7 +56,7 @@ class ResultInbox {
    json_array_length(s.json,'$.history') corrections ${from} ORDER BY s.received DESC,s.key LIMIT 20 OFFSET ?`
       )
       .all(reader.id, offset);
-    return { total, rows: rows.map(row => ({ ...row, cars: JSON.parse(row.cars || '[]') })) };
+    return { total, rows: rows.map((row: any) => ({ ...row, cars: JSON.parse(row.cars || '[]') })) };
   }
   seen(databaseId: string, p: any) {
     for (const key of ['source', 'session', 'hash'])

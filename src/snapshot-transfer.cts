@@ -10,11 +10,11 @@ class SnapshotTransfer {
   clear() {
     this.history = [];
   }
-  encode(result, known, dataPath) {
+  encode(result: any, known: any, dataPath: any) {
     if (!result.data) return result;
     const data = result.data,
       base = this.history.find(
-        s =>
+        (s: any) =>
           s.data.id === known?.databaseId &&
           s.data.revision === known?.revision &&
           s.path === known?.dataPath &&
@@ -34,7 +34,7 @@ class SnapshotTransfer {
         }
       : result;
     this.history = this.history.filter(
-      s => !(s.path === dataPath && s.data.id === data.id && s.data.revision === data.revision)
+      (s: any) => !(s.path === dataPath && s.data.id === data.id && s.data.revision === data.revision)
     );
     this.history.push({ path: dataPath, data });
     while (this.history.length > 4) this.history.shift();

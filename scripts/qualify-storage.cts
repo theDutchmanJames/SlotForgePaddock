@@ -10,9 +10,9 @@ const fs = require('node:fs'),
 const { Store } = require('../src/store.cjs'),
   { view } = require('../src/view-query.cjs'),
   lazy = require('../src/lazy-assets.cjs');
-const ms = start => +(performance.now() - start).toFixed(1),
-  percentile = (a, p) => [...a].sort((a, b) => a - b)[Math.ceil(a.length * p) - 1];
-async function measure(file) {
+const ms = (start: any) => +(performance.now() - start).toFixed(1),
+  percentile = (a: any, p: any) => [...a].sort((a, b) => a - b)[Math.ceil(a.length * p) - 1];
+async function measure(file: any) {
   const started = performance.now(),
     store = new Store(file),
     openMs = ms(started),
@@ -90,7 +90,7 @@ async function measure(file) {
         cars: store.data.cars.length,
         parts: store.data.parts.length,
         laps: store.data.timing.sessions.reduce(
-          (n, s) => n + s.payload.participants.reduce((n, p) => n + p.laps.length, 0),
+          (n: any, s: any) => n + s.payload.participants.reduce((n: any, p: any) => n + p.laps.length, 0),
           0
         ),
         openMs,
@@ -115,7 +115,7 @@ async function measure(file) {
     net.close();
   }
 }
-function generate(file, count) {
+function generate(file: any, count: any) {
   const { fixtures } = require('../tests/support/timing-fixtures.cjs'),
     timing = require('../src/timing-integration.cjs'),
     f = fixtures(),

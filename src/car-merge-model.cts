@@ -6,25 +6,25 @@ const { cloneJSON: clone } = require('./json-data.cjs'),
 const lazy = require('./lazy-assets.cjs'),
   w = require('./workshop.cjs');
 const collections = ['documents', 'setups', 'tests', 'jobs', 'events'];
-const fail = (code, message) => {
+const fail = (code: any, message: any) => {
   throw Object.assign(Error(message), { code });
 };
-const check = (ok, message, code = 'MERGE_SELECTION_CONFLICT') => {
+const check = (ok: any, message: any, code = 'MERGE_SELECTION_CONFLICT') => {
   if (!ok) fail(code, message);
 };
-const validId = id =>
+const validId = (id: any) =>
   typeof id === 'string' &&
   /^[a-zA-Z0-9_-]{1,100}$/.test(id) &&
   !Object.hasOwn(Object.prototype, id) &&
   id !== 'prototype';
-const same = (a, b) => A.digest(a) === A.digest(b);
-const car = (db, id) => {
-  const c = db.cars.find(c => c.id === id);
+const same = (a: any, b: any) => A.digest(a) === A.digest(b);
+const car = (db: any, id: any) => {
+  const c = db.cars.find((c: any) => c.id === id);
   if (!c) fail('CAR_NOT_FOUND', 'Car no longer exists.');
   return c;
 };
-const historyKey = (source, session, participant) => JSON.stringify([source, session, participant]);
-function init(db) {
+const historyKey = (source: any, session: any, participant: any) => JSON.stringify([source, session, participant]);
+function init(db: any) {
   if (db.mergeMeta) return;
   db.mergeMeta = { version: 1, revision: 0 };
   for (const key of [
@@ -37,7 +37,7 @@ function init(db) {
   ])
     db[key] ??= [];
 }
-function resolve(db, id, recoveryId) {
+function resolve(db: any, id: any, recoveryId: any) {
   car(db, id);
   const path = [],
     seen = new Set<any>();
@@ -45,7 +45,7 @@ function resolve(db, id, recoveryId) {
   while (true) {
     check(!seen.has(current), 'Merge identity cycle.', 'MERGE_LINEAGE_CONFLICT');
     seen.add(current);
-    const edge = (db.mergeMappings || []).find(m => m.retiredCarId === current);
+    const edge = (db.mergeMappings || []).find((m: any) => m.retiredCarId === current);
     if (!edge) break;
     path.push(edge.id);
     current = edge.mainCarId;
@@ -62,11 +62,11 @@ function resolve(db, id, recoveryId) {
     mergeIds: path
   };
 }
-function assertWritable(db, id) {
-  const edge = (db.mergeMappings || []).find(m => m.retiredCarId === id);
+function assertWritable(db: any, id: any) {
+  const edge = (db.mergeMappings || []).find((m: any) => m.retiredCarId === id);
   if (edge) fail('CAR_MERGED', 'This car was merged. Reopen its main car; do not rewrite a queued command.');
 }
-function contributions(db) {
+function contributions(db: any) {
   const rows = [];
   for (const record of db.timing.sessions) {
     const race = record.format === 'history-v1' ? record.bundle?.race : record.payload;
@@ -92,20 +92,20 @@ function contributions(db) {
   for (const origin of db.libraryOrigins || []) {
     if (origin.entity !== 'session' || origin.projectionStatus !== 'raw-only') continue;
     const extra = (db.libraryExtras || []).find(
-      e =>
+      (e: any) =>
         e.namespace === 'timing.historyOriginals' &&
         e.sourceId === origin.sourceId &&
         e.originalId === origin.originalId
     );
     check(extra, 'Original-only session has lost its evidence.');
     const raw = require('./shared-library-evidence.cjs').decode(extra),
-      counts = new Map<any, any>((origin.carIds || []).map(id => [id, 0]));
+      counts = new Map<any, any>((origin.carIds || []).map((id: any) => [id, 0]));
     for (const lap of raw.laps || []) {
       if (lap.virtual || lap.virtualRival) continue;
       const id = counts.has(lap.carId)
         ? lap.carId
         : (db.libraryOrigins || []).find(
-            o => o.entity === 'car' && o.sourceId === origin.sourceId && o.originalId === lap.carId
+            (o: any) => o.entity === 'car' && o.sourceId === origin.sourceId && o.originalId === lap.carId
           )?.carId;
       if (counts.has(id)) counts.set(id, counts.get(id) + 1);
     }
@@ -130,10 +130,10 @@ function contributions(db) {
   }
   return rows;
 }
-function disposition(db, row, target) {
+function disposition(db: any, row: any, target: any) {
   if (
     (db.mergeInclusions || []).some(
-      i => i.key === row.key && (i.originalCarId !== row.carId || i.format !== row.format)
+      (i: any) => i.key === row.key && (i.originalCarId !== row.carId || i.format !== row.format)
     )
   )
     return 'conflict';
@@ -142,94 +142,94 @@ function disposition(db, row, target) {
   while (id !== target) {
     if (seen.has(id)) fail('MERGE_LINEAGE_CONFLICT', 'Merge identity cycle.');
     seen.add(id);
-    const edge = (db.mergeMappings || []).find(m => m.retiredCarId === id);
+    const edge = (db.mergeMappings || []).find((m: any) => m.retiredCarId === id);
     if (!edge) return 'unrelated';
-    const decision = (db.mergeInclusions || []).find(i => i.mergeId === edge.id && i.key === row.key);
+    const decision = (db.mergeInclusions || []).find((i: any) => i.mergeId === edge.id && i.key === row.key);
     if (!decision || decision.status === 'pending') return 'pending';
     if (decision.status !== 'included') return 'excluded';
     id = edge.mainCarId;
   }
   return row.withdrawn ? 'withdrawn' : row.virtual ? 'virtual' : 'included';
 }
-function contains(value, ids) {
+function contains(value: any, ids: any): any {
   if (typeof value === 'string') return ids.has(value);
   if (!value || typeof value !== 'object') return false;
-  return Object.keys(value).some(k => !lazy.property(value, k) && contains(value[k], ids));
+  return Object.keys(value).some((k): any => !lazy.property(value, k) && contains(value[k], ids));
 }
-function graph(db, id) {
+function graph(db: any, id: any) {
   const original = car(db, id),
     ids = new Set<any>([id]);
   for (const m of db.mergeMappings || [])
     if (resolve(db, m.retiredCarId, 'graph').canonicalCarId === id) ids.add(m.retiredCarId);
-  const jobs = db.jobs.filter(j => ids.has(j.carId)),
-    jobIds = new Set<any>(jobs.map(j => j.id));
+  const jobs = db.jobs.filter((j: any) => ids.has(j.carId)),
+    jobIds = new Set<any>(jobs.map((j: any) => j.id));
   const sessions = db.timing.sessions.filter(
-    s => s.carIds?.some(id => ids.has(id)) || contributions({ timing: { sessions: [s] } }).some(r => ids.has(r.carId))
+    (s: any) => s.carIds?.some((id: any) => ids.has(id)) || contributions({ timing: { sessions: [s] } }).some(r => ids.has(r.carId))
   );
-  const origins = (db.libraryOrigins || []).filter(o => ids.has(o.carId) || o.carIds?.some(id => ids.has(id)));
+  const origins = (db.libraryOrigins || []).filter((o: any) => ids.has(o.carId) || o.carIds?.some((id: any) => ids.has(id)));
   const originals = new Set<any>(
-    origins.filter(o => o.entity === 'car').map(o => JSON.stringify([o.sourceId, o.originalId]))
+    origins.filter((o: any) => o.entity === 'car').map((o: any) => JSON.stringify([o.sourceId, o.originalId]))
   );
   const sessionIds = new Set<any>(
-    sessions.map(s => JSON.stringify([s.sourceId || s.payload?.source?.id, s.sessionId || s.payload?.sessionId]))
+    sessions.map((s: any) => JSON.stringify([s.sourceId || s.payload?.source?.id, s.sessionId || s.payload?.sessionId]))
   );
   const originalSessions = new Set<any>(
-    origins.filter(o => o.entity === 'session').map(o => JSON.stringify([o.sourceId, o.originalId]))
+    origins.filter((o: any) => o.entity === 'session').map((o: any) => JSON.stringify([o.sourceId, o.originalId]))
   );
-  const extras = (db.libraryExtras || []).filter(e =>
+  const extras = (db.libraryExtras || []).filter((e: any) =>
     e.namespace === 'timing.carExtras'
       ? originals.has(JSON.stringify([e.sourceId, e.originalId]))
       : e.namespace === 'timing.historyOriginals' &&
         (sessionIds.has(JSON.stringify([e.sourceId, e.originalId])) ||
           originalSessions.has(JSON.stringify([e.sourceId, e.originalId])))
   );
-  const installations = db.installations.filter(i => ids.has(i.carId)),
-    assemblies = db.assemblies.filter(a => ids.has(a.carId) || installations.some(i => i.assemblyId === a.id));
+  const installations = db.installations.filter((i: any) => ids.has(i.carId)),
+    assemblies = db.assemblies.filter((a: any) => ids.has(a.carId) || installations.some((i: any) => i.assemblyId === a.id));
   const partIds = new Set<any>([
-    ...installations.map(i => i.partId),
-    ...assemblies.flatMap(a => a.components.map(c => c.partId)),
-    ...db.setups.filter(s => ids.has(s.carId)).flatMap(s => (s.installations || []).map(i => i.partId))
+    ...installations.map((i: any) => i.partId),
+    ...assemblies.flatMap((a: any) => a.components.map((c: any) => c.partId)),
+    ...db.setups.filter((s: any) => ids.has(s.carId)).flatMap((s: any) => (s.installations || []).map((i: any) => i.partId))
   ]);
   return {
     car: original,
-    ...Object.fromEntries(collections.map(k => [k, db[k].filter(r => ids.has(r.carId))])),
+    ...Object.fromEntries(collections.map(k => [k, db[k].filter((r: any) => ids.has(r.carId))])),
     installations,
     assemblies,
-    parts: db.parts.filter(p => partIds.has(p.id)),
-    stockUsage: db.installations.filter(i => partIds.has(i.partId)),
-    stockReservations: db.assemblies.filter(a => a.components.some(c => partIds.has(c.partId))),
-    plans: db.planning.jobs.filter(p => jobIds.has(p.jobId)),
-    shopping: db.planning.shopping.filter(s => ids.has(s.buildCarId) || jobIds.has(s.jobId)),
-    shelves: db.planning.shelves.filter(s => s.carIds.some(c => ids.has(c))),
-    focus: db.planning.focus.filter(f => ids.has(f.carId)),
+    parts: db.parts.filter((p: any) => partIds.has(p.id)),
+    stockUsage: db.installations.filter((i: any) => partIds.has(i.partId)),
+    stockReservations: db.assemblies.filter((a: any) => a.components.some((c: any) => partIds.has(c.partId))),
+    plans: db.planning.jobs.filter((p: any) => jobIds.has(p.jobId)),
+    shopping: db.planning.shopping.filter((s: any) => ids.has(s.buildCarId) || jobIds.has(s.jobId)),
+    shelves: db.planning.shelves.filter((s: any) => s.carIds.some((c: any) => ids.has(c))),
+    focus: db.planning.focus.filter((f: any) => ids.has(f.carId)),
     featured: ids.has(db.settings.showroomFeaturedId) ? db.settings.showroomFeaturedId : null,
-    drafts: db.buildDrafts.filter(d => contains(d, ids) || contains(d, jobIds)),
+    drafts: db.buildDrafts.filter((d: any) => contains(d, ids) || contains(d, jobIds)),
     sessions,
     origins,
     extras,
     audit: (db.timing.audit || []).filter(
-      a => sessionIds.has(JSON.stringify([a.sourceId, a.sessionId])) || contains(a, ids)
+      (a: any) => sessionIds.has(JSON.stringify([a.sourceId, a.sessionId])) || contains(a, ids)
     ),
-    submissions: db.submissions.filter(s => contains(s, ids)),
-    clubProposals: (db.club?.proposals || []).filter(p => contains(p, ids)),
-    imports: (db.timing.imports || []).filter(i => contains(i, ids)),
-    mappings: (db.mergeMappings || []).filter(m => ids.has(m.retiredCarId) || ids.has(m.mainCarId)),
-    inclusions: (db.mergeInclusions || []).filter(i => ids.has(i.originalCarId)),
-    companions: (db.mergeCompanions || []).filter(i => ids.has(i.carId)),
+    submissions: db.submissions.filter((s: any) => contains(s, ids)),
+    clubProposals: (db.club?.proposals || []).filter((p: any) => contains(p, ids)),
+    imports: (db.timing.imports || []).filter((i: any) => contains(i, ids)),
+    mappings: (db.mergeMappings || []).filter((m: any) => ids.has(m.retiredCarId) || ids.has(m.mainCarId)),
+    inclusions: (db.mergeInclusions || []).filter((i: any) => ids.has(i.originalCarId)),
+    companions: (db.mergeCompanions || []).filter((i: any) => ids.has(i.carId)),
     definitions: db.customFields
   };
 }
-function token(db, mainId, retiredId) {
+function token(db: any, mainId: any, retiredId: any) {
   return A.digest([graph(db, mainId), graph(db, retiredId)]);
 }
-function paths(value, prefix = [], out = []) {
+function paths(value: any, prefix: any[] = [], out: any[] = []) {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
     for (const key of Object.keys(value)) paths(value[key], [...prefix, key], out);
   } else out.push(prefix);
   return out;
 }
-const get = (o, path) => path.reduce((v, k) => v?.[k], o);
-function put(o, path, v) {
+const get = (o: any, path: any) => path.reduce((v: any, k: any) => v?.[k], o);
+function put(o: any, path: any, v: any) {
   let ref = o;
   for (const k of path.slice(0, -1)) {
     if (!ref[k] || typeof ref[k] !== 'object') ref[k] = {};
@@ -237,7 +237,7 @@ function put(o, path, v) {
   }
   Object.defineProperty(ref, path.at(-1), { value: clone(v), enumerable: true, writable: true, configurable: true });
 }
-function editable(c) {
+function editable(c: any) {
   const { TEXT_FIELDS } = require('./store.cjs'),
     result: Record<string, any> = {};
   for (const k of [...TEXT_FIELDS, 'favourite', 'usage', 'tags', 'technical', 'factory', 'custom', 'realHistory'])
@@ -248,7 +248,7 @@ function editable(c) {
   }
   return result;
 }
-function photos(c) {
+function photos(c: any) {
   const out = [];
   if (lazy.property(c, 'picture') || c.picture)
     out.push({ key: 'picture', owner: c, field: 'picture', name: 'Original cover' });
@@ -257,14 +257,14 @@ function photos(c) {
     out.push({ key: 'research:' + p.id, owner: p, field: 'data', name: p.name || 'Research photo', research: true });
   return out;
 }
-function defaultChoices(db, mainId, retiredId) {
+function defaultChoices(db: any, mainId: any, retiredId: any) {
   const main = car(db, mainId),
     old = car(db, retiredId),
     fields = {};
   for (const path of paths(editable(old))) {
     const a = get(main, path),
       b = get(old, path);
-    fields[JSON.stringify(path)] =
+    (fields as any)[JSON.stringify(path)] =
       (a === undefined || a === '' || a === null || (Array.isArray(a) && !a.length)) && b !== '' && b !== null
         ? 'take'
         : 'keep';
@@ -276,25 +276,25 @@ function defaultChoices(db, mainId, retiredId) {
     photos: Object.fromEntries(photos(old).map(p => [p.key, true])),
     cover: 'keep',
     records: Object.fromEntries(
-      collections.map(k => [k, Object.fromEntries(db[k].filter(r => r.carId === retiredId).map(r => [r.id, true]))])
+      collections.map(k => [k, Object.fromEntries(db[k].filter((r: any) => r.carId === retiredId).map((r: any) => [r.id, true]))])
     ),
     history: Object.fromEntries(rows.map(r => [r.key, true])),
     installations: Object.fromEntries(
       w
         .active(db)
-        .filter(i => [mainId, retiredId].includes(i.carId) && !i.assemblyId)
-        .map(i => [i.id, { action: i.carId === mainId ? 'retain' : 'transfer' }])
+        .filter((i: any) => [mainId, retiredId].includes(i.carId) && !i.assemblyId)
+        .map((i: any) => [i.id, { action: i.carId === mainId ? 'retain' : 'transfer' }])
     ),
     assemblies: Object.fromEntries(
       w
         .liveAssemblies(db)
-        .filter(a => [mainId, retiredId].includes(a.carId))
-        .map(a => [a.id, a.carId === mainId ? 'retain' : 'transfer'])
+        .filter((a: any) => [mainId, retiredId].includes(a.carId))
+        .map((a: any) => [a.id, a.carId === mainId ? 'retain' : 'transfer'])
     ),
     service: 'keep'
   };
 }
-function checkPair(db, mainId, retiredId) {
+function checkPair(db: any, mainId: any, retiredId: any) {
   check(validId(mainId) && validId(retiredId) && mainId !== retiredId, 'Choose two different cars.');
   assertWritable(db, mainId);
   assertWritable(db, retiredId);
@@ -306,27 +306,27 @@ function checkPair(db, mainId, retiredId) {
   );
   check(!a.archived, 'The main car must be active.');
   check(
-    !a.rebuild && !b.rebuild && !db.buildDrafts.some(d => [mainId, retiredId].includes(d.data.rebuild?.carId)),
+    !a.rebuild && !b.rebuild && !db.buildDrafts.some((d: any) => [mainId, retiredId].includes(d.data.rebuild?.carId)),
     'Resolve rebuild ancestry or its draft before merging.',
     'MERGE_LINEAGE_CONFLICT'
   );
 }
-function preview(db, p) {
+function preview(db: any, p: any) {
   return {
     proposal: clone(p),
     needsRefresh: p.dependencyToken !== token(db, p.mainCarId, p.retiredCarId),
     defaults: defaultChoices(db, p.mainCarId, p.retiredCarId)
   };
 }
-function proposal(db, id, expected, recovery, refresh = false) {
-  const p = db.mergeProposals.find(p => p.id === id);
+function proposal(db: any, id: any, expected: any, recovery: any, refresh = false) {
+  const p = db.mergeProposals.find((p: any) => p.id === id);
   check(p, 'Merge proposal not found.');
   check(refresh || p.recoveryId === recovery, 'Refresh this proposal after library recovery.', 'RECOVERY_CHANGED');
   check(p.status === 'pending', 'This review has already been decided.');
   check(p.revision === expected, 'Another reviewer changed the selections.', 'MERGE_REVIEW_STALE');
   return p;
 }
-function validateChoices(db, p, choices) {
+function validateChoices(db: any, p: any, choices: any) {
   const defaults = defaultChoices(db, p.mainCarId, p.retiredCarId);
   check(
     choices && same(Object.keys(choices).sort(), Object.keys(defaults).sort()),
@@ -334,7 +334,7 @@ function validateChoices(db, p, choices) {
   );
   for (const k of ['fields', 'photos', 'history', 'installations', 'assemblies']) {
     check(
-      choices[k] && same(Object.keys(choices[k]).sort(), Object.keys(defaults[k]).sort()),
+      choices[k] && same(Object.keys(choices[k]).sort(), Object.keys((defaults as any)[k]).sort()),
       'Refresh the ' + k + ' choices before saving.'
     );
   }
@@ -368,7 +368,7 @@ function validateChoices(db, p, choices) {
         Object.keys(v).every(k => ['action', 'with'].includes(k)),
       'Invalid installation choice.'
     );
-    const i = db.installations.find(i => i.id === id);
+    const i = db.installations.find((i: any) => i.id === id);
     check(v.action !== 'retain' || i.carId === p.mainCarId, 'A retired installation must be resolved.');
     check(v.action !== 'transfer' || i.carId === p.retiredCarId, 'Transfer belongs to the incoming car.');
     check(
@@ -382,18 +382,18 @@ function validateChoices(db, p, choices) {
       'Choose transfer or return for an assembly; component deduplication requires separate reconciliation.'
     );
     check(
-      v !== 'retain' || db.assemblies.find(a => a.id === id).carId === p.mainCarId,
+      v !== 'retain' || db.assemblies.find((a: any) => a.id === id).carId === p.mainCarId,
       'Resolve the retired assembly.'
     );
   }
 }
-function validateDependencies(db, p) {
+function validateDependencies(db: any, p: any) {
   const choices = p.choices,
     old = p.retiredCarId;
-  for (const j of db.jobs.filter(j => j.carId === old && j.status === 'active'))
+  for (const j of db.jobs.filter((j: any) => j.carId === old && j.status === 'active'))
     check(choices.records.jobs[j.id], 'Transfer this active job, or cancel it in Workshop before refreshing review.');
   for (const k of ['jobs', 'tests'])
-    for (const r of db[k].filter(r => r.carId === old))
+    for (const r of db[k].filter((r: any) => r.carId === old))
       for (const link of ['setupId', 'jobId']) {
         if (!r[link]) continue;
         const bucket = link === 'setupId' ? 'setups' : 'jobs';
@@ -404,9 +404,9 @@ function validateDependencies(db, p) {
       }
   const ids = new Set<any>([p.mainCarId, old]);
   check(
-    !db.submissions.some(s => s.status === 'pending' && contains(s, ids)) &&
-      !db.club?.proposals?.some(s => s.status === 'pending' && contains(s, ids)) &&
-      !(db.timing.imports || []).some(i => i.status === 'pending' && contains(i, ids)),
+    !db.submissions.some((s: any) => s.status === 'pending' && contains(s, ids)) &&
+      !db.club?.proposals?.some((s: any) => s.status === 'pending' && contains(s, ids)) &&
+      !(db.timing.imports || []).some((i: any) => i.status === 'pending' && contains(i, ids)),
     'Resolve pending incoming changes for these cars before merging.'
   );
   // A session cannot award both aliases as one physical entry without an
@@ -422,29 +422,29 @@ function validateDependencies(db, p) {
       'Both cars participate in this session. Exclude its incoming contribution or reconcile it first.'
     );
 }
-function applyStock(db, p, stamp) {
+function applyStock(db: any, p: any, stamp: any) {
   const main = car(db, p.mainCarId),
     old = car(db, p.retiredCarId),
     pairs = new Set<any>();
   // Resolve returns before transfers so a reviewed replacement frees its slot.
-  for (const [id, v] of (Object.entries(p.choices.installations) as [string, any][]).filter(
+  for (const [id] of (Object.entries(p.choices.installations) as [string, any][]).filter(
     ([, v]) => v.action === 'return'
   ))
     w.returnPart(
       db,
-      db.installations.find(i => i.id === id)
+      db.installations.find((i: any) => i.id === id)
     );
-  for (const [id, v] of Object.entries(p.choices.assemblies).filter(([, v]) => v === 'return'))
+  for (const [id] of Object.entries(p.choices.assemblies).filter(([, v]) => v === 'return'))
     w.detachAssembly(
       db,
-      db.assemblies.find(a => a.id === id),
+      db.assemblies.find((a: any) => a.id === id),
       'Used spares'
     );
   for (const [id, v] of Object.entries(p.choices.installations) as [string, any][]) {
-    const i = db.installations.find(i => i.id === id);
+    const i = db.installations.find((i: any) => i.id === id);
     if (v.action === 'same') {
-      const kept = db.installations.find(i => i.id === v.with),
-        part = db.parts.find(x => x.id === i.partId);
+      const kept = db.installations.find((i: any) => i.id === v.with),
+        part = db.parts.find((x: any) => x.id === i.partId);
       check(
         i.carId === old.id &&
           kept?.carId === main.id &&
@@ -477,7 +477,7 @@ function applyStock(db, p, stamp) {
       );
     } else if (v.action === 'transfer') {
       check(
-        !i.field || !w.active(db).some(x => x.carId === main.id && x.field === i.field),
+        !i.field || !w.active(db).some((x: any) => x.carId === main.id && x.field === i.field),
         'Two parts occupy ' + i.field + '. Choose which to retain.'
       );
       // Preserve the historical installation; start a new association.
@@ -489,17 +489,17 @@ function applyStock(db, p, stamp) {
     if (v === 'transfer')
       w.installAssembly(
         db,
-        db.assemblies.find(a => a.id === id),
+        db.assemblies.find((a: any) => a.id === id),
         main.id
       );
   // Installed specifications cannot be overwritten by a scalar merge choice.
-  for (const i of w.active(db).filter(i => i.carId === main.id && i.field))
+  for (const i of w.active(db).filter((i: any) => i.carId === main.id && i.field))
     check(
-      main.technical[i.field] === db.parts.find(p => p.id === i.partId).name,
+      main.technical[i.field] === db.parts.find((p: any) => p.id === i.partId).name,
       'A selected specification contradicts the retained ' + i.field + ' part.'
     );
 }
-function includeMedia(db, p) {
+function includeMedia(db: any, p: any) {
   const main = car(db, p.mainCarId),
     old = car(db, p.retiredCarId),
     selected = photos(old).filter(x => p.choices.photos[x.key]);
@@ -526,25 +526,25 @@ function includeMedia(db, p) {
       lazy.copyProperty(preserved, 'data', main, 'picture');
       main.photos.push(preserved);
     }
-    lazy.copyProperty(main, 'picture', selected.owner, selected.field);
+    lazy.copyProperty(main, 'picture', selected!.owner, selected!.field);
   }
-  for (const f of db.planning.focus.filter(f => f.carId === old.id)) {
+  for (const f of db.planning.focus.filter((f: any) => f.carId === old.id)) {
     const key = f.photoKey === 'main' ? 'picture' : 'photo:' + (f.photoKey === 'photo:main' ? 'main' : f.photoKey),
       mapped = keys.get(key);
     if (mapped) db.planning.focus.push({ ...clone(f), carId: main.id, photoKey: mapped });
   }
   // A changed cover needs the incoming framing, never the previous cover crop.
   if (p.choices.cover !== 'keep') {
-    db.planning.focus = db.planning.focus.filter(f => !(f.carId === main.id && f.photoKey === 'main'));
+    db.planning.focus = db.planning.focus.filter((f: any) => !(f.carId === main.id && f.photoKey === 'main'));
     const key =
       p.choices.cover === 'picture' ? 'main' : p.choices.cover.startsWith('photo:') ? p.choices.cover.slice(6) : null;
     const focus = db.planning.focus.find(
-      f => f.carId === old.id && f.photoKey === (key === 'main' && p.choices.cover !== 'picture' ? 'photo:main' : key)
+      (f: any) => f.carId === old.id && f.photoKey === (key === 'main' && p.choices.cover !== 'picture' ? 'photo:main' : key)
     );
     if (focus) db.planning.focus.push({ ...clone(focus), carId: main.id, photoKey: 'main' });
   }
 }
-function archive(db, p, side) {
+function archive(db: any, p: any, side: any) {
   const id = 'archive-' + A.digest([p.id, side]),
     snapshot = graph(db, side === 'main' ? p.mainCarId : p.retiredCarId),
     saved = A.freeze(snapshot, id);
@@ -552,7 +552,7 @@ function archive(db, p, side) {
   db.mergeArchives.push({ id, mergeId: p.id, side, created: p.approvedAt, tree: saved.tree, digest: saved.digest });
   return id;
 }
-function serviceCounts(db, id, from?) {
+function serviceCounts(db: any, id: any, from?: any) {
   return contributions(db)
     .filter(r => disposition(db, r, id) === 'included')
     .reduce((n, r) => {
@@ -560,7 +560,7 @@ function serviceCounts(db, id, from?) {
       return from && started && started < from ? n : n + (r.rawOnly ? r.lapCount : r.participant.laps.length);
     }, 0);
 }
-function preflight(db, input, recoveryId) {
+function preflight(db: any, input: any, recoveryId: any) {
   const p = proposal(db, input.id, input.expectedRevision, recoveryId);
   checkPair(db, p.mainCarId, p.retiredCarId);
   check(
@@ -572,7 +572,7 @@ function preflight(db, input, recoveryId) {
   validateDependencies(db, p);
   return p;
 }
-function approve(db, p, stamp, backup) {
+function approve(db: any, p: any, stamp: any, backup: any) {
   preflight(db, { id: p.id, expectedRevision: p.revision }, p.recoveryId);
   check(
     backup?.verified === true &&
@@ -607,7 +607,7 @@ function approve(db, p, stamp, backup) {
         if (k === 'jobs' && row.target) row.target.carId = main.id;
       }
   for (const s of db.planning.shopping) if (s.buildCarId === old.id) s.buildCarId = main.id;
-  for (const s of db.planning.shelves) s.carIds = [...new Set<any>(s.carIds.map(id => (id === old.id ? main.id : id)))];
+  for (const s of db.planning.shelves) s.carIds = [...new Set<any>(s.carIds.map((id: any) => (id === old.id ? main.id : id)))];
   if (db.settings.showroomFeaturedId === old.id) db.settings.showroomFeaturedId = main.id;
   db.mergeMappings.push({
     id: p.id,
@@ -638,16 +638,16 @@ function approve(db, p, stamp, backup) {
       revision: (main.service?.revision || 0) + 1,
       lifetimeBaseline: Math.max(
         0,
-        (service.lifetimeBaseline ?? serviceBefore.total) +
-          serviceBefore.total -
-          (service.observedLifetime ?? serviceBefore.total)
+        (service.lifetimeBaseline ?? serviceBefore!.total) +
+          serviceBefore!.total -
+          (service.observedLifetime ?? serviceBefore!.total)
       ),
       observedLifetime: serviceCounts(db, main.id),
       sinceBaseline: Math.max(
         0,
-        (service.sinceBaseline ?? serviceBefore.since) +
-          serviceBefore.since -
-          (service.observedSince ?? serviceBefore.since)
+        (service.sinceBaseline ?? serviceBefore!.since) +
+          serviceBefore!.since -
+          (service.observedSince ?? serviceBefore!.since)
       ),
       observedSince: serviceCounts(db, main.id, service.lastServicedAt)
     };
@@ -679,10 +679,10 @@ function approve(db, p, stamp, backup) {
     mergeRevision: db.mergeMeta.revision
   };
 }
-function reconcileHistory(db) {
+function reconcileHistory(db: any) {
   return reconcileRows(db, contributions(db));
 }
-function reconcileRows(db, rows) {
+function reconcileRows(db: any, rows: any) {
   let changed = false;
   for (const row of rows) {
     let id = row.carId;
@@ -690,9 +690,9 @@ function reconcileRows(db, rows) {
     while (true) {
       check(!seen.has(id), 'Merge identity cycle.', 'MERGE_LINEAGE_CONFLICT');
       seen.add(id);
-      const edge = db.mergeMappings.find(m => m.retiredCarId === id);
+      const edge = db.mergeMappings.find((m: any) => m.retiredCarId === id);
       if (!edge) break;
-      let item = db.mergeInclusions.find(i => i.mergeId === edge.id && i.key === row.key),
+      let item = db.mergeInclusions.find((i: any) => i.mergeId === edge.id && i.key === row.key),
         hash = A.digest(row.record);
       if (!item) {
         item = {
@@ -720,7 +720,7 @@ function reconcileRows(db, rows) {
   if (changed) db.mergeMeta.revision++;
   return changed;
 }
-function prepare(before, command, { recoveryId, stamp = new Date().toISOString(), backup }: Record<string, any> = {}) {
+function prepare(before: any, command: any, { recoveryId, stamp = new Date().toISOString(), backup }: Record<string, any> = {}) {
   const payloadKeys = {
     create: ['mainCarId', 'retiredCarId'],
     save: ['id', 'expectedRevision', 'choices'],
@@ -751,7 +751,7 @@ function prepare(before, command, { recoveryId, stamp = new Date().toISOString()
     command.payload &&
       typeof command.payload === 'object' &&
       !Array.isArray(command.payload) &&
-      Object.keys(command.payload).every(k => payloadKeys[command.action].includes(k)),
+      Object.keys(command.payload).every(k => (payloadKeys as any)[command.action].includes(k)),
     'Unknown merge command field.',
     'INVALID_COMMAND'
   );
@@ -769,7 +769,7 @@ function prepare(before, command, { recoveryId, stamp = new Date().toISOString()
   if (command.action === 'create') {
     checkPair(db, input.mainCarId, input.retiredCarId);
     const id = 'merge-' + A.digest([command.sourceId, command.operationId]);
-    check(!db.mergeProposals.some(p => p.id === id), 'Operation already exists.', 'OPERATION_CONFLICT');
+    check(!db.mergeProposals.some((p: any) => p.id === id), 'Operation already exists.', 'OPERATION_CONFLICT');
     const p = {
       id,
       mainCarId: input.mainCarId,
@@ -787,9 +787,9 @@ function prepare(before, command, { recoveryId, stamp = new Date().toISOString()
     result = clone(p);
   } else if (command.action === 'reconcileHistory') {
     reconcileHistory(db);
-    result = { pending: db.mergeInclusions.filter(i => i.status === 'pending').map(i => i.id) };
+    result = { pending: db.mergeInclusions.filter((i: any) => i.status === 'pending').map((i: any) => i.id) };
   } else if (command.action === 'includeHistory') {
-    const i = db.mergeInclusions.find(i => i.id === input.id);
+    const i = db.mergeInclusions.find((i: any) => i.id === input.id);
     check(
       i?.status === 'pending' && i.revision === input.expectedRevision,
       'History review changed.',
@@ -813,14 +813,14 @@ function prepare(before, command, { recoveryId, stamp = new Date().toISOString()
         row && !row.withdrawn,
         'This session was withdrawn or its original participant is no longer present. It can only be kept excluded.'
       );
-    const edge = db.mergeMappings.find(m => m.id === i.mergeId);
+    const edge = db.mergeMappings.find((m: any) => m.id === i.mergeId);
     if (input.include)
       check(
         !contributions(db).some(
           r =>
-            r.key !== row.key &&
-            r.sourceId === row.sourceId &&
-            r.sessionId === row.sessionId &&
+            r.key !== row!.key &&
+            r.sourceId === row!.sourceId &&
+            r.sessionId === row!.sessionId &&
             disposition(db, r, edge.mainCarId) === 'included'
         ),
         'Reconcile multiple physical entries in the same session first.'
@@ -848,8 +848,8 @@ function prepare(before, command, { recoveryId, stamp = new Date().toISOString()
       checkPair(db, p.mainCarId, p.retiredCarId);
       const fresh = defaultChoices(db, p.mainCarId, p.retiredCarId);
       for (const k of ['fields', 'settings', 'photos', 'history', 'installations', 'assemblies'])
-        for (const id of Object.keys(fresh[k]))
-          if (Object.hasOwn(p.choices[k] || {}, id)) fresh[k][id] = p.choices[k][id];
+        for (const id of Object.keys((fresh as any)[k]))
+          if (Object.hasOwn(p.choices[k] || {}, id)) (fresh as any)[k][id] = p.choices[k][id];
       for (const k of collections)
         for (const id of Object.keys(fresh.records[k]))
           if (Object.hasOwn(p.choices.records[k], id)) fresh.records[k][id] = p.choices.records[k][id];
@@ -872,7 +872,7 @@ function prepare(before, command, { recoveryId, stamp = new Date().toISOString()
   validate(db, before);
   return { data: db, result };
 }
-function validate(db, before) {
+function validate(db: any, before: any) {
   if (!db.mergeMeta) return;
   check(
     db.mergeMeta.version === 1 && Number.isSafeInteger(db.mergeMeta.revision) && db.mergeMeta.revision >= 0,
@@ -887,7 +887,7 @@ function validate(db, before) {
     'mergeCompanions'
   ]) {
     check(Array.isArray(db[k]), 'Missing merge collection.');
-    const ids = db[k].map(r => r.id);
+    const ids = db[k].map((r: any) => r.id);
     check(ids.every(validId) && new Set<any>(ids).size === ids.length, 'Duplicate or invalid merge identities.');
   }
   require('./car-merge-settings.cjs').validate(db);
@@ -909,7 +909,7 @@ function validate(db, before) {
     car(db, p.retiredCarId);
     if (p.status === 'approved')
       check(
-        db.mergeMappings.some(m => m.id === p.id),
+        db.mergeMappings.some((m: any) => m.id === p.id),
         'Approved review has no identity mapping.'
       );
   }
@@ -930,12 +930,12 @@ function validate(db, before) {
     );
     resolve(db, m.retiredCarId, 'validate');
     check(
-      db.mergeProposals.some(p => p.id === m.id && p.status === 'approved'),
+      db.mergeProposals.some((p: any) => p.id === m.id && p.status === 'approved'),
       'Missing approved merge.'
     );
     for (const side of ['main', 'retired'])
       check(
-        db.mergeArchives.some(a => a.id === m.archives?.[side] && a.mergeId === m.id && a.side === side),
+        db.mergeArchives.some((a: any) => a.id === m.archives?.[side] && a.mergeId === m.id && a.side === side),
         'Missing merge recovery archive.'
       );
   }
@@ -950,7 +950,7 @@ function validate(db, before) {
         i.revision > 0 &&
         typeof i.late === 'boolean' &&
         ['included', 'excluded', 'pending'].includes(i.status) &&
-        db.mergeMappings.some(m => m.id === i.mergeId),
+        db.mergeMappings.some((m: any) => m.id === i.mergeId),
       'Invalid inclusion decision.'
     );
     let tuple;
@@ -962,13 +962,13 @@ function validate(db, before) {
   }
   for (const a of db.mergeArchives) {
     check(
-      db.mergeMappings.some(m => m.id === a.mergeId) && ['main', 'retired'].includes(a.side),
+      db.mergeMappings.some((m: any) => m.id === a.mergeId) && ['main', 'retired'].includes(a.side),
       'Orphan merge archive.'
     );
     A.thaw(a, db.mergeChunks);
   }
   check(
-    db.mergeChunks.every(c => db.mergeArchives.some(a => a.id === c.archiveId)),
+    db.mergeChunks.every((c: any) => db.mergeArchives.some((a: any) => a.id === c.archiveId)),
     'Orphan merge archive chunk.'
   );
   if (before?.mergeMeta) {
@@ -978,15 +978,15 @@ function validate(db, before) {
         check(
           same(
             row,
-            db[k].find(r => r.id === row.id)
+            db[k].find((r: any) => r.id === row.id)
           ),
           'Frozen merge records cannot be changed.'
         );
-    for (const p of before.mergeProposals.filter(p => p.status !== 'pending'))
+    for (const p of before.mergeProposals.filter((p: any) => p.status !== 'pending'))
       check(
         same(
           p,
-          db.mergeProposals.find(r => r.id === p.id)
+          db.mergeProposals.find((r: any) => r.id === p.id)
         ),
         'Completed merge decisions are immutable.'
       );
@@ -994,7 +994,7 @@ function validate(db, before) {
       check(same(car(before, m.retiredCarId), car(db, m.retiredCarId)), 'Retired cars are read-only.');
   }
 }
-function mappingPage(db, recoveryId, input: Record<string, any> = {}) {
+function mappingPage(db: any, recoveryId: any, input: Record<string, any> = {}) {
   check(
     input &&
       typeof input === 'object' &&
@@ -1027,7 +1027,7 @@ function mappingPage(db, recoveryId, input: Record<string, any> = {}) {
   check(offset <= mappings.length, 'Invalid mapping offset.', 'INVALID_QUERY');
   const rows = mappings
     .slice(offset, offset + limit)
-    .map(m => ({ id: m.id, retiredCarId: m.retiredCarId, mainCarId: m.mainCarId, revision: m.revision }));
+    .map((m: any) => ({ id: m.id, retiredCarId: m.retiredCarId, mainCarId: m.mainCarId, revision: m.revision }));
   return {
     ...snapshot,
     rows,

@@ -36,7 +36,7 @@ test('Empty Timing values do not clear existing local photos or specifications',
   for(const k of ['picture','photos'])assert.equal(Object.hasOwn(c,k),false);for(const k of ['motor','pinion','gear','weight'])assert.equal(Object.hasOwn(c.technical,k),false);
 });
 test('Malformed Timing files fail conversion before adding any submission',()=>{
-  for(const mutate of [d=>d.fileVersion=2,d=>d.items.slotcars=[],d=>d.items.slotcars.push({...d.items.slotcars[0]}),d=>d.items.slotcars[0].picture='https://example.com/picture.png',d=>d.items.slotcars[0].extraPictures=[{data:image}],d=>d.items.slotcars[0].custom={bad:{}},d=>delete d.items.slotcars[0].id]){
+  for(const mutate of [(d: any)=>d.fileVersion=2,(d: any)=>d.items.slotcars=[],(d: any)=>d.items.slotcars.push({...d.items.slotcars[0]}),(d: any)=>d.items.slotcars[0].picture='https://example.com/picture.png',(d: any)=>d.items.slotcars[0].extraPictures=[{data:image}],(d: any)=>d.items.slotcars[0].custom={bad:{}},(d: any)=>delete d.items.slotcars[0].id]){
     const input=fixture(),s=new Store();mutate(input);assert.throws(()=>s.mutate('submission.add',{package:timingPackage(input)}));assert.equal(s.data.submissions.length,0);assert.equal(s.data.revision,0);
   }
 });

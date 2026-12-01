@@ -1,15 +1,15 @@
 'use strict';
 const T = require('./timing-integration.cjs');
-const fail = (code, message, status = 400) => {
+const fail = (code: any, message: any, status = 400) => {
   throw T.fault(code, message, status);
 };
-async function handle(network, req, url, guard) {
+async function handle(network: any, req: any, url: any, guard: any) {
   const match = url.pathname.match(
     /^\/v1\/shared-history\/uploads(?:\/([\w-]{1,100})(?:\/(commit|chunks\/([0-9]+)))?)?$/
   );
   if (!match) fail('NOT_FOUND', 'Unknown upload route.', 404);
   const [, uploadId, child, index] = match;
-  let action;
+  let action: any;
   if (!uploadId && req.method === 'POST') action = 'start';
   else if (uploadId && !child && ['GET', 'DELETE'].includes(req.method))
     action = req.method === 'GET' ? 'status' : 'cancel';

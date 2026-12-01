@@ -9,7 +9,7 @@ self.onmessage = async ({ data }) => {
         Math.max(1, Math.round(bitmap.width * scale)),
         Math.max(1, Math.round(bitmap.height * scale))
       );
-    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     bitmap.close();
     bitmap = null;
     const mime = data.mime === 'image/jpeg' ? 'image/jpeg' : 'image/png',

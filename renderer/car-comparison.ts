@@ -1,27 +1,27 @@
-let carComparison = null;
-function comparisonChoose(id) {
-  const cars = db.cars.slice().sort((a, b) => a.name.localeCompare(b.name));
+let carComparison: any = null;
+function comparisonChoose(id: any) {
+  const cars = db.cars.slice().sort((a: any, b: any) => a.name.localeCompare(b.name));
   if (cars.length < 2) {
     modal('Compare cars', '<p>Add a second car to compare your collection.</p>', null);
     return;
   }
-  const chosen = id ? [] : [...selected].filter(key => cars.some(c => c.id === key));
-  const first = cars.some(c => c.id === id)
+  const chosen = id ? [] : [...selected].filter(key => cars.some((c: any) => c.id === key));
+  const first = cars.some((c: any) => c.id === id)
       ? id
-      : chosen[0] || (cars.some(c => c.id === carComparison?.ids?.[0]) ? carComparison.ids[0] : cars[0].id),
+      : chosen[0] || (cars.some((c: any) => c.id === carComparison?.ids?.[0]) ? carComparison.ids[0] : cars[0].id),
     second =
       chosen.find(key => key !== first) ||
-      (cars.some(c => c.id === carComparison?.ids?.[1] && c.id !== first)
+      (cars.some((c: any) => c.id === carComparison?.ids?.[1] && c.id !== first)
         ? carComparison.ids[1]
-        : cars.find(c => c.id !== first).id);
+        : cars.find((c: any) => c.id !== first).id);
   carComparison = { choices: cars, ids: [first, second], databaseId: db.id };
   showComparisonChooser();
 }
 // (moved to car-picker.js)
-function comparisonRows(rows, differences) {
-  const visible = rows.filter(([, a, b]) => !differences || JSON.stringify(a ?? '') !== JSON.stringify(b ?? ''));
+function comparisonRows(rows: any, differences: any) {
+  const visible = rows.filter(([, a, b]: any) => !differences || JSON.stringify(a ?? '') !== JSON.stringify(b ?? ''));
   return visible.length
-    ? `<div class="table-wrap"><table class="car-comparison-table"><thead><tr><th>Detail</th>${carComparison.cars.map(c => '<th>' + esc(c.name) + '</th>').join('')}</tr></thead><tbody>${visible.map(([label, a, b]) => `<tr class="${JSON.stringify(a ?? '') !== JSON.stringify(b ?? '') ? 'comparison-different' : ''}"><th scope="row">${esc(label)}</th><td>${esc(Array.isArray(a) ? a.join(', ') : (a ?? '—')) || '—'}</td><td>${esc(Array.isArray(b) ? b.join(', ') : (b ?? '—')) || '—'}</td></tr>`).join('')}</tbody></table></div>`
+    ? `<div class="table-wrap"><table class="car-comparison-table"><thead><tr><th>Detail</th>${carComparison.cars.map((c: any) => '<th>' + esc(c.name) + '</th>').join('')}</tr></thead><tbody>${visible.map(([label, a, b]: any) => `<tr class="${JSON.stringify(a ?? '') !== JSON.stringify(b ?? '') ? 'comparison-different' : ''}"><th scope="row">${esc(label)}</th><td>${esc(Array.isArray(a) ? a.join(', ') : (a ?? '—')) || '—'}</td><td>${esc(Array.isArray(b) ? b.join(', ') : (b ?? '—')) || '—'}</td></tr>`).join('')}</tbody></table></div>`
     : '<p class="muted">No differences in this section.</p>';
 }
 function showCarComparison() {
@@ -47,21 +47,21 @@ function showCarComparison() {
   ]);
   modal(
     'Car comparison',
-    `<div class="comparison-covers">${s.cars.map(c => `<article>${c.picture ? `<img src="${esc(thumbnailSource(c.picture))}" alt="${esc(c.name)}">` : icon('car')}<h3>${esc(c.name)}</h3>${c.archived ? badge('Archived') : ''}</article>`).join('')}</div><div class="actions mt">${btn('Change cars', 'car-compare-edit')}${btn(s.differences ? 'Show all details' : 'Show differences only', 'car-compare-differences')}</div>${db.id !== s.databaseId || db.revision !== s.revision ? '<p class="note">The collection changed. Choose the cars again to refresh this comparison.</p>' : ''}<h3 class="mt">Car details</h3>${comparisonRows(identity, s.differences)}<h3 class="mt">Current configuration</h3><p class="tiny muted">Current specifications; recorded runs below retain the configuration used at the time.</p>${comparisonRows(specs, s.differences)}${
+    `<div class="comparison-covers">${s.cars.map((c: any) => `<article>${c.picture ? `<img src="${esc(thumbnailSource(c.picture))}" alt="${esc(c.name)}">` : icon('car')}<h3>${esc(c.name)}</h3>${c.archived ? badge('Archived') : ''}</article>`).join('')}</div><div class="actions mt">${btn('Change cars', 'car-compare-edit')}${btn(s.differences ? 'Show all details' : 'Show differences only', 'car-compare-differences')}</div>${db.id !== s.databaseId || db.revision !== s.revision ? '<p class="note">The collection changed. Choose the cars again to refresh this comparison.</p>' : ''}<h3 class="mt">Car details</h3>${comparisonRows(identity, s.differences)}<h3 class="mt">Current configuration</h3><p class="tiny muted">Current specifications; recorded runs below retain the configuration used at the time.</p>${comparisonRows(specs, s.differences)}${
       s.customFields.length
         ? '<h3 class="mt">Custom fields</h3>' +
           comparisonRows(
-            s.customFields.map(f => [f.label, a.custom?.[f.id], b.custom?.[f.id]]),
+            s.customFields.map((f: any) => [f.label, a.custom?.[f.id], b.custom?.[f.id]]),
             s.differences
           )
         : ''
     }<h3 class="mt">Recorded performance</h3><div class="form-grid">${s.ids
       .map(
-        (id, i) =>
+        (id: any, i: any) =>
           `<label class="field">${esc(s.cars[i].name)}<select data-comparison-run="${i}"><option value="">Choose a recorded run</option>${s.runs
-            .filter(r => r.carId === id)
+            .filter((r: any) => r.carId === id)
             .map(
-              r =>
+              (r: any) =>
                 `<option value="${esc(r.id)}" ${s.runIds[i] === r.id ? 'selected' : ''}>${esc(paceDescription(r))}</option>`
             )
             .join('')}</select></label>`
@@ -73,7 +73,7 @@ function showCarComparison() {
 }
 function paintCarComparisonPace() {
   const s = carComparison,
-    runs = s.runIds.map(id => s.runs.find(r => r.id === id)),
+    runs = s.runIds.map((id: any) => s.runs.find((r: any) => r.id === id)),
     [a, b] = runs;
   if (!a || !b) {
     $('#car-comparison-pace').innerHTML =
@@ -94,7 +94,7 @@ function paintCarComparisonPace() {
       s.differences
     )}<p class="tiny muted">No inferred lap times or automatic winner. Manual figures remain reported values; Timing metrics exclude invalid/pit laps and ineligible record laps as appropriate. Classification adjustments do not change measured pace.</p>`;
 }
-async function carComparisonAction(action, id) {
+async function carComparisonAction(action: any, id: any) {
   if (action === 'car-compare') {
     comparisonChoose(id);
     return true;
@@ -115,7 +115,7 @@ async function carComparisonAction(action, id) {
     modal(
       'Permanently delete ' + plan.name,
       `<p>This removes the car, its photos, ${plan.counts.documents} documents/guides, ${plan.counts.setups} setups, ${plan.counts.tests} manual tests, ${plan.counts.jobs} workshop jobs and its history.</p><p>${plan.loosePieces} fitted pieces return to Used spares; ${plan.assemblies} assemblies return intact to Used assemblies. Purchase history is retained without the deleted job link.</p><p class="note">Timing sessions and previously received packages remain historical records. Other cars’ results are unaffected. Later Timing results for this missing car will be rejected. Archive the car instead if you want to keep its full record.</p><p>Export a complete backup first if you may need to recover this car. Existing backups and previously shared copies are not erased.</p><label class="field">Type the exact car name<input name="confirmName" autocomplete="off" required></label><label class="check-row mt"><input name="confirmed" type="checkbox" required>I understand this permanently deletes the car record${db.club ? ' after Dealership review' : ''}.</label>`,
-      async values => {
+      async (values: any) => {
         await change('car.delete', {
           id,
           revision: plan.revision,
@@ -143,7 +143,7 @@ async function carComparisonAction(action, id) {
     modal(
       'Reset ' + p.name,
       `<p>Start a completely empty collection. This removes all cars, inventory, catalogues, assemblies, workshop records, guides, setups, manual tests, Timing sessions, reviews and collection settings.</p>${dl([...Object.entries(p.counts).map(([key, value]) => [{ cars: 'Cars', parts: 'Part records', assemblies: 'Assemblies', jobs: 'Workshop jobs', documents: 'Documents and guides', setups: 'Setups', tests: 'Manual tests', supplies: 'Workshop supplies', submissions: 'Incoming packages' }[key], String(value)]), ['Timing sessions', String(p.sessions)]])}<p class="note">A complete recovery backup is saved beside the database before resetting. If that fails, nothing is reset. The new collection gets a new identity. Sharing stops; Timing, Telemetry and Dealership copies must reconnect. Old queued results target the old collection and are rejected.</p><p>This affects this collection only. External exports, other computers and recovery backups remain unchanged.</p><label class="field">Type RESET<input name="confirmation" required autocomplete="off"></label>`,
-      async values => {
+      async (values: any) => {
         const r = await api('file', 'database.reset', {
           databaseId: p.databaseId,
           revision: p.revision,
@@ -171,8 +171,8 @@ async function carComparisonAction(action, id) {
   return false;
 }
 document.addEventListener('change', e => {
-  if (e.target.dataset.comparisonRun !== undefined && carComparison) {
-    carComparison.runIds[Number(e.target.dataset.comparisonRun)] = e.target.value;
+  if (e.target!.dataset.comparisonRun !== undefined && carComparison) {
+    carComparison.runIds[Number(e.target!.dataset.comparisonRun)] = e.target!.value;
     paintCarComparisonPace();
   }
 });

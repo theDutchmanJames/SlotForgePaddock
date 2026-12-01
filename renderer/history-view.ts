@@ -1,16 +1,16 @@
 'use strict';
-let historyCarState = null,
-  historySessionState = null,
+let historyCarState: any = null,
+  historySessionState: any = null,
   historyRequest = 0;
 const historyIdentity = () => ({ databaseId: db.id, recoveryId: db._view?.token?.epoch });
 const historyContext = () => JSON.stringify([dataPath, db?.id, db?._view?.token?.epoch, db?.revision]);
-const historyNumber = n => (Number.isFinite(n) ? n.toLocaleString('en-GB', { maximumFractionDigits: 3 }) : 'Unknown');
-const historyDate = d => (d ? date(d) : 'Date unknown');
-const historySessionDate = (startedAt, savedAt) =>
+const historyNumber = (n: any) => (Number.isFinite(n) ? n.toLocaleString('en-GB', { maximumFractionDigits: 3 }) : 'Unknown');
+const historyDate = (d: any) => (d ? date(d) : 'Date unknown');
+const historySessionDate = (startedAt: any, savedAt: any) =>
   startedAt ? historyDate(startedAt) : savedAt ? 'Saved ' + historyDate(savedAt) : 'Date unknown';
-const historyTable = (headers, rows) =>
-  `<div class="table-wrap"><table><thead><tr>${headers.map(h => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map(v => `<td>${esc(v ?? 'Unknown')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-function historyStatistics(s, c, { mixed = false }: Record<string, any> = {}) {
+const historyTable = (headers: any, rows: any) =>
+  `<div class="table-wrap"><table><thead><tr>${headers.map((h: any) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((row: any) => `<tr>${row.map((v: any) => `<td>${esc(v ?? 'Unknown')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+function historyStatistics(s: any, c: any, { mixed = false }: Record<string, any> = {}) {
   if (!s)
     return '<p class="note">No physical-car totals: this participant is virtual, unlinked, or its car is no longer in this library.</p>';
   const items = [
@@ -35,7 +35,7 @@ function historyStatistics(s, c, { mixed = false }: Record<string, any> = {}) {
   ];
   return `<div class="history-metrics">${items.map(([label, value, note]) => `<div class="history-metric"><span>${esc(label)}</span><strong>${esc(value)}</strong><small>${esc(note)}</small></div>`).join('')}</div><p class="tiny muted">${s.acceptedSessions} contributing sessions · ${s.historicalSessions} historical · ${s.measuredLaps} timed laps. Invalid and pit laps never set records. ${s.quarantinedSessions ? s.quarantinedSessions + ' session(s) need timing correction and are excluded. ' : ''}${mixed ? 'Totals combine tracks, lanes and drivers; compare pace and consistency within a single session and lane below. ' : ''}Manual test records remain separate.</p>`;
 }
-function renderSharedHistory(car) {
+function renderSharedHistory(car: any) {
   const context = historyContext(),
     key = context + '|' + car.id;
   if (historyCarState?.key !== key)
@@ -62,7 +62,7 @@ function renderSharedHistory(car) {
   });
   return `<section id="shared-history-car" class="timing-results shared-history" aria-label="Shared racing history">${historyCarHtml(state)}</section>`;
 }
-function historyCarHtml(state) {
+function historyCarHtml(state: any) {
   const result = state.result;
   return `<div class="page-head"><div><h2>Shared racing history</h2><p class="muted">Accepted Timing results and historical evidence, attached to the car that raced.</p></div>${btn('Refresh', 'history-view-refresh', 'small outline')}</div>${state.error ? `<p class="note warning" role="alert">${esc(state.error)}</p>` : ''}${
     !result
@@ -74,7 +74,7 @@ function historyCarHtml(state) {
         `<div class="history-session-cards">${
           result.entries.length
             ? result.entries
-                .map((e, i) => {
+                .map((e: any, i: any) => {
                   const status =
                     e.accepted.state === 'withdrawn'
                       ? 'Withdrawn'
@@ -85,15 +85,15 @@ function historyCarHtml(state) {
                           : e.corrections
                             ? 'Corrected'
                             : 'Accepted';
-                  return `<article class="panel history-session-card"><div class="actions">${badge(status, e.accepted.state === 'active' && !e.quarantined ? 'info' : '')}${badge(e.provenance === 'historical' ? 'Historical evidence' : 'Measured session')}<span class="tiny muted">Revision ${e.accepted.revision}</span></div><h3>${esc(e.name || 'Race session')}</h3><p>${esc(e.trackName || 'Unknown track')} · ${esc(historySessionDate(e.startedAt, e.savedAt))}</p><p class="muted">${esc(e.participants.flatMap(p => p.drivers.map(d => d.name)).join(' · ') || 'No current participant for this car')}</p>${e.participants.map(p => `<p class="tiny muted">${esc(p.lanes.length ? 'Lanes ' + p.lanes.join(', ') : 'Lane unknown')} · ${esc(p.configurationRevision ? 'Captured configuration ' + p.configurationRevision.slice(0, 12) : p.configurationKind === 'historical' ? 'Historical configuration supplied' : 'Configuration unknown')}</p>`).join('')}${e.accepted.state === 'withdrawn' ? '<p class="note">' + esc(e.reason || 'Withdrawn by the source') + ' · No current contribution.</p>' : ''}${btn('View session', 'history-view-open', '', String(i))}</article>`;
+                  return `<article class="panel history-session-card"><div class="actions">${badge(status, e.accepted.state === 'active' && !e.quarantined ? 'info' : '')}${badge(e.provenance === 'historical' ? 'Historical evidence' : 'Measured session')}<span class="tiny muted">Revision ${e.accepted.revision}</span></div><h3>${esc(e.name || 'Race session')}</h3><p>${esc(e.trackName || 'Unknown track')} · ${esc(historySessionDate(e.startedAt, e.savedAt))}</p><p class="muted">${esc(e.participants.flatMap((p: any) => p.drivers.map((d: any) => d.name)).join(' · ') || 'No current participant for this car')}</p>${e.participants.map((p: any) => `<p class="tiny muted">${esc(p.lanes.length ? 'Lanes ' + p.lanes.join(', ') : 'Lane unknown')} · ${esc(p.configurationRevision ? 'Captured configuration ' + p.configurationRevision.slice(0, 12) : p.configurationKind === 'historical' ? 'Historical configuration supplied' : 'Configuration unknown')}</p>`).join('')}${e.accepted.state === 'withdrawn' ? '<p class="note">' + esc(e.reason || 'Withdrawn by the source') + ' · No current contribution.</p>' : ''}${btn('View session', 'history-view-open', '', String(i))}</article>`;
                 })
                 .join('')
             : '<p class="muted">No accepted racing history for this car yet.</p>'
         }</div><div class="actions mt">${state.index ? pagerBtn('prev', 'Previous sessions', 'history-view-prev') : ''}<span>Page ${state.index + 1}</span>${result.nextPage ? pagerBtn('next', 'Next sessions', 'history-view-next') : ''}</div>`
   }`;
 }
-function historyLaneRecords(info) {
-  return `<section class="panel history-lane-records"><h3>Measured track and lane records</h3><p class="tiny muted">Fastest track-eligible lap for this car on each source, track and lane. Personal-only eligibility does not set these records. Corrections and withdrawals are reflected here.</p>${info.rows.length ? `<div class="table-wrap"><table><thead><tr><th>Track / source</th><th>Lane</th><th>Best lap</th><th>Driver</th><th>Race date</th><th></th></tr></thead><tbody>${info.rows.map((r, i) => `<tr><td>${esc(r.track)}<small class="muted">${esc(r.source)}</small></td><td>${r.lane}</td><td><strong>${HistoryViewModel.seconds(r.durationMs)}</strong></td><td>${esc(r.driver || 'Unknown')}</td><td>${esc(historySessionDate(r.startedAt, r.savedAt))}</td><td>${btn('View session', 'history-view-record', 'small', String(i))}</td></tr>`).join('')}</tbody></table></div><div class="actions mt">${info.offset ? pagerBtn('prev', 'Previous records', 'history-view-records-prev') : ''}<span>${info.offset + 1}–${info.offset + info.rows.length} of ${info.total}</span>${info.nextOffset !== null ? pagerBtn('next', 'Next records', 'history-view-records-next') : ''}</div>` : '<p class="muted">No eligible measured lane records yet.</p>'}</section>`;
+function historyLaneRecords(info: any) {
+  return `<section class="panel history-lane-records"><h3>Measured track and lane records</h3><p class="tiny muted">Fastest track-eligible lap for this car on each source, track and lane. Personal-only eligibility does not set these records. Corrections and withdrawals are reflected here.</p>${info.rows.length ? `<div class="table-wrap"><table><thead><tr><th>Track / source</th><th>Lane</th><th>Best lap</th><th>Driver</th><th>Race date</th><th></th></tr></thead><tbody>${info.rows.map((r: any, i: any) => `<tr><td>${esc(r.track)}<small class="muted">${esc(r.source)}</small></td><td>${r.lane}</td><td><strong>${HistoryViewModel.seconds(r.durationMs)}</strong></td><td>${esc(r.driver || 'Unknown')}</td><td>${esc(historySessionDate(r.startedAt, r.savedAt))}</td><td>${btn('View session', 'history-view-record', 'small', String(i))}</td></tr>`).join('')}</tbody></table></div><div class="actions mt">${info.offset ? pagerBtn('prev', 'Previous records', 'history-view-records-prev') : ''}<span>${info.offset + 1}–${info.offset + info.rows.length} of ${info.total}</span>${info.nextOffset !== null ? pagerBtn('next', 'Next records', 'history-view-records-next') : ''}</div>` : '<p class="muted">No eligible measured lane records yet.</p>'}</section>`;
 }
 async function loadHistoryCar() {
   const state = historyCarState;
@@ -113,9 +113,9 @@ async function loadHistoryCar() {
   } catch (e) {
     if (historyCarState !== state || serial !== historyRequest) return;
     state.error =
-      e.code === 'SNAPSHOT_CHANGED'
+      (e as any).code === 'SNAPSHOT_CHANGED'
         ? 'History changed while browsing. Refresh to start from the latest sessions.'
-        : e.message;
+        : (e as any).message;
     state.result = null;
   } finally {
     state.loading = false;
@@ -125,7 +125,7 @@ async function loadHistoryCar() {
     }
   }
 }
-async function openSharedHistory(sourceId, sessionId, selectedCar = carId) {
+async function openSharedHistory(sourceId: any, sessionId: any, selectedCar = carId) {
   const state = {
     context: historyContext(),
     identity: historyIdentity(),
@@ -153,7 +153,7 @@ async function openSharedHistory(sourceId, sessionId, selectedCar = carId) {
   $('#dialog .dialog-footer [data-action="close-modal"]').textContent = 'Close';
   await loadHistorySession(true);
 }
-const historySessionCurrent = s =>
+const historySessionCurrent = (s: any) =>
   historySessionState === s && historyContext() === s.context && $('#dialog').open && !!$('#shared-history-session');
 async function loadHistorySession(reload = false) {
   const s = historySessionState;
@@ -181,7 +181,7 @@ async function loadHistorySession(reload = false) {
     else paintHistorySession();
   } catch (e) {
     if (historySessionCurrent(s) && serial === s.serial) {
-      s.error = e.message;
+      s.error = (e as any).message;
       paintHistorySession();
     }
   }
@@ -206,11 +206,11 @@ async function loadHistoryLaps() {
   } catch (e) {
     if (!historySessionCurrent(s) || serial !== s.serial) return;
     s.laps = null;
-    s.error = e.message;
+    s.error = (e as any).message;
   }
   if (historySessionCurrent(s)) paintHistorySession();
 }
-function historyConfiguration(p) {
+function historyConfiguration(p: any) {
   const c = p.configuration;
   if (!c) return '<p class="note">Configuration unknown. Today’s car specification has not been substituted.</p>';
   const technical = Object.entries(c.technical || {}).map(([k, v]) => [
@@ -227,12 +227,12 @@ function historyConfiguration(p) {
     c.components?.length
       ? historyTable(
           ['Installed part', 'Quantity', 'Position'],
-          c.components.map(x => [x.name, x.quantity, x.position])
+          c.components.map((x: any) => [x.name, x.quantity, x.position])
         )
       : ''
   }`;
 }
-function historyRowsPage(headers, rows, s) {
+function historyRowsPage(headers: any, rows: any, s: any) {
   s.tablePage = Math.min(s.tablePage, Math.max(0, Math.ceil(rows.length / 50) - 1));
   const start = s.tablePage * 50;
   return rows.length
@@ -257,7 +257,7 @@ function paintHistorySession() {
   }
   const m = HistoryViewModel.normalize(h),
     race = m.race,
-    p = race?.participants.find(p => p.id === s.participantId);
+    p = race?.participants.find((p: any) => p.id === s.participantId);
   const history = `<details class="mt"><summary>Receipt and revision history</summary>${dl([
     ['Original source', s.sourceId],
     ['Session ID', s.sessionId],
@@ -266,7 +266,7 @@ function paintHistorySession() {
     ['Content hash', h.accepted.contentHash]
   ])}<p>Showing the latest ${h.history.length} of ${h.historyCount} earlier revisions.</p>${historyTable(
     ['Revision', 'State', 'Received'],
-    h.history.map(x => [x.revision, x.state, x.receivedAt])
+    h.history.map((x: any) => [x.revision, x.state, x.receivedAt])
   )}</details>`;
   if (!race) {
     root.innerHTML = `<h3>${esc(h.name)}</h3>${badge('Withdrawn')}<p class="note">${esc(h.reason || 'Withdrawn by the source')}. This session contributes no current statistics.</p>${history}`;
@@ -278,7 +278,7 @@ function paintHistorySession() {
     content =
       (h.quarantined ? timingCorrectionNotice() : '') +
       historyStatistics(h.statistics, h.consistency) +
-      `<p class="tiny muted">Standard deviation is the population spread of valid non-pit lap times. Smaller spread means more consistent times, not necessarily better driving. Lane or driver filters apply to these statistics only; other tabs show the original evidence. Filtered views do not award session wins.</p><div class="history-filters"><label>Lane<select id="history-lane"><option value="">All recorded lanes</option>${race.track.lanes.map(l => `<option value="${l.lane}" ${s.lane === l.lane ? 'selected' : ''}>Lane ${l.lane}</option>`).join('')}</select></label><label>Driver<select id="history-driver"><option value="">All recorded drivers</option>${(p?.drivers || []).map(d => `<option value="${esc(d.id)}" ${s.driverId === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>${btn('Apply filters', 'history-view-filter')}</div><p class="prewrap">${esc(m.context.notes)}</p>`;
+      `<p class="tiny muted">Standard deviation is the population spread of valid non-pit lap times. Smaller spread means more consistent times, not necessarily better driving. Lane or driver filters apply to these statistics only; other tabs show the original evidence. Filtered views do not award session wins.</p><div class="history-filters"><label>Lane<select id="history-lane"><option value="">All recorded lanes</option>${race.track.lanes.map((l: any) => `<option value="${l.lane}" ${s.lane === l.lane ? 'selected' : ''}>Lane ${l.lane}</option>`).join('')}</select></label><label>Driver<select id="history-driver"><option value="">All recorded drivers</option>${(p?.drivers || []).map((d: any) => `<option value="${esc(d.id)}" ${s.driverId === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label>${btn('Apply filters', 'history-view-filter')}</div><p class="prewrap">${esc(m.context.notes)}</p>`;
   if (s.tab === 'Configuration') content = p ? historyConfiguration(p) : '<p>No participant selected.</p>';
   if (s.tab === 'Laps')
     content = s.laps
@@ -297,7 +297,7 @@ function paintHistorySession() {
             'Distance',
             'Flags / reason'
           ],
-          s.laps.laps.map(l => HistoryViewModel.lap(l, p, race, m.rich))
+          s.laps.laps.map((l: any) => HistoryViewModel.lap(l, p, race, m.rich))
         )}<div class="actions mt">${s.offset ? pagerBtn('prev', 'Previous laps', 'history-view-laps-prev') : ''}${s.laps.nextOffset !== null ? pagerBtn('next', 'Next laps', 'history-view-laps-next') : ''}</div>`
       : '<p role="status">Loading laps…</p>';
   if (s.tab === 'Classification') {
@@ -310,9 +310,9 @@ function paintHistorySession() {
     content =
       historyRowsPage(
         ['Heat', 'Driver', 'Lane', 'Start offset', 'End offset'],
-        (p?.stints || []).map(st => [
-          race.heats.find(h => h.id === st.heatId)?.name || st.heatId,
-          p.drivers.find(d => d.id === st.driverId)?.name || 'Unknown',
+        (p?.stints || []).map((st: any) => [
+          race.heats.find((h: any) => h.id === st.heatId)?.name || st.heatId,
+          p.drivers.find((d: any) => d.id === st.driverId)?.name || 'Unknown',
           st.lane,
           HistoryViewModel.seconds(st.startedAtMs),
           HistoryViewModel.seconds(st.endedAtMs)
@@ -321,26 +321,26 @@ function paintHistorySession() {
       ) +
       `<details class="mt"><summary>Track and heat information</summary>${historyTable(
         ['Lane', 'Recorded length'],
-        race.track.lanes.map(l => [l.lane, l.lengthM === null ? 'Unknown' : l.lengthM + ' m'])
+        race.track.lanes.map((l: any) => [l.lane, l.lengthM === null ? 'Unknown' : l.lengthM + ' m'])
       )}<p>${race.heats.length} heat(s); names are shown with each driver stint.</p></details>`;
   if (s.tab === 'Heats')
     content =
       historyRowsPage(
         ['Heat', 'Start offset', 'End offset'],
-        race.heats.map(h => [h.name, HistoryViewModel.seconds(h.startedAtMs), HistoryViewModel.seconds(h.endedAtMs)]),
+        race.heats.map((h: any) => [h.name, HistoryViewModel.seconds(h.startedAtMs), HistoryViewModel.seconds(h.endedAtMs)]),
         s
       ) +
       historyTable(
         ['Lane', 'Recorded length'],
-        race.track.lanes.map(l => [l.lane, l.lengthM === null ? 'Unknown' : l.lengthM + ' m'])
+        race.track.lanes.map((l: any) => [l.lane, l.lengthM === null ? 'Unknown' : l.lengthM + ' m'])
       );
   if (s.tab === 'Evidence')
     content = `${badge(m.provenance.kind === 'historical' ? 'Historical evidence' : 'Measured session', 'info')}<p class="prewrap">${esc(m.provenance.evidence)}</p><p><strong>Missing evidence declared by source:</strong> ${esc(m.provenance.missing.join(', ') || 'None declared')}</p><p class="tiny muted">No missing configuration, crossing time or lane length is inferred from today’s car or track.</p>${history}`;
   const linked = p?.carId ? h.linkedCars[p.carId] : null,
-    team = m.context.teams.find(t => t.id === p?.teamId);
-  root.innerHTML = `<div class="history-detail-heading"><h3>${esc(race.name)}</h3>${badge(h.accepted.revision > 1 ? 'Corrected · revision ' + h.accepted.revision : 'Accepted · revision 1', 'info')}<p>${esc(race.track.name || 'Unknown track')} · ${esc(historySessionDate(race.startedAt, m.context.savedAt))} · ${esc(race.type)}</p></div>${h.requestedCarAbsent ? '<p class="note warning">The car you opened is absent from this accepted revision. Select a participant to inspect the retained session; it contributes nothing to the removed car.</p>' : ''}<label class="history-participant">Participant<select id="history-participant">${race.participants.map(p => `<option value="${esc(p.id)}" ${p.id === s.participantId ? 'selected' : ''}>${esc(p.displayName)}${p.kind === 'virtual' ? ' · virtual' : !p.carId ? ' · unlinked' : ''}</option>`).join('')}</select></label><p class="tiny muted">${esc(p?.kind === 'virtual' ? 'Virtual participant · no physical car contribution' : p?.carId ? (linked ? 'Linked to ' + linked.name + (linked.archived ? ' (archived)' : '') : 'Original car is missing; history is retained.') : 'No physical car link')}</p>${team ? '<p class="tiny muted">Team: ' + esc(team.name) + '</p>' : ''}<div class="tabs history-tabs" role="tablist" aria-label="Session details">${tabs.map(t => `<button type="button" role="tab" aria-selected="${s.tab === t}" class="${s.tab === t ? 'active' : ''}" data-action="history-view-tab" data-id="${esc(t)}">${esc(t)}</button>`).join('')}</div><div class="history-tab-content">${content}</div>`;
+    team = m.context.teams.find((t: any) => t.id === p?.teamId);
+  root.innerHTML = `<div class="history-detail-heading"><h3>${esc(race.name)}</h3>${badge(h.accepted.revision > 1 ? 'Corrected · revision ' + h.accepted.revision : 'Accepted · revision 1', 'info')}<p>${esc(race.track.name || 'Unknown track')} · ${esc(historySessionDate(race.startedAt, m.context.savedAt))} · ${esc(race.type)}</p></div>${h.requestedCarAbsent ? '<p class="note warning">The car you opened is absent from this accepted revision. Select a participant to inspect the retained session; it contributes nothing to the removed car.</p>' : ''}<label class="history-participant">Participant<select id="history-participant">${race.participants.map((p: any) => `<option value="${esc(p.id)}" ${p.id === s.participantId ? 'selected' : ''}>${esc(p.displayName)}${p.kind === 'virtual' ? ' · virtual' : !p.carId ? ' · unlinked' : ''}</option>`).join('')}</select></label><p class="tiny muted">${esc(p?.kind === 'virtual' ? 'Virtual participant · no physical car contribution' : p?.carId ? (linked ? 'Linked to ' + linked.name + (linked.archived ? ' (archived)' : '') : 'Original car is missing; history is retained.') : 'No physical car link')}</p>${team ? '<p class="tiny muted">Team: ' + esc(team.name) + '</p>' : ''}<div class="tabs history-tabs" role="tablist" aria-label="Session details">${tabs.map(t => `<button type="button" role="tab" aria-selected="${s.tab === t}" class="${s.tab === t ? 'active' : ''}" data-action="history-view-tab" data-id="${esc(t)}">${esc(t)}</button>`).join('')}</div><div class="history-tab-content">${content}</div>`;
 }
-async function historyViewAction(action, id) {
+async function historyViewAction(action: any, id: any) {
   if (!action.startsWith('history-view-')) return false;
   if (action === 'history-view-open') {
     const e = historyCarState?.result?.entries[Number(id)];
@@ -381,7 +381,7 @@ async function historyViewAction(action, id) {
         historyContext() === state.context &&
         $('#shared-history-car')
       ) {
-        state.error = e.message;
+        state.error = (e as any).message;
         state.result = null;
         $('#shared-history-car').innerHTML = historyCarHtml(state);
       }
@@ -439,10 +439,10 @@ async function historyViewAction(action, id) {
   return true;
 }
 document.addEventListener('change', async e => {
-  if (e.target.id !== 'history-participant') return;
+  if (e.target!.id !== 'history-participant') return;
   const s = historySessionState;
   if (!s) return;
-  s.participantId = e.target.value;
+  s.participantId = e.target!.value;
   s.driverId = undefined;
   s.lane = undefined;
   s.tablePage = 0;
@@ -454,7 +454,7 @@ function releaseInactiveHistory() {
     ++historyRequest;
   }
 }
-document.getElementById('dialog').addEventListener('close', () =>
+document.getElementById('dialog')!.addEventListener('close', () =>
   queueMicrotask(() => {
     if (!$('#dialog').open || !$('#shared-history-session')) historySessionState = null;
   })

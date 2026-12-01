@@ -5,15 +5,15 @@ const fs = require('node:fs'),
   path = require('node:path'),
   os = require('node:os'),
   { spawn } = require('node:child_process');
-async function child(args) {
+async function child(args: any) {
   return new Promise<any>((resolve, reject) => {
     const p = spawn(process.execPath, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let output = '',
       error = '';
-    p.stdout.on('data', b => (output += b));
-    p.stderr.on('data', b => (error += b));
+    p.stdout.on('data', (b: any) => (output += b));
+    p.stderr.on('data', (b: any) => (error += b));
     p.on('error', reject);
-    p.on('exit', code => {
+    p.on('exit', (code: any) => {
       if (code) reject(Error(error || output));
       else
         try {
@@ -31,7 +31,7 @@ async function child(args) {
     date: new Date().toISOString(),
     environment: { node: process.version, platform: process.platform, cpu: os.cpus()[0]?.model },
     recovery: await require('../tests/support/local-recovery-qualification.cjs').run({
-      progress: message => console.log('PASS ' + message)
+      progress: (message: any) => console.log('PASS ' + message)
     })
   };
   if (process.argv.includes('--large')) {

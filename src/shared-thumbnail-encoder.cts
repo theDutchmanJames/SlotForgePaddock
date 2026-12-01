@@ -4,7 +4,7 @@ const { randomUUID } = require('node:crypto');
 type Window = import('electron').BrowserWindow;
 interface Job {
   id: string;
-  source: string;
+  source: string | null;
   resolve(value: string): void;
   reject(error: Error): void;
   timer?: NodeJS.Timeout;
@@ -56,7 +56,7 @@ class SharedThumbnailEncoder {
       win.webContents.send('sf:shared-thumbnail', { id: job.id, source: job.source });
       job.source = null;
     } catch (error) {
-      this.finish(job, error);
+      this.finish(job, error as Error);
     }
   }
   encode(source: string): Promise<string> {
@@ -74,7 +74,7 @@ class SharedThumbnailEncoder {
     clearTimeout(job.timer);
     job.source = null;
     if (error) job.reject(error);
-    else job.resolve(data);
+    else job.resolve(data!);
   }
   receive(event: import('electron').IpcMainEvent, id: string, data: unknown) {
     if (!this.owns(event)) return;

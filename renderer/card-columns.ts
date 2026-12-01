@@ -6,15 +6,15 @@
 const CardColumns = (() => {
   const OPTIONS = [2, 3, 4, 5, 6];
   const DEFAULTS = { cars: 4, showroom: 3 };
-  const key = kind => 'paddock-per-row-' + kind;
-  function get(kind) {
+  const key = (kind: any) => 'paddock-per-row-' + kind;
+  function get(kind: any) {
     try {
       const n = Number(localStorage.getItem(key(kind)));
       if (OPTIONS.includes(n)) return n;
     } catch {}
-    return DEFAULTS[kind] || 4;
+    return (DEFAULTS as any)[kind] || 4;
   }
-  function set(kind, n) {
+  function set(kind: any, n: any) {
     if (!OPTIONS.includes(n) || !Object.hasOwn(DEFAULTS, kind)) return false;
     try {
       localStorage.setItem(key(kind), String(n));
@@ -22,14 +22,14 @@ const CardColumns = (() => {
     return true;
   }
   // The page allows no inline styles: the number is a data attribute the stylesheet reads.
-  const style = kind => `data-per-row-n="${get(kind)}"`;
+  const style = (kind: any) => `data-per-row-n="${get(kind)}"`;
   // The control: "Per row" with one small button per choice.
-  function control(kind) {
+  function control(kind: any) {
     const now = get(kind);
     return `<span class="per-row-control" role="group" aria-label="Cars per row"><span class="per-row-label">Per row</span>${OPTIONS.map(n => `<button type="button" data-action="per-row" data-id="${kind}:${n}" aria-pressed="${n === now}" title="${n} cars per row">${n}</button>`).join('')}</span>`;
   }
   // Applies a new choice to the grid on screen without redrawing the page.
-  function apply(kind) {
+  function apply(kind: any) {
     const n = get(kind);
     const grids = document.querySelectorAll<HTMLElement>(`[data-per-row="${kind}"]`),
       buttons = document.querySelectorAll<HTMLElement>(`[data-action="per-row"][data-id^="${kind}:"]`);

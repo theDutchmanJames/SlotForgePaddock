@@ -5,7 +5,7 @@ const fs = require('node:fs'),
 const root = fs.mkdtempSync(path.join(__dirname, '..', '.qa', 'shared-launch-')),
   electron = require('electron'),
   entry = path.resolve(__dirname, '..', 'tests', 'support', 'shared-launch-desktop.cjs');
-function run(executable, args) {
+function run(executable: any, args: any) {
   return new Promise<void>((resolve, reject) => {
     let output = '';
     const p = spawn(executable, args, {
@@ -17,13 +17,13 @@ function run(executable, args) {
         p.kill();
         reject(Error('Native launch timeout'));
       }, 70000);
-    p.stdout.on('data', b => (output += b));
-    p.stderr.on('data', b => (output += b));
-    p.on('error', e => {
+    p.stdout.on('data', (b: any) => (output += b));
+    p.stderr.on('data', (b: any) => (output += b));
+    p.on('error', (e: any) => {
       clearTimeout(timer);
       reject(e);
     });
-    p.on('exit', code => {
+    p.on('exit', (code: any) => {
       clearTimeout(timer);
       code ? reject(Error(output || 'Native launch failed ' + code)) : resolve();
     });

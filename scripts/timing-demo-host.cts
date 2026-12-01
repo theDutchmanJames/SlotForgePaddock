@@ -20,7 +20,7 @@ network
       )
     );
   })
-  .catch(e => {
+  .catch((e: any) => {
     console.error(e.message);
     process.exitCode = 1;
   });

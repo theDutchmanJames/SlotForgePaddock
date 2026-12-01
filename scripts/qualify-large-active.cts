@@ -9,8 +9,8 @@ const fs = require('node:fs'),
   { DatabaseSync } = require('node:sqlite');
 const B = require('../src/portable-backup.cjs'),
   { Store } = require('../src/store.cjs'),
-  hash = x => crypto.createHash('sha256').update(x).digest('hex');
-async function active(file) {
+  hash = (x: any) => crypto.createHash('sha256').update(x).digest('hex');
+async function active(file: any) {
   const lazy = require('../src/lazy-assets.cjs'),
     T = require('../src/timing-integration.cjs'),
     V = require('../src/view-query.cjs'),
@@ -31,7 +31,7 @@ async function active(file) {
   assert.ok(size.logicalBytes > 200 * 1024 * 1024);
   assert.ok(size.metadataBytes < 1024 * 1024);
   assert.equal(size.logicalLimit, null);
-  const car = s.data.cars.find(c => c.id === 'large-0');
+  const car = s.data.cars.find((c: any) => c.id === 'large-0');
   await s.mutateAsync(
     'car.save',
     { id: car.id, revision: car.revision, data: { name: 'Edited above old cap' } },
@@ -79,27 +79,27 @@ async function active(file) {
     cc.disconnect();
     let bytes = 0;
     const request = cc.request.bind(cc);
-    cc.request = async (...args) => {
+    cc.request = async (...args: any[]) => {
       const result = await request(...args);
       bytes += Buffer.byteLength(JSON.stringify(result));
       return result;
     };
-    const selected = s.data.cars.find(c => c.id === 'large-0');
+    const selected = s.data.cars.find((c: any) => c.id === 'large-0');
     await s.mutateAsync(
       'car.save',
       { id: selected.id, revision: selected.revision, data: { livery: 'After sync' } },
       { snapshot: false }
     );
     await cc.connect({ address, code: '1234', name: 'Large client' });
-    assert.equal(cc.cache.data.cars.find(c => c.id === selected.id).livery, 'After sync');
+    assert.equal(cc.cache.data.cars.find((c: any) => c.id === selected.id).livery, 'After sync');
     assert.ok(bytes < 100000);
     assert.ok(cc.cache.lastWrite.submittedRecords < 12);
     assert.equal(lazy.stats().reads, 0);
     const reopened = new Store(file);
-    assert.equal(reopened.data.cars.find(c => c.id === selected.id).livery, 'After sync');
+    assert.equal(reopened.data.cars.find((c: any) => c.id === selected.id).livery, 'After sync');
     assert.equal(T.receive(reopened, f.withdrawal).duplicate, true);
     const asset = lazy.property(
-      reopened.data.cars.find(c => c.id === 'large-0'),
+      reopened.data.cars.find((c: any) => c.id === 'large-0'),
       'picture'
     );
     assert.equal(lazy.digest(asset.read()), asset.meta.hash);
@@ -170,10 +170,10 @@ async function active(file) {
       db
         .prepare('SELECT name,value FROM metadata')
         .all()
-        .map(x => [x.name, x.value])
+        .map((x: any) => [x.name, x.value])
     ),
     manifest = JSON.parse(meta.manifest),
-    cars = manifest.object.find(x => x[0] === 'cars')[1].array,
+    cars = manifest.object.find((x: any) => x[0] === 'cars')[1].array,
     template = JSON.parse(db.prepare('SELECT json FROM records WHERE key=?').get(cars[0].record).json).value;
   const png = fs.readFileSync(path.join(__dirname, '../assets/icon.png')),
     padding = Buffer.alloc(6 * 1024 * 1024 - png.length - 4);

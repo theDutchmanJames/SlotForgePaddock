@@ -28,11 +28,11 @@ function captureReviewDraft() {
     setups: $('#review-setups')?.checked
   };
 }
-function restoreReviewDraft(draft) {
+function restoreReviewDraft(draft: any) {
   if (draft?.timingCollection) {
     const group = document.querySelector('[data-timing-collection]');
     if (group?.dataset.timingCollection === draft.timingCollection)
-      group
+      group!
         .querySelectorAll('[data-collection-item]:not(:disabled)')
         .forEach(e => (e.checked = draft.keys.includes(e.dataset.collectionKey)));
     return;
@@ -64,11 +64,11 @@ function updateReviewIndicator() {
   const holder = document.createElement('div');
   holder.innerHTML = reviewButton();
   const next = holder.firstElementChild;
-  button.innerHTML = next.innerHTML;
+  button.innerHTML = next!.innerHTML;
   for (const name of ['class', 'aria-label', 'aria-current', 'title'])
-    button.setAttribute(name, next.getAttribute(name));
+    button.setAttribute(name, next!.getAttribute(name));
 }
-function openReview(tab?) {
+function openReview(tab?: any) {
   const raw = ReviewModel.summary(db),
     counts = db._view?.review,
     s = counts
@@ -159,8 +159,8 @@ function renderReviewHub() {
           ))
     );
   const groups = [
-    ['Overdue', s.due.filter(e => e.lapStatus?.reached || (e.nextDue && e.nextDue < s.day)), 'overdue'],
-    ['Due today', s.due.filter(e => !e.lapStatus?.reached && e.nextDue === s.day), 'today'],
+    ['Overdue', s.due.filter((e: any) => e.lapStatus?.reached || (e.nextDue && e.nextDue < s.day)), 'overdue'],
+    ['Due today', s.due.filter((e: any) => !e.lapStatus?.reached && e.nextDue === s.day), 'today'],
     ['Upcoming', s.upcoming, 'upcoming']
   ];
   return (
@@ -172,9 +172,9 @@ function renderReviewHub() {
           .map(
             ([title, items, tone]) =>
               `<section class="review-maintenance-section"><div class="section-heading"><h2>${title} <span class="badge">${items.length}</span></h2></div><div class="review-maintenance-grid">${items
-                .map(e => {
-                  const c = db.cars.find(c => c.id === e.carId),
-                    job = s.jobs.find(j => j.carId === c.id);
+                .map((e: any) => {
+                  const c = db.cars.find((c: any) => c.id === e.carId),
+                    job = s.jobs.find((j: any) => j.carId === c.id);
                   return `<article class="panel review-maintenance-card ${tone}"><div class="row">${uiTile('calendar', tone === 'overdue' ? 'accent' : 'amber')}<div><h3>${esc(e.task || e.title)}</h3><p class="muted">${esc(c.name)}</p></div></div><p class="review-due">${title === 'Upcoming' ? 'Due' : title} · ${esc(slotforgeDomain.reminderText(e))}</p><div class="actions">${btn('Open car', 'open-car', 'small', c.id)}${job ? btn('Resume job', 'open-job', 'small', job.id) : btn('Plan workshop job', 'maintenance-job', 'small', e.id)}</div></article>`;
                 })
                 .join('')}</div></section>`
@@ -186,7 +186,7 @@ function renderReviewHub() {
         ))
   );
 }
-async function reviewAction(action, id) {
+async function reviewAction(action: any, id: any) {
   if (await timingCollectionAction(action, id)) return true;
   if (action === 'review-select-safe' || action === 'review-select-none') {
     const card = document.querySelector('[data-review-submission]');
@@ -223,7 +223,7 @@ async function reviewAction(action, id) {
   if (action === 'result-session') {
     const row = db._view?.resultInbox?.rows?.[Number(id)],
       context = db.id;
-    if (row && window.slotforge.historyView) {
+    if (row && (window.slotforge as Partial<typeof window.slotforge>).historyView) {
       await openSharedHistory(row.source, row.session, row.primaryCar || row.cars[0]);
       return true;
     }
@@ -268,7 +268,7 @@ async function reviewAction(action, id) {
     return true;
   }
   if (action === 'maintenance-job') {
-    const e = ReviewModel.summary(db).maintenance.find(e => e.id === id);
+    const e = ReviewModel.summary(db).maintenance.find((e: any) => e.id === id);
     if (e) newWorkshopJob(e.carId, e.task || e.title);
     return true;
   }
@@ -301,7 +301,7 @@ function renderHistoricalImports() {
     '</p>' +
     (rows.length
       ? rows
-          .map((r, i) =>
+          .map((r: any, i: any) =>
             panel(
               r.summary.name,
               `<div class="actions">${badge(r.status === 'pending' ? 'Awaiting review' : r.status, r.status === 'pending' ? 'info' : '')}<span class="muted">${esc(r.summary.track || 'Unknown track')} · ${r.summary.startedAt ? date(r.summary.startedAt) : 'Race date unknown'} · ${r.summary.laps} laps</span></div><p>${esc(r.summary.cars.slice(0, 5).join(' · ') || 'No linked physical cars')}${r.summary.cars.length > 5 ? ' · …' : ''}</p><p class="muted">From ${esc(r.batch.editor.name || r.batch.editor.application)} · Received ${date(r.receivedAt)}</p>${r.recoveryChanged ? '<p class="note warning">Retained from an earlier recovery generation. Reconcile this evidence with Timing before resubmitting.</p>' : ''}<p>${esc(r.message)}</p>${r.decisionNote ? '<p>Review note: ' + esc(r.decisionNote) + '</p>' : ''}<div class="actions">${btn('Inspect evidence', 'history-import-inspect', '', String(i))}</div>`
@@ -314,7 +314,7 @@ function renderHistoricalImports() {
         ))
   );
 }
-async function inspectHistoricalImport(index) {
+async function inspectHistoricalImport(index: any) {
   const info = db._view?.historyImports,
     row = info?.rows?.[Number(index)];
   if (!row) return;
@@ -333,13 +333,13 @@ function renderResultInbox() {
     '<p class="note info">New or updated race results have been saved by Timing. Inspect them here; they already contribute to the car’s performance history. Corrections and withdrawals are made in Timing. Marking a notice as seen does not change its results.</p>' +
     (rows.length
       ? rows
-          .map((r, i) =>
+          .map((r: any, i: any) =>
             panel(
               r.name || 'Timing session',
               `<div class="actions">${badge(r.state === 'withdrawn' ? 'Withdrawn' : r.corrections ? 'Corrected' : 'Received', r.state === 'withdrawn' ? '' : 'info')}<span class="muted">Revision ${r.revision} · ${esc(connectionTime(r.received))}</span></div><p>${esc(r.track || 'Track not included in withdrawal')}</p><div class="actions">${r.cars
                 .slice(0, 5)
-                .map(id => {
-                  const c = db.cars.find(c => c.id === id);
+                .map((id: any) => {
+                  const c = db.cars.find((c: any) => c.id === id);
                   return c
                     ? btn('View ' + esc(c.name) + ' results', 'result-open-car', '', id)
                     : '<span class="muted">Car no longer in collection</span>';

@@ -7,5 +7,5 @@ test('photo type detection supports JPEG and WebP and refuses other formats',()=
  for(const bytes of [Buffer.alloc(0),Buffer.from('<svg/>'),Buffer.from('GIF89a')])assert.throws(()=>originalPhoto(bytes),/PNG, JPEG or WebP/);
 });
 test('oversized originals require an explicit UI decision, never silent conversion',()=>{
- const bytes=Buffer.alloc(9*1024*1024);bytes.set([255,216,255]);assert.throws(()=>originalPhoto(bytes),e=>e.code==='PHOTO_TOO_LARGE');
+ const bytes=Buffer.alloc(9*1024*1024);bytes.set([255,216,255]);assert.throws(()=>originalPhoto(bytes),(e: any)=>e.code==='PHOTO_TOO_LARGE');
 });

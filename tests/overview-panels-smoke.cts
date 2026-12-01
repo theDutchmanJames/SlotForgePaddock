@@ -1,13 +1,13 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {initial}=require('../src/store.cjs');
-module.exports=async({win,store,js,wait,click,fill,submit,qa})=>{
+module.exports=async({win,store,js,wait,click,submit,qa}: any)=>{
  const checks=[];store.data=initial();store.persist(store.data);const first=store.mutate('car.save',{data:{name:'Aston Martin DB9R',maker:'NSR',owner:'James',technical:{motor:'King Evo 21.5k',pinion:'9',gear:'27',weight:'83'}}}).result,second=store.mutate('car.save',{data:{name:'Club Corvette',maker:'Slot.it',technical:{pinion:'8',gear:'27'}}}).result;
  store.mutate('custom.add',{label:'Pit slot <b>literal</b>',type:'number'});const custom=store.data.customFields[0].id;store.mutate('car.save',{id:first,revision:store.data.cars[0].revision,data:{custom:{[custom]:'0'}}});
  await js(`(async()=>{db=(await api('read')).data;collectionMeta=(await api('read')).collection;source='local';page='Cars';carId='${first}';section='Overview';render()})()`);
  assert.equal(await js('document.querySelectorAll("[data-action=overview-fields]").length'),1);
  assert.equal(await js('document.querySelector("[data-overview-panel=configuration]")'),null);
  assert.match(await js('document.querySelector(".overview-racing-history").innerText'),/The story starts here/i);
- const choose=section=>click(`[data-action="overview-fields"][data-id="${section}"]`);
+ const choose=(section: any)=>click(`[data-action="overview-fields"][data-id="${section}"]`);
  await choose('details');await click('[data-action="overview-remove"][data-id="0"]');await click('[data-action="close-modal"]');assert.equal(store.data.settings.overviewLayout,undefined);
  await choose('details');await click('[data-action="overview-remove"][data-id="0"]');await js(`document.querySelector('#overview-field-add').value='maker'`);await click('[data-action="overview-add"]');await click('[data-action="overview-up"][data-id="3"]');await js(`document.querySelector('#overview-field-add').value='custom_${custom}'`);await click('[data-action="overview-add"]');await submit();
  assert.deepEqual(store.data.settings.overviewLayout.details,['location','raceClass','maker','availability','custom_'+custom]);assert.equal(await js(`document.querySelector('[data-overview-panel=details] dl').innerText.includes('James')`),false);assert.equal(await js(`document.querySelector('[data-overview-panel=details] dl>div:last-child dd').textContent`),'0');assert.equal(await js(`document.querySelector('[data-overview-panel=details] dt b')!==null`),false);
@@ -21,7 +21,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa})=>{
  const pinion=store.mutate('part.save',{data:{name:'Small pinion',category:'Gears & transmission',partType:'Pinion',tracking:'quantity',quantity:2,iconColour:'amber'}}).result;
  await js(`(async()=>{acceptSnapshot((await api('read')).data);page='Parts';partsTab='Stock';partCategory='Gears & transmission';partQuery='';partTypeFilter='';partId='${pinion}';render()})()`);assert.equal(await js(`slotforgeIcons.resolve(db.parts.find(p=>p.id===partId))`),'motor-pinion');assert.ok(await js(`document.querySelector('.item-visual.large svg path[fill-rule="evenodd"]').getAttribute('d').startsWith('M128.00 67.00')`));
  await click('[data-action="part-appearance"]');await js(`document.querySelector('.icon-picker').open=true`);assert.ok(await js(`!!document.querySelector('[name=iconId][value="motor-pinion"]')`));await click('[data-action="close-modal"]');checks.push('the supplied pinion artwork is used by automatic icons and remains available in the manual picker');
- store.mutate('car.save',{id:first,revision:store.data.cars.find(c=>c.id===first).revision,data:{realHistory:{team:'Test Racing <b>Team</b>',event:'Example endurance race',year:'2008',raceNumber:'009',qualifying:'3rd',finish:'DNF',drivers:'Example driver',classification:'Real Racing Car'}}});
+ store.mutate('car.save',{id:first,revision:store.data.cars.find((c: any)=>c.id===first).revision,data:{realHistory:{team:'Test Racing <b>Team</b>',event:'Example endurance race',year:'2008',raceNumber:'009',qualifying:'3rd',finish:'DNF',drivers:'Example driver',classification:'Real Racing Car'}}});
  store.mutate('job.start',{revision:store.data.revision,kind:'general',carId:first,name:'Service the rear axle',category:'maintenance',notes:'Inspect bearings and clean the gears.'});
  await js(`(async()=>{acceptSnapshot((await api('read')).data);page='Cars';carId='${first}';section='Overview';render()})()`);
  // Race weekend layout: the history card shows the race-number plate, escaped.

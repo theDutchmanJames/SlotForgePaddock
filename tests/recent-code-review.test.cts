@@ -21,7 +21,7 @@ test('Timing identifiers and signatures reject trailing line terminators at the 
     if(field==='source')p.source.id+=suffix;
     if(field==='session')p.sessionId+=suffix;
     if(field==='signature')p.participants[0].configuration.signature+=suffix;
-    assert.throws(()=>contract.validate(p),e=>e.apiCode==='INVALID_PAYLOAD',field+' '+JSON.stringify(suffix));
+    assert.throws(()=>contract.validate(p),(e: any)=>e.apiCode==='INVALID_PAYLOAD',field+' '+JSON.stringify(suffix));
   }
 });
 
@@ -36,9 +36,9 @@ test('a physical participant cannot double-count overlapping measured intervals 
   p.laps[1].durationMs=10000;assert.equal(timing.receive(f.store,s).summaries[0].statistics.validLaps,2);
 });
 
-test('first configuration capture notifies the desktop of its persisted revision without claiming a submission',async t=>{
-  const store=new Store(),changes=[];const id=store.mutate('car.save',{data:{name:'Car'}}).result;
-  const network=new Network(store,change=>changes.push(change));t.after(()=>network.stop());await network.start();
+test('first configuration capture notifies the desktop of its persisted revision without claiming a submission',async (t: any)=>{
+  const store=new Store(),changes: any[]=[];const id=store.mutate('car.save',{data:{name:'Car'}}).result;
+  const network=new Network(store,(change: any)=>changes.push(change));t.after(()=>network.stop());await network.start();
   const read=(): any=>fetch('http://127.0.0.1:'+network.port+'/v1/timing/cars/'+id,{headers:{Authorization:'Bearer '+network.browseCode,'X-SlotForge-Database':store.data.id}});
   assert.equal((await read()).status,200);assert.deepEqual(changes,[{kind:'timing-capture'}]);
   assert.equal((await read()).status,200);assert.equal(changes.length,1);

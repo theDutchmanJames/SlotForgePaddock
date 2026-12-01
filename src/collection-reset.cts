@@ -2,7 +2,7 @@
 const fs = require('node:fs'),
   path = require('node:path'),
   { randomUUID } = require('node:crypto');
-async function reset({ store, club, network, backupJobs, protectedFiles = [] }, p) {
+async function reset({ store, club, network, backupJobs, protectedFiles = [] }: any, p: any) {
   const guard = () => {
     if (club.store !== store || club.active || store.data.club?.replica || (store.data.club && !club.coordinator))
       throw Error('Reset is only available on the personal or authoritative dealership computer.');

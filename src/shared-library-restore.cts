@@ -9,16 +9,16 @@ const Q = require('./sqlite-query.cjs'),
   B = require('./portable-backup.cjs'),
   L = require('./shared-library-location.cjs'),
   T = require('./timing-integration.cjs');
-const fault = (code, message) => Object.assign(Error(message), { code });
-function state(store) {
-  return Q.read(store, null, r => ({
+const fault = (code: any, message: any) => Object.assign(Error(message), { code });
+function state(store: any) {
+  return Q.read(store, null, (r: any) => ({
     databaseId: r.id,
     recoveryId: r.epoch,
     revision: r.revision,
     restore: r.scalar('libraryRestore')
   })).value;
 }
-function check(s, input) {
+function check(s: any, input: any) {
   if (s.databaseId !== input.databaseId)
     throw fault('DATABASE_MISMATCH', 'This restore was prepared for another shared library.');
   if (s.recoveryId !== input.recoveryId)
@@ -26,7 +26,7 @@ function check(s, input) {
   if (s.revision !== input.revision)
     throw fault('REVISION_CONFLICT', 'The library changed. Review the restore again before replacing it.');
 }
-function receipt(s, marker, duplicate) {
+function receipt(s: any, marker: any, duplicate: any) {
   return {
     status: 'restored',
     operationId: marker.operationId,
@@ -39,7 +39,7 @@ function receipt(s, marker, duplicate) {
     reopenRequired: true
   };
 }
-async function restore(file, options, input) {
+async function restore(file: any, options: any, input: any) {
   if (
     !input ||
     !/^[\w-]{1,100}$/.test(input.operationId || '') ||
@@ -93,7 +93,7 @@ async function restore(file, options, input) {
     const keyed = require('./shared-library-key.cjs').ensure(stage);
     const validated = keyed === false && staged.data ? staged.data : new Store(stage).data;
     check(state(store), input);
-    const result = await L.withReplacement(options.sharedRoot, file, input.databaseId, async active => {
+    const result = await L.withReplacement(options.sharedRoot, file, input.databaseId, async (active: any) => {
       ticket = active;
       check(state(store), input);
       B.exportBackup(file, recoveryBackup, {

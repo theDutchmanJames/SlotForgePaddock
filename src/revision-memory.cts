@@ -29,7 +29,7 @@ function remember<T>(reader: Reader | null | undefined, name: string, compute: (
   let slot = files.get(reader.file);
   if (!slot || slot.token !== token) {
     files.delete(reader.file);
-    if (files.size >= MAX_FILES) files.delete(files.keys().next().value);
+    if (files.size >= MAX_FILES) files.delete(files.keys().next().value!);
     slot = { token, values: new Map() };
     files.set(reader.file, slot);
   }
@@ -40,7 +40,7 @@ function remember<T>(reader: Reader | null | undefined, name: string, compute: (
     return value;
   }
   const value = compute();
-  if (slot.values.size >= MAX_VALUES) slot.values.delete(slot.values.keys().next().value);
+  if (slot.values.size >= MAX_VALUES) slot.values.delete(slot.values.keys().next().value!);
   slot.values.set(name, value);
   return value;
 }

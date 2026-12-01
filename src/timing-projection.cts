@@ -36,8 +36,8 @@ function build(record: any, prior?: any) {
     rows = new Map(),
     inputs = new Map();
   const previous = prior?._query?.calculations,
-    old = new Map<string, any>(previous?.version === 2 ? previous.participants.map(p => [p.id, p]) : []);
-  const summariesById = new Map((prior?._query?.summaries || []).map(p => [p.participantId, p])),
+    old = new Map<string, any>(previous?.version === 2 ? previous.participants.map((p: any) => [p.id, p]) : []);
+  const summariesById = new Map((prior?._query?.summaries || []).map((p: any) => [p.participantId, p])),
     measurements = new Map();
   for (const p of participants) {
     const { strings, lapHash, selected } = prepareLaps(p.laps);
@@ -47,17 +47,17 @@ function build(record: any, prior?: any) {
       lapHash,
       overlapHash: selected.overlap,
       statisticsLapHash: selected.statistics,
-      measurementsHash: hash([selected.pace, p.kind, !!p.carId, !!p.configuration, p.stints.map(stint => stint.id)])
+      measurementsHash: hash([selected.pace, p.kind, !!p.carId, !!p.configuration, p.stints.map((stint: any) => stint.id)])
     });
   }
   const analysis = results.analyze(s, {
-    correctionFor: p => {
+    correctionFor: (p: any) => {
       const before = old.get(p.id);
       return before?.overlapHash === inputs.get(p.id).overlapHash
         ? before.overlap
         : results.participantRequiresCorrection(p);
     },
-    summaryFor: (session, p, safe) => {
+    summaryFor: (session: any, p: any, safe: any) => {
       const input = inputs.get(p.id);
       input.statisticsHash = hash([
         safe,
@@ -66,14 +66,14 @@ function build(record: any, prior?: any) {
         p.kind,
         p.carId,
         input.statisticsLapHash,
-        s.standings.filter(row => row.participantId === p.id)
+        s.standings.filter((row: any) => row.participantId === p.id)
       ]);
       return old.get(p.id)?.statisticsHash === input.statisticsHash && summariesById.has(p.id)
         ? summariesById.get(p.id)
         : results.participantSummary(session, p, safe);
     }
   });
-  participants.forEach((p, i) => {
+  participants.forEach((p: any, i: any) => {
     inputs.get(p.id).overlap = analysis.overlaps[i];
   });
   if (!analysis.requiresCorrection && prior?._query?.requiresCorrection === false) {
@@ -87,10 +87,10 @@ function build(record: any, prior?: any) {
   }
   const runs = pace.sessionRuns(s, null, false, !analysis.requiresCorrection, measurements),
     payload = { ...s };
-  if (s.state === 'active') payload.participants = participants.map(p => ({ ...p, laps: [] }));
+  if (s.state === 'active') payload.participants = participants.map((p: any) => ({ ...p, laps: [] }));
   return {
     rows,
-    unchanged: new Set(participants.filter(p => old.get(p.id)?.lapHash === inputs.get(p.id).lapHash).map(p => p.id)),
+    unchanged: new Set(participants.filter((p: any) => old.get(p.id)?.lapHash === inputs.get(p.id).lapHash).map((p: any) => p.id)),
     lite: {
       ...record,
       payload,
@@ -105,7 +105,7 @@ function build(record: any, prior?: any) {
 }
 function writeLaps(db: import('node:sqlite').DatabaseSync, key: string, record: any, prepared?: any) {
   const participants = record.payload.state === 'active' ? record.payload.participants : [],
-    ids = new Set(participants.map(p => p.id));
+    ids = new Set(participants.map((p: any) => p.id));
   for (const { participant } of db.prepare('SELECT DISTINCT participant FROM query_laps WHERE key=?').all(key))
     if (!ids.has(participant)) db.prepare('DELETE FROM query_laps WHERE key=? AND participant=?').run(key, participant);
   const get = db.prepare('SELECT position,json FROM query_laps WHERE key=? AND participant=? ORDER BY position');

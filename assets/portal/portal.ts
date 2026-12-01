@@ -1,24 +1,24 @@
 'use strict';
-const $ = id => document.getElementById(id),
+const $ = (id: any) => document.getElementById(id),
   MAX_BYTES = Math.floor(((12 * 1024 * 1024 - 40) * 3) / 4),
   MAX_PIXELS = 60000000;
-let session = null,
-  file = null,
+let session: any = null,
+  file: any = null,
   picture = '',
   previewURL = '',
   busy = false,
-  pending = null,
-  successTimer = null,
+  pending: any = null,
+  successTimer: any = null,
   photoSequence = 0;
 const stored = {
-  get(key) {
+  get(key: any) {
     try {
-      return JSON.parse(sessionStorage.getItem('paddock-portal-' + key));
+      return JSON.parse(sessionStorage.getItem('paddock-portal-' + key)!);
     } catch {
       return null;
     }
   },
-  set(key, value) {
+  set(key: any, value: any) {
     try {
       if (value === null) sessionStorage.removeItem('paddock-portal-' + key);
       else sessionStorage.setItem('paddock-portal-' + key, JSON.stringify(value));
@@ -28,13 +28,13 @@ const stored = {
     }
   }
 };
-function message(text, error = false) {
-  $('message').textContent = text;
-  $('message').className = error ? 'error' : '';
-  $('message').hidden = !text;
+function message(text: any, error = false) {
+  $('message')!.textContent = text;
+  $('message')!.className = error ? 'error' : '';
+  $('message')!.hidden = !text;
 }
-function showScreen(id) {
-  for (const name of ['access', 'welcome', 'editor', 'car-picker', 'photo-editor']) $(name).hidden = name !== id;
+function showScreen(id: any) {
+  for (const name of ['access', 'welcome', 'editor', 'car-picker', 'photo-editor']) $(name)!.hidden = name !== id;
 }
 function uuid() {
   const b = crypto.getRandomValues(new Uint8Array(16));
@@ -45,16 +45,16 @@ function uuid() {
 }
 function update() {
   const locked = busy || successTimer !== null;
-  $('send').disabled = locked || !picture || !$('car-form').checkValidity();
-  $('fields').disabled = locked || (!!pending && !!picture);
-  $('check-save').disabled = locked;
-  $('new-car').disabled = locked;
-  for (const id of ['manufacturer', 'model', 'reference']) $(id).readOnly = !!pending;
-  $('check-save').hidden = !pending;
-  $('new-car').hidden = !pending;
-  $('send').textContent = pending ? 'Retry same upload' : 'Send to Paddock';
+  $('send')!.disabled = locked || !picture || !$('car-form')!.checkValidity();
+  $('fields')!.disabled = locked || (!!pending && !!picture);
+  $('check-save')!.disabled = locked;
+  $('new-car')!.disabled = locked;
+  for (const id of ['manufacturer', 'model', 'reference']) $(id)!.readOnly = !!pending;
+  $('check-save')!.hidden = !pending;
+  $('new-car')!.hidden = !pending;
+  $('send')!.textContent = pending ? 'Retry same upload' : 'Send to Paddock';
 }
-async function request(url, body?) {
+async function request(url: any, body?: any) {
   const controller = new AbortController(),
     timer = setTimeout(() => controller.abort(), 30000);
   try {
@@ -76,7 +76,7 @@ async function request(url, body?) {
       });
     return result;
   } catch (error) {
-    if (error.name === 'AbortError' || error instanceof TypeError)
+    if ((error as any).name === 'AbortError' || error instanceof TypeError)
       throw Error(
         'Cannot reach Paddock. Check that the Portal is on and both devices are on the same network, then try again.'
       );
@@ -85,7 +85,7 @@ async function request(url, body?) {
     clearTimeout(timer);
   }
 }
-function requireAccess(error) {
+function requireAccess(error: any) {
   if (error?.status === 401) {
     session = null;
     stored.set('session', null);
@@ -102,41 +102,41 @@ function clearPhoto() {
   picture = '';
   if (previewURL) URL.revokeObjectURL(previewURL);
   previewURL = '';
-  $('preview').hidden = true;
-  $('preview').removeAttribute('src');
-  $('gallery').value = '';
-  $('camera').value = '';
-  $('resize-choice').hidden = true;
-  $('photo-info').textContent = 'Your original JPEG, PNG or WebP photograph is preserved.';
+  $('preview')!.hidden = true;
+  $('preview')!.removeAttribute('src');
+  $('gallery')!.value = '';
+  $('camera')!.value = '';
+  $('resize-choice')!.hidden = true;
+  $('photo-info')!.textContent = 'Your original JPEG, PNG or WebP photograph is preserved.';
 }
 function newForm() {
   clearTimeout(successTimer);
   successTimer = null;
-  $('car-form').reset();
+  $('car-form')!.reset();
   pending = null;
   stored.set('pending', null);
   clearPhoto();
-  $('progress').hidden = true;
-  $('progress-text').textContent = '';
+  $('progress')!.hidden = true;
+  $('progress-text')!.textContent = '';
   showScreen('editor');
   update();
 }
-function success(name) {
+function success(name: any) {
   pending = null;
   stored.set('pending', null);
   busy = false;
-  $('send').disabled = true;
-  $('check-save').hidden = true;
-  $('new-car').hidden = true;
-  $('fields').disabled = true;
-  $('progress').hidden = true;
-  $('progress-text').textContent = 'Saved in Paddock';
+  $('send')!.disabled = true;
+  $('check-save')!.hidden = true;
+  $('new-car')!.hidden = true;
+  $('fields')!.disabled = true;
+  $('progress')!.hidden = true;
+  $('progress-text')!.textContent = 'Saved in Paddock';
   message(`✓ ${name || 'Car'} added to ${session.collectionName}. Ready for the next car…`);
   window.scrollTo({ top: 0, behavior: 'smooth' });
   successTimer = setTimeout(() => {
     newForm();
     message('');
-    $('manufacturer').focus();
+    $('manufacturer')!.focus();
   }, 2400);
 }
 async function recover() {
@@ -162,13 +162,13 @@ async function recover() {
   // Nothing has committed yet. Preserve the operation ID so even a delayed
   // first request cannot create a second car after the user reselects a photo.
   pending = record;
-  $('manufacturer').value = record.manufacturer;
-  $('model').value = record.model;
-  $('reference').value = record.reference;
+  $('manufacturer')!.value = record.manufacturer;
+  $('model')!.value = record.model;
+  $('reference')!.value = record.reference;
   showScreen('editor');
   update();
   if (!picture) {
-    $('fields').disabled = false;
+    $('fields')!.disabled = false;
     message(
       'The previous upload has not been confirmed. Select the same photo and retry, or check Paddock before starting another car.',
       true
@@ -176,46 +176,46 @@ async function recover() {
   }
   return true;
 }
-async function connected(value) {
+async function connected(value: any) {
   session = value;
   stored.set('session', session);
-  $('collection').textContent = session.collectionName;
+  $('collection')!.textContent = session.collectionName;
   message('');
   if (!(await recover())) showScreen('welcome');
 }
-$('access-form').addEventListener('submit', async e => {
+$('access-form')!.addEventListener('submit', async e => {
   e.preventDefault();
-  const button = e.submitter || $('access-form').querySelector('button[type=submit]');
-  button.disabled = true;
+  const button = e.submitter || $('access-form')!.querySelector('button[type=submit]');
+  button!.disabled = true;
   try {
-    await connected(await request('/api/session', { code: $('code').value }));
+    await connected(await request('/api/session', { code: $('code')!.value }));
   } catch (error) {
     requireAccess(error);
   } finally {
-    button.disabled = false;
+    button!.disabled = false;
   }
 });
-$('add-car').onclick = () => {
+$('add-car')!.onclick = () => {
   newForm();
   message('');
 };
-$('gallery-button').onclick = () => $('gallery').click();
-$('camera-button').onclick = () => $('camera').click();
-const dataURL = blob =>
+$('gallery-button')!.onclick = () => $('gallery')!.click();
+$('camera-button')!.onclick = () => $('camera')!.click();
+const dataURL = (blob: any) =>
   new Promise<any>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
     reader.onerror = () => reject(Error('This photograph could not be read.'));
     reader.readAsDataURL(blob);
   });
-const openImage = url =>
+const openImage = (url: any) =>
   new Promise<any>((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => reject(Error('This photo cannot be opened here. Try a JPEG, PNG or WebP copy.'));
     img.src = url;
   });
-async function choose(selected) {
+async function choose(selected: any) {
   if (!selected) return;
   clearPhoto();
   const sequence = photoSequence;
@@ -243,35 +243,35 @@ async function choose(selected) {
     previewURL = URL.createObjectURL(blob);
     const img = await openImage(previewURL);
     if (sequence !== photoSequence) return;
-    $('preview').src = previewURL;
-    $('preview').hidden = false;
+    $('preview')!.src = previewURL;
+    $('preview')!.hidden = false;
     if (
       selected.size > MAX_BYTES ||
       img.naturalWidth * img.naturalHeight > MAX_PIXELS ||
       Math.max(img.naturalWidth, img.naturalHeight) > 20000
     ) {
-      $('resize-choice').hidden = false;
-      $('photo-info').textContent = 'Original selected · choose how to continue';
+      $('resize-choice')!.hidden = false;
+      $('photo-info')!.textContent = 'Original selected · choose how to continue';
     } else {
       picture = await dataURL(blob);
-      $('photo-info').textContent =
+      $('photo-info')!.textContent =
         `Original photo · ${img.naturalWidth} × ${img.naturalHeight} · ${(selected.size / 1048576).toFixed(1)} MiB`;
     }
   } catch (error) {
-    message(error.message, true);
+    message((error as any).message, true);
   } finally {
     if (sequence === photoSequence) {
       busy = false;
       update();
-      if (pending && !picture) $('fields').disabled = false;
+      if (pending && !picture) $('fields')!.disabled = false;
     }
   }
 }
 for (const id of ['gallery', 'camera'])
-  $(id).onchange = e => {
-    void choose(e.target.files[0]);
+  $(id)!.onchange = e => {
+    void choose(e.target!.files[0]);
   };
-$('resize').onclick = async () => {
+$('resize')!.onclick = async () => {
   if (!file || busy) return;
   busy = true;
   update();
@@ -282,24 +282,24 @@ $('resize').onclick = async () => {
     canvas.width = Math.max(1, Math.round(img.naturalWidth * factor));
     canvas.height = Math.max(1, Math.round(img.naturalHeight * factor));
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#fff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    ctx!.fillStyle = '#fff';
+    ctx!.fillRect(0, 0, canvas.width, canvas.height);
+    ctx!.drawImage(img, 0, 0, canvas.width, canvas.height);
     picture = canvas.toDataURL('image/jpeg', 0.88);
-    $('preview').src = picture;
-    $('resize-choice').hidden = true;
-    $('photo-info').textContent =
+    $('preview')!.src = picture;
+    $('resize-choice')!.hidden = true;
+    $('photo-info')!.textContent =
       `Smaller JPEG copy · ${canvas.width} × ${canvas.height} · your original stays on your phone`;
     message('');
   } catch (error) {
-    message(error.message, true);
+    message((error as any).message, true);
   } finally {
     busy = false;
     update();
   }
 };
-$('car-form').oninput = update;
-function upload(body, route = '/api/cars', prefix = '') {
+$('car-form')!.oninput = update;
+function upload(body: any, route = '/api/cars', prefix = '') {
   return new Promise<any>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', route);
@@ -308,9 +308,9 @@ function upload(body, route = '/api/cars', prefix = '') {
     xhr.setRequestHeader('Authorization', 'Bearer ' + session.token);
     xhr.upload.onprogress = e => {
       if (e.lengthComputable) {
-        $(prefix + 'progress').value = Math.round((e.loaded / e.total) * 100);
-        $(prefix + 'progress-text').textContent =
-          e.loaded === e.total ? 'Saving in Paddock…' : `Uploading… ${$(prefix + 'progress').value}%`;
+        $(prefix + 'progress')!.value = Math.round((e.loaded / e.total) * 100);
+        $(prefix + 'progress-text')!.textContent =
+          e.loaded === e.total ? 'Saving in Paddock…' : `Uploading… ${$(prefix + 'progress')!.value}%`;
       }
     };
     xhr.onload = () => {
@@ -332,7 +332,7 @@ function upload(body, route = '/api/cars', prefix = '') {
     xhr.send(JSON.stringify(body));
   });
 }
-$('car-form').onsubmit = async e => {
+$('car-form')!.onsubmit = async e => {
   e.preventDefault();
   if (busy || !picture) return;
   if (pending && (pending.databaseId !== session.databaseId || pending.recoveryId !== session.recoveryId)) {
@@ -343,9 +343,9 @@ $('car-form').onsubmit = async e => {
     id: uuid(),
     databaseId: session.databaseId,
     recoveryId: session.recoveryId,
-    manufacturer: $('manufacturer').value.trim(),
-    model: $('model').value.trim(),
-    reference: $('reference').value.trim()
+    manufacturer: $('manufacturer')!.value.trim(),
+    model: $('model')!.value.trim(),
+    reference: $('reference')!.value.trim()
   };
   if (!stored.set('pending', pending)) {
     message('Your browser cannot retain upload recovery details. Enable browser storage before sending.', true);
@@ -355,8 +355,8 @@ $('car-form').onsubmit = async e => {
   busy = true;
   update();
   message('');
-  $('progress').hidden = false;
-  $('progress').value = 0;
+  $('progress')!.hidden = false;
+  $('progress')!.value = 0;
   try {
     await upload({
       operationId: pending.id,
@@ -370,10 +370,10 @@ $('car-form').onsubmit = async e => {
     busy = false;
     update();
     requireAccess(error);
-    $('progress-text').textContent = 'Not confirmed — safe to retry the same upload';
+    $('progress-text')!.textContent = 'Not confirmed — safe to retry the same upload';
   }
 };
-$('check-save').onclick = async () => {
+$('check-save')!.onclick = async () => {
   if (busy) return;
   busy = true;
   update();
@@ -386,7 +386,7 @@ $('check-save').onclick = async () => {
     update();
   }
 };
-$('new-car').onclick = () => {
+$('new-car')!.onclick = () => {
   if (!busy && confirm('Check Paddock first: this upload may already have saved. Start a separate car?')) {
     newForm();
     message('');
@@ -401,7 +401,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       session = stored.get('session');
       if (session) {
         session = { ...session, ...(await request('/api/info')) };
-        $('collection').textContent = session.collectionName;
+        $('collection')!.textContent = session.collectionName;
         if (!(await recover())) showScreen('welcome');
       } else showScreen('access');
     }
@@ -409,6 +409,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     session = null;
     stored.set('session', null);
     showScreen('access');
-    message(error.message, true);
+    message((error as any).message, true);
   }
 });

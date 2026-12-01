@@ -216,12 +216,12 @@
     'wheel-tyre-set': 'Wheel & tyre set'
   };
   const icons = Object.entries(groups).flatMap(([group, ids]) =>
-      ids.map(id => ({ id, group, label: labels[id] || id.replaceAll('-', ' ').replace(/^./, s => s.toUpperCase()) }))
+      ids.map(id => ({ id, group, label: (labels as any)[id] || id.replaceAll('-', ' ').replace(/^./, s => s.toUpperCase()) }))
     ),
     ids = new Set<any>(icons.map(i => i.id));
   const colours = { auto: 'Theme default', red: 'Red', blue: 'Blue', green: 'Green', amber: 'Amber', purple: 'Purple' };
   const typeLookup = new Map<any, any>(Object.entries(types).map(([key, value]) => [key.toLowerCase(), value]));
-  function automatic(item) {
+  function automatic(item: any) {
     const type = String(item.partType || '')
         .trim()
         .toLowerCase(),
@@ -231,14 +231,14 @@
           ? catalogue.supplies[item.category]
           : [];
     return (
-      (valid.some(t => t.toLowerCase() === type) ? typeLookup.get(type) : null) ||
-      (Object.hasOwn(groups, item.category) ? groups[item.category][0] : 'other-part')
+      (valid.some((t: any) => t.toLowerCase() === type) ? typeLookup.get(type) : null) ||
+      (Object.hasOwn(groups, item.category) ? (groups as any)[item.category][0] : 'other-part')
     );
   }
-  function resolve(item) {
+  function resolve(item: any) {
     return ids.has(item.iconId) ? item.iconId : automatic(item);
   }
-  function validate(item) {
+  function validate(item: any) {
     if (item.iconId !== undefined && (typeof item.iconId !== 'string' || (item.iconId !== '' && !ids.has(item.iconId))))
       throw Error('Choose an icon from the library.');
     if (
@@ -247,7 +247,7 @@
     )
       throw Error('Choose a preset icon colour.');
   }
-  function fields(data, previous: Record<string, any> = {}) {
+  function fields(data: any, previous: Record<string, any> = {}) {
     const value = {
       iconId: data.iconId ?? previous.iconId ?? '',
       iconColour: data.iconColour ?? previous.iconColour ?? 'auto'

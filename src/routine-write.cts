@@ -3,8 +3,8 @@
 // capture the current configuration, using only this car's fitted components.
 const planning = require('./planning.cjs'),
   jobs = require('./jobs.cjs');
-const supports = action => ['planning.job.save', 'planning.job.check', 'job.note'].includes(action);
-function prepare(store, action, p) {
+const supports = (action: any) => ['planning.job.save', 'planning.job.check', 'job.note'].includes(action);
+function prepare(store: any, action: any, p: any) {
   const scoped = require('./scoped-write.cjs'),
     source = store.data;
   const before: Record<string, any> = {
@@ -15,8 +15,8 @@ function prepare(store, action, p) {
     jobs: []
   };
   const keys = new Map<any, any>();
-  const deps = store.deferredState.read(r => {
-    const one = (bucket, id) => r.record(JSON.stringify([bucket, 'id:' + id]), { assetHandle: true });
+  const deps = store.deferredState.read((r: any) => {
+    const one = (bucket: any, id: any) => r.record(JSON.stringify([bucket, 'id:' + id]), { assetHandle: true });
     const job = one('jobs', action === 'job.note' ? p.id : p.jobId);
     if (!job) throw Error('Workshop job not found.');
     before.jobs = [job];
@@ -41,7 +41,7 @@ function prepare(store, action, p) {
               .get('["planning","jobs"]').n
         ]);
       keys.set(JSON.stringify(['planning', 'jobs', 'index:0']), target);
-      before.planning = { jobs: rows.map(row => r.record(row.key, { assetHandle: true })) };
+      before.planning = { jobs: rows.map((row: any) => r.record(row.key, { assetHandle: true })) };
       return {};
     }
     const car = one('cars', job.carId);
@@ -51,9 +51,9 @@ function prepare(store, action, p) {
         "SELECT key FROM query_records WHERE bucket='[\"installations\"]' AND car_id=? AND json_extract(aux,'$.removed')=0"
       )
       .all(job.carId)
-      .map(row => r.record(row.key, { assetHandle: true }));
+      .map((row: any) => r.record(row.key, { assetHandle: true }));
     const ids = new Set<any>(
-      [...installations, ...(job.baseline?.installations || []), ...job.log.flatMap(e => e.actual.installations)].map(
+      [...installations, ...(job.baseline?.installations || []), ...job.log.flatMap((e: any) => e.actual.installations)].map(
         i => i.partId
       )
     );
@@ -67,19 +67,19 @@ function prepare(store, action, p) {
   // needs the physical dependency scope, not just the job's notes.
   if (action === 'job.note' && before.jobs[0].shoppingRequirements)
     return require('./physical-write.cjs').prepare(store, action, p);
-  const workspace = d => ({
+  const workspace = (d: any) => ({
     ...deps,
     revision: d.revision,
     jobs: d.jobs,
     events: d.events || [],
     planning: { shopping: [], jobs: [], shelves: [], focus: [], ...d.planning }
   });
-  const validate = d => {
+  const validate = (d: any) => {
     if (action === 'job.note') jobs.validate(workspace(d), require('./store.cjs').TECH_FIELDS);
     else planning.validate(workspace(d));
   };
   validate(before);
-  const updated = require('./record-draft.cjs').produce(before, draft =>
+  const updated = require('./record-draft.cjs').produce(before, (draft: any) =>
     action === 'job.note'
       ? jobs.mutate(workspace(draft), action, p, require('./store.cjs').TECH_FIELDS)
       : planning.mutate(workspace(draft), action, p)

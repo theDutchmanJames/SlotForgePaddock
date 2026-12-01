@@ -13,7 +13,7 @@ async function secureDirectory(folder: string): Promise<void> {
   const stat = fs.lstatSync(folder);
   if (!stat.isDirectory() || stat.isSymbolicLink()) throw Error('Local discovery needs a real private directory.');
   if (process.platform !== 'win32') {
-    if (stat.uid !== process.getuid()) throw Error('The local discovery directory belongs to another user.');
+    if (stat.uid !== process.getuid!()) throw Error('The local discovery directory belongs to another user.');
     fs.chmodSync(folder, 0o700);
     return;
   }
@@ -45,7 +45,7 @@ foreach ($r in $actual.GetAccessRules($true,$true,[Security.Principal.SecurityId
         maxBuffer: 16384,
         env: { ...process.env, SLOTFORGE_LOCAL_DIRECTORY: folder }
       },
-      (error, _stdout, stderr) =>
+      (error: any, _stdout: any, stderr: any) =>
         error
           ? reject(
               Object.assign(Error('Could not secure local discovery for this Windows account.'), {

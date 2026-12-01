@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-module.exports=async({win,store,js,wait,click,qa})=>{
- const H=require('../src/shared-history.cjs'),I=require('../src/history-imports.cjs'),tasks=require('../src/domain-tasks.cjs');
+module.exports=async({win,store,js,wait,click,qa}: any)=>{
+ const H=require('../src/shared-history.cjs');const tasks=require('../src/domain-tasks.cjs');
  store.replace(require('./support/timing-fixtures.cjs').fixtures().store.snapshot());
  const b=structuredClone(require('./fixtures/contracts/shared-racing-history-v1/fixtures/historical-import.json'));b.recoveryId=H.status(store).recoveryId;
  await tasks.run(store,{kind:'history-import',action:'receive',input:b});await js('loadView()');

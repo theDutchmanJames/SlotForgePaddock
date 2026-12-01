@@ -13,11 +13,11 @@ const gates = ['src/rich-history-gate.cjs', 'src/historical-approval-gate.cjs'].
   originals = gates.map(f => fs.readFileSync(f));
 const tests = fs
   .readdirSync(path.join(project, 'tests'))
-  .filter(f => f.endsWith('.test.cjs'))
+  .filter((f: any) => f.endsWith('.test.cjs'))
   .sort()
-  .map(f => path.join(project, 'tests', f));
-const results = [];
-async function run(state) {
+  .map((f: any) => path.join(project, 'tests', f));
+const results: any[] = [];
+async function run(state: any) {
   const preload = path.join(
       project,
       'tests/support',
@@ -42,19 +42,19 @@ async function run(state) {
         child.kill();
         reject(Error(state + ' qualification timed out'));
       }, 300000);
-      child.stdout.on('data', b => {
+      child.stdout.on('data', (b: any) => {
         text += b;
         stream.write(b);
       });
-      child.stderr.on('data', b => {
+      child.stderr.on('data', (b: any) => {
         error += b;
         stream.write(b);
       });
-      child.on('error', e => {
+      child.on('error', (e: any) => {
         clearTimeout(timer);
         reject(e);
       });
-      child.on('close', (code, signal) => {
+      child.on('close', (code: any, signal: any) => {
         clearTimeout(timer);
         code === 0 && !signal
           ? resolve()

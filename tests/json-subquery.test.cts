@@ -10,8 +10,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..', 'src');
-function sources(folder): any {
-  return fs.readdirSync(folder, { withFileTypes: true }).flatMap(entry => {
+function sources(folder: any): any {
+  return fs.readdirSync(folder, { withFileTypes: true }).flatMap((entry: any) => {
     const file = path.join(folder, entry.name);
     if (entry.isDirectory()) return ['vendor', 'timing-legacy'].includes(entry.name) ? [] : sources(file);
     // Source files converted to TypeScript (.cts) hold the same queries.

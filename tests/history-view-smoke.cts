@@ -1,9 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-module.exports=async({win,store,js,wait,click,qa})=>{
+module.exports=async({win,store,js,wait,click,qa}: any)=>{
  const {Store}=require('../src/store.cjs'),H=require('../src/shared-history.cjs'),R=require('../src/rich-history.cjs'),I=require('../src/history-imports.cjs'),f=require('./support/timing-fixtures.cjs').fixtures();
  store.replace(f.store.snapshot());let writer=new Store(store.file,{deferred:true});
- const read=name=>JSON.parse(fs.readFileSync(path.join(__dirname,'./fixtures/contracts/shared-racing-history-v1/'+name+'.json'))),op=read('qualified/create');op.recoveryId=H.status(writer).recoveryId;
+ const read=(name: any)=>JSON.parse(fs.readFileSync(path.join(__dirname,'./fixtures/contracts/shared-racing-history-v1/'+name+'.json'))),op=read('qualified/create');op.recoveryId=H.status(writer).recoveryId;
  op.bundle.race.name='Club championship <img src=x onerror="globalThis.historyInjected=true">';R.receiveQualified(writer,op);
  H.receive(writer,{...op,operationId:'ui-legacy',sessionId:f.normal.sessionId,bundle:{format:'timing-v1',payload:f.normal}});
  const old=read('fixtures/historical-import').items[0].bundle;old.race.name='Historic 501-lap endurance';old.race.participants[0].laps=Array.from({length:501},(_,i)=>({...old.race.participants[0].laps[0],id:'old-lap-'+i,number:i+1}));old.context.classification=[];
@@ -34,7 +34,7 @@ module.exports=async({win,store,js,wait,click,qa})=>{
  assert.equal(await js('document.documentElement.scrollWidth<=window.innerWidth'),true);
  await click('[data-action="history-evidence-tab"][data-id="Configuration"]');
  assert.equal(store.data.timing.imports[0].status,'pending');
- writer=new Store(store.file,{deferred:true});I.cancel(writer,batch.editor.installationId,batch.operationId,{version:1,databaseId:batch.databaseId,recoveryId:batch.recoveryId,operationId:batch.operationId,itemIds:batch.items.map(i=>i.itemId)});
+ writer=new Store(store.file,{deferred:true});I.cancel(writer,batch.editor.installationId,batch.operationId,{version:1,databaseId:batch.databaseId,recoveryId:batch.recoveryId,operationId:batch.operationId,itemIds:batch.items.map((i: any)=>i.itemId)});
  await require('../src/domain-tasks.cjs').run(store,{kind:'refresh',databaseId:store.data.id});await click('[data-action="history-evidence-tab"][data-id="Laps"]');
  assert.equal(await js("document.querySelector('#dialog button[type=submit]')===null&&modalSubmit===null"),true);assert.equal(await js("document.querySelector('#historical-evidence').textContent.includes('Cancelled')"),true);
  await click('[data-action="close-modal"]');

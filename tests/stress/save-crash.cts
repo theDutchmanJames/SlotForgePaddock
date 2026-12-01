@@ -16,7 +16,7 @@ const ROUNDS = Number(process.env.ROUNDS) || 30,
   MODE = process.env.MODE || (process.argv.includes('--backups') ? 'backup' : 'saves');
 let seed = Number(process.env.SEED) || 7;
 const rnd = (): any => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-const wait = ms => new Promise(r => setTimeout(r, ms));
+const wait = (ms: any) => new Promise(r => setTimeout(r, ms));
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-crash-')),
     file = path.join(dir, 'db.sqlite'),
@@ -40,7 +40,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       }
     );
     let stderr = '';
-    child.stderr.on('data', b => (stderr += b));
+    child.stderr.on('data', (b: any) => (stderr += b));
     const exited = new Promise(r => child.on('exit', r));
     // Let it get going, then kill it at a random moment.
     await wait(400 + Math.floor(rnd() * 2600));
@@ -48,10 +48,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     kills++;
     await exited;
     const acks = fs.readFileSync(ackFile, 'utf8').trim().split('\n').filter(Boolean);
-    const crash = acks.find(a => a.startsWith('crash'));
+    const crash = acks.find((a: any) => a.startsWith('crash'));
     if (crash)
       problems.push({ round, kind: 'child crashed on its own', detail: crash.slice(0, 600) + stderr.slice(-400) });
-    const revs = acks.filter(a => a.startsWith('rev ')).map(a => Number(a.split(' ')[1]));
+    const revs = acks.filter((a: any) => a.startsWith('rev ')).map((a: any) => Number(a.split(' ')[1]));
     confirmed += revs.length;
     const lastConfirmed = revs.length ? Math.max(...revs) : 0;
     // 1. Raw SQLite integrity.
@@ -63,7 +63,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
       if (Object.values(ic)[0] !== 'ok' || fk.length)
         problems.push({ round, kind: 'sqlite integrity', detail: JSON.stringify({ ic, fk: fk.slice(0, 3) }) });
     } catch (e) {
-      problems.push({ round, kind: 'sqlite open', detail: e.message });
+      problems.push({ round, kind: 'sqlite open', detail: (e as any).message });
     }
     // 2. Paddock opens it fully (all validation) and the deferred way, and has every confirmed save.
     try {
@@ -83,11 +83,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
         for (const p of c.photos || [])
           if (!String(p.data).startsWith('data:image/')) problems.push({ round, kind: 'bad photo', detail: c.id });
     } catch (e) {
-      problems.push({ round, kind: 'paddock open', detail: e.stack.slice(0, 800) });
+      problems.push({ round, kind: 'paddock open', detail: (e as any).stack.slice(0, 800) });
       break;
     }
     // 3. Finished backups restore.
-    for (const a of acks.filter(a => a.startsWith('backup '))) {
+    for (const a of acks.filter((a: any) => a.startsWith('backup '))) {
       const [, target, rev] = a.split(' ');
       const staged = path.join(dir, 'restored-' + round + '.sqlite');
       try {
@@ -96,7 +96,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
         if (r !== Number(rev)) problems.push({ round, kind: 'backup revision', detail: r + ' vs ' + rev });
         backupsChecked++;
       } catch (e) {
-        problems.push({ round, kind: 'backup restore', detail: e.message });
+        problems.push({ round, kind: 'backup restore', detail: (e as any).message });
       } finally {
         fs.rmSync(staged, { force: true });
         fs.rmSync(target, { force: true });
@@ -105,7 +105,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     // Unfinished backup leftovers next to the collection.
     const leftovers = fs
       .readdirSync(dir)
-      .filter(n => !/^(db\.sqlite(-wal|-shm|-journal)?|ack\.txt|backup-\d+\.sfpbackup)$/.test(n));
+      .filter((n: any) => !/^(db\.sqlite(-wal|-shm|-journal)?|ack\.txt|backup-\d+\.sfpbackup)$/.test(n));
     if (leftovers.length) console.log('round', round, 'left behind:', leftovers.join(', '));
     for (const n of fs.readdirSync(dir))
       if (/^backup-\d+\.sfpbackup$/.test(n)) fs.rmSync(path.join(dir, n), { force: true });

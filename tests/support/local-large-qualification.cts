@@ -3,8 +3,8 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const {Store}=require('../../src/store.cjs'),T=require('../../src/timing-integration.cjs'),Q=require('../../src/sqlite-query.cjs');
 const profile=path.resolve(process.argv[3]||'');if(!path.basename(profile).startsWith('sf-local-qualify-')||path.dirname(profile)!==path.resolve(__dirname,'..','..','.qa'))throw Error('Use a generated QA profile.');let file=path.join(profile,'database.sqlite');
 function png(): any{
- const crc=b=>{let c=0xffffffff;for(const n of b){c^=n;for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;};
- const chunk=(type,bytes): any=>{const head=Buffer.alloc(4),end=Buffer.alloc(4),body=Buffer.concat([Buffer.from(type),bytes]);head.writeUInt32BE(bytes.length);end.writeUInt32BE(crc(body));return Buffer.concat([head,body,end]);};
+ const crc=(b: any)=>{let c=0xffffffff;for(const n of b){c^=n;for(let j=0;j<8;j++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;};
+ const chunk=(type: any,bytes: any): any=>{const head=Buffer.alloc(4),end=Buffer.alloc(4),body=Buffer.concat([Buffer.from(type),bytes]);head.writeUInt32BE(bytes.length);end.writeUInt32BE(crc(body));return Buffer.concat([head,body,end]);};
  const header=Buffer.alloc(13);header.writeUInt32BE(256,0);header.writeUInt32BE(256,4);header[8]=8;header[9]=2;const raw=crypto.randomBytes(256*(256*3+1));for(let y=0;y<256;y++)raw[y*(256*3+1)]=0;
  return 'data:image/png;base64,'+Buffer.concat([Buffer.from('89504e470d0a1a0a','hex'),chunk('IHDR',header),chunk('IDAT',zlib.deflateSync(raw,{level:0})),chunk('IEND',Buffer.alloc(0))]).toString('base64');
 }
@@ -24,18 +24,18 @@ async function seed(): Promise<any>{
 async function measure(): Promise<any>{
  const copy=path.join(profile,'measurement-'+crypto.randomUUID()+'.sqlite');fs.copyFileSync(file,copy);file=copy;
  const timings={},lazy=require('../../src/lazy-assets.cjs'),{RendererMedia}=require('../../src/renderer-media.cjs'),media=new RendererMedia(),view=require('../../src/view-query.cjs'),results={};let last=performance.now(),maxGap=0,ticks=0;
- const timer=setInterval(()=>{const now=performance.now();maxGap=Math.max(maxGap,now-last);last=now;ticks++;},5),timed=async(name,fn)=>{const start=performance.now(),value=await fn();timings[name]=+(performance.now()-start).toFixed(2);await new Promise(r=>setTimeout(r,10));return value;};let service,inbox;
+ const timer=setInterval(()=>{const now=performance.now();maxGap=Math.max(maxGap,now-last);last=now;ticks++;},5),timed=async(name: any,fn: any)=>{const start=performance.now(),value=await fn();(timings as any)[name]=+(performance.now()-start).toFixed(2);await new Promise(r=>setTimeout(r,10));return value;};let service: any,inbox;
  try{
   const store=await timed('openMs',()=>Store.open(file));inbox=new (require('../../src/result-inbox.cjs').ResultInbox)(profile);store.resultInbox=inbox;
   const overview=await timed('overviewMs',()=>view.view(store,{page:'Overview'}));(results as any).overviewBytes=Buffer.byteLength(JSON.stringify(media.project(overview)));(results as any).startupLoading=structuredClone(store.deferredState.stats);assert.equal(lazy.stats().reads,0);
   await timed('carsPageMs',()=>view.view(store,{page:'Cars'}));await timed('reviewPageMs',()=>view.view(store,{page:'Review',reviewTab:'Incoming cars'}));await timed('raceNoticePageMs',()=>view.view(store,{page:'Review',reviewTab:'Race results'}));await timed('performancePageMs',()=>view.view(store,{page:'Cars',carId:'car-a',section:'Performance'}));
   service=new (require('../../src/local-library.cjs').LocalLibrary)({store,profile,folder:path.join(profile,'discovery')});await timed('discoveryMs',()=>service.start());assert.equal(service.status().available,true);
-  const request=async(route,body?): Promise<any>=>{const r=await fetch('http://127.0.0.1:'+service.network.port+route,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+service.token,'X-SlotForge-Instance':service.instanceId,'X-SlotForge-Database':store.data.id,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const value=await r.json();assert.equal(r.status,200,JSON.stringify(value));return value;};
+  const request=async(route: any,body?: any): Promise<any>=>{const r=await fetch('http://127.0.0.1:'+service.network.port+route,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+service.token,'X-SlotForge-Instance':service.instanceId,'X-SlotForge-Database':store.data.id,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const value=await r.json();assert.equal(r.status,200,JSON.stringify(value));return value;};
   const cars=await timed('cataloguePageMs',()=>request('/v1/scalable/cars'));(results as any).catalogueBytes=Buffer.byteLength(JSON.stringify(cars));assert.ok(cars.cars.length<=100);
   const receipt=await timed('transferReceiptMs',()=>request('/v1/local-library/imports/large-source/large-transfer-0'));assert.equal(receipt.cars[0].status,'pending');
   await timed('originLookupMs',()=>request('/v1/local-library/origins/large-source?timingCarId=source-car-0'));
   await timed('resultDeliveryMs',()=>request('/v1/timing/sessions',JSON.parse(fs.readFileSync(path.join(profile,'result.json')))));
-  const car=Q.read(store,null,r=>r.one('cars','large-2')).value;
+  const car=Q.read(store,null,(r: any)=>r.one('cars','large-2')).value;
   await timed('carEditMs',()=>store.mutateAsync('car.save',{id:car.id,revision:car.revision,data:{livery:'Qualification edit'}},{snapshot:false,commandId:crypto.randomUUID()}));
   await timed('approvalMs',()=>store.mutateAsync('submission.review',{id:receipt.submissionId,carId:receipt.cars[0].paddockCarId,decision:'accept',revision:0,fields:['name']},{snapshot:false,commandId:crypto.randomUUID()}));
   const schema=await request('/v1/local-library/car-schema');const shared={version:1,databaseId:store.data.id,recoveryId:schema.recoveryId,sourceId:'large-timing',operationId:'large-create',action:'create',set:{name:'Shared qualification car'}};const made=await timed('sharedCreateMs',()=>request('/v1/local-library/car-operations',shared));await timed('sharedPatchMs',()=>request('/v1/local-library/car-operations',{...shared,operationId:'large-patch',action:'patch',carId:made.car.id,expectedRevision:made.car.revision,set:{weight:81.5}}));assert.equal((await request('/v1/local-library/car-operations',shared)).duplicate,true);

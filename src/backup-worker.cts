@@ -6,7 +6,7 @@ let last = 0;
 const options = {
   ...workerData.options,
   cancel: () => Atomics.load(cancel, 0) !== 0,
-  progress: value => {
+  progress: (value: any) => {
     const now = Date.now();
     if (now - last > 100 || value.done === value.total) {
       last = now;
@@ -25,5 +25,5 @@ try {
           })();
   parentPort.postMessage({ value });
 } catch (e) {
-  parentPort.postMessage({ error: e.message, code: e.code });
+  parentPort.postMessage({ error: (e as any).message, code: (e as any).code });
 }

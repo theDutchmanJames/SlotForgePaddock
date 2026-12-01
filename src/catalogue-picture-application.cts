@@ -4,14 +4,14 @@ const fs = require('node:fs'),
   C = require('./catalogue-pictures-contract.cjs'),
   A = require('./catalogue-picture-apply.cjs'),
   P = require('./catalogue-picture-requests.cjs');
-const unresolved = row => ['uncertain', 'pending'].includes(row.attempt?.status);
-const terminal = row => ['applied', 'unchanged', 'rejected'].includes(row.attempt?.status);
+const unresolved = (row: any) => ['uncertain', 'pending'].includes(row.attempt?.status);
+const terminal = (row: any) => ['applied', 'unchanged', 'rejected'].includes(row.attempt?.status);
 class PictureApplication {
   declare previews: any;
   declare club: any;
   declare work: any;
   declare error: any;
-  constructor(previews, club) {
+  constructor(previews: any, club: any) {
     this.previews = previews;
     this.club = club;
     this.work = null;
@@ -23,22 +23,22 @@ class PictureApplication {
   mode() {
     return this.previews.getStore().data.club ? 'dealership' : 'local';
   }
-  check(attempt) {
+  check(attempt: any) {
     const p = this.previews;
     P.identity(p.activeIdentity(), attempt.intent);
     if (this.mode() !== attempt.mode)
       throw Error('The connection mode changed. Return to the original collection and connection to check this save.');
   }
-  update(id, itemId, patch) {
+  update(id: any, itemId: any, patch: any) {
     const p = this.previews,
       job = p.job(id),
-      row = job.rows.find(r => r.itemId === itemId);
+      row = job.rows.find((r: any) => r.itemId === itemId);
     Object.assign(row.attempt, patch);
     row.selected = false;
     p.save(job);
     return row.attempt;
   }
-  async lookup(attempt) {
+  async lookup(attempt: any) {
     this.check(attempt);
     const i = attempt.intent;
     if (attempt.mode === 'dealership') return this.club.lookupPicture(i);
@@ -49,9 +49,9 @@ class PictureApplication {
     this.check(attempt);
     return result ? { status: 'accepted', result: { ...result.result, duplicate: true } } : { status: 'absent' };
   }
-  outcome(id, itemId, answer) {
+  outcome(id: any, itemId: any, answer: any) {
     if (answer.status === 'accepted') {
-      const a = this.previews.job(id).rows.find(r => r.itemId === itemId).attempt,
+      const a = this.previews.job(id).rows.find((r: any) => r.itemId === itemId).attempt,
         r = answer.result;
       C.shape(r, 'receipt');
       if (
@@ -75,14 +75,14 @@ class PictureApplication {
     if (answer.status !== 'absent') throw Error('The picture save response is not understood.');
     return false;
   }
-  async reconcile(id) {
+  async reconcile(id: any) {
     this.assertIdle();
     this.previews.idle(id);
     this.error = '';
     const work: Record<string, any> = { id, stopped: false, promise: null };
     this.work = work;
     work.promise = (async () => {
-      for (const row of this.previews.job(id).rows.filter(r => r.attempt && !terminal(r))) {
+      for (const row of this.previews.job(id).rows.filter((r: any) => r.attempt && !terminal(r))) {
         if (work.stopped) break;
         try {
           const answer = await this.lookup(row.attempt);
@@ -92,7 +92,7 @@ class PictureApplication {
               error: 'No saved operation found. Retry this picture when ready.'
             });
         } catch (e) {
-          this.update(id, row.itemId, { error: e.message });
+          this.update(id, row.itemId, { error: (e as any).message });
         }
       }
     })();
@@ -103,7 +103,7 @@ class PictureApplication {
     }
     return this.previews.view(id);
   }
-  async start(id, { retry = false }: Record<string, any> = {}) {
+  async start(id: any, { retry = false }: Record<string, any> = {}) {
     const p = this.previews,
       generation = p.generation;
     this.assertIdle();
@@ -114,13 +114,13 @@ class PictureApplication {
     p.idle(id);
     if (p.closed || p.generation !== generation) throw Error('Picture save was cancelled.');
     const job = p.job(id),
-      rows = job.rows.filter(r => (retry ? r.attempt && !terminal(r) : r.selected && !r.attempt));
+      rows = job.rows.filter((r: any) => (retry ? r.attempt && !terminal(r) : r.selected && !r.attempt));
     if (!rows.length)
       throw Error(retry ? 'There are no unresolved picture saves to retry.' : 'Select pictures to apply first.');
     for (const row of rows)
       if (!row.attempt) {
-        const target = descriptor.targets.find(t => t.itemId === row.itemId),
-          current = result.rows.find(r => r.itemId === row.itemId).current;
+        const target = descriptor.targets.find((t: any) => t.itemId === row.itemId),
+          current = result.rows.find((r: any) => r.itemId === row.itemId).current;
         if (row.status !== 'ready' || !row.asset || p.outcome({ ...target, ...result.active }, current) !== 'READY')
           throw Error('The selected product or photograph changed. Refresh the preview.');
         const intent = {
@@ -170,11 +170,11 @@ class PictureApplication {
       });
     return { started: rows.length };
   }
-  async one(id, itemId) {
+  async one(id: any, itemId: any) {
     const p = this.previews;
     let dispatched = false;
     try {
-      const row = p.job(id).rows.find(r => r.itemId === itemId),
+      const row = p.job(id).rows.find((r: any) => r.itemId === itemId),
         a = row.attempt,
         prior = await this.lookup(a);
       if (this.outcome(id, itemId, prior)) return;
@@ -223,7 +223,7 @@ class PictureApplication {
       // A failed dispatch can have committed. A readable absent receipt is the
       // only evidence permitting release; a lookup error keeps bytes pinned.
       try {
-        const a = p.job(id).rows.find(r => r.itemId === itemId).attempt;
+        const a = p.job(id).rows.find((r: any) => r.itemId === itemId).attempt;
         if (dispatched) {
           const answer = await this.lookup(a);
           if (this.outcome(id, itemId, answer)) return;
@@ -231,11 +231,11 @@ class PictureApplication {
           const answer = await this.lookup(a);
           if (this.outcome(id, itemId, answer)) return;
         }
-        this.update(id, itemId, { status: 'failed', error: e.message });
+        this.update(id, itemId, { status: 'failed', error: (e as any).message });
       } catch {
         this.update(id, itemId, {
           status: 'uncertain',
-          error: e.message + ' Check saved outcomes before retrying or discarding.'
+          error: (e as any).message + ' Check saved outcomes before retrying or discarding.'
         });
       }
     }

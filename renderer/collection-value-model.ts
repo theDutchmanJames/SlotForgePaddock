@@ -9,7 +9,7 @@
    * dot decimal ("49.95"), so a single dot is always a decimal point. Other forms people type:
    * "49,95", "1 250", "1.250,00", "1,250.00", "1.250.000", "1,250" (thousands).
    */
-  function amount(value) {
+  function amount(value: any) {
     if (typeof value === 'number') return Number.isFinite(value) && value >= 0 ? value : null;
     if (typeof value !== 'string') return null;
     let s = value.trim().replace(/[\s ']/g, '');
@@ -36,15 +36,15 @@
 
   const SYMBOLS = { '€': 'EUR', '£': 'GBP', '$': 'USD', '¥': 'JPY' };
   /** "eur", "€" → "EUR"; empty stays empty (shown as "no currency"). */
-  function currencyCode(value) {
+  function currencyCode(value: any) {
     const s = String(value || '').trim();
-    return (SYMBOLS[s] || s).toUpperCase().slice(0, 12);
+    return ((SYMBOLS as any)[s] || s).toUpperCase().slice(0, 12);
   }
 
   const FIRST_YEAR = 1900;
 
   /** The purchase year, or null when missing or implausible (a typo like "0202" or "20245"). */
-  function year(date, latest = new Date().getFullYear() + 1) {
+  function year(date: any, latest = new Date().getFullYear() + 1) {
     const m = /^(\d{4})-\d{2}(-\d{2})?/.exec(String(date || ''));
     const y = m ? Number(m[1]) : null;
     return y !== null && y >= FIRST_YEAR && y <= latest ? y : null;
@@ -54,10 +54,10 @@
    * @param {Array<{price,currency,costs,valuation,acquired,archived,wishlist}>} cars
    * @returns {{currencies: Array, counts: object}} One entry per currency, most cars first.
    */
-  function summarize(cars) {
+  function summarize(cars: any) {
     const byCurrency = new Map<any, any>();
     const counts = { active: 0, valued: 0, priceOnly: 0, unknown: 0, unreadable: 0 };
-    const entry = currency => {
+    const entry = (currency: any) => {
       if (!byCurrency.has(currency))
         byCurrency.set(currency, {
           currency,
@@ -115,7 +115,7 @@
         if (known.length)
           for (let y = known[0].year; y <= known.at(-1).year; y++)
             years.push(e.years.get(y) || { year: y, spent: 0, cars: 0 });
-        const round = n => Math.round(n * 100) / 100;
+        const round = (n: any) => Math.round(n * 100) / 100;
         return {
           currency: e.currency,
           value: round(e.value),
@@ -133,10 +133,10 @@
   }
 
   /** The fields summarize() needs from a full car record (merged-away cars are left out). */
-  function fromCars(cars) {
+  function fromCars(cars: any) {
     return (cars || [])
-      .filter(c => !c.merge)
-      .map(c => ({
+      .filter((c: any) => !c.merge)
+      .map((c: any) => ({
         price: c.price,
         currency: c.currency,
         costs: c.costs,

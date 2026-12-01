@@ -18,10 +18,10 @@ const TYPED = [
   ''
 ].join('\n');
 
-function tree(t): any {
+function tree(t: any): any {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-ts-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const write = (file, text): any => {
+  const write = (file: any, text: any): any => {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);
   };
@@ -41,11 +41,11 @@ function tree(t): any {
   };
 }
 
-test('app/ gets JavaScript and other files unchanged and TypeScript with only its types removed', t => {
+test('app/ gets JavaScript and other files unchanged and TypeScript with only its types removed', (t: any) => {
   const { root, out, opts } = tree(t);
   const result = build(opts);
-  const files = [];
-  const walk = dir => {
+  const files: any[] = [];
+  const walk = (dir: any) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true }))
       e.isDirectory()
         ? walk(path.join(dir, e.name))
@@ -65,7 +65,7 @@ test('app/ gets JavaScript and other files unchanged and TypeScript with only it
   const stripped = fs.readFileSync(path.join(out, 'src/typed.cjs'), 'utf8');
   assert.equal(stripped.length, TYPED.length, 'same length');
   assert.deepEqual(
-    stripped.split('\n').map(l => l.length),
+    stripped.split('\n').map((l: any) => l.length),
     TYPED.split('\n').map(l => l.length),
     'every line keeps its place, so stack traces point at the source lines'
   );
@@ -73,7 +73,7 @@ test('app/ gets JavaScript and other files unchanged and TypeScript with only it
   assert.equal(require(path.join(out, 'src/typed.cjs')).twice(21), 42);
 });
 
-test('a rebuild writes only what changed and removes what lost its source', t => {
+test('a rebuild writes only what changed and removes what lost its source', (t: any) => {
   const { root, write, out, opts } = tree(t);
   build(opts);
   assert.equal(build(opts).written, 0);
@@ -88,19 +88,19 @@ test('a rebuild writes only what changed and removes what lost its source', t =>
   assert.equal(fs.existsSync(path.join(out, 'renderer')), false, 'empty folders go too');
 });
 
-test('two sources that would build the same file are refused', t => {
+test('two sources that would build the same file are refused', (t: any) => {
   const { write, opts } = tree(t);
   write('src/typed.cjs', 'module.exports = 2;\n');
   assert.throws(() => build(opts), /src\/typed\.c(js|ts) and src\/typed\.c(js|ts) would become src\/typed\.cjs/);
 });
 
-test('TypeScript that cannot simply be stripped is refused with its file name', t => {
+test('TypeScript that cannot simply be stripped is refused with its file name', (t: any) => {
   const { write, opts } = tree(t);
   write('src/bad.cts', 'enum Colour { Red }\nmodule.exports = Colour;\n');
   assert.throws(() => build(opts), /src[\\/]bad\.cts/);
 });
 
-test('the sources can require a .cts file by its .cjs name', t => {
+test('the sources can require a .cts file by its .cjs name', (t: any) => {
   const { root, write } = tree(t);
   write(
     'src/use.cjs',
@@ -117,7 +117,7 @@ test('the sources can require a .cts file by its .cjs name', t => {
   assert.deepEqual(run.stdout.trim().split(/\r?\n/), ['42', 'MODULE_NOT_FOUND']);
 });
 
-test('a process started by a test keeps the .cts lookup (spawn does not pass on --require)', t => {
+test('a process started by a test keeps the .cts lookup (spawn does not pass on --require)', (t: any) => {
   const { root, write } = tree(t);
   write('src/use.cjs', "console.log(require('./typed.cjs').twice(21));\n");
   const child = `const r=require('node:child_process').spawnSync(process.execPath,[${JSON.stringify(
@@ -135,7 +135,7 @@ test('a process started by a test keeps the .cts lookup (spawn does not pass on 
   assert.equal(run.stdout.trim(), '42', run.stdout + run.stderr);
 });
 
-test('a rename that only changes letter case replaces the file in app/', t => {
+test('a rename that only changes letter case replaces the file in app/', (t: any) => {
   const { root, write, out, opts } = tree(t);
   write('renderer/race.js', 'race\n');
   build(opts);
@@ -146,7 +146,7 @@ test('a rename that only changes letter case replaces the file in app/', t => {
   assert.equal(fs.readFileSync(path.join(out, 'renderer/Race.js'), 'utf8'), 'race\n');
 });
 
-test('a link inside app/ is removed as a link; the files it points to are never touched', t => {
+test('a link inside app/ is removed as a link; the files it points to are never touched', (t: any) => {
   const { root, out, opts } = tree(t);
   build(opts);
   const outside = path.join(root, 'outside');
@@ -165,10 +165,10 @@ test('a link inside app/ is removed as a link; the files it points to are never 
 
 test('the installers are packaged from app/, holding exactly the folders the build copies', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  const set = pkg.build.files.find(f => typeof f === 'object');
-  assert.deepEqual(set, { from: 'app', to: '.', filter: FOLDERS.map(f => f + '/**/*') });
+  const set = pkg.build.files.find((f: any) => typeof f === 'object');
+  assert.deepEqual(set, { from: 'app', to: '.', filter: FOLDERS.map((f: any) => f + '/**/*') });
   assert.deepEqual(
-    pkg.build.files.filter(f => typeof f === 'string'),
+    pkg.build.files.filter((f: any) => typeof f === 'string'),
     ['package.json']
   );
   assert.equal(pkg.main, 'src/main.cjs');
@@ -178,7 +178,7 @@ test('the installers are packaged from app/, holding exactly the folders the bui
 
 test('the main process and every worker load the TypeScript hook before anything else', () => {
   const src = path.join(ROOT, 'src');
-  const sources = fs.readdirSync(src).filter(f => /\.c[jt]s$/.test(f));
+  const sources = fs.readdirSync(src).filter((f: any) => /\.c[jt]s$/.test(f));
   const entries = new Set<any>(['main.cjs']);
   // Every worker start: a named file ('x.cjs') or the file starting itself (__filename).
   for (const file of sources)
@@ -200,7 +200,7 @@ test('the main process and every worker load the TypeScript hook before anything
   }
 });
 
-test('a require by absolute path also finds the .cts file', t => {
+test('a require by absolute path also finds the .cts file', (t: any) => {
   const { root, write } = tree(t);
   write('src/abs.cjs', `console.log(require(${JSON.stringify(path.join(root, 'src', 'typed.cjs'))}).twice(4));\n`);
   const run = spawnSync(
@@ -211,7 +211,7 @@ test('a require by absolute path also finds the .cts file', t => {
   assert.equal(run.stdout.trim(), '8', run.stderr);
 });
 
-test('a worker is started from x.cjs when it exists, else from its TypeScript x.cts', t => {
+test('a worker is started from x.cjs when it exists, else from its TypeScript x.cts', (t: any) => {
   const { root, write } = tree(t);
   const { workerFile } = require('../src/worker-file.cjs');
   write('src/js-worker.cjs', '');

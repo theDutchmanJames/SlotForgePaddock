@@ -1,12 +1,12 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-module.exports=async({win,store,js,wait,click,qa})=>{
+module.exports=async({win,store,js,wait,click,qa}: any)=>{
  const {Store}=require('../src/store.cjs'),H=require('../src/shared-history.cjs'),R=require('../src/rich-history.cjs'),f=require('./support/timing-fixtures.cjs').fixtures();store.replace(f.store.snapshot());let writer=new Store(store.file,{deferred:true});
- const read=name=>JSON.parse(fs.readFileSync(path.join(__dirname,'./fixtures/contracts/shared-racing-history-v1/'+name+'.json'))),op=read('qualified/create');op.recoveryId=H.status(writer).recoveryId;op.bundle.race.name='Race <img src=x onerror="globalThis.paceInjected=true">';const saved=R.receiveQualified(writer,op);
+ const read=(name: any)=>JSON.parse(fs.readFileSync(path.join(__dirname,'./fixtures/contracts/shared-racing-history-v1/'+name+'.json'))),op=read('qualified/create');op.recoveryId=H.status(writer).recoveryId;op.bundle.race.name='Race <img src=x onerror="globalThis.paceInjected=true">';const saved=R.receiveQualified(writer,op);
  H.receive(writer,{...op,operationId:'pace-ui-legacy',sessionId:f.multi.sessionId,bundle:{format:'timing-v1',payload:f.multi}});
  await require('../src/domain-tasks.cjs').run(store,{kind:'refresh',databaseId:store.data.id});await js("page='Cars';carId='car-a';section='Performance';loadView()");await wait("!!document.querySelector('[data-action=compare-pace]')");await click('[data-action="compare-pace"]');await wait('!!sharedPaceState?.left.sessions&&!sharedPaceState.busy');
  assert.equal(await js('!!db._view.editor'),false);assert.equal(await js('!!globalThis.paceInjected'),false);
- const change=async(side,key,value): Promise<any>=>{await js(`(()=>{const el=document.querySelector('[data-shared-pace="${key}"][data-side="${side}"]');el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('change',{bubbles:true}));})()`);await wait('!sharedPaceState.busy');};
+ const change=async(side: any,key: any,value: any): Promise<any>=>{await js(`(()=>{const el=document.querySelector('[data-shared-pace="${key}"][data-side="${side}"]');el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('change',{bubbles:true}));})()`);await wait('!sharedPaceState.busy');};
  await js("document.querySelector('#shared-pace-track-left').value='missing track'");await click('[data-action="shared-pace-track"][data-id="left"]');assert.equal(await js('sharedPaceState.left.sessions.total'),0);
  await js("document.querySelector('#shared-pace-track-left').value='CLUB'");await click('[data-action="shared-pace-track"][data-id="left"]');assert.equal(await js('sharedPaceState.left.sessions.total'),2);
  const rich=await js("sharedPaceKey(sharedPaceState.left.sessions.rows.find(x=>x.sessionId==='session-class-race'))");await change('left','session',rich);await change('right','car','car-b');const other=await js('sharedPaceKey(sharedPaceState.right.sessions.rows[0])');await change('right','session',other);await click('[data-action="shared-pace-compare"]');await wait('!!sharedPaceState.result');

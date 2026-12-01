@@ -2,19 +2,19 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const {Store,initial,migrate,makePackage}=require('../src/store.cjs');
 const Model=require('../renderer/build-model.js');
 const w=require('../src/workshop.cjs');
-const act=(s,a,p: Record<string, any>={}): any=>s.mutate(a,{revision:s.data.revision,...p}).result;
-const part=(s,name='Motor',quantity=2): any=>act(s,'part.save',{data:{name,quantity,tracking:'quantity',category:'Motors & motor parts',partType:'Motor'}});
-const row=(partId,slot='motor',quantity=1,key='row'): any=>({key,partId,slot,quantity,position:'Extra',name:'Cached part name'});
-const data=parts=>({...Model.blank(),name:'Scratch car',parts});
+const act=(s: any,a: any,p: Record<string, any>={}): any=>s.mutate(a,{revision:s.data.revision,...p}).result;
+const part=(s: any,name='Motor',quantity=2): any=>act(s,'part.save',{data:{name,quantity,tracking:'quantity',category:'Motors & motor parts',partType:'Motor'}});
+const row=(partId: any,slot='motor',quantity=1,key='row'): any=>({key,partId,slot,quantity,position:'Extra',name:'Cached part name'});
+const data=(parts: any)=>({...Model.blank(),name:'Scratch car',parts});
 
 test('one part creates a normal car, installed inventory, history and optional initial setup',()=>{
   const s=new Store(),p=part(s),d=data([row(p)]);d.usage=['Club racing'];d.notes='Private build instructions';
   const before=s.snapshot(),preview=s.plan('build.preview',{data:d});assert.deepEqual(s.snapshot(),before);assert.equal(preview.pieces,1);
-  const id=act(s,'build.create',{data:d,confirmed:true});const c=s.data.cars.find(c=>c.id===id);
+  const id=act(s,'build.create',{data:d,confirmed:true});const c=s.data.cars.find((c: any)=>c.id===id);
   assert.equal(c.name,'Scratch car');assert.equal(c.technical.motor,'Motor');assert.equal(c.technical.chassis,undefined);
   assert.equal(s.data.parts[0].quantity,2);assert.equal(w.available(s.data,s.data.parts[0]),1);assert.equal(s.data.installations[0].carId,id);
   assert.equal(s.data.setups[0].name,'As built');assert.equal(s.data.setups[0].installations[0].partId,p);assert.equal(s.data.setups[0].installations[0].name,'Motor');
-  assert.ok(s.data.events.some(e=>e.type==='created'&&e.installations.length===1));
+  assert.ok(s.data.events.some((e: any)=>e.type==='created'&&e.installations.length===1));
   assert.equal(makePackage(s.data,[id]).cars[0].privateNotes,undefined);
   assert.equal(JSON.stringify(makePackage(s.data,[id],{setups:true})).includes(d.notes),false);
   act(s,'car.save',{id,revision:c.revision,data:{name:'Edited normally'}});assert.equal(s.data.cars[0].name,'Edited normally');
@@ -46,19 +46,19 @@ test('drafts persist in backups without reserving stock and tolerate removed sto
   const s=new Store(),p=part(s,'Motor',1),d=data([row(p)]),id=act(s,'build.draft.save',{data:d});
   assert.equal(s.data.cars.length,0);assert.equal(w.available(s.data,s.data.parts[0]),1);
   const restored=new Store();restored.restore(s.snapshot(),0);assert.deepEqual(restored.data.buildDrafts,s.data.buildDrafts);
-  assert.throws(()=>act(s,'part.delete',{id:p}),/saved build drafts/);s.transact(db=>{db.parts=[];});assert.equal(s.data.buildDrafts.length,1);assert.throws(()=>s.plan('build.preview',{data:d,draftId:id}),/no longer exists/);
+  assert.throws(()=>act(s,'part.delete',{id:p}),/saved build drafts/);s.transact((db: any)=>{db.parts=[];});assert.equal(s.data.buildDrafts.length,1);assert.throws(()=>s.plan('build.preview',{data:d,draftId:id}),/no longer exists/);
   act(s,'build.draft.delete',{id});assert.equal(s.data.buildDrafts.length,0);
 });
 test('a completed build consumes only its own draft and preserves an immutable setup',()=>{
   const s=new Store(),p=part(s),d=data([row(p)]),id=act(s,'build.draft.save',{data:d}),other=act(s,'build.draft.save',{data:Model.blank()});
-  act(s,'build.create',{data:d,draftId:id,confirmed:true});assert.deepEqual(s.data.buildDrafts.map(d=>d.id),[other]);
+  act(s,'build.create',{data:d,draftId:id,confirmed:true});assert.deepEqual(s.data.buildDrafts.map((d: any)=>d.id),[other]);
   const initialSetup=structuredClone(s.data.setups[0]);act(s,'part.remove',{id:s.data.installations[0].id,destination:'spares'});assert.deepEqual(s.data.setups[0],initialSetup);
 });
 test('stored assemblies install together without double counting reserved components',()=>{
   const s=new Store(),p=part(s,'Motor',1),aId=act(s,'assembly.create',{name:'Pod unit',components:[{partId:p,quantity:1,field:'motor',position:'Motor'}]});
   const a=s.data.assemblies[0],d: any={...data([]),assemblies:[{id:aId,name:a.name,signature:Model.signature(a)}]};
   assert.equal(w.available(s.data,s.data.parts[0]),0);const id=act(s,'build.create',{data:d,confirmed:true});
-  assert.equal(s.data.assemblies[0].carId,id);assert.equal(s.data.installations.length,1);assert.equal(s.data.installations[0].assemblyId,aId);assert.equal(s.data.parts.reduce((n,p)=>n+p.quantity,0),1);assert.equal(s.data.setups[0].installations[0].assemblyName,'Pod unit');
+  assert.equal(s.data.assemblies[0].carId,id);assert.equal(s.data.installations.length,1);assert.equal(s.data.installations[0].assemblyId,aId);assert.equal(s.data.parts.reduce((n: any,p: any)=>n+p.quantity,0),1);assert.equal(s.data.setups[0].installations[0].assemblyName,'Pod unit');
   assert.throws(()=>act(s,'build.create',{data:d,confirmed:true}),/already installed/);
 });
 test('assemblies cannot overlap loose selections, be duplicated, or silently change after drafting',()=>{

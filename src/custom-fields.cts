@@ -33,7 +33,7 @@ function group(value: unknown): CarSection | '' {
 function find(db: Collection, id: unknown): CustomField {
   const field = db.customFields.find(f => f.id === id);
   check(field, 'That custom field no longer exists.');
-  return field;
+  return field!;
 }
 function add(db: Collection, p: Payload<'custom.add'>) {
   check(TYPES.includes(p.type as string), 'Invalid field type.');

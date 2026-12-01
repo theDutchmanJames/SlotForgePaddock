@@ -10,19 +10,19 @@ const showroomBroadcast: Record<string, any> = {
   shownId: '',
   quietFocus: false
 };
-const broadcastTwo = n => String(n).padStart(2, '0');
-function broadcastSeconds(state) {
+const broadcastTwo = (n: any) => String(n).padStart(2, '0');
+function broadcastSeconds(state: any) {
   return state.seconds || showroom.preferences.presentation.seconds;
 }
-function broadcastLap(ms) {
+function broadcastLap(ms: any) {
   return Number.isFinite(ms) ? (ms / 1000).toFixed(3) + ' s' : '—';
 }
-function broadcastDistance(m) {
+function broadcastDistance(m: any) {
   if (!Number.isFinite(m)) return '';
   return m >= 1000 ? (m / 1000).toFixed(2) + ' km' : m.toFixed(1) + ' m';
 }
 // The tower: Timing races when the car has them, otherwise up to five filled-in specifications.
-function broadcastTower(c) {
+function broadcastTower(c: any) {
   const timing = local() && db._view?.viewerTiming && showroom.viewer?.id === c.id ? db._view.viewerTiming : null;
   if (timing)
     return {
@@ -44,7 +44,7 @@ function broadcastTower(c) {
   return rows.length ? { title: 'Spec sheet', source: c.maker || '', rows, note: true } : null;
 }
 // Keep the slow zoom going across redraws (pause, a new photo frame) instead of restarting it.
-function broadcastDriftDelay(key) {
+function broadcastDriftDelay(key: any) {
   if (!showroomBroadcast.drift.has(key)) {
     if (showroomBroadcast.drift.size > 50) showroomBroadcast.drift.clear();
     showroomBroadcast.drift.set(key, Date.now());
@@ -53,7 +53,7 @@ function broadcastDriftDelay(key) {
 }
 // The race-number plate: white number box, red stripe and the year/event and drivers/team box,
 // all leaning at the same angle. Shared by the presentation and the Showroom cover.
-function broadcastPlate(c) {
+function broadcastPlate(c: any) {
   const history = c.realHistory || {},
     number = history.raceNumber || c.raceNumber || '',
     when = [history.year, history.event].filter(Boolean).join(' · '),
@@ -61,27 +61,27 @@ function broadcastPlate(c) {
   if (!when && !who && !number) return '';
   return `<div class="tvb-plate">${number ? `<span class="tvb-num"><span>${esc(number)}</span></span>` : ''}<span class="tvb-stripe"></span>${when || who ? `<span class="tvb-who">${when ? `<span class="tvb-when">${esc(when)}</span>` : ''}${who ? `<strong>${esc(who)}</strong>` : ''}</span>` : ''}</div>`;
 }
-function broadcastSub(c) {
+function broadcastSub(c: any) {
   return [c.maker, c.scale, c.realHistory?.finish]
     .filter(Boolean)
     .map(v => `<span>${esc(v)}</span>`)
     .join('');
 }
 // The Showroom cover in the same look: the photo fills the banner, the caption sits bottom left.
-function renderShowroomCover(c) {
+function renderShowroomCover(c: any) {
   const story = c.realHistory?.history || '';
   return `<section class="showroom-hero tvb-cover" aria-label="In the spotlight: ${esc(c.name)}"><button class="showroom-hero-photo" data-action="showroom-open" data-id="${esc(c.id)}" aria-label="View photographs of ${esc(c.name)}">${showroomPhoto(c, true)}</button><div class="tvb-shade"></div><div class="tvb-cover-bug"><span class="tvb-live">In the spotlight</span>${(
     c.usage || []
   )
     .slice(0, 3)
-    .map(u => `<span class="tvb-chip">${esc(u)}</span>`)
+    .map((u: any) => `<span class="tvb-chip">${esc(u)}</span>`)
     .join(
       ''
     )}</div><div class="showroom-hero-copy tvb-cover-copy">${broadcastPlate(c)}<h2 class="tvb-name">${esc(c.name)}</h2><p class="tvb-sub">${broadcastSub(c)}</p>${story ? `<p class="tvb-line">${esc(story)}</p>${btn('Read full history →', 'showroom-history', 'tvb-more', c.id)}` : ''}<div class="actions">${btn('View photos', 'showroom-open', 'primary', c.id)}${btn('View car →', 'showroom-car', 'tvb-ctl', c.id)}${showroom.preferences.cover.mode === 'rotate' ? btn(showroom.coverPaused ? 'Resume cover' : 'Pause cover', 'showroom-cover-pause', 'tvb-ctl') : ''}</div></div></section>`;
 }
-function renderShowroomBroadcast(c, state, photos, list) {
+function renderShowroomBroadcast(c: any, state: any, photos: any, list: any) {
   const photo = photos[state.photo],
-    position = list.findIndex(x => x.id === c.id) + 1,
+    position = list.findIndex((x: any) => x.id === c.id) + 1,
     history = c.realHistory || {},
     number = history.raceNumber || c.raceNumber || '',
     when = [history.year, history.event].filter(Boolean).join(' · '),
@@ -137,7 +137,7 @@ function broadcastProgress() {
   bar.style.animationDuration = broadcastSeconds(showroom.viewer || {}) + 's';
 }
 // Red wipe naming the next car, then the change, then the wipe leaves.
-async function broadcastWipe(nextCar, change) {
+async function broadcastWipe(nextCar: any, change: any) {
   const dialog = $('#showroom-viewer'),
     wipe = dialog?.querySelector('.tvb-wipe');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -160,11 +160,11 @@ async function broadcastWipe(nextCar, change) {
     showroomBroadcast.wiping = false;
   }
 }
-document.getElementById('showroom-viewer').addEventListener('mousemove', broadcastWake);
+document.getElementById('showroom-viewer')!.addEventListener('mousemove', broadcastWake);
 // Focus the app moves itself: opening the viewer (showModal focuses its first button), focusing Close,
 // keeping focus across a redraw. The browser shows such focus as keyboard focus when the last input
 // was a key press, so it runs as quiet focus, which does not wake the controls.
-function showroomQuietly(change) {
+function showroomQuietly(change: any) {
   showroomBroadcast.quietFocus = true;
   try {
     change();
@@ -172,8 +172,8 @@ function showroomQuietly(change) {
     showroomBroadcast.quietFocus = false;
   }
 }
-const showroomQuietFocus = (element, options) => showroomQuietly(() => element?.focus(options));
+const showroomQuietFocus = (element: any, options: any) => showroomQuietly(() => element?.focus(options));
 // Keyboard focus (Tab) wakes the controls; focus the app moves itself does not.
-document.getElementById('showroom-viewer').addEventListener('focusin', e => {
-  if (!showroomBroadcast.quietFocus && e.target.matches?.(':focus-visible')) broadcastWake();
+document.getElementById('showroom-viewer')!.addEventListener('focusin', e => {
+  if (!showroomBroadcast.quietFocus && e.target!.matches?.(':focus-visible')) broadcastWake();
 });

@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-module.exports=async({win,store,js,wait,click,qa})=>{
+module.exports=async({win,store,js,wait,click,qa}: any)=>{
  const {Store}=require('../src/store.cjs'),H=require('../src/shared-history.cjs'),R=require('../src/rich-history.cjs'),I=require('../src/history-imports.cjs'),T=require('../src/timing-integration.cjs');
  store.replace(require('./support/timing-fixtures.cjs').fixtures().store.snapshot());const writer=new Store(store.file,{deferred:true});
  const f=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/timing-production-mapper/heats-finals.json')));

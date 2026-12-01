@@ -1,16 +1,16 @@
 'use strict';
 const crypto = require('node:crypto');
-const hash = value => crypto.createHash('sha256').update(value).digest('hex');
+const hash = (value: any) => crypto.createHash('sha256').update(value).digest('hex');
 // Object member order belongs to the shape. Each scalar/array value is stored
 // separately, so changing one scalar updates one field rather than its neighbours.
 // Arrays remain bounded values here; large lap arrays need their dedicated reader.
 /** Splits a record's JSON into a header and its large fields. */
 function split(json: string) {
   const envelope = JSON.parse(json),
-    fields = [];
-  function visit(value, path = []) {
+    fields: any[] = [];
+  function visit(value: any, path: any[] = []): any {
     if (value && typeof value === 'object' && !Array.isArray(value))
-      return { object: Object.keys(value).map(key => [key, visit(value[key], [...path, key])]) };
+      return { object: Object.keys(value).map((key): any => [key, visit(value[key], [...path, key])]) };
     const key = JSON.stringify(path);
     fields.push([key, JSON.stringify(value)]);
     return { field: key };
@@ -33,7 +33,7 @@ function reconstruct(header: string, fields: [string, string][]) {
       used.add(shape.field);
       return JSON.parse(values.get(shape.field) as string);
     }
-    if (Array.isArray(shape.object)) return Object.fromEntries(shape.object.map(([key, node]) => [key, visit(node)]));
+    if (Array.isArray(shape.object)) return Object.fromEntries(shape.object.map(([key, node]: any) => [key, visit(node)]));
     throw Error('Invalid SQLite field shape.');
   }
   const value = { value: visit(entry.shape), refs: entry.refs },

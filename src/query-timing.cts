@@ -1,14 +1,14 @@
 'use strict';
 const results = require('../renderer/timing-results-model.js'),
   pace = require('../renderer/pace-model.js');
-function schema(db) {
+function schema(db: any) {
   db.exec(`CREATE TABLE IF NOT EXISTS query_sessions(key TEXT PRIMARY KEY REFERENCES records(key) ON DELETE CASCADE,source TEXT NOT NULL,session TEXT NOT NULL,received TEXT NOT NULL,json TEXT NOT NULL) STRICT;
 CREATE UNIQUE INDEX IF NOT EXISTS query_session_identity ON query_sessions(source,session);
 CREATE TABLE IF NOT EXISTS query_laps(key TEXT NOT NULL REFERENCES records(key) ON DELETE CASCADE,participant TEXT NOT NULL,position INTEGER NOT NULL,ended REAL NOT NULL,json TEXT NOT NULL,PRIMARY KEY(key,participant,position)) STRICT;
 CREATE INDEX IF NOT EXISTS query_lap_order ON query_laps(key,participant,ended,position);
 CREATE TABLE IF NOT EXISTS query_car_results(key TEXT NOT NULL REFERENCES records(key) ON DELETE CASCADE,car_id TEXT NOT NULL,json TEXT NOT NULL,lanes TEXT NOT NULL,PRIMARY KEY(car_id,key)) STRICT;`);
 }
-function update(db, key, bucket, record) {
+function update(db: any, key: any, bucket: any, record: any) {
   if (bucket !== '["timing","sessions"]') return;
   if (record.format === 'history-v1') return require('./query-rich-history.cjs').update(db, key, record);
   const previous = db.prepare('SELECT json FROM query_sessions WHERE key=?').get(key),
@@ -27,7 +27,7 @@ function update(db, key, bucket, record) {
     db
       .prepare('SELECT car_id,json,lanes FROM query_car_results WHERE key=?')
       .all(key)
-      .map(row => [row.car_id, row])
+      .map((row: any) => [row.car_id, row])
   );
   // Reuse each participant's statistics and stint measurements. Never rescan
   // every participant's laps once for each car in a multi-car session.
@@ -52,7 +52,7 @@ function update(db, key, bucket, record) {
   }
   for (const id of existing.keys()) db.prepare('DELETE FROM query_car_results WHERE key=? AND car_id=?').run(key, id);
 }
-function page(reader, carId, offset = 0) {
+function page(reader: any, carId: any, offset = 0) {
   if (!Number.isSafeInteger(offset) || offset < 0) throw Error('Invalid session page.');
   const db = reader.db,
     { total, aggregate, lanes } = require('./query-performance.cjs').read(db, carId);
@@ -61,7 +61,7 @@ function page(reader, carId, offset = 0) {
       'SELECT s.json FROM query_sessions s JOIN query_car_results c ON c.key=s.key WHERE c.car_id=? ORDER BY s.received DESC,s.key LIMIT 10 OFFSET ?'
     )
     .all(carId, offset)
-    .map(r => JSON.parse(r.json));
+    .map((r: any) => JSON.parse(r.json));
   return {
     records,
     aggregate,
@@ -71,7 +71,7 @@ function page(reader, carId, offset = 0) {
     nextOffset: offset + records.length < total ? offset + records.length : null
   };
 }
-function receipt(reader, source, id) {
+function receipt(reader: any, source: any, id: any) {
   // Extract only receipt fields; no laps, configurations, audit history or pace
   // runs are decoded. These statistics committed atomically with the session.
   const row = reader.db
@@ -93,13 +93,13 @@ function receipt(reader, source, id) {
     throw timing.fault('RESULT_REQUIRES_SHARED_HISTORY', 'Read this session through the shared-history API.', 409);
   return timing.formatReceipt({ id: reader.id }, record, false, record.requiresCorrection, record.summaries);
 }
-function session(reader, source, id, participant, offset = 0) {
+function session(reader: any, source: any, id: any, participant: any, offset = 0) {
   if (!Number.isSafeInteger(offset) || offset < 0) throw Error('Invalid lap page.');
   const db = reader.db,
     row = db.prepare('SELECT key,json FROM query_sessions WHERE source=? AND session=?').get(source, id);
   if (!row) throw Error('Session not found.');
   const record = JSON.parse(row.json),
-    p = record.payload.participants?.find(p => p.id === participant || p.carId === participant);
+    p = record.payload.participants?.find((p: any) => p.id === participant || p.carId === participant);
   const total = p
     ? db.prepare('SELECT count(*) n FROM query_laps WHERE key=? AND participant=?').get(row.key, p.id).n
     : 0;
@@ -107,10 +107,10 @@ function session(reader, source, id, participant, offset = 0) {
     p.laps = db
       .prepare('SELECT json FROM query_laps WHERE key=? AND participant=? ORDER BY ended,position LIMIT 100 OFFSET ?')
       .all(row.key, p.id, offset)
-      .map(l => JSON.parse(l.json));
+      .map((l: any) => JSON.parse(l.json));
   return { record, total, offset, nextOffset: offset + 100 < total ? offset + 100 : null, token: reader.token };
 }
-function allMetadata(reader) {
+function allMetadata(reader: any) {
   return reader.db
     .prepare(
       `WITH ordinals AS MATERIALIZED (
@@ -127,7 +127,7 @@ function allMetadata(reader) {
  FROM ordinals a JOIN query_sessions s ON s.key=a.key ORDER BY a.position`
     )
     .all()
-    .map(r => ({
+    .map((r: any) => ({
       ...(r.format ? { format: r.format } : {}),
       contentHash: r.hash,
       receivedAt: r.received,
@@ -148,7 +148,7 @@ function allMetadata(reader) {
       }
     }));
 }
-function full(reader, source, id) {
+function full(reader: any, source: any, id: any) {
   const row = reader.db.prepare('SELECT key,json FROM query_sessions WHERE source=? AND session=?').get(source, id);
   if (!row) return null;
   const record = JSON.parse(row.json);
@@ -164,7 +164,7 @@ function full(reader, source, id) {
       p.laps = reader.db
         .prepare('SELECT json FROM query_laps WHERE key=? AND participant=? ORDER BY position')
         .all(row.key, p.id)
-        .map(r => JSON.parse(r.json));
+        .map((r: any) => JSON.parse(r.json));
   return record;
 }
 const api = { schema, update, page, session, receipt, allMetadata, full };

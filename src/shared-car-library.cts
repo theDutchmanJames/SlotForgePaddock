@@ -6,8 +6,8 @@ const crypto = require('node:crypto'),
   Q = require('./sqlite-query.cjs');
 const BASE = '/v1/local-library',
   MAX = 128 * 1024;
-const text = (path, maxLength = 1000, clearable = true) => ({ type: 'string', path, maxLength, clearable });
-const number = (path, unit, minimum, maximum, integer = false) => ({
+const text = (path: any, maxLength = 1000, clearable = true) => ({ type: 'string', path, maxLength, clearable });
+const number = (path: any, unit: any, minimum: any, maximum: any, integer = false) => ({
   type: integer ? 'integer' : 'number',
   path,
   unit,
@@ -55,15 +55,15 @@ const capability = {
   recoveryHeader: 'X-SlotForge-Recovery',
   media: { write: false, read: 'scalable-v1' }
 };
-const fail = (code, message, status = 400, details?) => {
+const fail = (code: any, message: any, status = 400, details?: any) => {
   const e = T.fault(code, message, status);
   if (details) e.details = details;
   throw e;
 };
-const object = v => v && typeof v === 'object' && !Array.isArray(v);
-const id = v => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(v);
-const epoch = store => store.deferredState?.token.epoch || require('./sqlite-storage.cjs').syncState(store.file).epoch;
-function recovery(store, wanted) {
+const object = (v: any) => v && typeof v === 'object' && !Array.isArray(v);
+const id = (v: any) => typeof v === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(v);
+const epoch = (store: any) => store.deferredState?.token.epoch || require('./sqlite-storage.cjs').syncState(store.file).epoch;
+function recovery(store: any, wanted: any) {
   if (typeof wanted !== 'string' || !wanted)
     fail('RECOVERY_REQUIRED', 'Supply the recovery identifier from car-schema.');
   if (wanted !== epoch(store))
@@ -74,7 +74,7 @@ function recovery(store, wanted) {
       { recoveryId: epoch(store) }
     );
 }
-function schema(store) {
+function schema(store: any) {
   return {
     ...capability,
     databaseId: store.data.id,
@@ -91,7 +91,7 @@ function schema(store) {
     }
   };
 }
-function project(car) {
+function project(car: any) {
   if (!car) return null;
   const values = {},
     unparsed = {},
@@ -99,32 +99,32 @@ function project(car) {
   for (const [key, s] of Object.entries(fields) as [string, any][]) {
     const raw = s.path.length === 1 ? car[s.path[0]] : car.technical?.[s.path[1]];
     if (s.type === 'string') {
-      values[key] = typeof raw === 'string' ? raw.slice(0, s.maxLength) : '';
+      (values as any)[key] = typeof raw === 'string' ? raw.slice(0, s.maxLength) : '';
       if (raw?.length > s.maxLength) truncated.push(key);
     } else {
       const n = typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN;
-      values[key] =
+      (values as any)[key] =
         Number.isFinite(n) && n >= s.minimum && n <= s.maximum && (s.type !== 'integer' || Number.isInteger(n))
           ? n
           : null;
-      if (raw && values[key] === null) unparsed[key] = String(raw).slice(0, 1000);
+      if (raw && (values as any)[key] === null) (unparsed as any)[key] = String(raw).slice(0, 1000);
     }
   }
   return { id: car.id, revision: car.revision, archived: !!car.archived, fields: values, unparsed, truncated };
 }
-const car = (store, id) => Q.read(store, null, r => r.one('cars', id)).value;
-function readCar(store, carId) {
+const car = (store: any, id: any) => Q.read(store, null, (r: any) => r.one('cars', id)).value;
+function readCar(store: any, carId: any) {
   if (!id(carId)) fail('INVALID_QUERY', 'Supply a valid car ID.');
   // Identity, recovery generation and editable fields come from one SQLite
   // read transaction. Do not combine a cached epoch with a separately read car.
-  return Q.read(store, null, r => {
+  return Q.read(store, null, (r: any) => {
     const current = r.one('cars', carId);
     if (!current || require('./car-membership.cjs').isWishlist(current))
       fail('CAR_NOT_FOUND', 'The shared car no longer exists. Do not recreate it automatically.', 404);
     return { version: 1, databaseId: r.id, recoveryId: r.epoch, ...project(current) };
   }).value;
 }
-function identity(sourceId, operationId) {
+function identity(sourceId: any, operationId: any) {
   if (!id(sourceId) || !id(operationId))
     fail('INVALID_OPERATION', 'Source and operation IDs must use 1–100 letters, numbers, underscores or hyphens.');
   return (
@@ -135,7 +135,7 @@ function identity(sourceId, operationId) {
       .digest('hex')
   );
 }
-function envelope(store, input, allowEmptyPatch = false) {
+function envelope(store: any, input: any, allowEmptyPatch = false) {
   if (
     !object(input) ||
     Object.keys(input).some(
@@ -176,8 +176,8 @@ function envelope(store, input, allowEmptyPatch = false) {
   )
     fail('INVALID_OPERATION', 'Invalid set or clear fields.');
   const data: Record<string, any> = {};
-  const assign = (key, value) => {
-    const s = fields[key];
+  const assign = (key: any, value: any) => {
+    const s = (fields as any)[key];
     if (s.path.length === 1) data[s.path[0]] = value;
     else {
       data.technical ??= {};
@@ -185,7 +185,7 @@ function envelope(store, input, allowEmptyPatch = false) {
     }
   };
   for (const [key, value] of Object.entries(input.set || {})) {
-    const s = Object.hasOwn(fields, key) && fields[key];
+    const s = Object.hasOwn(fields, key) && (fields as any)[key];
     if (!s) fail('INVALID_FIELD', 'Unsupported writable field: ' + key);
     if (s.type === 'string') {
       if (typeof value !== 'string' || value.length > s.maxLength || (!s.clearable && !value.trim()))
@@ -204,7 +204,7 @@ function envelope(store, input, allowEmptyPatch = false) {
     if (
       typeof key !== 'string' ||
       !Object.hasOwn(fields, key) ||
-      !fields[key].clearable ||
+      !(fields as any)[key].clearable ||
       Object.hasOwn(input.set || {}, key)
     )
       fail('INVALID_FIELD', 'Invalid, overlapping or required clear field.');
@@ -215,7 +215,7 @@ function envelope(store, input, allowEmptyPatch = false) {
     fail('INVALID_OPERATION', 'Choose at least one field to set or clear.');
   return data;
 }
-function prepare(store, command, options: Record<string, any> = {}) {
+function prepare(store: any, command: any, options: Record<string, any> = {}) {
   // Only the direct-file engine opts in when it attaches a separately validated
   // companion write. HTTP callers cannot enable this through the payload.
   const input = command.payload,
@@ -225,7 +225,7 @@ function prepare(store, command, options: Record<string, any> = {}) {
     if (!current || require('./car-membership.cjs').isWishlist(current))
       fail('CAR_NOT_FOUND', 'The shared car no longer exists. Do not recreate it automatically.', 404);
     if (current.merge) {
-      const identity = Q.read(store, null, r => r.merges.identity(current.id)).value;
+      const identity = Q.read(store, null, (r: any) => r.merges.identity(current.id)).value;
       fail('CAR_MERGED', 'This car was merged. Reopen the main car before creating a new edit.', 409, { identity });
     }
     if (current.revision !== input.expectedRevision)
@@ -240,13 +240,13 @@ function prepare(store, command, options: Record<string, any> = {}) {
       fail('CAR_ARCHIVED', 'Restore this car before editing it.', 409, { current: project(current) });
   }
   if (current && data.technical) {
-    const installed = Q.read(store, null, r =>
+    const installed = Q.read(store, null, (r: any) =>
       r.list('installations', { carId: current.id, removed: false, limit: 200 })
     ).value;
     // All installations are checked; the index keeps this bounded to this car.
     const all = [...installed.rows];
     for (let offset = installed.nextOffset; offset !== null; ) {
-      const p = Q.read(store, null, r =>
+      const p = Q.read(store, null, (r: any) =>
         r.list('installations', { carId: current.id, removed: false, offset, limit: 200 })
       ).value;
       all.push(...p.rows);
@@ -254,7 +254,7 @@ function prepare(store, command, options: Record<string, any> = {}) {
     }
     const conflicts = [];
     for (const i of all) {
-      const part = Q.read(store, null, r => r.one('parts', i.partId)).value;
+      const part = Q.read(store, null, (r: any) => r.one('parts', i.partId)).value;
       if (
         i.field &&
         Object.hasOwn(data.technical, i.field) &&
@@ -262,7 +262,7 @@ function prepare(store, command, options: Record<string, any> = {}) {
         data.technical[i.field] !== part?.name
       )
         conflicts.push(i.field);
-      const toothField = { pinionPart: 'pinion', gearPart: 'gear' }[i.field];
+      const toothField = ({ pinionPart: 'pinion', gearPart: 'gear' } as Record<string, string>)[i.field];
       if (
         toothField &&
         Object.hasOwn(data.technical, toothField) &&
@@ -299,7 +299,7 @@ function prepare(store, command, options: Record<string, any> = {}) {
     );
   const changed = prepared.noop
     ? current
-    : prepared.scope.after.cars.find(c => c.id === (input.action === 'create' ? prepared.result : current.id));
+    : prepared.scope.after.cars.find((c: any) => c.id === (input.action === 'create' ? prepared.result : current.id));
   prepared.result = {
     version: 1,
     databaseId: store.data.id,
@@ -313,11 +313,11 @@ function prepare(store, command, options: Record<string, any> = {}) {
   };
   return prepared;
 }
-function currentState(store, result) {
+function currentState(store: any, result: any) {
   const c = car(store, result.car.id);
   return { present: !!c, archived: !!c?.archived, revision: c?.revision ?? null };
 }
-function receive(store, input) {
+function receive(store: any, input: any) {
   envelope(store, input);
   const command = {
     id: identity(input.sourceId, input.operationId),
@@ -330,17 +330,17 @@ function receive(store, input) {
   try {
     saved = require('./command-receipts.cjs').execute(store, command, prepare);
   } catch (e) {
-    if (e.code === 'COMMAND_CONFLICT')
+    if ((e as any).code === 'COMMAND_CONFLICT')
       fail('OPERATION_CONFLICT', 'This operation ID was already used for different content.', 409);
-    if (e.code === 'COMMAND_EPOCH_CHANGED') recovery(store, input.recoveryId);
+    if ((e as any).code === 'COMMAND_EPOCH_CHANGED') recovery(store, input.recoveryId);
     throw e;
   }
   return { ...saved.result, duplicate: !!saved.duplicate, current: currentState(store, saved.result) };
 }
-function lookup(store, sourceId, operationId, recoveryId) {
+function lookup(store: any, sourceId: any, operationId: any, recoveryId: any) {
   recovery(store, recoveryId);
   const key = identity(sourceId, operationId),
-    saved = Q.read(store, null, r => {
+    saved = Q.read(store, null, (r: any) => {
       const row = r.db.prepare('SELECT epoch,result FROM command_receipts WHERE id=?').get(key);
       if (!row) return null;
       if (row.epoch !== recoveryId)
@@ -355,7 +355,7 @@ function lookup(store, sourceId, operationId, recoveryId) {
     );
   return { ...saved, duplicate: true, current: currentState(store, saved) };
 }
-async function handle(network, req, res, url, code, send) {
+async function handle(network: any, req: any, _res: any, url: any, code: any, send: any) {
   const guard = () => {
     if (!network.local || !network.access(code)?.sharedCars)
       fail('LOCAL_WRITES_DISABLED', 'Trusted local editing is unavailable.', 403);

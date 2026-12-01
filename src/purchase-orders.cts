@@ -2,24 +2,24 @@
 const { randomUUID } = require('node:crypto');
 const P = require('./purchasing.cjs'),
   W = require('./workshop.cjs');
-const check = (ok, message) => {
+const check = (ok: any, message: any) => {
   if (!ok) throw Error(message);
 };
-const whole = v => Number.isSafeInteger(v) && v >= 0 && v <= 1000000;
-const iso = v =>
+const whole = (v: any) => Number.isSafeInteger(v) && v >= 0 && v <= 1000000;
+const iso = (v: any) =>
   typeof v === 'string' &&
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(v) &&
   Number.isFinite(Date.parse(v)) &&
   new Date(v).toISOString() === v;
-const identity = v =>
+const identity = (v: any) =>
   typeof v === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(v) && !Object.hasOwn(Object.prototype, v) && v !== 'prototype';
-const quantity = v => {
+const quantity = (v: any) => {
   check(typeof v === 'number' || (typeof v === 'string' && /^\d+$/.test(v)), 'Enter a whole quantity.');
   const n = Number(v);
   check(whole(n) && n > 0, 'Enter a positive whole quantity.');
   return n;
 };
-function validPrice(p) {
+function validPrice(p: any) {
   check(
     p &&
       Number.isSafeInteger(p.minor) &&
@@ -30,7 +30,7 @@ function validPrice(p) {
     'Enter a valid unit price and three-letter currency.'
   );
 }
-function price(value, currency) {
+function price(value: any, currency: any) {
   check(typeof value === 'string' && typeof currency === 'string', 'Enter a price and currency.');
   if (!value.trim()) {
     check(!currency.trim(), 'Enter a unit price or clear both price and currency.');
@@ -42,20 +42,20 @@ function price(value, currency) {
   validPrice(p);
   return p;
 }
-const corrections = p => (p.receiptCorrections === undefined ? [] : p.receiptCorrections);
-const history = line =>
+const corrections = (p: any) => (p.receiptCorrections === undefined ? [] : p.receiptCorrections);
+const history = (line: any) =>
   !!(
     line.purchase?.receipts?.length ||
     line.purchase?.legacyReceived ||
     line.purchase?.orderLog?.length ||
     line.purchase?.receiptCorrections?.length
   );
-function validate(line, ids) {
+function validate(line: any, ids: any) {
   const p = line.purchase;
   if (p.price !== undefined) validPrice(p.price);
   let corrected = 0,
     restored = 0;
-  const byReceipt = new Map<any, any>(p.receipts.map(r => [r.id, r])),
+  const byReceipt = new Map<any, any>(p.receipts.map((r: any) => [r.id, r])),
     quantities = new Map<any, any>(),
     orders = new Map<any, any>();
   check(Array.isArray(corrections(p)) && corrections(p).length <= 10000, 'Too many receipt corrections.');
@@ -113,22 +113,22 @@ function validate(line, ids) {
       if (e.price !== undefined) validPrice(e.price);
       ordered += e.type === 'ordered' ? e.quantity : -e.quantity;
     }
-    ordered -= p.receipts.reduce((n, r) => n + r.fromOrdered, 0);
+    ordered -= p.receipts.reduce((n: any, r: any) => n + r.fromOrdered, 0);
     ordered += restored;
     check(ordered === p.ordered, 'Order history does not match outstanding orders.');
   }
   return corrected;
 }
-function initialiseLog(p) {
+function initialiseLog(p: any) {
   if (p.orderLog === undefined) {
     p.orderBaseline =
       p.ordered +
-      p.receipts.reduce((n, r) => n + r.fromOrdered, 0) -
-      corrections(p).reduce((n, c) => n + c.restoredOrdered, 0);
+      p.receipts.reduce((n: any, r: any) => n + r.fromOrdered, 0) -
+      corrections(p).reduce((n: any, c: any) => n + c.restoredOrdered, 0);
     p.orderLog = [];
   }
 }
-function event(line, type, n, stamp) {
+function event(line: any, type: any, n: any, stamp: any) {
   const p = line.purchase;
   initialiseLog(p);
   check(p.orderLog.length < 10000, 'Too many order events.');
@@ -141,18 +141,18 @@ function event(line, type, n, stamp) {
     ...(p.price ? { price: { ...p.price } } : {})
   });
 }
-function entries(db, input) {
+function entries(db: any, input: any) {
   check(Array.isArray(input) && input.length > 0 && input.length <= 200, 'Select between 1 and 200 purchase lines.');
   const seen = new Set<any>();
-  return input.map(x => {
+  return input.map((x: any) => {
     check(x && typeof x.id === 'string' && !seen.has(x.id), 'Duplicate or invalid purchase selection.');
     seen.add(x.id);
-    const line = db.planning.shopping.find(l => l.id === x.id);
+    const line = db.planning.shopping.find((l: any) => l.id === x.id);
     check(line, 'A selected purchase no longer exists.');
     return { line, quantity: quantity(x.quantity) };
   });
 }
-function mutate(db, action, input, stamp) {
+function mutate(db: any, action: any, input: any, stamp: any) {
   P.upgrade(db);
   check(input.confirmed === true, 'Check the quantities and confirm this purchasing action.');
   if (action === 'planning.receipt.correct') return correct(db, input, stamp);
@@ -172,7 +172,7 @@ function mutate(db, action, input, stamp) {
         P.requirement(line, 0, stamp);
     }
     require('./shopping-requirements.cjs').refresh(db, stamp);
-    return rows.map(r => r.line.id);
+    return rows.map((r: any) => r.line.id);
   }
   check(action === 'planning.delivery.receive', 'Unknown purchasing action.');
   // Receive the complete user allocation before recalculating any plan's shortage.
@@ -181,7 +181,7 @@ function mutate(db, action, input, stamp) {
     check(n <= line.quantity - line.received, 'Delivery exceeds a selected purchase quantity.');
     const item = line.purchase.item;
     if (item.kind === 'part') {
-      const part = db.parts.find(p => p.id === item.id);
+      const part = db.parts.find((p: any) => p.id === item.id);
       check(part && !W.assemblyForPart(db, part.id), 'Choose loose stock rather than an assembly component.');
       check(
         part.tracking !== 'individual' || part.quantity + n <= 1,
@@ -190,25 +190,25 @@ function mutate(db, action, input, stamp) {
       part.quantity += n;
       part.updated = stamp;
     } else {
-      const supply = db.supplies.find(s => s.id === item.id);
+      const supply = db.supplies.find((s: any) => s.id === item.id);
       check(supply, 'Workshop supply no longer exists.');
       supplyStock(supply, n, stamp);
     }
     P.receipt(line, n, stamp);
   }
   require('./shopping-requirements.cjs').refresh(db, stamp);
-  return rows.map(r => r.line.id);
+  return rows.map((r: any) => r.line.id);
 }
-function supplyStock(supply, amount, stamp) {
+function supplyStock(supply: any, amount: any, stamp: any) {
   const before = Object.fromEntries(['kind', 'quantity', 'remaining', 'minimum', 'unit'].map(k => [k, supply[k]]));
   supply.quantity += amount;
   supply.updated = stamp;
   supply.history.push({ date: stamp, before, after: { ...before, quantity: supply.quantity } });
 }
-function correct(db, input, stamp) {
-  const line = db.planning.shopping.find(l => l.id === input.id),
+function correct(db: any, input: any, stamp: any) {
+  const line = db.planning.shopping.find((l: any) => l.id === input.id),
     p = line?.purchase,
-    r = p?.receipts.find(r => r.id === input.receiptId),
+    r = p?.receipts.find((r: any) => r.id === input.receiptId),
     n = quantity(input.quantity);
   check(r, 'Choose a recorded receipt. Legacy received totals have no individual receipt to correct.');
   check(
@@ -219,14 +219,14 @@ function correct(db, input, stamp) {
     typeof input.restoreOrdered === 'boolean',
     'Choose whether the ordered portion should return to outstanding orders.'
   );
-  const prior = corrections(p).filter(c => c.receiptId === r.id);
+  const prior = corrections(p).filter((c: any) => c.receiptId === r.id);
   check(
-    n <= r.quantity - prior.reduce((n, c) => n + c.quantity, 0),
+    n <= r.quantity - prior.reduce((n: any, c: any) => n + c.quantity, 0),
     'Correction exceeds the remaining received quantity.'
   );
   check(corrections(p).length < 10000, 'Too many receipt corrections.');
   if (p.item.kind === 'part') {
-    const part = db.parts.find(part => part.id === p.item.id);
+    const part = db.parts.find((part: any) => part.id === p.item.id);
     check(
       part && W.available(db, part) >= n,
       'Not enough loose stock to reverse this receipt. Fitted or reserved parts cannot be removed by a receipt correction.'
@@ -234,11 +234,11 @@ function correct(db, input, stamp) {
     part.quantity -= n;
     part.updated = stamp;
   } else {
-    const supply = db.supplies.find(s => s.id === p.item.id);
+    const supply = db.supplies.find((s: any) => s.id === p.item.id);
     check(supply && supply.quantity >= n, 'Not enough owned supply items to reverse this receipt.');
     supplyStock(supply, -n, stamp);
   }
-  const fromOrdered = Math.min(n, r.fromOrdered - prior.reduce((n, c) => n + c.fromOrdered, 0)),
+  const fromOrdered = Math.min(n, r.fromOrdered - prior.reduce((n: any, c: any) => n + c.fromOrdered, 0)),
     restoredOrdered = input.restoreOrdered ? fromOrdered : 0;
   initialiseLog(p);
   p.receiptCorrections ??= [];
@@ -258,7 +258,7 @@ function correct(db, input, stamp) {
   require('./shopping-requirements.cjs').refresh(db, stamp);
   return line.id;
 }
-function totals(lines) {
+function totals(lines: any) {
   const currencies = new Map<any, any>();
   let unknown = 0;
   for (const line of lines) {

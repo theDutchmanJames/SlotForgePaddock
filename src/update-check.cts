@@ -28,12 +28,12 @@ function fault(message: string, code?: string) {
 }
 
 /** "1.6.0" or "v1.6.0" → [1, 6, 0]; anything else → null. */
-function parse(version) {
+function parse(version: any) {
   const m = SEMVER.exec(String(version || '').trim());
   return m ? m.slice(1).map(Number) : null;
 }
 
-function compare(a, b) {
+function compare(a: any, b: any) {
   const x = parse(a),
     y = parse(b);
   if (!x || !y) return 0;
@@ -42,7 +42,7 @@ function compare(a, b) {
 }
 
 /** "https://github.com/owner/repo" (package.json homepage, optionally .git or #readme) → "owner/repo". */
-function repository(homepage) {
+function repository(homepage: any) {
   const m = /^https:\/\/github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/?(?:#.*)?$/.exec(
     String(homepage || '')
   );
@@ -50,12 +50,12 @@ function repository(homepage) {
   return `${m[1]}/${m[2]}`;
 }
 
-function pageUrl(repo, tag) {
+function pageUrl(repo: any, tag: any) {
   return `https://github.com/${repo}/releases/tag/${encodeURIComponent(tag)}`;
 }
 
 /** Validates GitHub's "latest release" answer and keeps only what Paddock shows. */
-function release(json) {
+function release(json: any) {
   if (!json || typeof json !== 'object') throw fault('GitHub sent an unexpected answer.', 'BAD_RESPONSE');
   if (json.draft || json.prerelease) throw fault('GitHub sent an unpublished release.', 'BAD_RESPONSE');
   const tag = String(json.tag_name || '');
@@ -91,14 +91,14 @@ class UpdateCheck {
    * @param {() => void} [o.onChange]
    * @param {() => number} [o.now]
    */
-  constructor(o) {
+  constructor(o: any) {
     this.file = path.join(o.profile, FILE);
     this.current = o.current;
     try {
       this.repo = repository(o.homepage);
     } catch (e) {
       this.repo = null; // Never stop Paddock from opening over this; Settings explains it.
-      this.unavailable = e.message;
+      this.unavailable = (e as any).message;
     }
     this.fetch = o.fetch;
     this.automatic = o.automatic !== false;
@@ -171,7 +171,7 @@ class UpdateCheck {
     if (!this.automatic || !this.repo || !this.state.enabled || this.checking || this.stopped) return null;
     const now = this.now();
     // A time in the future means the clock was wrong when it was saved: check anyway.
-    const age = at => (Number.isFinite(at) && at <= now ? now - at : Infinity);
+    const age = (at: any) => (Number.isFinite(at) && at <= now ? now - at : Infinity);
     if (age(this.state.lastCheck) < CHECK_EVERY || age(this.state.lastAttempt) < RETRY_AFTER) return null;
     try {
       return await this.check();
@@ -236,7 +236,7 @@ class UpdateCheck {
       }
       found = release(json);
     } catch (e) {
-      this.state.lastError = e.message;
+      this.state.lastError = (e as any).message;
       try {
         this.persist();
       } catch {
@@ -259,7 +259,7 @@ class UpdateCheck {
     return this.status();
   }
 
-  setEnabled(enabled) {
+  setEnabled(enabled: any) {
     if (typeof enabled !== 'boolean') throw fault('Choose whether Paddock checks for new versions.');
     this.state.enabled = enabled;
     this.persist();
@@ -268,7 +268,7 @@ class UpdateCheck {
   }
 
   /** "Not now": hides the notice until a version newer than this one appears. */
-  skip(version) {
+  skip(version: any) {
     if (!this.state.latest || version !== this.state.latest.version)
       throw fault('This version is no longer the latest.');
     this.state.skipped = version;

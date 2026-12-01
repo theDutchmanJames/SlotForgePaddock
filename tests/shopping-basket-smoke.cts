@@ -2,8 +2,8 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 // Add to shopping list after docs/ui-reference/shopping-add-2026-11 option B: results stay open as cards, every
 // click adds one to the basket, numbers can be adjusted, one list for all, and everything is added at once.
-module.exports=async({win,store,js,wait,click,fill,submit,qa})=>{
- const capture=async name=>{win.webContents.invalidate();await new Promise(r=>setTimeout(r,400));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
+module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
+ const capture=async (name: any)=>{win.webContents.invalidate();await new Promise(r=>setTimeout(r,400));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
  const ids=[['Basket QA rear tyres','Wheels & tyres','Tyre'],['Basket QA motor','Motors & motor parts','Motor'],['Basket QA guide','Guides & pickups','Guide'],['Basket QA screws','Screws & fixings','Screw']].map(([name,category,partType],i)=>store.mutate('part.save',{data:{name,maker:'NSR',reference:'BQ'+i,category,partType,tracking:'quantity',quantity:i===1?2:0}}).result);
  const before=store.data.planning.shopping.length;
  await js('loadView()');await js("page='Shopping List';render()");await wait('!viewPendingKey');
@@ -30,7 +30,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa})=>{
  assert.match(await js('document.querySelector("#dialog .dialog-footer [type=submit]").textContent'),/Add 4 items to list/);
  await fill({supplier:'Club shop'});await submit();await wait('!viewPendingKey');
  const added=store.data.planning.shopping.slice(before);assert.equal(added.length,4);
- const qty=id=>added.find(s=>s.partId===id);assert.ok(qty(ids[0])&&qty(ids[1])&&qty(ids[2]));assert.ok(!added.some(s=>s.partId===ids[3]));
- assert.ok(added.every(s=>s.supplier==='Club shop'));assert.ok(added.every(s=>(s.purchase?.listId||'general')===(list||'general')));assert.ok(added.some(s=>s.purchase?.item?.kind==='free'&&s.purchase.item.name==='Basket QA oil'));
+ const qty=(id: any)=>added.find((s: any)=>s.partId===id);assert.ok(qty(ids[0])&&qty(ids[1])&&qty(ids[2]));assert.ok(!added.some((s: any)=>s.partId===ids[3]));
+ assert.ok(added.every((s: any)=>s.supplier==='Club shop'));assert.ok(added.every((s: any)=>(s.purchase?.listId||'general')===(list||'general')));assert.ok(added.some((s: any)=>s.purchase?.item?.kind==='free'&&s.purchase.item.name==='Basket QA oil'));
  return ['Results stay open; every click adds one and the cards show what is in the basket','Numbers adjust, lines can be removed and one list applies to all','Your own item is added together with the basket','Every item saves with the shared supplier and list'];
 };

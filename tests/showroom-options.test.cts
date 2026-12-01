@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),model=require('../renderer/showroom-domain.js');
 const all=[{id:'a',name:'A',usage:['Race'],hasPhoto:true},{id:'b',name:'B',usage:['Display'],favourite:true,hasPhoto:false},{id:'c',name:'C',usage:['Race','Display'],hasPhoto:true},{id:'d',name:'D',archived:true,hasPhoto:true}];
-const groups=[{id:'g',carIds:['c','d','missing','a']}],ids=list=>list.map(c=>c.id);
+const groups=[{id:'g',carIds:['c','d','missing','a']}],ids=(list: any)=>list.map((c: any)=>c.id);
 test('presentation sources intersect photo filtering and exclude archives without mutating groups',()=>{
  const before=structuredClone({all,groups});
  assert.deepEqual(ids(model.candidates(all,groups,{source:'group',groupId:'g'})),['c','a']);

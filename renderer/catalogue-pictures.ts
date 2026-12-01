@@ -1,12 +1,12 @@
-let pictureRequestView = null;
-const pictureKey = row => JSON.stringify([row.kind, row.id]);
+let pictureRequestView: any = null;
+const pictureKey = (row: any) => JSON.stringify([row.kind, row.id]);
 function pictureRequestCard() {
   return `<section class="panel mt catalogue-pictures-intro"><div class="row">${uiTile('photos', 'blue')}<div><h2>Illustrated Catalogue · picture research</h2><p class="muted">Already added your products? Ask your own AI to find pictures for existing parts and workshop supplies.</p></div></div><div class="actions mt">${btn('Create picture request', 'pictures-open')}${btn('Saved picture requests', 'pictures-saved')}${btn('Open completed picture files…', 'illustrated-import', 'primary')}</div><details class="exchange-more"><summary>Details</summary><p class="tiny muted">Exports only product descriptions and references, in files of up to 100 entries. Select one or several completed JSON files to review them together. Shared picture lists match existing products by manufacturer and product reference; import their parts lists first. Missing or ambiguous matches are skipped. Previews download automatically after validation; queued downloads continue when imports free temporary space. Select pictures, then use Finish import at the bottom right.</p></details></section>`;
 }
 // Picture request, after docs/ui-reference/picture-request-2026-11 option A: manufacturers on the left with how
 // many products still miss a picture, the products as cards you tick, and the request on the right.
 // The original filter controls stay (hidden) so the filter code and the scripted checks work as before.
-function pictureTabs(on) {
+function pictureTabs(on: any) {
   return `<div class="pq-tabs" role="tablist">${[
     ['new', 'New request', 'pictures-open'],
     ['saved', 'Saved requests', 'pictures-saved'],
@@ -19,7 +19,7 @@ function pictureTabs(on) {
     .join('')}</div>`;
 }
 // Photos come back as references; keep them apart so they are never sent back with the next request.
-function pictureTakeThumbs(v) {
+function pictureTakeThumbs(v: any) {
   v.thumbs ||= new Map<any, any>();
   for (const row of v.result.rows || [])
     if (Object.hasOwn(row, 'picture')) {
@@ -27,14 +27,14 @@ function pictureTakeThumbs(v) {
       delete row.picture;
     }
 }
-function pictureCard(row, v) {
+function pictureCard(row: any, v: any) {
   const key = pictureKey(row),
     on = v.selected.has(key),
     thumb = v.thumbs?.get(key),
     type = [row.kind === 'part' ? 'Part' : 'Workshop supply', row.partType || row.category].filter(Boolean).join(' · ');
   return `<label class="pq-card ${on ? 'on' : ''}"><input type="checkbox" class="pq-check" aria-label="Select ${esc(row.name)}" data-picture-row="${esc(key)}" ${on ? 'checked' : ''}><span class="pq-pic ${row.hasPicture ? '' : 'miss'}">${thumb ? `<img src="${esc(thumbnailSource(thumb))}" alt="" loading="lazy" decoding="async">` : row.hasPicture ? '<span>Has a picture</span>' : '<span>No picture yet</span>'}</span><span class="pq-box" aria-hidden="true"></span>${row.hasPicture ? '<span class="pq-tag">Has picture</span>' : ''}<span class="pq-text"><b>${esc(row.name)}</b><small>${row.reference.trim() ? `<span class="pq-ref">${esc(row.reference)}</span>` : '<span class="pq-noref">No reference</span>'}<span>${esc(type)}</span></small></span></label>`;
 }
-function pictureSide(v) {
+function pictureSide(v: any) {
   const n = v.selected.size,
     files = Math.ceil(n / 100),
     maker = v.filters.manufacturer;
@@ -44,14 +44,14 @@ function pictureBody() {
   const v = pictureRequestView,
     r = v.result,
     f = v.filters,
-    option = (value, label, current) =>
+    option = (value: any, label: any, current: any) =>
       `<option value="${esc(value)}" ${value === current ? 'selected' : ''}>${esc(label)}</option>`,
-    stats = r.makerStats || r.manufacturers.map(name => ({ name, total: 0, pictured: 0 })),
-    chip = (action, id, label, on) =>
+    stats = r.makerStats || r.manufacturers.map((name: any) => ({ name, total: 0, pictured: 0 })),
+    chip = (action: any, id: any, label: any, on: any) =>
       `<button type="button" class="pq-chip ${on ? 'on' : ''}" data-action="${action}" data-id="${esc(id)}" aria-pressed="${on}">${esc(label)}</button>`;
   const rail = stats.length
     ? stats
-        .map(m => {
+        .map((m: any) => {
           const missing = m.total - m.pictured,
             on = m.name === f.manufacturer;
           return `<button type="button" class="pq-maker ${on ? 'on' : ''}" data-action="pictures-maker" data-id="${esc(m.name)}" aria-pressed="${on}"><b>${esc(m.name)}</b><span class="mono">${missing} missing</span><span class="pq-bar"><i data-w="${m.total ? Math.round((m.pictured / m.total) * 100) : 0}"></i></span><small>${m.pictured} of ${m.total} have a picture</small></button>`;
@@ -59,10 +59,10 @@ function pictureBody() {
         .join('')
     : '<p class="pq-hint">Add a manufacturer to your parts or workshop supplies first.</p>';
   const grid = f.manufacturer
-    ? r.rows.map(row => pictureCard(row, v)).join('') ||
+    ? r.rows.map((row: any) => pictureCard(row, v)).join('') ||
       `<p class="pq-none">${f.missing ? 'Every matching product already has a picture. Switch on "Include ones that have a picture" to see them.' : 'No matching products.'}</p>`
     : '<p class="pq-none">Choose a manufacturer on the left.</p>';
-  return `<div class="pq-win">${pictureTabs('new')}<div class="pq-body"><aside class="pq-rail"><div class="eye">Manufacturers</div><div class="pq-makers">${rail}</div></aside><div class="pq-main"><div class="pq-tool"><label class="pq-q"><span class="sr-only">Search</span><input id="pictures-query" value="${esc(f.query)}" maxlength="500" placeholder="Name, reference or type…" autocomplete="off"></label>${chip('pictures-kind-pick', '', 'All', !f.kind)}${chip('pictures-kind-pick', 'part', 'Parts', f.kind === 'part')}${chip('pictures-kind-pick', 'supply', 'Workshop supplies', f.kind === 'supply')}${r.categories.length > 1 ? r.categories.map(c => chip('pictures-cat', c, c, f.category === c)).join('') : ''}<label class="pq-switch"><input type="checkbox" id="pictures-include" ${f.missing ? '' : 'checked'}><i aria-hidden="true"></i>Include ones that have a picture</label></div><div class="pq-grid">${grid}</div><div class="pq-pager">${f.manufacturer ? btn('Select all ' + r.total, 'pictures-select', 'small') + btn('Clear', 'pictures-clear', 'small ghost') : ''}<span class="grow"></span><span class="pq-hint">${f.manufacturer && r.total ? `${r.offset + 1}–${r.offset + r.rows.length} of ${r.total}` : ''}</span>${f.manufacturer && r.offset ? pagerBtn('prev', 'Previous entries', 'pictures-prev') : ''}${f.manufacturer && r.next !== null ? pagerBtn('next', 'Next entries', 'pictures-next') : ''}</div></div><aside class="pq-side" id="pictures-side">${pictureSide(v)}</aside></div><div hidden><select id="pictures-maker">${option('', 'Choose a manufacturer', f.manufacturer)}${r.manufacturers.map(m => option(m, m, f.manufacturer)).join('')}</select><select id="pictures-kind">${option('', 'Parts and workshop supplies', f.kind)}${option('part', 'Parts', f.kind)}${option('supply', 'Workshop supplies', f.kind)}</select><select id="pictures-category">${option('', 'All categories', f.category)}${r.categories.map(c => option(c, c, f.category)).join('')}</select><input type="checkbox" id="pictures-missing" ${f.missing ? 'checked' : ''}>${btn('Apply filters', 'pictures-filter')}</div></div>`;
+  return `<div class="pq-win">${pictureTabs('new')}<div class="pq-body"><aside class="pq-rail"><div class="eye">Manufacturers</div><div class="pq-makers">${rail}</div></aside><div class="pq-main"><div class="pq-tool"><label class="pq-q"><span class="sr-only">Search</span><input id="pictures-query" value="${esc(f.query)}" maxlength="500" placeholder="Name, reference or type…" autocomplete="off"></label>${chip('pictures-kind-pick', '', 'All', !f.kind)}${chip('pictures-kind-pick', 'part', 'Parts', f.kind === 'part')}${chip('pictures-kind-pick', 'supply', 'Workshop supplies', f.kind === 'supply')}${r.categories.length > 1 ? r.categories.map((c: any) => chip('pictures-cat', c, c, f.category === c)).join('') : ''}<label class="pq-switch"><input type="checkbox" id="pictures-include" ${f.missing ? '' : 'checked'}><i aria-hidden="true"></i>Include ones that have a picture</label></div><div class="pq-grid">${grid}</div><div class="pq-pager">${f.manufacturer ? btn('Select all ' + r.total, 'pictures-select', 'small') + btn('Clear', 'pictures-clear', 'small ghost') : ''}<span class="grow"></span><span class="pq-hint">${f.manufacturer && r.total ? `${r.offset + 1}–${r.offset + r.rows.length} of ${r.total}` : ''}</span>${f.manufacturer && r.offset ? pagerBtn('prev', 'Previous entries', 'pictures-prev') : ''}${f.manufacturer && r.next !== null ? pagerBtn('next', 'Next entries', 'pictures-next') : ''}</div></div><aside class="pq-side" id="pictures-side">${pictureSide(v)}</aside></div><div hidden><select id="pictures-maker">${option('', 'Choose a manufacturer', f.manufacturer)}${r.manufacturers.map((m: any) => option(m, m, f.manufacturer)).join('')}</select><select id="pictures-kind">${option('', 'Parts and workshop supplies', f.kind)}${option('part', 'Parts', f.kind)}${option('supply', 'Workshop supplies', f.kind)}</select><select id="pictures-category">${option('', 'All categories', f.category)}${r.categories.map((c: any) => option(c, c, f.category)).join('')}</select><input type="checkbox" id="pictures-missing" ${f.missing ? 'checked' : ''}>${btn('Apply filters', 'pictures-filter')}</div></div>`;
 }
 function pictureRender() {
   const box = $('#picture-content');
@@ -70,7 +70,7 @@ function pictureRender() {
   const focus = document.activeElement?.id,
     caret = focus === 'pictures-query' ? $('#pictures-query').selectionStart : null;
   keepFocus(() => (box.innerHTML = pictureBody()));
-  box.querySelectorAll('.pq-bar i').forEach(i => (i.style.width = i.dataset.w + '%'));
+  box.querySelectorAll('.pq-bar i').forEach((i: any) => (i.style.width = i.dataset.w + '%'));
   if (focus === 'pictures-query') {
     const q = $('#pictures-query');
     q.focus();
@@ -115,7 +115,7 @@ async function pictureSaved() {
     'Picture request',
     `<div class="pq-win pq-saved">${pictureTabs('saved')}<div class="pq-list"><p class="pq-hint">Requests and downloaded previews are saved on this computer. Export again keeps the same row identities. Preview selections do not change your catalogue: open the previews, choose pictures and use Finish import at the bottom right. Dealership submissions are sent for review.</p>${
       result.requests
-        .map(r => {
+        .map((r: any) => {
           const here = r.databaseId === result.databaseId && r.recoveryId === result.recoveryId;
           return `<section class="pq-req"><span class="pq-ic">JSON</span><div><b>${esc(r.manufacturer)}</b><small>${r.count} entries · ${esc(r.created)}${r.databaseId !== result.databaseId ? ' · Another collection' : r.recoveryId !== result.recoveryId ? ' · Old recovery generation' : ''}</small><small class="mono pq-id">${esc(r.id)}</small></div><div class="actions">${here ? btn('Export again…', 'pictures-again', 'small', r.id) + (r.state === 'preview' ? btn('Open previews', 'illustrated-open', 'small primary', r.id) : '') : ''}${btn('Discard request', 'pictures-discard', 'small danger', r.id)}</div></section>`;
         })
@@ -125,7 +125,7 @@ async function pictureSaved() {
   );
   $('#dialog .dialog-footer [data-action="close-modal"]').textContent = 'Close';
 }
-async function pictureAction(action, id?) {
+async function pictureAction(action: any, id?: any) {
   if (!action.startsWith('pictures-')) return false;
   if (!local()) return true;
   if (action === 'pictures-open') {
@@ -150,7 +150,7 @@ async function pictureAction(action, id?) {
     pictureRender();
     // Start with the manufacturer that has the most products still missing a picture.
     const first = (result.makerStats || []).reduce(
-      (best, m) => (!best || m.total - m.pictured > best.total - best.pictured ? m : best),
+      (best: any, m: any) => (!best || m.total - m.pictured > best.total - best.pictured ? m : best),
       null
     );
     if (first && first.total - first.pictured > 0) await pictureAction('pictures-maker', first.name);
@@ -224,7 +224,7 @@ async function pictureAction(action, id?) {
         await api('file', 'pictures.discard', {
           id,
           expected: v.result,
-          requestDatabaseId: v.result.requests.find(r => r.id === id)?.databaseId
+          requestDatabaseId: v.result.requests.find((r: any) => r.id === id)?.databaseId
         });
         toast('Request discarded.');
       },
@@ -233,28 +233,28 @@ async function pictureAction(action, id?) {
   return true;
 }
 document.addEventListener('change', event => {
-  if (event.target.id === 'pictures-include' && pictureRequestView) {
+  if (event.target!.id === 'pictures-include' && pictureRequestView) {
     pictureAction('pictures-include').catch(e => toast(e.message));
     return;
   }
-  const key = event.target.dataset?.pictureRow,
+  const key = event.target!.dataset?.pictureRow,
     v = pictureRequestView;
   if (!key || !v) return;
-  const row = v.result.rows.find(r => pictureKey(r) === key);
+  const row = v.result.rows.find((r: any) => pictureKey(r) === key);
   if (!row) return;
-  if (event.target.checked) v.selected.set(key, { kind: row.kind, id: row.id });
+  if (event.target!.checked) v.selected.set(key, { kind: row.kind, id: row.id });
   else v.selected.delete(key);
   pictureCount();
 });
 // Typing in the search filters after a short pause; Enter filters at once.
-let pictureSearchTimer = null;
+let pictureSearchTimer: any = null;
 document.addEventListener('input', event => {
-  if (event.target.id !== 'pictures-query' || !pictureRequestView) return;
+  if (event.target!.id !== 'pictures-query' || !pictureRequestView) return;
   clearTimeout(pictureSearchTimer);
   pictureSearchTimer = setTimeout(() => pictureAction('pictures-filter').catch(e => toast(e.message)), 350);
 });
 document.addEventListener('keydown', event => {
-  if (event.key !== 'Enter' || event.target.id !== 'pictures-query' || !pictureRequestView) return;
+  if (event.key !== 'Enter' || event.target!.id !== 'pictures-query' || !pictureRequestView) return;
   event.preventDefault();
   clearTimeout(pictureSearchTimer);
   pictureAction('pictures-filter').catch(e => toast(e.message));

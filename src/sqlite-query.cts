@@ -18,7 +18,7 @@ const buckets = new Set<any>([
   'supplies',
   'views'
 ]);
-const fault = (code, message) => Object.assign(new Error(message), { code });
+const fault = (code: any, message: any) => Object.assign(new Error(message), { code });
 class Reader {
   declare id: any;
   declare revision: any;
@@ -30,14 +30,14 @@ class Reader {
   declare assetExists: any;
   declare assetInfo: any;
   declare cachedReminders: any;
-  constructor(file, expected) {
+  constructor(file: any, expected: any) {
     this.file = file;
     this.db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
     this.reads = 0;
-    this.db.function('sf_sort_text', { deterministic: true }, value => String(value || '').toLowerCase());
+    this.db.function('sf_sort_text', { deterministic: true }, (value: any) => String(value || '').toLowerCase());
     const CarSort = require('../renderer/car-sort.js');
     for (const k of ['text', 'number', 'date', 'yesno'])
-      this.db.function('sf_sort_' + k + '_value', { deterministic: true }, value => CarSort.sortValue(value, k));
+      this.db.function('sf_sort_' + k + '_value', { deterministic: true }, (value: any) => CarSort.sortValue(value, k));
     try {
       this.db.exec('BEGIN');
       const value = this.db.prepare("SELECT value FROM state WHERE key='identity'").get();
@@ -56,7 +56,7 @@ class Reader {
   close() {
     this.db.close();
   }
-  record(key, { assetHandle = false }: Record<string, any> = {}) {
+  record(key: any, { assetHandle = false }: Record<string, any> = {}) {
     const row = this.db.prepare('SELECT json FROM records WHERE key=?').get(key);
     if (!row) return null;
     this.reads++;
@@ -65,14 +65,14 @@ class Reader {
       this.db
         .prepare('SELECT path,json FROM record_fields WHERE record=?')
         .all(key)
-        .map(r => [r.path, r.json])
+        .map((r: any) => [r.path, r.json])
     );
-    const expected = new Set<any>(envelope.refs.map(ref => ref.hash)),
+    const expected = new Set<any>(envelope.refs.map((ref: any) => ref.hash)),
       actual = new Set<any>(
         this.db
           .prepare('SELECT hash FROM asset_refs WHERE record=?')
           .all(key)
-          .map(r => r.hash)
+          .map((r: any) => r.hash)
       );
     if (expected.size !== actual.size || [...expected].some(hash => !actual.has(hash)))
       throw Error('Attachment reference integrity check failed.');
@@ -107,14 +107,14 @@ class Reader {
     }
     return envelope.value;
   }
-  one(bucket, id) {
+  one(bucket: any, id: any) {
     if (!buckets.has(bucket)) throw fault('INVALID_QUERY', 'Unknown record type.');
     return this.record(JSON.stringify([bucket, 'id:' + id]));
   }
-  scalar(...path) {
+  scalar(...path: any[]) {
     return this.record(JSON.stringify(path));
   }
-  list(bucket, options: Record<string, any> = {}) {
+  list(bucket: any, options: Record<string, any> = {}) {
     // Which records match is remembered for this revision (see revision-memory.cjs): going
     // back to a list, or opening a part from it, asks the same question again. The records
     // themselves are always read afresh.
@@ -125,14 +125,14 @@ class Reader {
         );
     const offset = options.offset ?? 0;
     return {
-      rows: found.keys.map(key => (options.idsOnly ? JSON.parse(key)[1].slice(3) : this.record(key))),
+      rows: found.keys.map((key: any) => (options.idsOnly ? JSON.parse(key)[1].slice(3) : this.record(key))),
       total: found.total,
       nextOffset: offset + found.keys.length < found.total ? offset + found.keys.length : null,
       token: this.token
     };
   }
   /** The keys of one page of matching records, and how many match in all. */
-  matching(bucket, options: Record<string, any> = {}) {
+  matching(bucket: any, options: Record<string, any> = {}) {
     if (!buckets.has(bucket)) throw fault('INVALID_QUERY', 'Unknown record type.');
     const {
       offset = 0,
@@ -278,7 +278,7 @@ class Reader {
     if (ids) {
       if (!ids.length) return { keys: [], total: 0 };
       where.push(`r.identity IN (${ids.map(() => '?').join(',')})`);
-      params.push(...ids.map(id => 'id:' + id));
+      params.push(...ids.map((id: any) => 'id:' + id));
     }
     if (query) {
       where.push('instr(q.search,?)>0');
@@ -349,9 +349,9 @@ class Reader {
         keys = keys.slice(offset, offset + limit);
       }
     }
-    return { keys: keys.map(r => r.key), total };
+    return { keys: keys.map((r: any) => r.key), total };
   }
-  count(bucket, options: Record<string, any> = {}) {
+  count(bucket: any, options: Record<string, any> = {}) {
     return this.list(bucket, { ...options, countOnly: true }).total;
   }
   // The newest maintenance record per car and task, when it sets a next due date and/or a
@@ -367,8 +367,8 @@ class Reader {
   }
   summary() {
     const rows = this.db.prepare('SELECT * FROM query_totals').all();
-    const sum = (bucket, field, filter: (row: any) => boolean = () => true) =>
-        rows.filter(r => r.bucket === JSON.stringify([bucket]) && filter(r)).reduce((n, r) => n + (r[field] || 0), 0),
+    const sum = (bucket: any, field: any, filter: (row: any) => boolean = () => true) =>
+        rows.filter((r: any) => r.bucket === JSON.stringify([bucket]) && filter(r)).reduce((n: any, r: any) => n + (r[field] || 0), 0),
       reminders = this.reminders(),
       fitted = sum('installations', 'fitted');
     return {
@@ -385,11 +385,11 @@ class Reader {
       jobs: sum('jobs', 'n', r => r.status === 'active'),
       incoming: sum('submissions', 'incoming'),
       maintenance: reminders.length,
-      due: reminders.filter(r => require('./lap-reminders.cjs').due(r)).length
+      due: reminders.filter((r: any) => require('./lap-reminders.cjs').due(r)).length
     };
   }
 }
-function read(store, expected, fn) {
+function read(store: any, expected: any, fn: any) {
   if (!store.file || store.expectedIdentity === null)
     throw fault('QUERY_UNAVAILABLE', 'Save this collection before querying it.');
   const reader = new Reader(store.file, expected);

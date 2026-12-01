@@ -8,25 +8,25 @@ const { DatabaseSync } = require('node:sqlite'),
 const models = new WeakMap<any, any>();
 let integrityWorker;
 const yieldTurn = () => new Promise<any>(resolve => setImmediate(resolve));
-const own = (object, key, value) =>
+const own = (object: any, key: any, value: any) =>
   Object.defineProperty(object, key, { value, writable: true, enumerable: true, configurable: true });
 // Exact JSON-size accounting from shapes and SQL byte lengths. Settings does
 // not need to reconstruct lap arrays or the complete inventory just for totals.
-function measure(connection, tree) {
+function measure(connection: any, tree: any) {
   const assets = new Map<any, any>(
       connection
         .prepare('SELECT hash,length(value) bytes FROM assets')
         .all()
-        .map(r => [r.hash, r.bytes])
+        .map((r: any) => [r.hash, r.bytes])
     ),
     sizes = new Map<any, any>();
-  const structure = node => {
+  const structure = (node: any) => {
     if (Object.hasOwn(node, 'field')) return 0;
     if (!Array.isArray(node.object)) throw Error('Invalid stored field shape.');
     return (
       2 +
       Math.max(0, node.object.length - 1) +
-      node.object.reduce((n, [key, child]) => n + Buffer.byteLength(JSON.stringify(key)) + 1 + structure(child), 0)
+      node.object.reduce((n: any, [key, child]: any) => n + Buffer.byteLength(JSON.stringify(key)) + 1 + structure(child), 0)
     );
   };
   for (const row of connection
@@ -46,23 +46,23 @@ function measure(connection, tree) {
     }
     sizes.set(row.key, { logical, metadata });
   }
-  const total = (node, kind) => {
+  const total = (node: any, kind: any) => {
     if (Object.hasOwn(node, 'record')) {
       const size = sizes.get(node.record);
       if (!size) throw Error('Missing collection record.');
       return size[kind];
     }
     if (node.array)
-      return 2 + Math.max(0, node.array.length - 1) + node.array.reduce((n, child) => n + total(child, kind), 0);
+      return 2 + Math.max(0, node.array.length - 1) + node.array.reduce((n: any, child: any) => n + total(child, kind), 0);
     return (
       2 +
       Math.max(0, node.object.length - 1) +
-      node.object.reduce((n, [key, child]) => n + Buffer.byteLength(JSON.stringify(key)) + 1 + total(child, kind), 0)
+      node.object.reduce((n: any, [key, child]: any) => n + Buffer.byteLength(JSON.stringify(key)) + 1 + total(child, kind), 0)
     );
   };
   return { logicalBytes: total(tree, 'logical'), metadataBytes: total(tree, 'metadata') };
 }
-function open(file, allowUpgrade = true) {
+function open(file: any, allowUpgrade = true) {
   // A hot rollback journal needs a writable SQLite open to recover. Keep that
   // exceptional case on the established recovery/validation path.
   const journal = file + '-journal';
@@ -82,7 +82,7 @@ function open(file, allowUpgrade = true) {
       connection
         .prepare('SELECT key,value FROM state')
         .all()
-        .map(r => [r.key, r.value])
+        .map((r: any) => [r.key, r.value])
     );
     if (
       values.query_index_identity !==
@@ -110,10 +110,10 @@ function open(file, allowUpgrade = true) {
         connection
           .prepare('SELECT key FROM records')
           .all()
-          .map(r => r.key)
+          .map((r: any) => r.key)
       ),
       seen = new Set<any>();
-    function directory(node, depth = 0) {
+    function directory(node: any, depth = 0) {
       if (!node || typeof node !== 'object' || depth > 20) throw Error('Invalid collection directory.');
       if (Object.hasOwn(node, 'record')) {
         if (typeof node.record !== 'string' || !keys.has(node.record) || seen.has(node.record))
@@ -152,14 +152,14 @@ function open(file, allowUpgrade = true) {
 }
 // Build the next revision before committing it. Seed only its identity; all
 // other reads are revision-bound and happen after the atomic SQL commit.
-function create(file, manifest, token, seed: Record<string, any> = {}) {
+function create(file: any, manifest: any, token: any, seed: Record<string, any> = {}) {
   const tree = JSON.parse(manifest);
-  const stats = { recordReads: 0, loadedSections: [] },
+  const stats = { recordReads: 0, loadedSections: [] as string[] },
     resolvers = new WeakMap<any, any>();
-  let reader = null,
+  let reader: any = null,
     complete = false,
     measured;
-  const read = fn => {
+  const read = (fn: any) => {
     if (reader) return fn(reader);
     reader = new Reader(file, token);
     try {
@@ -170,11 +170,11 @@ function create(file, manifest, token, seed: Record<string, any> = {}) {
       reader = null;
     }
   };
-  function build(node, path = []) {
+  function build(node: any, path: any[] = []) {
     if (Object.hasOwn(node, 'record'))
       return Object.hasOwn(seed, node.record)
         ? seed[node.record]
-        : read(r => r.record(node.record, { assetHandle: true }));
+        : read((r: any) => r.record(node.record, { assetHandle: true }));
     if (node.array)
       return read(() => {
         const result = [];
@@ -208,7 +208,7 @@ function create(file, manifest, token, seed: Record<string, any> = {}) {
     return result;
   }
   const data = build(tree);
-  const identity = fn => (Object.keys(seed).length ? fn() : read(fn));
+  const identity = (fn: any) => (Object.keys(seed).length ? fn() : read(fn));
   const supported = identity(() => data.schema === 11 && Object.hasOwn(data, 'catalogueRevision'));
   if (!supported) return null;
   identity(() => {
@@ -234,16 +234,16 @@ function create(file, manifest, token, seed: Record<string, any> = {}) {
     },
     // This state describes one revision, so its sizes cannot change: Settings asks for them
     // on every visit, and walking every record takes a few hundred milliseconds.
-    measure: connection => (measured ??= measure(connection, tree)),
+    measure: (connection: any) => (measured ??= measure(connection, tree)),
     materialize() {
       if (complete) return data;
-      return read(r => {
+      return read((r: any) => {
         if (
           r.db.prepare('PRAGMA quick_check').get().quick_check !== 'ok' ||
           r.db.prepare('PRAGMA foreign_key_check').get()
         )
           throw Error('SQLite integrity check failed.');
-        const visit = (object, node) => {
+        const visit = (object: any, node: any) => {
           if (!node.object) return;
           for (const [key, child] of node.object) {
             if (lazy.property(object, key)) continue;
@@ -267,13 +267,13 @@ function create(file, manifest, token, seed: Record<string, any> = {}) {
       await integrityWorker.write(file, token, null);
       // Decode bounded batches between event-loop turns. The first write still
       // needs global domain validation, but its disk scan does not block the UI.
-      const visit = async (object, node, path = []) => {
+      const visit = async (object: any, node: any, path: any[] = []) => {
         if (!node.object) return;
         for (const [key, child] of node.object) {
           if (lazy.property(object, key)) continue;
           const load = resolvers.get(Object.getOwnPropertyDescriptor(object, key)?.get);
           if (load && child.array) {
-            const result = [];
+            const result: any[] = [];
             for (let i = 0; i < child.array.length; i += 64) {
               read(() => {
                 for (const item of child.array.slice(i, i + 64)) {
@@ -300,7 +300,7 @@ function create(file, manifest, token, seed: Record<string, any> = {}) {
       models.delete(data);
     },
     references() {
-      return read(r => {
+      return read((r: any) => {
         const refs = new Map<any, any>();
         for (const row of r.db.prepare('SELECT record,hash FROM asset_refs').iterate()) {
           if (!refs.has(row.record)) refs.set(row.record, []);
@@ -309,16 +309,16 @@ function create(file, manifest, token, seed: Record<string, any> = {}) {
         return refs;
       });
     },
-    liveHashes(hashes) {
-      return read(r => {
+    liveHashes(hashes: any) {
+      return read((r: any) => {
         const has = r.db.prepare('SELECT 1 FROM asset_refs WHERE hash=? LIMIT 1');
-        return hashes.filter(hash => has.get(hash));
+        return hashes.filter((hash: any) => has.get(hash));
       });
     }
   };
   models.set(data, state);
   return state;
 }
-const api = { open, create, measure, state: data => models.get(data) };
+const api = { open, create, measure, state: (data: any) => models.get(data) };
 module.exports = api;
 export type DeferredStoreApi = typeof api;

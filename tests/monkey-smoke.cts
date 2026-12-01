@@ -38,15 +38,15 @@ const BLOCKED = [
   'auto-backup-open',
   'recovery-import'
 ];
-module.exports = async (win, store, network) => {
+module.exports = async (win: any, store: any, network: any) => {
   const qa = path.join(__dirname, '..', '.qa'),
     steps = Number(process.env.MONKEY_STEPS) || 1500;
   let seed = Number(process.env.MONKEY_SEED) || 42;
   const rnd = (): any => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
   const problems = new Map(),
-    trail = [],
-    blockedCalls = [];
-  const note = (kind, message): any => {
+    trail: any[] = [],
+    blockedCalls: any[] = [];
+  const note = (kind: any, message: any): any => {
     const key = kind + ': ' + String(message).slice(0, 300);
     const p = problems.get(key) || {
       kind,
@@ -60,47 +60,47 @@ module.exports = async (win, store, network) => {
   // Keep everything on this computer.
   const { dialog, shell, app } = electron;
   const keep: Record<string, any> = {};
-  const stub = (obj, name, fn): any => {
+  const stub = (obj: any, name: any, fn: any): any => {
     keep[name] = [obj, obj[name]];
     obj[name] = fn;
   };
   stub(dialog, 'showOpenDialog', async () => (blockedCalls.push('open dialog'), { canceled: true, filePaths: [] }));
   stub(dialog, 'showSaveDialog', async () => (blockedCalls.push('save dialog'), { canceled: true }));
-  stub(dialog, 'showMessageBox', async (...a) => {
+  stub(dialog, 'showMessageBox', async (...a: any[]) => {
     const o = a.find(x => x && typeof x === 'object' && x.buttons) || {};
     blockedCalls.push('message: ' + (o.message || '').slice(0, 80));
-    const cancel = o.cancelId ?? o.buttons?.findIndex(b => /cancel|keep|not now|no\b|close/i.test(b));
+    const cancel = o.cancelId ?? o.buttons?.findIndex((b: any) => /cancel|keep|not now|no\b|close/i.test(b));
     return { response: cancel >= 0 ? cancel : 0, checkboxChecked: false };
   });
-  stub(dialog, 'showErrorBox', (title, body) => note('error box', title + ' — ' + body));
-  stub(shell, 'openExternal', async url => void blockedCalls.push('link ' + url));
-  stub(shell, 'openPath', async p => (blockedCalls.push('open ' + p), ''));
-  stub(shell, 'showItemInFolder', p => void blockedCalls.push('show ' + p));
+  stub(dialog, 'showErrorBox', (title: any, body: any) => note('error box', title + ' — ' + body));
+  stub(shell, 'openExternal', async (url: any) => void blockedCalls.push('link ' + url));
+  stub(shell, 'openPath', async (p: any) => (blockedCalls.push('open ' + p), ''));
+  stub(shell, 'showItemInFolder', (p: any) => void blockedCalls.push('show ' + p));
   for (const name of ['quit', 'relaunch'])
     stub(app, name, () => note('tried to ' + name, 'The app asked to ' + name + ' during the run.'));
   for (const name of ['start', 'startHost'])
     if (typeof network[name] === 'function') stub(network, name, async () => void blockedCalls.push('network ' + name));
-  const onRejection = e => note('main process unhandled rejection', e?.stack || e);
-  const onException = e => note('main process exception', e?.stack || e);
+  const onRejection = (e: any) => note('main process unhandled rejection', e?.stack || e);
+  const onException = (e: any) => note('main process exception', e?.stack || e);
   process.on('unhandledRejection', onRejection);
   process.on('uncaughtException', onException);
-  win.webContents.on('console-message', (...args) => {
+  win.webContents.on('console-message', (...args: any[]) => {
     const e = args[0],
       level = e?.level ?? args[1],
       message = e?.message ?? args[2];
     if (level === 'error' || level === 3 || /Uncaught|TypeError|ReferenceError|RangeError/.test(String(message)))
       note('renderer console error', message);
   });
-  win.webContents.on('render-process-gone', (_e, d) => note('window crashed', JSON.stringify(d)));
+  win.webContents.on('render-process-gone', (_e: any, d: any) => note('window crashed', JSON.stringify(d)));
   win.webContents.on('unresponsive', () => note('window unresponsive', 'The window stopped responding.'));
-  const js = code => win.webContents.executeJavaScript(code, true);
+  const js = (code: any) => win.webContents.executeJavaScript(code, true);
   await js(`(() => {
     window.__monkeyErrors = [];
     addEventListener('error', e => __monkeyErrors.push('error: ' + (e.error?.stack || e.message)));
     addEventListener('unhandledrejection', e => __monkeyErrors.push('rejection: ' + (e.reason?.stack || e.reason)));
   })()`);
   // Every candidate is described so a problem can be traced back to the clicks that led to it.
-  const pickAndAct = r => `(async () => {
+  const pickAndAct = (r: any) => `(async () => {
     const r = ${r}, BLOCKED = new Set(${JSON.stringify(BLOCKED)});
     const dialogOpen = document.querySelector('#dialog')?.open;
     const scope = dialogOpen ? document.querySelector('#dialog') : document;
@@ -154,7 +154,7 @@ module.exports = async (win, store, network) => {
     try {
       action = await js(pickAndAct(rnd()));
     } catch (e) {
-      note('action failed', e.message);
+      note('action failed', (e as any).message);
       action = 'failed action';
     }
     trail.push(step + ' ' + action);
@@ -171,7 +171,7 @@ module.exports = async (win, store, network) => {
       }
       if (s.ok && !s.main) note('blank page', 'The main area was empty after: ' + action);
     } catch (e) {
-      note('window check failed', e.message);
+      note('window check failed', (e as any).message);
     }
     done++;
   }
@@ -183,8 +183,8 @@ module.exports = async (win, store, network) => {
     const data = new Store(store.file).snapshot();
     collection = `ok: revision ${data.revision}, ${data.cars.length} cars, ${data.parts.length} parts`;
   } catch (e) {
-    collection = 'FAILED: ' + e.stack;
-    note('collection check', e.stack);
+    collection = 'FAILED: ' + (e as any).stack;
+    note('collection check', (e as any).stack);
   }
   process.off('unhandledRejection', onRejection);
   process.off('uncaughtException', onException);

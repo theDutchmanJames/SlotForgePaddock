@@ -6,9 +6,9 @@ const fs = require('node:fs'),
 // Showroom presentation, TV broadcast look: caption, timing tower or spec sheet, controls that
 // appear on mouse movement, the progress line, the red wipe to the next car, and a correct hint.
 // Uses the preview photos in .qa/showroom-preview when present (git-ignored); otherwise a plain picture.
-module.exports = async ({ win, store, js, wait, click, fill, submit, qa }) => {
+module.exports = async ({ win, store, js, wait, click, fill, qa }: any) => {
   const checks = [];
-  const capture = async name => {
+  const capture = async (name: any) => {
     win.webContents.invalidate();
     await new Promise(r => setTimeout(r, 500));
     fs.writeFileSync(
@@ -16,7 +16,7 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }) => {
       (await win.webContents.capturePage(undefined, { stayHidden: true, stayAwake: true })).toPNG()
     );
   };
-  const picture = file => {
+  const picture = (file: any) => {
     const full = path.join(qa, 'showroom-preview', file);
     return fs.existsSync(full)
       ? 'data:image/jpeg;base64,' + fs.readFileSync(full).toString('base64')
@@ -117,7 +117,7 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }) => {
   checks.push('the Showroom cover fills the banner with the photo and shows the broadcast caption');
   // Full screen and keyboard focus need a focused window (see support/window-focus.cts).
   await focusWindow(win);
-  const key = keyCode => {
+  const key = (keyCode: any) => {
     win.webContents.sendInputEvent({ type: 'keyDown', keyCode });
     if (keyCode === 'Enter') win.webContents.sendInputEvent({ type: 'char', keyCode: String.fromCharCode(13) });
     win.webContents.sendInputEvent({ type: 'keyUp', keyCode });
@@ -135,7 +135,7 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }) => {
   await wait('!!showroom.viewer&&document.querySelector("#showroom-viewer.broadcast")');
   // The presentation lists cars by name: the BMW first, then the Viper.
   assert.deepEqual(await js('showroomSequence().map(c=>c.id)'), [ids[1], ids[0]]);
-  const text = sel => js(`document.querySelector('#showroom-viewer ${sel}')?.textContent||''`);
+  const text = (sel: any) => js(`document.querySelector('#showroom-viewer ${sel}')?.textContent||''`);
   assert.equal(await text('.tvb-name'), 'BMW M1');
   assert.equal(await text('.tvb-num'), '2');
   assert.match(await text('.tvb-when'), /1988 · Spezial/);
@@ -214,7 +214,7 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }) => {
       id,
       revision: store.data.revision,
       confirmed: true,
-      confirmName: store.data.cars.find(c => c.id === id).name
+      confirmName: store.data.cars.find((c: any) => c.id === id).name
     });
   await js("(async()=>{await loadView();page='Overview';render()})()");
   win.setSize(1440, 980);

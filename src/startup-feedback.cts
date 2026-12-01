@@ -1,6 +1,6 @@
 'use strict';
 const path = require('node:path');
-function create({ BrowserWindow, quit, visible = true }) {
+function create({ BrowserWindow, quit, visible = true }: any) {
   const win = new BrowserWindow({
     width: 500,
     height: 340,
@@ -17,7 +17,7 @@ function create({ BrowserWindow, quit, visible = true }) {
   });
   let disposed = false,
     ready = false,
-    settle;
+    settle: any;
   const painted = new Promise<any>(resolve => {
     settle = resolve;
   });
@@ -30,8 +30,8 @@ function create({ BrowserWindow, quit, visible = true }) {
     settle(true);
   });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.webContents.on('will-navigate', event => event.preventDefault());
-  win.on('close', event => {
+  win.webContents.on('will-navigate', (event: any) => event.preventDefault());
+  win.on('close', (event: any) => {
     if (!disposed) {
       event.preventDefault();
       win.setTitle('Finishing collection preparation…');
@@ -59,15 +59,15 @@ function create({ BrowserWindow, quit, visible = true }) {
   };
 }
 // Loading HTML is not the same as having rendered the first database view.
-function waitForPage({ ipcMain, window, trusted, timeout = 30000 }) {
+function waitForPage({ ipcMain, window, trusted, timeout = 30000 }: any) {
   const contents = window.webContents;
   let done = false,
-    resolve,
-    timer;
+    resolve: any,
+    timer: any;
   const ready = new Promise<any>(r => {
     resolve = r;
   });
-  const finish = result => {
+  const finish = (result: any) => {
     if (done) return;
     done = true;
     clearTimeout(timer);
@@ -76,7 +76,7 @@ function waitForPage({ ipcMain, window, trusted, timeout = 30000 }) {
     contents.removeListener('render-process-gone', onFailed);
     resolve(result);
   };
-  const onReady = event => {
+  const onReady = (event: any) => {
       if (trusted(event)) finish('ready');
     },
     onClosed = () => finish('cancelled'),

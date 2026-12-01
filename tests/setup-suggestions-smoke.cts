@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-module.exports=async({win,store,js,wait,click,fill,submit,qa})=>{
- const act=(a,p: Record<string, any>={}): any=>store.mutate(a,{revision:store.data.revision,...p}).result;
+module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
+ const act=(a: any,p: Record<string, any>={}): any=>store.mutate(a,{revision:store.data.revision,...p}).result;
  const car=act('car.save',{data:{name:'Factory suggestion test',maker:'NSR',factory:{motor:'King Evo',rearTyres:'Supergrip',pinion:'9',gear:'27',weight:'80'},technical:{motor:'Track motor',weight:'75'}}});
  const motor=act('part.save',{data:{name:'King Evo',maker:'NSR',reference:'M21',partType:'Motor',quantity:0,tracking:'quantity'}});
  const tyre=act('part.save',{data:{name:'Supergrip',maker:'NSR',reference:'T1',partType:'Tyre',quantity:0,tracking:'quantity'}});

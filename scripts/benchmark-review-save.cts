@@ -43,9 +43,9 @@ async function main() {
     club = new Club(s, net, dir);
     club.enable('Benchmark', 'test-password');
     report.databaseMiB = Math.round(fs.statSync(s.file).size / 1024 / 1024);
-    function wrap(object, key) {
+    function wrap(object: any, key: any) {
       const fn = object[key];
-      object[key] = function (...args) {
+      object[key] = function (...args: any[]) {
         const start = performance.now();
         try {
           return fn.apply(this, args);

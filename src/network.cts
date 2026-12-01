@@ -12,7 +12,7 @@ function identityError() {
   error.identityChanged = true;
   return error;
 }
-function publicView(id, revision, name, cars) {
+function publicView(id: any, revision: any, name: any, cars: any) {
   return {
     schema: 1,
     id,
@@ -31,7 +31,7 @@ function publicView(id, revision, name, cars) {
     customFields: []
   };
 }
-function localAddress(address) {
+function localAddress(address: any) {
   if (typeof address !== 'string' || address.length > 2048)
     throw new Error('Enter the sharing computer’s local IPv4 address and port.');
   let url;
@@ -98,7 +98,7 @@ class Network {
   declare polling: any;
   declare recoveryPending: any;
   declare recoveryProof: any;
-  constructor(store, onChange = () => {}, onNetwork = () => {}, local = null) {
+  constructor(store: any, onChange = () => {}, onNetwork = () => {}, local: any = null) {
     this.local = local;
     this.intake = new (require('./host-intake.cjs').HostIntake)();
     this.work = new (require('./work-gate.cjs').WorkGate)();
@@ -169,14 +169,14 @@ class Network {
         : null
     };
   }
-  notify(data?) {
+  notify(data?: any) {
     try {
       this.onNetwork({ status: this.status(), ...(data ? { data } : {}) });
     } catch {}
   }
-  access(code) {
+  access(code: any) {
     const token = Buffer.from(String(code || ''));
-    const matches = value => {
+    const matches = (value: any) => {
       const expected = Buffer.from(value || '');
       return expected.length > 0 && token.length === expected.length && crypto.timingSafeEqual(token, expected);
     };
@@ -203,9 +203,9 @@ class Network {
     // Validate every change before applying any of it, including permission flags.
     for (const key of ['allowSubmissions'])
       if (p[key] !== undefined && typeof p[key] !== 'boolean') throw Error('Invalid permission.');
-    let credentialKey;
+    let credentialKey: any;
     if (p.password !== undefined) {
-      credentialKey = { browse: 'browseCode', submit: 'code', timing: 'timingCode' }[p.access];
+      credentialKey = ({ browse: 'browseCode', submit: 'code', timing: 'timingCode' } as Record<string, string>)[p.access];
       if (!['browse', 'submit', 'timing'].includes(p.access) || !credentialKey)
         throw Error('Choose a valid access type.');
       if (p.rotate === true) throw Error('Set a password or revoke all passwords separately.');
@@ -218,12 +218,12 @@ class Network {
       )
         throw Error('Use 8–128 characters: English letters, numbers, spaces or symbols, with no spaces at either end.');
       if (
-        ['code', 'browseCode', 'timingCode', 'clubCode'].some(key => key !== credentialKey && this[key] === p.password)
+        ['code', 'browseCode', 'timingCode', 'clubCode'].some(key => key !== credentialKey && (this as any)[key] === p.password)
       )
         throw Error('Use a different password for each access type.');
     }
-    for (const key of ['allowSubmissions']) if (p[key] !== undefined) this[key] = p[key];
-    if (credentialKey) this[credentialKey] = p.password;
+    for (const key of ['allowSubmissions']) if (p[key] !== undefined) (this as any)[key] = p[key];
+    if (credentialKey) (this as any)[credentialKey] = p.password;
     if (p.rotate === true) {
       this.code = crypto.randomBytes(12).toString('hex');
       this.browseCode = crypto.randomBytes(12).toString('hex');
@@ -241,9 +241,9 @@ class Network {
       this.scanning = discovery.scan().finally(() => {
         this.scanning = null;
       });
-    return (await this.scanning).filter(h => h.id !== this.store.data.id);
+    return (await this.scanning).filter((h: any) => h.id !== this.store.data.id);
   }
-  async start(token) {
+  async start(token: any) {
     this.retirement?.assertIdle(token);
     if (this.work.closing) throw require('./work-gate.cjs').closingError();
     if (!this.local) this.club?.assertHost();
@@ -285,8 +285,8 @@ class Network {
     this.server = http.createServer(
       require('./work-gate.cjs').http(
         this.work,
-        this.intake.wrap(async (req, res) => {
-          const send = (status, value) => {
+        this.intake.wrap(async (req: any, res: any) => {
+          const send = (status: any, value: any) => {
             if (res.destroyed || res.writableEnded) return;
             if (res.headersSent) {
               res.destroy();
@@ -311,7 +311,7 @@ class Network {
               }, 2000);
               timer.unref();
               req.once('end', () => clearTimeout(timer));
-              req.on('data', chunk => {
+              req.on('data', (chunk: any) => {
                 discarded += chunk.length;
                 if (discarded > 16 * 1024 * 1024) req.destroy();
               });
@@ -493,7 +493,7 @@ class Network {
                       )
                     );
                   const record = this.store.data.timing.sessions.find(
-                    r => r.payload.source.id === receiptMatch[1] && r.payload.sessionId === receiptMatch[2]
+                    (r: any) => r.payload.source.id === receiptMatch[1] && r.payload.sessionId === receiptMatch[2]
                   );
                   if (!record)
                     throw timing.fault(
@@ -555,7 +555,7 @@ class Network {
                     this.store.expectedIdentity !== null &&
                     Number.isSafeInteger(offset) &&
                     offset >= 0
-                      ? require('./sqlite-query.cjs').read(this.store, null, r =>
+                      ? require('./sqlite-query.cjs').read(this.store, null, (r: any) =>
                           r.list('cars', { collectionStatus: 'collection', archived: false, offset, limit: 25 })
                         ).value
                       : null,
@@ -601,7 +601,7 @@ class Network {
               if (Number(req.headers['content-length']) > MAX)
                 return send(413, { error: 'Package exceeds the 32 MB network limit. Use a file export.' });
               let size = 0;
-              const chunks = [];
+              const chunks: any[] = [];
               for await (const chunk of req) {
                 size += chunk.length;
                 if (size > MAX) {
@@ -638,7 +638,7 @@ class Network {
             }
             send(404, { error: 'Unknown operation.' });
           } catch (e) {
-            if (e.code === 'WORKER_BUSY') {
+            if ((e as any).code === 'WORKER_BUSY') {
               res.setHeader('Retry-After', '1');
               return send(503, {
                 error: 'Paddock is busy processing earlier requests. Keep this request queued and retry shortly.',
@@ -646,15 +646,15 @@ class Network {
               });
             }
             const recovery =
-              e.code === 'WRITE_UNCERTAIN'
+              (e as any).code === 'WRITE_UNCERTAIN'
                 ? 'The save acknowledgement was interrupted. Check its receipt or retry the same request; do not create a new transfer.'
-                : e.code === 'QUERY_CHANGED'
+                : (e as any).code === 'QUERY_CHANGED'
                   ? 'The library changed while processing this request. Reconnect to the original database and check its receipt before retrying.'
                   : 'The host could not save this request. Check storage on the Paddock computer, then retry the same request.';
-            send(e.httpStatus || (e.code ? 500 : 400), {
-              error: e.code ? recovery : e.message,
-              code: e.apiCode || (e.code ? 'STORAGE_FAILED' : 'INVALID_PAYLOAD'),
-              ...(e.details ? { details: e.details } : {})
+            send((e as any).httpStatus || ((e as any).code ? 500 : 400), {
+              error: (e as any).code ? recovery : (e as any).message,
+              code: (e as any).apiCode || ((e as any).code ? 'STORAGE_FAILED' : 'INVALID_PAYLOAD'),
+              ...((e as any).details ? { details: (e as any).details } : {})
             });
           }
         })
@@ -694,7 +694,7 @@ class Network {
     }
     return this.status();
   }
-  async stop(token?) {
+  async stop(token?: any) {
     this.retirement?.assertIdle(token);
     if (this.starting) await this.starting.catch(() => {});
     this.scalableEvents?.close();
@@ -719,7 +719,7 @@ class Network {
     }
     return this.status();
   }
-  async request(address, code, route, body, expectedDatabase, signal?) {
+  async request(address: any, code: any, route: any, body: any, expectedDatabase: any, signal?: any) {
     if (this.work.closing) throw require('./work-gate.cjs').closingError();
     signal = signal ? AbortSignal.any([signal, this.shutdownAbort.signal]) : this.shutdownAbort.signal;
     const payload = body
@@ -776,7 +776,7 @@ class Network {
     }
     return result;
   }
-  async readCollection(address, code, generation, signal) {
+  async readCollection(address: any, code: any, generation: any, signal: any) {
     const deadline = AbortSignal.timeout(this.transferTimeoutMs ?? 60000);
     signal = signal ? AbortSignal.any([signal, deadline]) : deadline;
     address = localAddress(address);
@@ -835,11 +835,11 @@ class Network {
     }
     return { data, permissions };
   }
-  checkedPermissions(p) {
+  checkedPermissions(p: any) {
     if (!p || p.browse !== true || typeof p.submit !== 'boolean') throw Error('Invalid host permissions.');
     return { browse: true, submit: p.submit };
   }
-  async connect(address, code) {
+  async connect(address: any, code: any) {
     address = localAddress(address);
     if (typeof code !== 'string' || !code.trim() || code.length > 200)
       throw Error('Enter the host connection code or password.');
@@ -899,13 +899,13 @@ class Network {
         if (this.remote === remote && generation === this.generation) this.failed(e);
         throw e;
       } finally {
-        if (this.refreshing === task) this.refreshing = null;
+        if (this.refreshing === task!) this.refreshing = null;
       }
     })();
     this.refreshing = task;
     return task;
   }
-  failed(e) {
+  failed(e: any) {
     if (!this.remote) return;
     this.remote.identityChanged = !!e.identityChanged;
     this.remote.state =
@@ -917,7 +917,7 @@ class Network {
     this.nextPoll = Date.now() + Math.min(60000, 5000 * 2 ** Math.min(++this.failures, 4));
     this.notify();
   }
-  autoRefresh(enabled) {
+  autoRefresh(enabled: any) {
     if (!this.remote) throw Error('Connect first.');
     if (typeof enabled !== 'boolean') throw Error('Invalid refresh preference.');
     this.remote.autoRefresh = enabled;
@@ -951,7 +951,7 @@ class Network {
           this.readAbort.signal
         );
       } catch (e) {
-        if (e.httpStatus === 404) {
+        if ((e as any).httpStatus === 404) {
           if (this.remote === remote && generation === this.generation) {
             try {
               await this.refresh();
@@ -1000,7 +1000,7 @@ class Network {
     this.notify();
     return this.status();
   }
-  async submit(ids, options: Record<string, any> = {}) {
+  async submit(ids: any, options: Record<string, any> = {}) {
     if (this.pending)
       throw Error('Resolve the previous submission first: retry it or discard its retry copy in Settings → Database.');
     if (!this.remote) throw Error('Connect to a database first.');
@@ -1038,7 +1038,7 @@ class Network {
     } catch (e) {
       this.notify();
       throw Error(
-        e.message +
+        (e as any).message +
           ' The retry copy is retained in Settings → Database. Retry sends the same package, so the host can recognise an already received submission.'
       );
     } finally {

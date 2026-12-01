@@ -2,8 +2,8 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 // The car's More menu after docs/ui-reference/more-menu-2026-11 option A: a drop-down under the button with
 // grouped actions and Permanently delete set apart; it closes on a pick, a click elsewhere or Escape.
-module.exports=async({win,store,js,wait,click,qa})=>{
- const capture=async name=>{win.webContents.invalidate();await new Promise(r=>setTimeout(r,400));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
+module.exports=async({win,store,js,wait,click,qa}: any)=>{
+ const capture=async (name: any)=>{win.webContents.invalidate();await new Promise(r=>setTimeout(r,400));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
  const id=store.mutate('car.save',{data:{name:'More QA car',maker:'NSR',scale:'1:32'}}).result;
  await js('loadView()');await js(`page='Cars';carId=${JSON.stringify(id)};section='Overview';render()`);await wait('!!document.querySelector(\'[data-action="car-more"]\')');
  const open=(): any=>js('!!document.querySelector("#car-more-menu")');
@@ -21,6 +21,6 @@ module.exports=async({win,store,js,wait,click,qa})=>{
  await click('[data-action="car-more"]');await js('document.querySelector("#main h1, #main h2").click()');assert.equal(await open(),false);
  // Picking an item runs it and closes the menu.
  await click('[data-action="car-more"]');await click('#car-more-menu [data-action="reports"]');await wait('document.querySelector("#dialog").open');assert.equal(await open(),false);await click('[data-action="close-modal"]');
- await click('[data-action="car-more"]');await click('#car-more-menu [data-action="archive-car"]');for(let i=0;i<60&&!store.data.cars.find(c=>c.id===id).archived;i++)await new Promise(r=>setTimeout(r,100));assert.equal(store.data.cars.find(c=>c.id===id).archived,true);
+ await click('[data-action="car-more"]');await click('#car-more-menu [data-action="archive-car"]');for(let i=0;i<60&&!store.data.cars.find((c: any)=>c.id===id).archived;i++)await new Promise(r=>setTimeout(r,100));assert.equal(store.data.cars.find((c: any)=>c.id===id).archived,true);
  return ['More opens a grouped drop-down under the button with explanations','Permanently delete is set apart at the end','Escape, a second click and a click elsewhere close it','Picking an item runs the action and closes the menu'];
 };

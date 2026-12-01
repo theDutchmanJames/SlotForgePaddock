@@ -13,5 +13,5 @@ try {
     parentPort.postMessage({ value: { ready: !!state, token: state?.token, recoveryFile: store.storageRecoveryFile } });
   }
 } catch (e) {
-  parentPort.postMessage({ error: e.message, code: e.code });
+  parentPort.postMessage({ error: (e as any).message, code: (e as any).code });
 }

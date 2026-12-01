@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const { spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 
-function options(args) {
+function options(args: any) {
   const platform = args.shift();
   if (!['linux', 'mac'].includes(platform)) throw Error('Choose linux or mac.');
   const result: Record<string, any> = {
@@ -29,7 +29,7 @@ function options(args) {
   return result;
 }
 
-function run(command, args) {
+function run(command: any, args: any) {
   const result = spawnSync(command, args, { cwd: root, stdio: 'inherit', env: process.env });
   if (result.error) throw Error(`Could not start ${command}: ${result.error.message}`);
   if (result.status !== 0)
@@ -38,7 +38,7 @@ function run(command, args) {
     );
 }
 
-function build(config) {
+function build(config: any) {
   const { platform, arch, quick } = config;
   if (config.help) {
     console.log(`SlotForge Paddock ${platform === 'mac' ? 'macOS' : 'Linux'} builder
@@ -98,13 +98,13 @@ Files are written to dist/v<version>/. Nothing is installed automatically.`);
     ext =>
       `SlotForgePaddock-${pkg.version}-${platform}-${platform === 'linux' && arch === 'x64' ? (ext === 'deb' ? 'amd64' : 'x86_64') : arch}.${ext}`
   );
-  const signature = stat => [stat.dev, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs].join('/');
+  const signature = (stat: any) => [stat.dev, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs].join('/');
   const previous = new Map<any, any>(
     files.map(file => {
       try {
         return [file, signature(fs.statSync(path.join(output, file)))];
       } catch (error) {
-        if (error.code !== 'ENOENT') throw error;
+        if ((error as any).code !== 'ENOENT') throw error;
         return [file, null];
       }
     })
@@ -143,7 +143,7 @@ if (require.main === module) {
     config = options(process.argv.slice(2));
     build(config);
   } catch (error) {
-    console.error(`\nBuild stopped: ${error.message}`);
+    console.error(`\nBuild stopped: ${(error as any).message}`);
     process.exitCode = 1;
   }
   if (!process.argv.includes('--no-pause') && !config?.help && process.stdin.isTTY && process.stdout.isTTY) {

@@ -11,7 +11,7 @@ class BoundedDocument extends DomHandler {
     super();
     this.nodeCount = 1;
   }
-  addNode(node) {
+  addNode(node: any) {
     if (++this.nodeCount > 30000 || this.tagStack.length > 128)
       throw Error('This webpage is too complex to read. Use the research template.');
     super.addNode(node);
@@ -44,13 +44,13 @@ for (const [ip, bits] of [
   ['3fff::', 20]
 ])
   denied.addSubnet(ip, bits, 'ipv6');
-function publicAddress(address) {
+function publicAddress(address: any) {
   const family = net.isIP(address);
   return family === 4
     ? !denied.check(address, 'ipv4')
     : family === 6 && globalV6.check(address, 'ipv6') && !denied.check(address, 'ipv6');
 }
-function pageURL(value) {
+function pageURL(value: any) {
   const u = new URL(research.link(value));
   if (u.port && !['80', '443'].includes(u.port))
     throw Error('Use a public webpage on the standard HTTP or HTTPS port.');
@@ -60,12 +60,12 @@ function pageURL(value) {
 async function download(
   value: string,
   { lookup = dns.lookup, request, timeoutMs = 15000 }: { lookup?: any; request?: any; timeoutMs?: number } = {}
-) {
+): Promise<any> {
   const deadline = Date.now() + Math.min(15000, Math.max(1, timeoutMs));
   let url = pageURL(value);
   for (let redirects = 0; redirects <= 3; redirects++) {
     const host = url.hostname.replace(/^\[|\]$/g, '');
-    let timer;
+    let timer: any;
     const remaining = () => Math.max(1, deadline - Date.now());
     const addresses = await Promise.race([
       net.isIP(host)
@@ -75,12 +75,12 @@ async function download(
         timer = setTimeout(() => reject(Error('Webpage lookup timed out.')), remaining());
       })
     ]).finally(() => clearTimeout(timer));
-    if (!addresses.length || addresses.some(a => !publicAddress(a.address)))
+    if (!addresses.length || addresses.some((a: any) => !publicAddress(a.address)))
       throw Error('Only public websites can be read. Local and private network addresses are not supported.');
     if (Date.now() >= deadline) throw Error('Webpage request timed out.');
     const address = addresses[0];
     const response = await new Promise<any>((resolve, reject) => {
-      let req,
+      let req: any,
         settled = false;
       const finish = (error: any, value?: any) => {
         if (settled) return;
@@ -104,10 +104,10 @@ async function download(
               'Accept': 'text/html, application/xhtml+xml',
               'Accept-Encoding': 'identity'
             },
-            lookup: (_hostname, options, cb) =>
+            lookup: (_hostname: any, options: any, cb: any) =>
               cb(null, ...(options?.all ? [[address]] : [address.address, address.family]))
           },
-          res => {
+          (res: any) => {
             if ([301, 302, 303, 307, 308].includes(res.statusCode)) {
               res.destroy();
               return finish(null, { redirect: res.headers.location });
@@ -129,20 +129,20 @@ async function download(
               );
             }
             let bytes = 0;
-            const chunks = [];
-            res.on('data', chunk => {
+            const chunks: any[] = [];
+            res.on('data', (chunk: any) => {
               bytes += chunk.length;
               if (bytes > MAX_BYTES) {
                 res.destroy();
                 finish(Error('Webpage exceeds 2 MB.'));
               } else chunks.push(chunk);
             });
-            res.on('error', e => finish(e));
+            res.on('error', (e: any) => finish(e));
             res.on('aborted', () => finish(Error('Webpage download was interrupted.')));
             res.on('end', () => finish(null, { bytes: Buffer.concat(chunks), type: res.headers['content-type'] }));
           }
         );
-        req.on('error', e => finish(e));
+        req.on('error', (e: any) => finish(e));
         req.end();
       } catch (error) {
         finish(error);
@@ -183,7 +183,7 @@ const aliases = {
   'race result': 'finish',
   history: 'history'
 };
-function parse(html, url) {
+function parse(html: any, url: any) {
   research.link(url);
   if (typeof html !== 'string' || Buffer.byteLength(html) > MAX_BYTES) throw Error('Webpage exceeds 2 MB.');
   // Enforce complexity while building the DOM, before a small but tag-dense
@@ -198,11 +198,11 @@ function parse(html, url) {
     for (let i = (n.children?.length || 0) - 1; i >= 0; i--) stack.push(n.children[i]);
   }
   // Iterative text extraction avoids executing scripts and excludes hidden/script content.
-  const excluded = n =>
+  const excluded = (n: any) =>
     ['script', 'style', 'noscript', 'template', 'nav', 'footer'].includes(n.name) ||
     Object.hasOwn(n.attribs || {}, 'hidden') ||
     n.attribs?.['aria-hidden'] === 'true';
-  function content(node) {
+  function content(node: any) {
     let s = '',
       todo = [node];
     while (todo.length) {
@@ -214,12 +214,12 @@ function parse(html, url) {
     }
     return s.replace(/\s+/g, ' ').trim();
   }
-  function visible(n) {
+  function visible(n: any) {
     for (let p = n; p; p = p.parent) if (excluded(p)) return false;
     return true;
   }
-  const proposals = [];
-  function add(field, value, reason) {
+  const proposals: any[] = [];
+  function add(field: any, value: any, reason: any) {
     if (!Object.hasOwn(research.labels, field) || typeof value !== 'string') return;
     value = value.replace(/\s+/g, ' ').trim();
     if (
@@ -237,8 +237,8 @@ function parse(html, url) {
       uncertainty: reason + ' Extracted text; confirm that it refers to this exact full-size car and event.'
     });
   }
-  const label = s =>
-    aliases[
+  const label = (s: any) =>
+    (aliases as any)[
       s
         .toLowerCase()
         .replace(/[:\s]+$/, '')
@@ -246,7 +246,7 @@ function parse(html, url) {
     ];
   for (const n of nodes) {
     if (n.name === 'tr' && visible(n)) {
-      const cells = (n.children || []).filter(c => ['td', 'th'].includes(c.name));
+      const cells = (n.children || []).filter((c: any) => ['td', 'th'].includes(c.name));
       if (cells.length === 2) add(label(content(cells[0])), content(cells[1]), 'Labelled table field.');
     }
     if (n.name === 'dt' && visible(n)) {
@@ -262,14 +262,14 @@ function parse(html, url) {
     if (n.name === 'script' && n.attribs?.type?.toLowerCase() === 'application/ld+json') {
       let json;
       try {
-        json = JSON.parse((n.children || []).map(c => c.data || '').join(''));
+        json = JSON.parse((n.children || []).map((c: any) => c.data || '').join(''));
       } catch {
         continue;
       }
       const queue = [[json, 0]];
       let count = 0;
       while (queue.length && count++ < 300) {
-        const [item, depth] = queue.pop();
+        const [item, depth] = queue.pop()!;
         if (!item || typeof item !== 'object' || depth > 10) continue;
         if (Array.isArray(item)) {
           for (const v of item.slice(0, 50)) queue.push([v, depth + 1]);
@@ -290,9 +290,9 @@ function parse(html, url) {
   const title = content(nodes.find(n => n.name === 'title') || { children: [] }).slice(0, 200);
   return { proposals, sources: [{ title, url }] };
 }
-async function read(url) {
+async function read(url: any) {
   const page = await download(url);
-  return parse(page.html, page.url);
+  return parse(page!.html, page!.url);
 }
 const api = { read, parse, download, publicAddress, pageURL, MAX_BYTES };
 module.exports = api;

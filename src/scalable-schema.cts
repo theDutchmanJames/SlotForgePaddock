@@ -1,7 +1,7 @@
 'use strict';
 // Exported JSON Schema for the opt-in interface; legacy definitions stay intact.
 const timing = require('./timing-schema.cjs');
-const object = properties => ({
+const object = (properties: any) => ({
   type: 'object',
   properties,
   required: Object.keys(properties),
@@ -12,9 +12,9 @@ const text = (maxLength = 20000) => ({ type: 'string', maxLength }),
   hash = { type: 'string', pattern: '^[a-f0-9]{64}$' },
   integer = { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
   bool = { type: 'boolean' },
-  nullable = s => ({ anyOf: [s, { type: 'null' }] }),
-  array = (items, maxItems) => ({ type: 'array', items, maxItems }),
-  ref = name => ({ $ref: '#/$defs/' + name });
+  nullable = (s: any) => ({ anyOf: [s, { type: 'null' }] }),
+  array = (items: any, maxItems: any) => ({ type: 'array', items, maxItems }),
+  ref = (name: any) => ({ $ref: '#/$defs/' + name });
 const cursor = { type: 'string', minLength: 1, maxLength: 512, pattern: '^[a-zA-Z0-9_-]+$' },
   base = { version: { const: 1 }, databaseId: id },
   nextOffset = nullable(integer);
@@ -41,7 +41,7 @@ const car = object({
 const active = structuredClone(timing.schema.$defs.active),
   participant = active.properties.participants.items;
 delete participant.properties.laps;
-participant.required = participant.required.filter(k => k !== 'laps');
+participant.required = participant.required.filter((k: any) => k !== 'laps');
 const defs = {
   ...timing.schema.$defs,
   scalableDiscovery: object({
@@ -130,16 +130,16 @@ const schema = {
 };
 // The existing validator accepts resolved definitions. Resolve against this
 // schema without adding new definitions to the old, strict public contract.
-function resolve(v) {
+function resolve(v: any): any {
   if (Array.isArray(v)) return v.map(resolve);
   if (v && typeof v === 'object') {
     if (v.$ref) return resolve(defs[v.$ref.split('/').pop()]);
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, resolve(x)]));
+    return Object.fromEntries(Object.entries(v).map(([k, x]): any => [k, resolve(x)]));
   }
   return v;
 }
 const resolved = new Map<any, any>();
-function validate(value, name) {
+function validate(value: any, name: any) {
   if (!defs[name]) throw Error('Unknown scalable schema definition.');
   if (!resolved.has(name)) resolved.set(name, resolve(defs[name]));
   return timing.validate(value, resolved.get(name));

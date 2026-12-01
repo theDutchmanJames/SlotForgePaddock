@@ -14,7 +14,7 @@ test('replicated patches preserve JSON key order and exact digests, including re
  }
 });
 test('cached JSON encoding retains native bytes, hashes and escaping for database JSON',()=>{
- const long='photo-like 😀\n\t"\\\ud800'.repeat(1000),samples=[null,true,5,-0,NaN,Infinity,'',long,[],[undefined,,NaN],{optional:undefined,ignored:()=>{},nested:{long},again:long},JSON.parse('{"__proto__":{"value":1},"1":"one","0":"zero"}'),{date:new Date('2026-01-01'),omit:{toJSON(){return undefined;}},key:{toJSON(key){return key;}}},[new Number(4),new String('text'),new Boolean(false),{toJSON(){return undefined;}}]];
+ const long='photo-like 😀\n\t"\\\ud800'.repeat(1000),samples=[null,true,5,-0,NaN,Infinity,'',long,[],[undefined,,NaN],{optional:undefined,ignored:()=>{},nested:{long},again:long},JSON.parse('{"__proto__":{"value":1},"1":"one","0":"zero"}'),{date:new Date('2026-01-01'),omit:{toJSON(){return undefined;}},key:{toJSON(key: any){return key;}}},[new Number(4),new String('text'),new Boolean(false),{toJSON(){return undefined;}}]];
  for(const value of samples)for(let n=0;n<2;n++){
   const json=JSON.stringify(value);assert.equal(encoding.stringify(value),json);assert.equal(encoding.byteLength(value),Buffer.byteLength(json));assert.equal(encoding.hash(value),crypto.createHash('sha256').update(json).digest('hex'));
  }

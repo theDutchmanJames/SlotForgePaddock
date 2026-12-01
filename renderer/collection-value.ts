@@ -1,7 +1,7 @@
 'use strict';
 // Overview → Collection value: what the cars are worth now and what was spent on them per year.
 
-function valueMoney(n, currency, whole = false) {
+function valueMoney(n: any, currency: any, whole = false) {
   if (/^[A-Z]{3}$/.test(currency)) {
     try {
       return new Intl.NumberFormat(undefined, {
@@ -19,19 +19,19 @@ function valueMoney(n, currency, whole = false) {
 }
 
 /** A round axis maximum and step: 0, 250, 500, 750, 1,000… */
-function valueScale(max) {
+function valueScale(max: any) {
   if (!(max > 0)) return { top: 1, step: 1 };
   const rough = max / 4,
     magnitude = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 2.5, 5, 10].map(m => m * magnitude).find(s => s >= rough);
-  return { top: Math.ceil(max / step) * step, step };
+  return { top: Math.ceil(max / step!) * step!, step };
 }
 
-function valueChart(entry, size = { width: 1000, height: 240 }) {
+function valueChart(entry: any, size = { width: 1000, height: 240 }) {
   const years = entry.years;
   if (!years.length) return '<p class="muted">Add the date each car was bought to see spending per year.</p>';
-  const { top: maxY, step } = valueScale(Math.max(...years.map(y => y.spent)));
-  const axisLabel = v => valueMoney(v, entry.currency, Number.isInteger(step));
+  const { top: maxY, step } = valueScale(Math.max(...years.map((y: any) => y.spent)));
+  const axisLabel = (v: any) => valueMoney(v, entry.currency, Number.isInteger(step));
   // Room for the longest axis label (about 7 units per character at this size).
   const W = size.width,
     H = size.height,
@@ -43,16 +43,16 @@ function valueChart(entry, size = { width: 1000, height: 240 }) {
     plotH = H - top - bottom;
   const slot = plotW / years.length,
     barW = Math.max(2, Math.min(40, slot - 2)); // 2px gap between bars
-  const y = v => top + plotH - (v / maxY) * plotH;
+  const y = (v: any) => top + plotH - (v / maxY) * plotH;
   const grid = [];
-  for (let v = 0; v <= maxY + step / 2; v += step) {
+  for (let v = 0; v <= maxY + step! / 2; v += step!) {
     grid.push(
       `<line x1="${left}" x2="${W - right}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="value-grid"/><text x="${left - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end" class="value-axis">${esc(axisLabel(v))}</text>`
     );
   }
   const labelEvery = Math.ceil(years.length / 12);
   const bars = years
-    .map((d, i) => {
+    .map((d: any, i: any) => {
       const x = left + i * slot + (slot - barW) / 2,
         h = (d.spent / maxY) * plotH,
         r = Math.min(4, barW / 2, h);
@@ -73,14 +73,14 @@ function valueChart(entry, size = { width: 1000, height: 240 }) {
       );
     })
     .join('');
-  const table = `<details class="value-table"><summary>Show as a table</summary><table><thead><tr><th scope="col">Year</th><th scope="col">Spent</th><th scope="col">Cars bought</th></tr></thead><tbody>${years.map(d => `<tr><th scope="row">${d.year}</th><td>${esc(valueMoney(d.spent, entry.currency))}</td><td>${d.cars}</td></tr>`).join('')}</tbody></table></details>`;
+  const table = `<details class="value-table"><summary>Show as a table</summary><table><thead><tr><th scope="col">Year</th><th scope="col">Spent</th><th scope="col">Cars bought</th></tr></thead><tbody>${years.map((d: any) => `<tr><th scope="row">${d.year}</th><td>${esc(valueMoney(d.spent, entry.currency))}</td><td>${d.cars}</td></tr>`).join('')}</tbody></table></details>`;
   return (
     `<figure class="value-figure"><figcaption>Spent on cars per year${entry.currency ? ` (${esc(entry.currency)})` : ''}</figcaption>` +
     `<div class="value-chart-wrap"><svg class="value-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Spent on cars per year">${grid.join('')}${bars}</svg><div class="value-tip" aria-hidden="true" hidden></div></div>${table}</figure>`
   );
 }
 
-function renderCollectionValue(summary) {
+function renderCollectionValue(summary: any) {
   // A Dealership copy shows the dealership's collection; its value belongs there, not here.
   if (clubState?.active || db?.club?.replica) return '';
   // Paged views must get the figures from the main process: a page holds only some cars.
@@ -112,7 +112,7 @@ function renderCollectionValue(summary) {
     `<div class="spent"><strong>${esc(valueMoney(main.spent, main.currency))}</strong><span>Spent on cars</span></div>` +
     `</div><p class="tiny muted">${esc(basis || 'No values yet')} · ${main.boughtCars} ${main.boughtCars === 1 ? 'car' : 'cars'} with a price, including sold ones${main.undatedCars ? ` · ${main.undatedCars} without a purchase date` : ''}</p>`;
   const rest = others.length
-    ? `<p class="tiny muted">Other currencies (not converted): ${others.map(o => esc(`${valueMoney(o.value, o.currency)} value · ${valueMoney(o.spent, o.currency)} spent`)).join('; ')}.</p>`
+    ? `<p class="tiny muted">Other currencies (not converted): ${others.map((o: any) => esc(`${valueMoney(o.value, o.currency)} value · ${valueMoney(o.spent, o.currency)} spent`)).join('; ')}.</p>`
     : '';
   const warn = c.unreadable
     ? `<p class="tiny muted">${c.unreadable} ${c.unreadable === 1 ? 'car has' : 'cars have'} a price or value that could not be read as a number; that amount is ignored.</p>`
@@ -124,7 +124,7 @@ function renderCollectionValue(summary) {
 }
 
 // Hover and keyboard focus show the bar's value in a small tooltip above the chart.
-function valueTip(event) {
+function valueTip(event: any) {
   const bar = event.target.closest?.('.value-bar');
   const wrap = event.target.closest?.('.value-chart-wrap');
   const tip = wrap?.querySelector('.value-tip');
@@ -142,15 +142,15 @@ function valueTip(event) {
 document.addEventListener('mouseover', valueTip);
 document.addEventListener('focusin', valueTip);
 document.addEventListener('focusout', event => {
-  const wrap = event.target.closest?.('.value-chart-wrap');
+  const wrap = event.target!.closest?.('.value-chart-wrap');
   if (wrap && !event.relatedTarget?.closest?.('.value-chart-wrap')) {
     const tip = wrap.querySelector('.value-tip');
     if (tip) tip.hidden = true;
   }
 });
 document.addEventListener('mouseout', event => {
-  if (event.target.closest?.('.value-chart-wrap') && !event.relatedTarget?.closest?.('.value-chart-wrap')) {
-    const tip = event.target.closest('.value-chart-wrap').querySelector('.value-tip');
+  if (event.target!.closest?.('.value-chart-wrap') && !event.relatedTarget?.closest?.('.value-chart-wrap')) {
+    const tip = event.target!.closest('.value-chart-wrap').querySelector('.value-tip');
     if (tip) tip.hidden = true;
   }
 });

@@ -10,8 +10,8 @@ const getters = new WeakMap<any, any>(),
 let cacheBytes = 0,
   reads = 0;
 const LIMIT = 32 * 1024 * 1024;
-const digest = value => crypto.createHash('sha256').update(value).digest('hex');
-function metadata(value) {
+const digest = (value: any) => crypto.createHash('sha256').update(value).digest('hex');
+function metadata(value: any) {
   const image = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(value),
     body = image ? image[2] : value,
     bytes = Buffer.from(body, 'base64');
@@ -76,7 +76,7 @@ function metadata(value) {
     head: bytes.subarray(0, 16).toString('hex')
   };
 }
-function valid(meta, hash, size) {
+function valid(meta: any, hash: any, size: any) {
   return (
     meta &&
     meta.hash === hash &&
@@ -103,21 +103,21 @@ function valid(meta, hash, size) {
 // caller still checks that the attachment exists, which only touches the index.
 const verified = new Map<any, any>(),
   VERIFIED_LIMIT = 50000;
-const verifiedKey = (file, epoch, hash) => sourceKey(file) + '|' + epoch + '|' + hash;
-function remembered(file, epoch, hash) {
+const verifiedKey = (file: any, epoch: any, hash: any) => sourceKey(file) + '|' + epoch + '|' + hash;
+function remembered(file: any, epoch: any, hash: any) {
   return typeof epoch === 'string' && epoch ? verified.get(verifiedKey(file, epoch, hash)) : undefined;
 }
-function remember(file, epoch, hash, meta) {
+function remember(file: any, epoch: any, hash: any, meta: any) {
   if (typeof epoch !== 'string' || !epoch) return meta;
   if (verified.size >= VERIFIED_LIMIT) verified.delete(verified.keys().next().value);
   verified.set(verifiedKey(file, epoch, hash), Object.freeze(meta));
   return meta;
 }
-function sourceKey(file) {
+function sourceKey(file: any) {
   const full = path.resolve(file);
   return process.platform === 'win32' ? full.toLowerCase() : full;
 }
-function asset(file, meta) {
+function asset(file: any, meta: any) {
   const source = sourceKey(file);
   let table = sources.get(source);
   if (!table) sources.set(source, (table = new Map<any, any>()));
@@ -154,7 +154,7 @@ function asset(file, meta) {
   table.set(meta.hash, new WeakRef(a));
   return a;
 }
-function attach(object, key, a) {
+function attach(object: any, key: any, a: any) {
   const get = () => a.read();
   getters.set(get, a);
   Object.defineProperty(object, key, {
@@ -167,17 +167,17 @@ function attach(object, key, a) {
   });
   return object;
 }
-function property(object, key) {
+function property(object: any, key: any) {
   return object && getters.get(Object.getOwnPropertyDescriptor(object, key)?.get);
 }
-function copyProperty(target, key, source, from = key) {
+function copyProperty(target: any, key: any, source: any, from = key) {
   const a = property(source, from);
   if (a) attach(target, key, a);
   else
     Object.defineProperty(target, key, { enumerable: true, configurable: true, writable: true, value: source[from] });
   return target;
 }
-function copyPhoto(target, key, source, validator, from = key) {
+function copyPhoto(target: any, key: any, source: any, validator: any, from = key) {
   const a = property(source, from);
   if (a) {
     if (!a.meta.photo || a.meta.chars > 12 * 1024 * 1024) throw Error('Invalid stored photograph metadata.');
@@ -185,7 +185,7 @@ function copyPhoto(target, key, source, validator, from = key) {
   } else target[key] = validator(source[from]);
   return target;
 }
-function pins(file) {
+function pins(file: any) {
   const table = sources.get(sourceKey(file)),
     result = [];
   if (table)
@@ -204,8 +204,8 @@ function clearCache() {
   cacheBytes = 0;
   reads = 0;
 }
-function adopt(data, file, packed, metadata) {
-  const byHash = new Map<any, any>(metadata.map(m => [m.hash, m]));
+function adopt(data: any, file: any, packed: any, metadata: any) {
+  const byHash = new Map<any, any>(metadata.map((m: any) => [m.hash, m]));
   for (const row of packed.records) {
     const route = JSON.parse(row.key);
     let parent = data;
@@ -241,7 +241,7 @@ const api = {
   remembered,
   remember,
   asset,
-  isAsset: value => !!value && typeof value === 'object' && handles.has(value),
+  isAsset: (value: any) => !!value && typeof value === 'object' && handles.has(value),
   attach,
   property,
   copyProperty,

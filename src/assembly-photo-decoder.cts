@@ -6,13 +6,13 @@ class AssemblyPhotoDecoder {
   declare url: any;
   declare timeout: any;
   declare job: any;
-  constructor({ getWindow, url, timeout = 10000 }) {
+  constructor({ getWindow, url, timeout = 10000 }: any) {
     this.getWindow = getWindow;
     this.url = url;
     this.timeout = timeout;
     this.job = null;
   }
-  owns(e) {
+  owns(e: any) {
     const w = this.getWindow();
     return !!(
       w &&
@@ -22,7 +22,7 @@ class AssemblyPhotoDecoder {
       e.senderFrame.url === this.url
     );
   }
-  decode(picture, { thumbnail = false, signal }: Record<string, any> = {}) {
+  decode(picture: any, { thumbnail = false, signal }: Record<string, any> = {}) {
     if (signal?.aborted) return Promise.reject(Error('Photograph checking was cancelled.'));
     if (this.job) return Promise.reject(Error('A photograph is already being checked. Please wait.'));
     const expected = require('./assembly-photo.cjs').admission(picture);
@@ -57,7 +57,7 @@ class AssemblyPhotoDecoder {
       }
     });
   }
-  receive(e, id, result) {
+  receive(e: any, id: any, result: any) {
     if (!this.owns(e) || this.job?.id !== id) return;
     const expected = this.job.expected,
       valid =
@@ -98,7 +98,7 @@ class AssemblyPhotoDecoder {
       this.job.thumbnail ? thumb : undefined
     );
   }
-  finish(error, value?) {
+  finish(error: any, value?: any) {
     const job = this.job;
     if (!job) return;
     this.job = null;

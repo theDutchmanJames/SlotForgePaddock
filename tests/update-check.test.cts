@@ -10,19 +10,19 @@ const HOME = 'https://github.com/theDutchmanJames/SlotForgePaddock';
 const REPO = 'theDutchmanJames/SlotForgePaddock';
 const HOUR = 60 * 60 * 1000;
 
-function answer(body, status = 200): any {
+function answer(body: any, status = 200): any {
   return { ok: status >= 200 && status < 300, status, text: async () => (typeof body === 'string' ? body : JSON.stringify(body)) };
 }
-const latest = (tag, extra: Record<string, any> = {}): any => ({ tag_name: tag, html_url: `${HOME}/releases/tag/${tag}`, name: `Release ${tag}`, published_at: '2026-11-17T08:00:00Z', draft: false, prerelease: false, ...extra });
+const latest = (tag: any, extra: Record<string, any> = {}): any => ({ tag_name: tag, html_url: `${HOME}/releases/tag/${tag}`, name: `Release ${tag}`, published_at: '2026-11-17T08:00:00Z', draft: false, prerelease: false, ...extra });
 
-function fixture(t, { current = '1.6.0', reply = () => answer(latest('v1.7.0')), automatic = true }: Record<string, any> = {}) {
+function fixture(t: any, { current = '1.6.0', reply = () => answer(latest('v1.7.0')), automatic = true }: Record<string, any> = {}) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-update-'));
   t.after(() => fs.rmSync(profile, { recursive: true, force: true }));
   const clock = { now: Date.UTC(2026, 10, 17, 12) };
-  const calls = [];
+  const calls: any[] = [];
   const make = (): any => new U.UpdateCheck({
     profile, current, homepage: HOME, automatic, now: () => clock.now,
-    fetch: async (url, init) => { calls.push({ url, init }); return reply(url, init); },
+    fetch: async (url: any, init: any) => { calls.push({ url, init }); return reply(url, init); },
   });
   return { profile, clock, calls, make, u: make() };
 }
@@ -38,7 +38,7 @@ test('version numbers are compared numerically', () => {
   assert.throws(() => U.repository('https://example.com/x/y'), /releases/);
 });
 
-test('finds a newer release and asks GitHub only for the latest release', async t => {
+test('finds a newer release and asks GitHub only for the latest release', async (t: any) => {
   const f = fixture(t);
   const s = await f.u.check();
   assert.equal(f.calls.length, 1);
@@ -53,7 +53,7 @@ test('finds a newer release and asks GitHub only for the latest release', async 
   assert.equal(f.make().status().latest.version, '1.7.0');
 });
 
-test('same or older release: up to date, no notice', async t => {
+test('same or older release: up to date, no notice', async (t: any) => {
   for (const tag of ['v1.6.0', 'v1.5.9']) {
     const f = fixture(t, { reply: () => answer(latest(tag)) });
     const s = await f.u.check();
@@ -64,7 +64,7 @@ test('same or older release: up to date, no notice', async t => {
   }
 });
 
-test('after updating Paddock the stored newer release no longer shows', async t => {
+test('after updating Paddock the stored newer release no longer shows', async (t: any) => {
   const f = fixture(t);
   await f.u.check();
   const updated = new U.UpdateCheck({ profile: f.profile, current: '1.7.0', homepage: HOME, fetch: async () => answer(latest('v1.7.0')), now: () => f.clock.now });
@@ -73,7 +73,7 @@ test('after updating Paddock the stored newer release no longer shows', async t 
   assert.equal(updated.status().upToDate, true);
 });
 
-test('"Not now" hides the notice until an even newer version appears', async t => {
+test('"Not now" hides the notice until an even newer version appears', async (t: any) => {
   let tag = 'v1.7.0';
   const f = fixture(t, { reply: () => answer(latest(tag)) });
   await f.u.check();
@@ -89,7 +89,7 @@ test('"Not now" hides the notice until an even newer version appears', async t =
   assert.equal(later.notify, true);
 });
 
-test('automatic checks: at most every 12 hours, every 3 after a failure, never when off or in development', async t => {
+test('automatic checks: at most every 12 hours, every 3 after a failure, never when off or in development', async (t: any) => {
   let fail = false;
   const f = fixture(t, { reply: () => (fail ? Promise.reject(Error('offline')) : answer(latest('v1.7.0'))) });
   await f.u.tick();
@@ -123,7 +123,7 @@ test('automatic checks: at most every 12 hours, every 3 after a failure, never w
   assert.equal(dev.calls.length, 1, 'Check now still works');
 });
 
-test('a last check dated in the future (wrong clock) does not stop checks', async t => {
+test('a last check dated in the future (wrong clock) does not stop checks', async (t: any) => {
   const f = fixture(t);
   f.u.state.lastCheck = Date.UTC(2036, 0, 1);
   f.u.state.lastAttempt = Date.UTC(2036, 0, 1);
@@ -131,7 +131,7 @@ test('a last check dated in the future (wrong clock) does not stop checks', asyn
   assert.equal(f.calls.length, 1);
 });
 
-test('rejects unexpected answers without changing the known release', async t => {
+test('rejects unexpected answers without changing the known release', async (t: any) => {
   const cases = [
     [answer('not json'), /unexpected answer/],
     [answer(latest('v1.7.0', { draft: true })), /unpublished/],
@@ -152,7 +152,7 @@ test('rejects unexpected answers without changing the known release', async t =>
   }
 });
 
-test('a damaged settings file falls back to safe defaults', t => {
+test('a damaged settings file falls back to safe defaults', (t: any) => {
   const f = fixture(t);
   fs.writeFileSync(path.join(f.profile, 'update-check.json'), '{broken');
   assert.equal(f.make().status().enabled, true);
@@ -162,14 +162,14 @@ test('a damaged settings file falls back to safe defaults', t => {
   assert.equal(s.latest, null, 'an unsafe stored tag is ignored');
 });
 
-test('the page to open is built from this repository and the version only', async t => {
+test('the page to open is built from this repository and the version only', async (t: any) => {
   const f = fixture(t, { reply: () => answer(latest('v1.7.0', { html_url: 'https://evil.example/x' })) });
   await f.u.check();
   assert.equal(f.u.releaseUrl(), `${HOME}/releases/tag/v1.7.0`);
   assert.equal(U.pageUrl(REPO, '1.7.0'), `${HOME}/releases/tag/1.7.0`);
 });
 
-test('a just-published release waits an hour before the notice, so every download is attached', async t => {
+test('a just-published release waits an hour before the notice, so every download is attached', async (t: any) => {
   const f = fixture(t, { reply: () => answer(latest('v1.7.0', { published_at: new Date(Date.UTC(2026, 10, 17, 11, 30)).toISOString() })) });
   const s = await f.u.check();
   assert.equal(s.latest.version, '1.7.0', 'Settings already shows it');
@@ -178,7 +178,7 @@ test('a just-published release waits an hour before the notice, so every downloa
   assert.equal(f.u.status().notify, true);
 });
 
-test('"Not now" stays quiet if the newest release is withdrawn and an older one becomes latest', async t => {
+test('"Not now" stays quiet if the newest release is withdrawn and an older one becomes latest', async (t: any) => {
   let tag = 'v1.8.0';
   const f = fixture(t, { reply: () => answer(latest(tag)) });
   await f.u.check();
@@ -189,7 +189,7 @@ test('"Not now" stays quiet if the newest release is withdrawn and an older one 
   assert.equal(s.notify, false);
 });
 
-test('a missing or odd homepage never stops Paddock from opening', async t => {
+test('a missing or odd homepage never stops Paddock from opening', async (t: any) => {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-update-'));
   t.after(() => fs.rmSync(profile, { recursive: true, force: true }));
   const u = new U.UpdateCheck({ profile, current: '1.6.0', homepage: undefined, fetch: async () => { throw Error('no'); } });
@@ -200,8 +200,8 @@ test('a missing or odd homepage never stops Paddock from opening', async t => {
   assert.equal(U.repository(HOME + '#readme'), REPO);
 });
 
-test('a timeout or a quit abandons the check with a clear message', async t => {
-  const f = fixture(t, { reply: (url, init) => new Promise<any>((_, reject) => init.signal.addEventListener('abort', () => reject(Error('aborted')))) });
+test('a timeout or a quit abandons the check with a clear message', async (t: any) => {
+  const f = fixture(t, { reply: (_url: any, init: any) => new Promise<any>((_, reject) => init.signal.addEventListener('abort', () => reject(Error('aborted')))) });
   const pending = f.u.check();
   f.u.stop();
   await assert.rejects(pending, /could not reach GitHub/);
@@ -209,7 +209,7 @@ test('a timeout or a quit abandons the check with a clear message', async t => {
   assert.equal(await f.u.tick(), null);
 });
 
-test('a result that cannot be saved to disk is still used for this session', async t => {
+test('a result that cannot be saved to disk is still used for this session', async (t: any) => {
   const f = fixture(t);
   fs.mkdirSync(path.join(f.profile, 'update-check.json.tmp')); // Makes the save fail.
   const s = await f.u.check();
@@ -217,7 +217,7 @@ test('a result that cannot be saved to disk is still used for this session', asy
   assert.equal(s.lastError, null);
 });
 
-test('setting validation', t => {
+test('setting validation', (t: any) => {
   const f = fixture(t);
   assert.throws(() => f.u.setEnabled('yes'), /Choose/);
   assert.equal(f.u.setEnabled(false).enabled, false);

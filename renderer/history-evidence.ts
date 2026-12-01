@@ -1,6 +1,6 @@
 'use strict';
-let historicalEvidenceState = null;
-function showHistoricalEvidence(row, payload, result) {
+let historicalEvidenceState: any = null;
+function showHistoricalEvidence(row: any, payload: any, result: any) {
   const state: Record<string, any> = {
     context: historyContext(),
     payload,
@@ -30,11 +30,11 @@ function showHistoricalEvidence(row, payload, result) {
   );
   syncHistoricalEvidenceControls(state);
 }
-function historicalEvidenceHtml(s) {
+function historicalEvidenceHtml(s: any) {
   const result = s.result,
     b = result.item.bundle,
     race = b.race,
-    p = race.participants.find(p => p.id === s.participantId),
+    p = race.participants.find((p: any) => p.id === s.participantId),
     tabs = ['Summary', 'Laps', 'Configuration', 'Classification'];
   const notice =
     result.status === 'approved'
@@ -47,7 +47,7 @@ function historicalEvidenceHtml(s) {
   let content = '';
   if (s.tab === 'Summary')
     content = `<p class="prewrap">${esc(b.provenance.evidence)}</p><p><strong>Missing evidence declared by source:</strong> ${esc(b.provenance.missing.join(', ') || 'None declared by sender')}</p><p class="tiny muted">Unknown values stay unknown. No current car configuration, timing or track length will be substituted.</p><div class="history-evidence-grid">${race.participants
-      .map(p => {
+      .map((p: any) => {
         const missing = p.evidenceSummary?.missing || {};
         return `<section class="panel"><h3>${esc(p.displayName)}</h3>${badge(p.kind === 'virtual' ? 'Virtual' : p.carId ? 'Linked car' : 'Unlinked', p.carId && p.linkedCar ? 'info' : '')}<p>${esc(p.carId ? (p.linkedCar ? 'Library car: ' + p.linkedCar.name + (p.linkedCar.archived ? ' (archived)' : '') : 'Missing library car · ' + p.carId) : 'No physical car will receive these results')}</p><p>${p.lapCount} supplied laps · ${p.evidenceSummary?.validLaps ?? 0} timed, valid, non-pit</p><p>${historyNumber(p.evidenceSummary?.distanceM)} m known travel${missing.distance ? ' · ' + missing.distance + ' unknown distances' : ''}</p><p class="tiny muted">${esc(
           Object.entries(missing)
@@ -77,7 +77,7 @@ function historicalEvidenceHtml(s) {
             'Distance',
             'Flags / reason'
           ],
-          p.laps.map(l => HistoryViewModel.lap(l, p, race, true))
+          p.laps.map((l: any) => HistoryViewModel.lap(l, p, race, true))
         )}<div class="actions mt">${s.offset ? pagerBtn('prev', 'Previous evidence laps', 'history-evidence-prev') : ''}${p.lapPage.nextOffset !== null ? pagerBtn('next', 'Next evidence laps', 'history-evidence-next') : ''}</div>`
       : '<p>No participant.</p>';
   if (s.tab === 'Classification') {
@@ -86,9 +86,9 @@ function historicalEvidenceHtml(s) {
       '<p class="note">Proposed awarded results. These do not change physical travel or accepted history while awaiting review. Points and scoring values are shown separately; unknown evidence stays unknown.</p>' +
       historyRowsPage(table.headers, table.rows, s).replaceAll('history-view-rows-', 'history-evidence-rows-');
   }
-  return `<p class="note info">${esc(notice)}</p>${s.error ? `<p class="note warning" role="alert">${esc(s.error)}</p>` : ''}<p>${esc(race.track.name || 'Unknown track')} · ${esc(historyDate(race.startedAt))} · ${esc(race.type)}</p><label class="history-participant">Participant<select id="history-evidence-participant">${race.participants.map(p => `<option value="${esc(p.id)}" ${p.id === s.participantId ? 'selected' : ''}>${esc(p.displayName)}</option>`).join('')}</select></label><div class="tabs history-tabs" role="tablist" aria-label="Historical evidence">${tabs.map(t => `<button type="button" role="tab" aria-selected="${s.tab === t}" class="${s.tab === t ? 'active' : ''}" data-action="history-evidence-tab" data-id="${t}">${t}</button>`).join('')}</div><div class="history-tab-content">${content}</div><p class="tiny muted">Original source: ${esc(s.row.sourceId)} · Session: ${esc(s.row.sessionId)} · Sender: ${esc(s.row.batch.editor.name || s.row.batch.editor.application)}</p>${result.status === 'pending' ? `${result.approvalEnabled ? `<button class="btn primary" type="button" data-action="history-evidence-approve" ${s.busy || result.recoveryChanged ? 'disabled' : ''}>${s.busy ? 'Approving…' : s.decision ? 'Retry approval' : 'Approve into shared history'}</button>${result.recoveryChanged ? '<p class="note warning">This evidence predates a database restore. Reconcile it with Timing before submitting again.</p>' : ''}` : '<button class="btn" type="button" disabled title="Historical acceptance is not enabled yet">Approve (not yet available)</button>'}<div class="field"><label for="history-reject-note">${result.approvalEnabled ? 'Review note' : 'Reason for rejection'}</label><textarea rows="3" id="history-reject-note" maxlength="2000" ${s.decision ? 'disabled' : ''} placeholder="Record the reason for your decision">${esc(s.note)}</textarea></div>` : '<p>' + esc(result.message) + '</p>'}`;
+  return `<p class="note info">${esc(notice)}</p>${s.error ? `<p class="note warning" role="alert">${esc(s.error)}</p>` : ''}<p>${esc(race.track.name || 'Unknown track')} · ${esc(historyDate(race.startedAt))} · ${esc(race.type)}</p><label class="history-participant">Participant<select id="history-evidence-participant">${race.participants.map((p: any) => `<option value="${esc(p.id)}" ${p.id === s.participantId ? 'selected' : ''}>${esc(p.displayName)}</option>`).join('')}</select></label><div class="tabs history-tabs" role="tablist" aria-label="Historical evidence">${tabs.map(t => `<button type="button" role="tab" aria-selected="${s.tab === t}" class="${s.tab === t ? 'active' : ''}" data-action="history-evidence-tab" data-id="${t}">${t}</button>`).join('')}</div><div class="history-tab-content">${content}</div><p class="tiny muted">Original source: ${esc(s.row.sourceId)} · Session: ${esc(s.row.sessionId)} · Sender: ${esc(s.row.batch.editor.name || s.row.batch.editor.application)}</p>${result.status === 'pending' ? `${result.approvalEnabled ? `<button class="btn primary" type="button" data-action="history-evidence-approve" ${s.busy || result.recoveryChanged ? 'disabled' : ''}>${s.busy ? 'Approving…' : s.decision ? 'Retry approval' : 'Approve into shared history'}</button>${result.recoveryChanged ? '<p class="note warning">This evidence predates a database restore. Reconcile it with Timing before submitting again.</p>' : ''}` : '<button class="btn" type="button" disabled title="Historical acceptance is not enabled yet">Approve (not yet available)</button>'}<div class="field"><label for="history-reject-note">${result.approvalEnabled ? 'Review note' : 'Reason for rejection'}</label><textarea rows="3" id="history-reject-note" maxlength="2000" ${s.decision ? 'disabled' : ''} placeholder="Record the reason for your decision">${esc(s.note)}</textarea></div>` : '<p>' + esc(result.message) + '</p>'}`;
 }
-function syncHistoricalEvidenceControls(s) {
+function syncHistoricalEvidenceControls(s: any) {
   const footer = $('#dialog .dialog-footer'),
     approve = $('#historical-evidence [data-action="history-evidence-approve"]');
   if (!footer) return;
@@ -135,11 +135,11 @@ async function loadHistoricalEvidence() {
     s.result = result;
   } catch (e) {
     if (historicalEvidenceState !== s || s.serial !== serial) return;
-    s.error = e.message;
+    s.error = (e as any).message;
   }
   paintHistoricalEvidence();
 }
-async function historicalEvidenceAction(action, id) {
+async function historicalEvidenceAction(action: any, id: any) {
   if (!action.startsWith('history-evidence-')) return false;
   const s = historicalEvidenceState;
   if (!s) return true;
@@ -170,7 +170,7 @@ async function historicalEvidenceAction(action, id) {
         render();
       }
     } catch (e) {
-      s.error = e.message;
+      s.error = (e as any).message;
     } finally {
       s.busy = false;
       paintHistoricalEvidence();
@@ -186,7 +186,7 @@ async function historicalEvidenceAction(action, id) {
     } else paintHistoricalEvidence();
   }
   if (action === 'history-evidence-prev' || action === 'history-evidence-next') {
-    const p = s.result.item.bundle.race.participants.find(p => p.id === s.participantId);
+    const p = s.result.item.bundle.race.participants.find((p: any) => p.id === s.participantId);
     s.offset = action.endsWith('prev') ? Math.max(0, s.offset - 100) : (p.lapPage.nextOffset ?? s.offset);
     await loadHistoricalEvidence();
   }
@@ -197,17 +197,17 @@ async function historicalEvidenceAction(action, id) {
   return true;
 }
 document.addEventListener('change', async e => {
-  if (e.target.id !== 'history-evidence-participant') return;
+  if (e.target!.id !== 'history-evidence-participant') return;
   const s = historicalEvidenceState;
   if (!s) return;
   s.note = $('#history-reject-note')?.value ?? s.note;
-  s.participantId = e.target.value;
+  s.participantId = e.target!.value;
   s.offset = 0;
   s.tablePage = 0;
   if (s.tab === 'Laps') await loadHistoricalEvidence();
   else paintHistoricalEvidence();
 });
-document.getElementById('dialog').addEventListener('close', () =>
+document.getElementById('dialog')!.addEventListener('close', () =>
   queueMicrotask(() => {
     if (!$('#dialog').open || !$('#historical-evidence')) historicalEvidenceState = null;
   })

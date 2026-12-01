@@ -1,25 +1,25 @@
 const { createHash } = require('node:crypto');
 const { validatePackage } = require('./store.cjs');
 
-const digest = value => createHash('sha256').update(value).digest('hex');
-const record = value => value && typeof value === 'object' && !Array.isArray(value);
-function assert(ok, message) {
+const digest = (value: any) => createHash('sha256').update(value).digest('hex');
+const record = (value: any) => value && typeof value === 'object' && !Array.isArray(value);
+function assert(ok: any, message: any) {
   if (!ok) throw Error(message);
 }
-function text(value, label, max = 20000) {
+function text(value: any, label: any, max = 20000) {
   if (value === undefined || value === null) return '';
   assert(['string', 'number', 'boolean'].includes(typeof value), `Invalid Timing ${label}.`);
   const result = String(value).trim();
   assert(result.length <= max, `Timing ${label} is too long.`);
   return result;
 }
-function timingCarId(id) {
+function timingCarId(id: any) {
   assert(typeof id === 'string' && id.trim() && id.length <= 200, 'A Timing car needs an ID.');
   return 'timing-' + digest(id);
 }
 
 // Convert file imports into the existing selective review flow. Never mutate a collection here.
-function timingPackage(input) {
+function timingPackage(input: any) {
   assert(record(input) && input.format === 'slotforge-timing-export', 'Choose a SlotForge Timing export.');
   assert(input.fileVersion === 1, 'Unsupported Timing export version. This app supports file version 1.');
   assert(
@@ -47,9 +47,9 @@ function timingPackage(input) {
   const definitions = input.customFields?.slotcars;
   assert(definitions === undefined || Array.isArray(definitions), 'Invalid Timing custom field definitions.');
   const customLabels = new Map<any, any>(
-    (definitions || []).filter(record).map(f => [f.id, text(f.label || f.id, 'custom field label', 200)])
+    (definitions || []).filter(record).map((f: any) => [f.id, text(f.label || f.id, 'custom field label', 200)])
   );
-  const cars = input.items.slotcars.map((row, index) => {
+  const cars = input.items.slotcars.map((row: any, index: any) => {
     assert(record(row), `Invalid Timing car ${index + 1}.`);
     const id = timingCarId(row.id);
     assert(!seen.has(id), 'Duplicate Timing car ID.');
@@ -119,7 +119,7 @@ function timingPackage(input) {
         'Maximum 40 additional Timing photos per car.'
       );
       if (row.extraPictures.length)
-        car.photos = row.extraPictures.map((data, i) => ({
+        car.photos = row.extraPictures.map((data: any, i: any) => ({
           id: 'timing-photo-' + digest(row.id + '|' + i),
           name: 'Timing photo ' + (i + 1),
           data

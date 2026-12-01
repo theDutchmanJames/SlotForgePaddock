@@ -3,7 +3,7 @@ const path=require('node:path');
 const assert=require('node:assert/strict');
 const {initial,Store,makePackage}=require('../src/store.cjs');
 const {dialog}=require('electron');
-module.exports=async(win,store,network,media,services: Record<string, any>={})=>{
+module.exports=async(win: any,store: any,network: any,media: any,services: Record<string, any>={})=>{
   win.webContents.setBackgroundThrottling(false);
   // The developer's real mouse never reaches the test window: once a step shows it (full screen, or
   // support/window-focus.cts), a pointer resting over it would otherwise send real mouse moves.
@@ -14,13 +14,13 @@ module.exports=async(win,store,network,media,services: Record<string, any>={})=>
   // Retry only that transient capture failure; assertions and persistent
   // capture errors still fail the suite normally.
   const capture=win.webContents.capturePage.bind(win.webContents);
-  win.webContents.capturePage=async(...args)=>{for(let attempt=0;;attempt++){try{return await capture(...args);}catch(e){if(attempt>=2||!String(e).includes('UnknownVizError'))throw e;console.log('Retrying transient screenshot capture ('+(attempt+1)+'/2).');await new Promise(resolve=>setTimeout(resolve,200));}}};
+  win.webContents.capturePage=async(...args: any[])=>{for(let attempt=0;;attempt++){try{return await capture(...args);}catch(e){if(attempt>=2||!String(e).includes('UnknownVizError'))throw e;console.log('Retrying transient screenshot capture ('+(attempt+1)+'/2).');await new Promise(resolve=>setTimeout(resolve,200));}}};
   store.data=initial();store.persist(store.data);await win.webContents.executeJavaScript('localStorage.clear()',true);await win.webContents.reload();
-  const errors=[];win.webContents.on('console-message',(_e,...args)=>{const message=args.find(x=>typeof x==='string');if(message&&/Uncaught|TypeError|ReferenceError/.test(message))errors.push(message);});
-  const js=async code=>{fs.writeFileSync(path.join(__dirname,'..','.qa','smoke-current.txt'),code);try{const executable=code.replace(/new Promise\((\w+)=>requestAnimationFrame\(\(\)=>requestAnimationFrame\(\1\)\)\)/g,'Promise.race([$&,new Promise(resolve=>setTimeout(resolve,500))])');return await win.webContents.executeJavaScript(executable,true);}catch(e){throw Error(e.message+'\nRenderer check: '+code,{cause:e});}};
-  const wait=async condition=>{for(let i=0;i<100;i++){if(await js(condition))return;await new Promise(r=>setTimeout(r,50));}throw Error('UI wait failed: '+condition+'; '+await js("document.querySelector('#form-error')?.textContent||document.querySelector('#toast')?.textContent||''"));};
-  const click=async selector=>{await wait(`!!document.querySelector(${JSON.stringify(selector)})`);await js(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});if(typeof el.click==='function')el.click();else el.dispatchEvent(new MouseEvent('click',{bubbles:true}));})()`);await new Promise(r=>setTimeout(r,90));await wait('!actionBusy&&!viewPendingKey');};
-  const fill=async values=>js(`(()=>{const values=${JSON.stringify(values)};for(const [name,value]of Object.entries(values)){const el=document.querySelector('[name="'+name+'"]');if(!el)throw Error('Missing field '+name);el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));}})()`);
+  const errors: any[]=[];win.webContents.on('console-message',(_e: any,...args: any[])=>{const message=args.find(x=>typeof x==='string');if(message&&/Uncaught|TypeError|ReferenceError/.test(message))errors.push(message);});
+  const js=async (code: any)=>{fs.writeFileSync(path.join(__dirname,'..','.qa','smoke-current.txt'),code);try{const executable=code.replace(/new Promise\((\w+)=>requestAnimationFrame\(\(\)=>requestAnimationFrame\(\1\)\)\)/g,'Promise.race([$&,new Promise(resolve=>setTimeout(resolve,500))])');return await win.webContents.executeJavaScript(executable,true);}catch(e){throw Error((e as any).message+'\nRenderer check: '+code,{cause:e});}};
+  const wait=async (condition: any)=>{for(let i=0;i<100;i++){if(await js(condition))return;await new Promise(r=>setTimeout(r,50));}throw Error('UI wait failed: '+condition+'; '+await js("document.querySelector('#form-error')?.textContent||document.querySelector('#toast')?.textContent||''"));};
+  const click=async (selector: any)=>{await wait(`!!document.querySelector(${JSON.stringify(selector)})`);await js(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});if(typeof el.click==='function')el.click();else el.dispatchEvent(new MouseEvent('click',{bubbles:true}));})()`);await new Promise(r=>setTimeout(r,90));await wait('!actionBusy&&!viewPendingKey');};
+  const fill=async (values: any)=>js(`(()=>{const values=${JSON.stringify(values)};for(const [name,value]of Object.entries(values)){const el=document.querySelector('[name="'+name+'"]');if(!el)throw Error('Missing field '+name);el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));}})()`);
   const submit=async(): Promise<any>=>{await js(`document.querySelector('#modal-form').requestSubmit()`);await wait(`!document.querySelector('#dialog').open`);};
   await wait(`document.body.textContent.includes('On the workbench')`);
   if(process.argv.includes('--car-actions-only')){const checks=await require('./car-actions-smoke.cjs')({store,js,wait,click,submit});assert.deepEqual(errors,[]);fs.writeFileSync(path.join(__dirname,'../.qa','car-actions-result.json'),JSON.stringify({passed:true,checks},null,2));console.log(checks);return;}
@@ -94,7 +94,7 @@ module.exports=async(win,store,network,media,services: Record<string, any>={})=>
   await click('[data-action="section"][data-id="Setups"]');await click('[data-action="save-setup"]');await fill({name:'Baseline QA',setupSource:'snapshot'});await js("document.querySelector('#setup-source').dispatchEvent(new Event('change'))");await submit();assert.equal(store.data.setups.length,1);
   await click('[data-action="nav"][data-id="Parts"]');await click('[data-action="add-part"]');await fill({name:'QA tyres',quantity:'4',category:'Wheels & tyres',partType:'Tyre'});await submit();assert.equal(store.data.parts.length,1);
   await click('[data-action="install-stock"]');await fill({quantity:'2',position:'Rear axle',field:'rearTyres'});await submit();assert.equal(store.data.installations.length,1);
-  await click('[data-action="nav"][data-id="Cars"]');await click('[data-action="mode"][data-id="table"]');await wait(`!!document.querySelector('table')`);await click('[data-action="open-car"]');await click('[data-action="add-work"]');await fill({title:'Braid inspection',task:'Braids',nextDue:'2026-11-20'});await submit();assert.ok(store.data.events.some(e=>e.title==='Braid inspection'));
+  await click('[data-action="nav"][data-id="Cars"]');await click('[data-action="mode"][data-id="table"]');await wait(`!!document.querySelector('table')`);await click('[data-action="open-car"]');await click('[data-action="add-work"]');await fill({title:'Braid inspection',task:'Braids',nextDue:'2026-11-20'});await submit();assert.ok(store.data.events.some((e: any)=>e.title==='Braid inspection'));
   for(const name of ['Overview','Cars','Parts','Workshop','Connections','Import & Export','Settings']){await click(`[data-action="nav"][data-id="${name}"]`);await wait(`document.querySelector('#main').innerText.length>30`);}
   await click('[data-action="settings-section"][data-id="Database"]');await click('[data-action="preferences"]');await fill({name:'QA collection',theme:'light'});await submit();await wait(`document.documentElement.dataset.theme==='light'`);
   await click('[data-action="preferences"]');await fill({name:'QA collection',theme:'dark'});await submit();
@@ -104,25 +104,25 @@ module.exports=async(win,store,network,media,services: Record<string, any>={})=>
   const importPath=path.join(qa,'test-package.json');fs.writeFileSync(importPath,JSON.stringify(makePackage(member.data,[memberCar])));
   dialog.showOpenDialog=async()=>({canceled:false,filePaths:[importPath]});
   await click('[data-action="nav"][data-id="Import & Export"]');await click('[data-action="import"]');await wait(`document.body.textContent.includes('Submitted Porsche')`);assert.equal(store.data.cars.length,1);
-  await click('[data-action="accept-review"]');await wait(`document.body.textContent.includes('Your review inbox is clear')`);assert.equal(store.data.cars.length,2);assert.equal(store.data.cars.find(c=>c.id===memberCar).privateNotes,undefined);
+  await click('[data-action="accept-review"]');await wait(`document.body.textContent.includes('Your review inbox is clear')`);assert.equal(store.data.cars.length,2);assert.equal(store.data.cars.find((c: any)=>c.id===memberCar).privateNotes,undefined);
   const backupPath=path.join(qa,'test-backup.json');dialog.showSaveDialog=async()=>({canceled:false,filePath:backupPath});
   await click('[data-action="nav"][data-id="Import & Export"]');await click('[data-action="backup"]');assert.equal(JSON.parse(fs.readFileSync(backupPath)).database.cars.length,2);
   await click('[data-action="nav"][data-id="Cars"]');await click('[data-action="open-car"]');await click('[data-action="section"][data-id="Photos & documents"]');
   const imagePath=path.join(qa,'fixture.png');fs.writeFileSync(imagePath,(await win.webContents.capturePage()).toPNG());dialog.showOpenDialog=async()=>({canceled:false,filePaths:[imagePath]});
-  await click('[data-action="main-photo"]');await wait(`!!document.querySelector('.photo-grid img')`);assert.ok(store.data.cars.some(c=>c.picture==='data:image/png;base64,'+fs.readFileSync(imagePath).toString('base64')));await wait(`document.querySelector('.photo-grid img').naturalWidth>0`);
+  await click('[data-action="main-photo"]');await wait(`!!document.querySelector('.photo-grid img')`);assert.ok(store.data.cars.some((c: any)=>c.picture==='data:image/png;base64,'+fs.readFileSync(imagePath).toString('base64')));await wait(`document.querySelector('.photo-grid img').naturalWidth>0`);
   await click('[data-action="section"][data-id="Performance"]');await click('[data-action="add-test"]');await fill({track:'QA track',laps:'12',best:'6.42',notes:'Stable'});await submit();assert.equal(store.data.tests.length,1);
-  const originalCar=store.data.cars.find(c=>c.name==='Smoke test Corvette').id;
+  const originalCar=store.data.cars.find((c: any)=>c.name==='Smoke test Corvette').id;
   // A settings-only setup must return the currently tracked tyres to used spares.
   await click('[data-action="nav"][data-id="Cars"]');await click(`[data-action="open-car"][data-id="${originalCar}"]`);
   await click('[data-action="section"][data-id="Setups"]');await click('[data-action="apply-setup"]');await click('[data-action="preview-setup"]');
-  await js(`document.querySelector('[name="confirmed"]').checked=true`);await submit();assert.equal(store.data.installations.filter(i=>!i.removed).length,0);
+  await js(`document.querySelector('[name="confirmed"]').checked=true`);await submit();assert.equal(store.data.installations.filter((i: any)=>!i.removed).length,0);
   await click('[data-action="nav"][data-id="Parts"]');await click('[data-action="add-part"]');await fill({name:'QA motor',quantity:'1',category:'Motors & motor parts',partType:'Motor',tracking:'individual'});await submit();
-  const motor=store.data.parts.find(p=>p.name==='QA motor').id,tyres=store.data.parts.find(p=>p.name==='QA tyres'&&p.condition==='New').id;
+  const motor=store.data.parts.find((p: any)=>p.name==='QA motor').id,tyres=store.data.parts.find((p: any)=>p.name==='QA tyres'&&p.condition==='New').id;
   await click('[data-action="parts-tab"][data-id="Assemblies"]');await click('[data-action="add-assembly"]');await fill({name:'QA drive unit',component0:tyres,quantity0:'2',field0:'rearTyres',component1:motor,quantity1:'1',field1:'motor',location:'Pit box'});await submit();
   assert.equal(store.data.assemblies.length,1);
   await click('[data-action="install-assembly"]');await fill({carId:memberCar});await js(`document.querySelector('[name="confirmed"]').checked=true`);await submit();
   await click('[data-action="nav"][data-id="Cars"]');await click(`[data-action="open-car"][data-id="${memberCar}"]`);await click('[data-action="section"][data-id="Setups"]');await click('[data-action="save-setup"]');await fill({name:'Assembly baseline',setupSource:'snapshot'});await js("document.querySelector('#setup-source').dispatchEvent(new Event('change'))");await submit();
-  const assemblySetup=store.data.setups.find(s=>s.name==='Assembly baseline').id;
+  const assemblySetup=store.data.setups.find((s: any)=>s.name==='Assembly baseline').id;
   await click('[data-action="nav"][data-id="Parts"]');await click('[data-action="remove-assembly"]');await fill({location:'Used pit box'});await js(`document.querySelector('[name="confirmed"]').checked=true`);await submit();assert.equal(store.data.assemblies[0].carId,null);
   await click('[data-action="install-assembly"]');await fill({carId:originalCar});await js(`document.querySelector('[name="confirmed"]').checked=true`);await submit();
   await click('[data-action="nav"][data-id="Cars"]');await click(`[data-action="open-car"][data-id="${memberCar}"]`);await click('[data-action="section"][data-id="Setups"]');await click(`[data-action="apply-setup"][data-id="${assemblySetup}"]`);await click('[data-action="preview-setup"]');
@@ -131,7 +131,7 @@ module.exports=async(win,store,network,media,services: Record<string, any>={})=>
   fs.writeFileSync(path.join(qa,'setup-review.png'),(await win.webContents.capturePage()).toPNG());
   await js(`document.querySelector('[name="confirmed"]').checked=true;document.querySelector('[name="transfers"]').checked=true`);await submit();assert.equal(store.data.assemblies[0].carId,memberCar);
   await click('[data-action="nav"][data-id="Parts"]');fs.writeFileSync(path.join(qa,'assemblies.png'),(await win.webContents.capturePage()).toPNG());
-  await click('[data-action="dismantle-assembly"]');await submit();assert.ok(store.data.assemblies[0].dismantled);assert.equal(store.data.installations.filter(i=>!i.removed&&i.assemblyId).length,0);
+  await click('[data-action="dismantle-assembly"]');await submit();assert.ok(store.data.assemblies[0].dismantled);assert.equal(store.data.installations.filter((i: any)=>!i.removed&&i.assemblyId).length,0);
   await click('[data-action="nav"][data-id="Cars"]');await click('[data-action="mode"][data-id="gallery"]');
   fs.mkdirSync(path.join(__dirname,'..','.qa'),{recursive:true});const shot=await win.webContents.capturePage();fs.writeFileSync(path.join(__dirname,'..','.qa','cars.png'),shot.toPNG());
   await click('[data-action="open-car"]');const profile=await win.webContents.capturePage();fs.writeFileSync(path.join(__dirname,'..','.qa','profile.png'),profile.toPNG());

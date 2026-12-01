@@ -49,46 +49,46 @@ const SPECIAL = {
 };
 
 /** Lower case without accents: "Citroën" matches "citroen", "Ørsted" matches "orsted". */
-function fold(value) {
+function fold(value: any) {
   return String(value ?? '')
-    .replace(/[øØłŁæÆœŒßđĐþÞ]/g, ch => SPECIAL[ch])
+    .replace(/[øØłŁæÆœŒßđĐþÞ]/g, ch => (SPECIAL as any)[ch])
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase();
 }
 
-function words(query) {
+function words(query: any) {
   return fold(query).split(/\s+/).filter(Boolean).slice(0, 12);
 }
 
-const text = value => (typeof value === 'string' || typeof value === 'number' ? String(value) : '');
-const list = value => (Array.isArray(value) ? value.map(text) : [text(value)]);
+const text = (value: any) => (typeof value === 'string' || typeof value === 'number' ? String(value) : '');
+const list = (value: any) => (Array.isArray(value) ? value.map(text) : [text(value)]);
 
 /**
  * Ranks a record: lower is better, null when a word is missing.
  * An exact reference or name counts most; other fields only need to contain the words.
  */
-function rank(title, fields, terms, phrase, reference = '') {
+function rank(title: any, fields: any, terms: any, phrase: any, reference = '') {
   const name = fold(title);
   const all = [name, ...fields.map(fold)].join(' ');
-  if (!terms.every(t => all.includes(t))) return null;
+  if (!terms.every((t: any) => all.includes(t))) return null;
   return nameRank(name, terms, phrase, reference);
 }
 
-function nameRank(name, terms, phrase, reference) {
+function nameRank(name: any, terms: any, phrase: any, reference: any) {
   if (reference && fold(reference) === phrase) return 0;
   if (name === phrase) return 0;
   if (name.startsWith(phrase)) return 1;
-  if (terms.every(t => name.includes(t))) return name.split(/[\s\-/]+/).some(w => w.startsWith(terms[0])) ? 2 : 3;
+  if (terms.every((t: any) => name.includes(t))) return name.split(/[\s\-/]+/).some((w: any) => w.startsWith(terms[0])) ? 2 : 3;
   return 4;
 }
 
-function sorted(found) {
-  return found.sort((a, b) => a.rank - b.rank || a.order - b.order || a.label.localeCompare(b.label));
+function sorted(found: any) {
+  return found.sort((a: any, b: any) => a.rank - b.rank || a.order - b.order || a.label.localeCompare(b.label));
 }
 
 // What a result shows. Builders only read the fields named here.
-function carItem(c) {
+function carItem(c: any) {
   const wishlist = c.collectionStatus === 'wishlist';
   return {
     id: c.id,
@@ -101,7 +101,7 @@ function carItem(c) {
     archived: !!c.archived
   };
 }
-function partItem(p) {
+function partItem(p: any) {
   const owned = Number(p.quantity) > 0;
   return {
     id: p.id,
@@ -115,14 +115,14 @@ function partItem(p) {
   };
 }
 const JOB_STATUS = { active: 'Active', completed: 'Completed', cancelled: 'Cancelled' };
-function jobItem(j, car) {
+function jobItem(j: any, car: any) {
   return {
     id: j.id,
     label: text(j.name) || 'Workshop job',
-    detail: [car, JOB_STATUS[j.status] || ''].filter(Boolean).join(' · ')
+    detail: [car, (JOB_STATUS as any)[j.status] || ''].filter(Boolean).join(' · ')
   };
 }
-function guideItem(d, car) {
+function guideItem(d: any, car: any) {
   return {
     id: d.id,
     label: text(d.title) || text(d.name) || 'Manual',
@@ -130,7 +130,7 @@ function guideItem(d, car) {
   };
 }
 
-function check(query) {
+function check(query: any) {
   if (typeof query !== 'string' || query.length > MAX_QUERY) {
     throw Object.assign(Error(`Search for up to ${MAX_QUERY} characters.`), { code: 'INVALID_QUERY' });
   }
@@ -138,20 +138,20 @@ function check(query) {
 const empty = () => ({ total: 0, items: [] });
 
 /** In-memory search over a plain collection object (older JSON collections, and tests). */
-function search(db, query, { limit = LIMIT }: Record<string, any> = {}) {
+function search(db: any, query: any, { limit = LIMIT }: Record<string, any> = {}) {
   check(query);
   const terms = words(query),
     phrase = terms.join(' ');
   if (!terms.length) return { query, cars: empty(), parts: empty(), jobs: empty(), guides: empty() };
-  const carNames = new Map<any, any>((db.cars || []).map(c => [c.id, text(c.name)]));
-  const pick = found => {
-    const hits = sorted(found.filter(x => x.rank !== null));
-    return { total: hits.length, items: hits.slice(0, limit).map(x => x.item) };
+  const carNames = new Map<any, any>((db.cars || []).map((c: any) => [c.id, text(c.name)]));
+  const pick = (found: any) => {
+    const hits = sorted(found.filter((x: any) => x.rank !== null));
+    return { total: hits.length, items: hits.slice(0, limit).map((x: any) => x.item) };
   };
   const cars = pick(
     (db.cars || [])
-      .filter(c => !c.merge)
-      .map(c => {
+      .filter((c: any) => !c.merge)
+      .map((c: any) => {
         const item = carItem(c);
         return {
           item,
@@ -169,8 +169,8 @@ function search(db, query, { limit = LIMIT }: Record<string, any> = {}) {
   );
   const parts = pick(
     (db.parts || [])
-      .filter(p => !p.archived)
-      .map(p => {
+      .filter((p: any) => !p.archived)
+      .map((p: any) => {
         const item = partItem(p);
         return {
           item,
@@ -187,7 +187,7 @@ function search(db, query, { limit = LIMIT }: Record<string, any> = {}) {
       })
   );
   const jobs = pick(
-    (db.jobs || []).map(j => {
+    (db.jobs || []).map((j: any) => {
       const car = carNames.get(j.carId) || '';
       const item = jobItem(j, car);
       return {
@@ -200,8 +200,8 @@ function search(db, query, { limit = LIMIT }: Record<string, any> = {}) {
   );
   const guides = pick(
     (db.documents || [])
-      .filter(d => d.guide === true)
-      .map(d => {
+      .filter((d: any) => d.guide === true)
+      .map((d: any) => {
         const car = d.carId ? carNames.get(d.carId) || '' : '';
         const item = guideItem(d, car);
         return { item, label: item.label, order: 0, rank: rank(d.title, [d.name, car].map(text), terms, phrase) };
@@ -212,12 +212,12 @@ function search(db, query, { limit = LIMIT }: Record<string, any> = {}) {
 
 // ---- SQLite collections: search the index, read only what is shown ----
 
-const field = name =>
+const field = (name: any) =>
   `COALESCE((SELECT json_extract(f.json,'$') FROM record_fields f WHERE f.record=r.key AND f.path='${JSON.stringify([name])}'),'')`;
 // All searched fields of a record in one lookup (much faster than one lookup per field).
-const fields = names =>
-  `COALESCE((SELECT group_concat(json_extract(f.json,'$'),' ') FROM record_fields f WHERE f.record=r.key AND f.path IN (${names.map(n => `'${JSON.stringify([n])}'`).join(',')})),'')`;
-const flag = (name, json) =>
+const fields = (names: any) =>
+  `COALESCE((SELECT group_concat(json_extract(f.json,'$'),' ') FROM record_fields f WHERE f.record=r.key AND f.path IN (${names.map((n: any) => `'${JSON.stringify([n])}'`).join(',')})),'')`;
+const flag = (name: any, json: any) =>
   `EXISTS(SELECT 1 FROM record_fields f WHERE f.record=r.key AND f.path='${JSON.stringify([name])}' AND f.json='${json}')`;
 const carName = `COALESCE((SELECT c.name FROM query_records c WHERE c.bucket='["cars"]' AND c.key=json_array('cars','id:'||q.car_id)),'')`;
 
@@ -253,9 +253,9 @@ const KINDS = {
   }
 };
 
-const candidateSql = kind =>
-  `SELECT r.key key,${kind === 'guides' ? `COALESCE(NULLIF(${field('title')},''),${field('name')})` : field('name')} label,${KINDS[kind].reference} reference,${KINDS[kind].order} ord,${KINDS[kind].text} text
-    FROM records r JOIN query_records q ON q.key=r.key WHERE q.bucket=? AND ${KINDS[kind].where}`;
+const candidateSql = (kind: any) =>
+  `SELECT r.key key,${kind === 'guides' ? `COALESCE(NULLIF(${field('title')},''),${field('name')})` : field('name')} label,${(KINDS as any)[kind].reference} reference,${(KINDS as any)[kind].order} ord,${(KINDS as any)[kind].text} text
+    FROM records r JOIN query_records q ON q.key=r.key WHERE q.bucket=? AND ${(KINDS as any)[kind].where}`;
 
 // Above this many records of one kind, each search asks the database instead of keeping
 // every record's searchable text in memory.
@@ -267,25 +267,25 @@ const REMEMBER_UP_TO = 20000;
  * a search; it is remembered for the revision, so the next keystroke only compares text.
  * Null when there are too many records to keep.
  */
-function prepared(reader, kind, upTo) {
+function prepared(reader: any, kind: any, upTo: any) {
   return require('./revision-memory.cjs').remember(reader, 'search:' + kind, () => {
-    const bucket = JSON.stringify([KINDS[kind].bucket]);
+    const bucket = JSON.stringify([(KINDS as any)[kind].bucket]);
     if (reader.db.prepare('SELECT count(*) n FROM query_records WHERE bucket=?').get(bucket).n > upTo) return null;
     return reader.db
       .prepare(candidateSql(kind))
       .all(bucket)
-      .map(row => ({ key: row.key, label: row.label, reference: row.reference, ord: row.ord, text: fold(row.text) }));
+      .map((row: any) => ({ key: row.key, label: row.label, reference: row.reference, ord: row.ord, text: fold(row.text) }));
   });
 }
 
 /** The first candidates that contain every word, and how many records match in all. */
-function candidates(reader, kind, terms, rememberUpTo = REMEMBER_UP_TO) {
+function candidates(reader: any, kind: any, terms: any, rememberUpTo = REMEMBER_UP_TO) {
   const all = prepared(reader, kind, rememberUpTo);
   if (all) {
-    const matches = all.filter(row => terms.every(t => row.text.includes(t)));
+    const matches = all.filter((row: any) => terms.every((t: any) => row.text.includes(t)));
     return { rows: matches.slice(0, CANDIDATES + 1), total: matches.length };
   }
-  const bucket = JSON.stringify([KINDS[kind].bucket]);
+  const bucket = JSON.stringify([(KINDS as any)[kind].bucket]);
   const conditions = terms.map(() => 'instr(sf_fold(text),?)>0').join(' AND ');
   const sql = `SELECT key,label,reference,ord FROM (${candidateSql(kind)}) WHERE ${conditions}`;
   const rows = reader.db.prepare(`${sql} LIMIT ${CANDIDATES + 1}`).all(bucket, ...terms);
@@ -298,10 +298,10 @@ function candidates(reader, kind, terms, rememberUpTo = REMEMBER_UP_TO) {
   };
 }
 
-function searchIndex(reader, kind, terms, phrase, limit) {
+function searchIndex(reader: any, kind: any, terms: any, phrase: any, limit: any) {
   const { rows, total } = candidates(reader, kind, terms);
   const ranked = sorted(
-    rows.map(row => ({
+    rows.map((row: any) => ({
       key: row.key,
       label: String(row.label || ''),
       order: Number(row.ord) || 0,
@@ -331,15 +331,15 @@ function searchIndex(reader, kind, terms, phrase, limit) {
  * Searches the open collection. Uses the database index when the collection is stored
  * in SQLite, so nothing is loaded into memory; otherwise searches the in-memory data.
  */
-function searchStore(store, query, { limit = LIMIT }: Record<string, any> = {}) {
+function searchStore(store: any, query: any, { limit = LIMIT }: Record<string, any> = {}) {
   check(query);
   if (!store.file || store.expectedIdentity === null || !store.deferredState)
     return search(store.data, query, { limit });
   const terms = words(query),
     phrase = terms.join(' ');
   if (!terms.length) return { query, cars: empty(), parts: empty(), jobs: empty(), guides: empty() };
-  return require('./sqlite-query.cjs').read(store, null, reader => {
-    reader.db.function('sf_fold', { deterministic: true }, value => fold(value));
+  return require('./sqlite-query.cjs').read(store, null, (reader: any) => {
+    reader.db.function('sf_fold', { deterministic: true }, (value: any) => fold(value));
     const out: Record<string, any> = { query };
     for (const kind of Object.keys(KINDS)) out[kind] = searchIndex(reader, kind, terms, phrase, limit);
     return out;

@@ -28,7 +28,7 @@ const db = {
   ],
 };
 
-const ids = group => group.items.map(x => x.id);
+const ids = (group: any) => group.items.map((x: any) => x.id);
 
 test('every word must match, in any order and any field', () => {
   assert.deepEqual(ids(S.search(db, 'gulf porsche').cars), ['c1']);
@@ -48,7 +48,7 @@ test('ranking: exact reference first, name matches before other fields, collecti
   const porsche = ids(S.search(db, 'porsche').cars);
   assert.deepEqual(porsche, ['c1', 'c4', 'c3', 'c6'], 'collection, wishlist, archived; a location match last');
   assert.ok(!porsche.includes('c5'), 'merged-away cars are hidden');
-  const car = S.search(db, 'porsche').cars.items.find(c => c.id === 'c4');
+  const car = S.search(db, 'porsche').cars.items.find((c: any) => c.id === 'c4');
   assert.equal(car.wishlist, true);
   assert.match(car.detail, /Wishlist/);
 });
@@ -92,9 +92,9 @@ test('results carry only labels and ids, never photos or document contents', () 
 // ---- The same search on a real SQLite collection, through the index ----
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { Store } = require('../src/store.cjs');
-const act = (s, a, p: Record<string, any> = {}): any => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result;
+const act = (s: any, a: any, p: Record<string, any> = {}): any => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result;
 
-function stored(t): any {
+function stored(t: any): any {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-search-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const s = new Store(path.join(dir, 'db.sqlite'));
@@ -104,17 +104,17 @@ function stored(t): any {
   act(s, 'part.save', { data: { name: 'Pinion 9T', maker: 'Slot.it', reference: 'PS09', category: 'Transmission', partType: 'Pinion', quantity: 4, tracking: 'quantity' } });
   act(s, 'part.save', { data: { name: 'Crown 27T', maker: 'Slot.it', reference: 'GS1827', category: 'Transmission', partType: 'Crown', quantity: 0, tracking: 'quantity' } });
   act(s, 'job.start', { kind: 'general', carId: gulf, name: 'Replace braids' });
-  s.transact(d => { for (let i = 0; i < 200; i++) d.cars.push({ ...d.cars[2], id: 'mini-' + i, name: 'Mini Cooper ' + i, reference: 'M' + i }); });
+  s.transact((d: any) => { for (let i = 0; i < 200; i++) d.cars.push({ ...d.cars[2], id: 'mini-' + i, name: 'Mini Cooper ' + i, reference: 'M' + i }); });
   return { s, gulf, open: () => new Store(s.file, { deferred: true }) };
 }
 
-function cold(store): any {
+function cold(store: any): any {
   for (const bucket of ['cars', 'parts', 'jobs', 'documents']) {
     assert.ok(!store.deferredState.stats.loadedSections.includes(bucket), bucket + ' was loaded into memory');
   }
 }
 
-test('stored collections are searched through the index without loading them into memory', t => {
+test('stored collections are searched through the index without loading them into memory', (t: any) => {
   const { gulf, open } = stored(t);
   const d = open();
   const r = S.searchStore(d, 'gulf porsche');
@@ -122,25 +122,25 @@ test('stored collections are searched through the index without loading them int
   assert.equal(r.cars.items[0].label, 'Porsche 917K Gulf');
   assert.equal(r.cars.items[0].detail, 'Slot.it · CA02a');
   assert.deepEqual(Object.keys(r.cars.items[0]).sort(), ['archived', 'detail', 'id', 'label', 'wishlist']);
-  assert.deepEqual(r.jobs.items.map(j => j.label), ['Replace braids'], "a car's jobs are found by the car");
+  assert.deepEqual(r.jobs.items.map((j: any) => j.label), ['Replace braids'], "a car's jobs are found by the car");
   assert.equal(S.searchStore(d, 'braids').jobs.items[0].detail, 'Porsche 917K Gulf · Active');
-  assert.deepEqual(S.searchStore(d, 'slot.it').parts.items.map(p => p.label), ['Pinion 9T', 'Crown 27T'], 'owned first');
+  assert.deepEqual(S.searchStore(d, 'slot.it').parts.items.map((p: any) => p.label), ['Pinion 9T', 'Crown 27T'], 'owned first');
   const pinion = S.searchStore(d, 'ps09').parts.items[0];
   assert.ok(pinion.category, 'carries the category needed to open the part');
   assert.equal(pinion.owned, true);
   cold(d);
 });
 
-test('stored collections: marque, class and livery are searched; accents are ignored', t => {
+test('stored collections: marque, class and livery are searched; accents are ignored', (t: any) => {
   const { open } = stored(t);
   const d = open();
-  assert.deepEqual(S.searchStore(d, 'ferrari').cars.items.map(c => c.label), ['F40 Competizione']);
-  assert.deepEqual(S.searchStore(d, 'gt1 rosso').cars.items.map(c => c.label), ['F40 Competizione']);
-  assert.deepEqual(S.searchStore(d, 'citroen').cars.items.map(c => c.label), ['Citroën DS3 WRC']);
+  assert.deepEqual(S.searchStore(d, 'ferrari').cars.items.map((c: any) => c.label), ['F40 Competizione']);
+  assert.deepEqual(S.searchStore(d, 'gt1 rosso').cars.items.map((c: any) => c.label), ['F40 Competizione']);
+  assert.deepEqual(S.searchStore(d, 'citroen').cars.items.map((c: any) => c.label), ['Citroën DS3 WRC']);
   cold(d);
 });
 
-test('stored collections: results are limited and the total is exact', t => {
+test('stored collections: results are limited and the total is exact', (t: any) => {
   const { open } = stored(t);
   const d = open();
   const r = S.searchStore(d, 'mini cooper');
@@ -150,7 +150,7 @@ test('stored collections: results are limited and the total is exact', t => {
   cold(d);
 });
 
-test('the in-memory and index searches agree', t => {
+test('the in-memory and index searches agree', (t: any) => {
   const { s, open } = stored(t);
   const d = open();
   for (const q of ['porsche', 'slot.it', 'ferrari', 'braids', 'mini 12', 'nothing here']) {

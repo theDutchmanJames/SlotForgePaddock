@@ -3,18 +3,18 @@
 // Both use the normal car.archive and car.delete steps, one car at a time.
 
 // A selected car can be on another page of the list, so it may not be loaded.
-async function carActionTarget(id) {
-  const loaded = db.cars.find(c => c.id === id);
+async function carActionTarget(id: any) {
+  const loaded = db.cars.find((c: any) => c.id === id);
   if (loaded || !db._view) return loaded;
   const r = await api('read', { queryView: { page: 'Cars', carId: id, section: 'Overview' } });
-  return r.data.cars.find(c => c.id === id);
+  return r.data.cars.find((c: any) => c.id === id);
 }
 async function refreshCarsAfterAction() {
   if (db._view) await loadView();
   else render();
 }
 const carQuickActionsAvailable = () => local() && !db.club && !clubState?.active;
-function carCardActions(c) {
+function carCardActions(c: any) {
   if (!carQuickActionsAvailable()) return '';
   const restore = !!c.archived;
   return (
@@ -39,7 +39,7 @@ function carSelectionActions() {
     ) + btn(icon('trash') + ' Delete selected…', 'cars-delete-selected', 'small danger')
   );
 }
-function carDeleteDetails(plan) {
+function carDeleteDetails(plan: any) {
   const c = plan.counts,
     parts = [
       c.setups && `${c.setups} ${c.setups === 1 ? 'setup' : 'setups'}`,
@@ -50,17 +50,17 @@ function carDeleteDetails(plan) {
     ].filter(Boolean);
   return parts;
 }
-function carNameList(names) {
+function carNameList(names: any) {
   const shown = names.slice(0, 8);
-  return `<ul class="car-action-list">${shown.map(n => `<li>${esc(n)}</li>`).join('')}${names.length > shown.length ? `<li class="muted">and ${names.length - shown.length} more</li>` : ''}</ul>`;
+  return `<ul class="car-action-list">${shown.map((n: any) => `<li>${esc(n)}</li>`).join('')}${names.length > shown.length ? `<li class="muted">and ${names.length - shown.length} more</li>` : ''}</ul>`;
 }
-async function deleteCarNow(id) {
+async function deleteCarNow(id: any) {
   // Plan again right before each delete: it checks the car and gives the current revision.
   const plan = await api('plan', 'car.delete', { id });
   await change('car.delete', { id, revision: plan.revision, confirmName: plan.name, confirmed: true });
   selected.delete(id);
 }
-async function carActionsAction(action, id) {
+async function carActionsAction(action: any, id: any) {
   if (action === 'car-quick-archive') {
     const c = await carActionTarget(id);
     if (!c) throw Error('This car is no longer in the collection.');
@@ -98,7 +98,7 @@ async function carActionsAction(action, id) {
         selected.delete(c.id);
         done++;
       } catch (e) {
-        failed.push(`${c.name}: ${e.message}`);
+        failed.push(`${c.name}: ${(e as any).message}`);
       }
     }
     toast(
@@ -111,9 +111,9 @@ async function carActionsAction(action, id) {
   }
   if (action === 'cars-delete-selected') {
     const ids = [...selected],
-      plans = [];
+      plans: any[] = [];
     for (const one of ids) plans.push(await api('plan', 'car.delete', { id: one }));
-    const sum = key => plans.reduce((n, p) => n + (p.counts[key] || 0), 0),
+    const sum = (key: any) => plans.reduce((n, p) => n + (p.counts[key] || 0), 0),
       total = carDeleteDetails({
         counts: {
           setups: sum('setups'),
@@ -138,7 +138,7 @@ async function carActionsAction(action, id) {
             p.deleted = true;
             done++;
           } catch (e) {
-            failed.push(`${p.name}: ${e.message}`);
+            failed.push(`${p.name}: ${(e as any).message}`);
           }
         }
         if (db._view) await loadView();

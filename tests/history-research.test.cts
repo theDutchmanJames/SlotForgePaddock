@@ -10,7 +10,7 @@ test('research kit is car-specific, English, private-data free and round-trips a
 });
 test('completed research validates identity, version, types, sources and supported fields',()=>{
  assert.equal(model.preview(filled(),target).proposals.length,2);
- for(const mutate of [k=>k.target.carId='different',k=>k.target.databaseId='other',k=>k.version=2,k=>k.language='de',k=>k.research.team.value={},k=>k.research.team.value='x'.repeat(501),k=>k.research.classification.value='Confirmed',k=>k.research.privateNotes={value:'bad'},k=>k.sources[0].url='javascript:alert(1)',k=>k.sources[0].url='https://user:secret@example.org',k=>k.research.team.sourceUrls=['https://unlisted.example.org'],k=>k.research.team.uncertainty='x'.repeat(1001),k=>k.sources=Array(21).fill(k.sources[0])]){const k=filled();mutate(k);assert.throws(()=>model.preview(k,target));}
+ for(const mutate of [(k: any)=>k.target.carId='different',(k: any)=>k.target.databaseId='other',(k: any)=>k.version=2,(k: any)=>k.language='de',(k: any)=>k.research.team.value={},(k: any)=>k.research.team.value='x'.repeat(501),(k: any)=>k.research.classification.value='Confirmed',(k: any)=>k.research.privateNotes={value:'bad'},(k: any)=>k.sources[0].url='javascript:alert(1)',(k: any)=>k.sources[0].url='https://user:secret@example.org',(k: any)=>k.research.team.sourceUrls=['https://unlisted.example.org'],(k: any)=>k.research.team.uncertainty='x'.repeat(1001),(k: any)=>k.sources=Array(21).fill(k.sources[0])]){const k=filled();mutate(k);assert.throws(()=>model.preview(k,target));}
  const k=filled();k.research=JSON.parse('{"__proto__":{"value":"bad"}}');assert.throws(()=>model.preview(k,target),/Unsupported/);assert.equal(({} as any).value,undefined);
 });
 test('selective import preserves unselected values and photos, retains provenance and never mutates the preview',()=>{
@@ -31,11 +31,11 @@ test('research evidence survives store persistence and packages; old imports cle
 });
 test('generic HTML extracts labelled fields, decodes text and keeps alternatives separate',()=>{
  const p=web.parse('<title>A &amp; B</title><table><tr><th>Team:</th><td>A &amp; B</td></tr><tr><th>Team</th><td>Other entry</td></tr></table><dl><dt>Finishing result</dt><dd>DNF</dd></dl><script>team: fake</script><table hidden><tr><td>Year</td><td>2000</td></tr></table>','https://example.org/page');
- assert.equal(p.sources[0].title,'A & B');assert.equal(p.proposals.filter(p=>p.field==='team').length,2);assert.equal(p.proposals.find(p=>p.field==='finish').value,'DNF');assert.ok(!p.proposals.some(p=>p.field==='year'));assert.ok(p.proposals.every(p=>p.method==='webpage'&&p.sourceUrls[0]==='https://example.org/page'));
+ assert.equal(p.sources[0].title,'A & B');assert.equal(p.proposals.filter((p: any)=>p.field==='team').length,2);assert.equal(p.proposals.find((p: any)=>p.field==='finish').value,'DNF');assert.ok(!p.proposals.some((p: any)=>p.field==='year'));assert.ok(p.proposals.every((p: any)=>p.method==='webpage'&&p.sourceUrls[0]==='https://example.org/page'));
 });
 test('structured metadata is only a proposal, unknown JSON-LD fields do not execute or become claims',()=>{
  const p=web.parse('<meta name="description" content="An example miniature"><script type="application/ld+json">{"@type":"Product","description":"Another description","additionalProperty":[{"@type":"PropertyValue","name":"Race number","value":"12"}]}</script>','https://example.org');
- assert.equal(p.proposals.filter(p=>p.field==='history').length,2);assert.equal(p.proposals.find(p=>p.field==='raceNumber').value,'12');assert.ok(!p.proposals.some(p=>p.field==='classification'));assert.match(p.proposals[0].uncertainty,/confirm/);
+ assert.equal(p.proposals.filter((p: any)=>p.field==='history').length,2);assert.equal(p.proposals.find((p: any)=>p.field==='raceNumber').value,'12');assert.ok(!p.proposals.some((p: any)=>p.field==='classification'));assert.match(p.proposals[0].uncertainty,/confirm/);
  assert.throws(()=>web.parse('<script>alert(1)</script><p>No labelled facts</p>','https://example.org'),/No supported/);
 });
 test('generic reader bounds input, depth and repeated candidate count',()=>{
@@ -48,12 +48,12 @@ test('web URL guard excludes local, mapped, reserved and private networks',()=>{
  assert.equal(web.publicAddress('8.8.8.8'),true);assert.equal(web.publicAddress('2606:4700:4700::1111'),true);
  for(const url of ['file:///etc/passwd','http://localhost:1234','https://user:secret@example.org'])assert.throws(()=>web.pageURL(url));
 });
-function transport(responses,seen=[]): any{return (url,options,cb)=>{const req=new EventEmitter();req.destroy=()=>{};req.end=()=>queueMicrotask(()=>{seen.push({url,options});const item=responses.shift(),res=Readable.from(item.chunks||[Buffer.from(item.body||'')]);res.statusCode=item.status||200;res.headers=item.headers||{'content-type':'text/html'};cb(res);});return req;};}
+function transport(responses: any,seen: any[]=[]): any{return (url: any,options: any,cb: any)=>{const req=new EventEmitter();req.destroy=()=>{};req.end=()=>queueMicrotask(()=>{seen.push({url,options});const item=responses.shift(),res=Readable.from(item.chunks||[Buffer.from(item.body||'')]);res.statusCode=item.status||200;res.headers=item.headers||{'content-type':'text/html'};cb(res);});return req;};}
 const lookup=async(): Promise<any>=>[{address:'8.8.8.8',family:4}];
 test('web fetch pins DNS, sends no credentials and follows validated redirects',async()=>{
- const seen=[],page=await web.download('https://example.org/start',{lookup,request:transport([{status:302,headers:{location:'/final'}},{body:'<title>Final</title>'}],seen)});
+ const seen: any[]=[],page=await web.download('https://example.org/start',{lookup,request:transport([{status:302,headers:{location:'/final'}},{body:'<title>Final</title>'}],seen)});
  assert.equal(page.url,'https://example.org/final');assert.equal(page.html,'<title>Final</title>');assert.equal(seen[0].options.headers.Cookie,undefined);
- seen[0].options.lookup('example.org',{all:true},(err,addresses)=>{assert.equal(err,null);assert.deepEqual(addresses,[{address:'8.8.8.8',family:4}]);});
+ seen[0].options.lookup('example.org',{all:true},(err: any,addresses: any)=>{assert.equal(err,null);assert.deepEqual(addresses,[{address:'8.8.8.8',family:4}]);});
 });
 test('web fetch rejects mixed DNS results and redirects into a local network',async()=>{
  await assert.rejects(web.download('https://example.org',{lookup:async()=>[{address:'8.8.8.8',family:4},{address:'127.0.0.1',family:4}],request:()=>{throw Error('must not connect');}}),/public websites/);

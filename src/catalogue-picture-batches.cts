@@ -4,24 +4,24 @@
 const path = require('node:path'),
   C = require('./catalogue-pictures-contract.cjs'),
   P = require('./catalogue-picture-requests.cjs');
-const fault = (code, message) => Object.assign(Error(message), { code });
-const key = (id, itemId) => id + ':' + itemId;
+const fault = (code: any, message: any) => Object.assign(Error(message), { code });
+const key = (id: any, itemId: any) => id + ':' + itemId;
 class PictureBatches {
   declare p: any;
   declare work: any;
   declare importing: any;
-  constructor(previews) {
+  constructor(previews: any) {
     this.p = previews;
     previews.batches = this;
     this.work = null;
   }
-  resolve(id) {
-    return this.p.all().find(j => j.batch?.members.some(m => m.id === id))?.requestId || id;
+  resolve(id: any) {
+    return this.p.all().find((j: any) => j.batch?.members.some((m: any) => m.id === id))?.requestId || id;
   }
-  state(id) {
+  state(id: any) {
     return this.p.job(this.resolve(id)).batch;
   }
-  update(id, fn) {
+  update(id: any, fn: any) {
     const job = this.p.job(id);
     fn(job.batch);
     this.p.save(job);
@@ -31,7 +31,7 @@ class PictureBatches {
       throw fault('BATCH_BUSY', 'Finish or stop the current picture work first.');
     if (this.p.closed) throw Error('Picture previews are closing.');
   }
-  async importFiles(inputs) {
+  async importFiles(inputs: any) {
     this.idle();
     this.importing = true;
     let lead;
@@ -40,10 +40,10 @@ class PictureBatches {
     } finally {
       this.importing = false;
     }
-    this.launch(lead, 'download', w => this.drain(lead, w));
+    this.launch(lead, 'download', (w: any) => this.drain(lead, w));
     return this.view(lead);
   }
-  async prepareFiles(inputs) {
+  async prepareFiles(inputs: any) {
     if (!Array.isArray(inputs) || !inputs.length || inputs.length > C.limits.activeRequests)
       throw Error('Choose between 1 and ' + C.limits.activeRequests + ' picture JSON files.');
     const active = this.p.activeIdentity(),
@@ -64,7 +64,7 @@ class PictureBatches {
       notices = [],
       seen = new Set<any>(),
       descriptors = new Map<any, any>();
-    const addQueue = (id, itemId) => queue.set(key(id, itemId), { requestId: id, itemId });
+    const addQueue = (id: any, itemId: any) => queue.set(key(id, itemId), { requestId: id, itemId });
     for (const input of inputs) {
       const name = path.basename(input.name || 'Picture JSON');
       try {
@@ -74,12 +74,12 @@ class PictureBatches {
           descriptors
         );
         check();
-        notices.push(...resolved.notices.map(note => name + ': ' + note));
+        notices.push(...resolved.notices.map((note: any) => name + ': ' + note));
         if (!resolved.response) continue;
         const { response, descriptor } = resolved,
           id = response.requestId;
         descriptors.set(id, descriptor);
-        const old = this.p.all().find(j => j.batch?.members.some(m => m.id === id));
+        const old = this.p.all().find((j: any) => j.batch?.members.some((m: any) => m.id === id));
         if (old && !seen.has(old.requestId)) {
           seen.add(old.requestId);
           for (const m of old.batch.members) {
@@ -97,7 +97,7 @@ class PictureBatches {
         if (!members.has(id)) members.set(id, { id, name });
         else if (repeated) notices.push(name + ': existing request reused; no duplicate products added.');
         for (const row of response.items) {
-          const r = job.rows.find(x => x.itemId === row.itemId);
+          const r = job.rows.find((x: any) => x.itemId === row.itemId);
           if (
             !r.attempt &&
             r.imageUrl &&
@@ -107,7 +107,7 @@ class PictureBatches {
             addQueue(id, r.itemId);
         }
       } catch (e) {
-        throw fault(e.code || 'INVALID_FILE', name + ': ' + e.message);
+        throw fault((e as any).code || 'INVALID_FILE', name + ': ' + (e as any).message);
       }
     }
     check();
@@ -128,14 +128,14 @@ class PictureBatches {
       notices
     };
     // One transaction: invalid inputs and metadata exhaustion cannot leave half a batch.
-    this.p.journal.use(db => {
+    this.p.journal.use((db: any) => {
       db.exec('BEGIN IMMEDIATE');
       try {
         const existing = new Set<any>(
             db
               .prepare('SELECT id FROM requests')
               .all()
-              .map(r => r.id)
+              .map((r: any) => r.id)
           ),
           added = [...descriptors].filter(([id]) => !existing.has(id));
         if (existing.size + added.length > C.limits.activeRequests)
@@ -149,7 +149,7 @@ class PictureBatches {
           db
             .prepare('SELECT request_id,data FROM picture_jobs')
             .all()
-            .map(r => [r.request_id, r.data])
+            .map((r: any) => [r.request_id, r.data])
         );
         for (const [id, j] of jobs) current.set(id, JSON.stringify(j));
         const size =
@@ -171,7 +171,7 @@ class PictureBatches {
     });
     return lead;
   }
-  launch(id, phase, fn) {
+  launch(id: any, phase: any, fn: any) {
     this.idle();
     const identity = this.p.activeIdentity(),
       file = this.p.getStore().file,
@@ -190,7 +190,7 @@ class PictureBatches {
       .catch(e => {
         if (!work.stopped)
           try {
-            this.update(id, b => {
+            this.update(id, (b: any) => {
               b.error = e.message;
               b.pause = { code: e.code || 'BATCH_ERROR', message: e.message };
             });
@@ -203,48 +203,48 @@ class PictureBatches {
       });
     return { started: true };
   }
-  async drain(id, w) {
+  async drain(id: any, w: any) {
     w.phase = 'download';
     while (!w.stopped) {
       w.check();
       const state = this.state(id);
       if (!state.auto || !state.queue.length) return;
       const next = state.queue[0].requestId,
-        keys = state.queue.filter(q => q.requestId === next).map(q => q.itemId);
+        keys = state.queue.filter((q: any) => q.requestId === next).map((q: any) => q.itemId);
       const started = await this.p.start(next, keys, { automatic: true });
       await this.p.running.get(next)?.promise;
       if (w.stopped) return;
       w.check();
       if (!started.started) {
-        this.update(id, b => {
-          b.queue = b.queue.filter(q => q.requestId !== next);
+        this.update(id, (b: any) => {
+          b.queue = b.queue.filter((q: any) => q.requestId !== next);
           b.pause = null;
         });
         continue;
       }
       const job = this.p.job(next),
         waiting = new Set<any>(
-          job.rows.filter(r => !r.attempt && !r.asset && r.status === 'needs-download').map(r => r.itemId)
+          job.rows.filter((r: any) => !r.attempt && !r.asset && r.status === 'needs-download').map((r: any) => r.itemId)
         );
-      this.update(id, b => {
-        b.queue = b.queue.filter(q => q.requestId !== next || waiting.has(q.itemId));
+      this.update(id, (b: any) => {
+        b.queue = b.queue.filter((q: any) => q.requestId !== next || waiting.has(q.itemId));
         b.pause = job.downloadPause || null;
       });
       if (job.downloadPause) return;
       // No retry storm for failed URLs, changed targets or an interrupted decoder.
-      this.update(id, b => {
-        b.queue = b.queue.filter(q => q.requestId !== next);
+      this.update(id, (b: any) => {
+        b.queue = b.queue.filter((q: any) => q.requestId !== next);
       });
     }
   }
-  async open(id) {
+  async open(id: any) {
     id = this.resolve(id);
     const b = this.state(id);
     if (b?.auto && b.queue.length && !this.work && !this.p.running.size && !this.p.application?.work)
-      this.launch(id, 'download', w => this.drain(id, w));
+      this.launch(id, 'download', (w: any) => this.drain(id, w));
     return this.view(id);
   }
-  async view(id) {
+  async view(id: any) {
     id = this.resolve(id);
     const b = this.state(id);
     if (!b) return this.p.view(id);
@@ -263,7 +263,7 @@ class PictureBatches {
       files: b.members,
       notices: fresh.notices,
       rows: views.flatMap((v, i) =>
-        v.rows.map(r => ({ ...r, itemId: key(v.requestId, r.itemId), sourceFile: b.members[i].name }))
+        v.rows.map((r: any) => ({ ...r, itemId: key(v.requestId, r.itemId), sourceFile: b.members[i].name }))
       ),
       running: work?.phase === 'download' || views.some(v => v.running),
       applying: work?.phase === 'apply' || views.some(v => v.applying),
@@ -273,9 +273,9 @@ class PictureBatches {
       stagingBytes: this.p.used()
     };
   }
-  route(id, keys) {
+  route(id: any, keys: any) {
     const b = this.state(id),
-      result = new Map<any, any>(b.members.map(m => [m.id, []]));
+      result = new Map<any, any>(b.members.map((m: any) => [m.id, []]));
     if (!Array.isArray(keys) || keys.length > 100 * C.limits.activeRequests || new Set<any>(keys).size !== keys.length)
       throw Error('Invalid picture selection.');
     const rows = new Map<any, any>();
@@ -288,7 +288,7 @@ class PictureBatches {
     }
     return result;
   }
-  async command(method, id, p: Record<string, any> = {}) {
+  async command(method: any, id: any, p: Record<string, any> = {}) {
     id = this.resolve(id);
     const b = this.state(id);
     if (!b) return this.single(method, id, p);
@@ -308,33 +308,33 @@ class PictureBatches {
     for (const m of b.members) this.p.descriptor(m.id);
     if (method === 'download') {
       const groups = this.route(id, p.itemIds);
-      this.update(id, s => {
-        const q = new Map<any, any>(s.queue.map(q => [key(q.requestId, q.itemId), q]));
+      this.update(id, (s: any) => {
+        const q = new Map<any, any>(s.queue.map((q: any) => [key(q.requestId, q.itemId), q]));
         for (const [rid, ids] of groups) for (const itemId of ids) q.set(key(rid, itemId), { requestId: rid, itemId });
         s.queue = [...q.values()];
         s.auto = true;
         s.pause = null;
         s.error = '';
       });
-      return this.launch(id, 'download', w => this.drain(id, w));
+      return this.launch(id, 'download', (w: any) => this.drain(id, w));
     }
     if (['apply', 'retry-save', 'reconcile'].includes(method)) {
       // Capture exactly this confirmation's selection before any background work.
-      const targets = b.members.filter(m =>
+      const targets = b.members.filter((m: any) =>
         this.p
           .job(m.id)
-          .rows.some(r =>
+          .rows.some((r: any) =>
             method === 'apply'
               ? r.selected && !r.attempt
               : r.attempt && !['applied', 'unchanged', 'rejected'].includes(r.attempt.status)
           )
       );
       if (!targets.length && method !== 'reconcile') throw Error('Select pictures to import first.');
-      this.update(id, s => {
+      this.update(id, (s: any) => {
         s.error = '';
       });
       this.p.application.error = '';
-      return this.launch(id, 'apply', async w => {
+      return this.launch(id, 'apply', async (w: any) => {
         for (const m of targets) {
           w.check();
           if (method === 'reconcile') await this.p.application.reconcile(m.id);
@@ -358,7 +358,7 @@ class PictureBatches {
         const groups = this.route(id, p.itemIds),
           v = await this.view(id);
         for (const k of p.itemIds) {
-          const r = v.rows.find(r => r.itemId === k);
+          const r = v.rows.find((r: any) => r.itemId === k);
           if (r.status !== 'ready' || (p.bulk && !r.selected && (r.hasCurrent || r.attention)))
             throw Error('Review replacements and uncertain matches before selecting.');
         }
@@ -382,7 +382,7 @@ class PictureBatches {
     }
     return this.view(id);
   }
-  async single(method, id, p) {
+  async single(method: any, id: any, p: any) {
     const service = this.p;
     if (!['open', 'status', 'close'].includes(method) && (this.importing || this.work))
       throw fault('BATCH_BUSY', 'Finish or stop the combined import first.');
@@ -404,12 +404,12 @@ class PictureBatches {
   }
   async stop(disable = false) {
     const w = this.work;
-    let failure;
+    let failure: any;
     if (w) {
       w.stopped = true;
       try {
-        if (disable && this.p.all().find(j => j.requestId === w.id)?.batch)
-          this.update(w.id, b => {
+        if (disable && this.p.all().find((j: any) => j.requestId === w.id)?.batch)
+          this.update(w.id, (b: any) => {
             b.auto = false;
           });
       } catch (e) {
@@ -422,21 +422,21 @@ class PictureBatches {
     await w?.promise?.catch(() => {});
     if (failure) throw Error('Downloads stopped, but the stop preference could not be saved: ' + failure.message);
   }
-  async discard(id, databaseId) {
+  async discard(id: any, databaseId: any) {
     this.idle();
     const lead = this.resolve(id),
-      b = this.p.all().find(j => j.requestId === lead)?.batch;
+      b = this.p.all().find((j: any) => j.requestId === lead)?.batch;
     const work: Record<string, any> = { id: lead, phase: 'editing', stopped: false, promise: null };
     this.work = work;
     work.promise = this.p.discard(
       id,
       databaseId,
       b
-        ? db => {
+        ? (db: any) => {
             const next = {
               ...b,
-              members: b.members.filter(m => m.id !== id),
-              queue: b.queue.filter(q => q.requestId !== id)
+              members: b.members.filter((m: any) => m.id !== id),
+              queue: b.queue.filter((q: any) => q.requestId !== id)
             };
             if (!next.members.length) return;
             const anchor = id === lead ? next.members[0].id : lead,

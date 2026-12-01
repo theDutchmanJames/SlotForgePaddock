@@ -8,7 +8,7 @@ const { WorkGate } = require('./work-gate.cjs'),
   { fault, fields } = require('./portal-store.cjs');
 const MAX_BODY = 12 * 1024 * 1024 + 4096,
   MAX_PHOTOS_BODY = 60 * 1024 * 1024 + 8192;
-function privateIP(ip) {
+function privateIP(ip: any) {
   const parts = String(ip)
     .replace(/^::ffff:/, '')
     .split('.')
@@ -32,7 +32,7 @@ function addresses() {
     )
   ];
 }
-const equal = (a, b) =>
+const equal = (a: any, b: any) =>
   typeof a === 'string' &&
   typeof b === 'string' &&
   Buffer.byteLength(a) === Buffer.byteLength(b) &&
@@ -66,7 +66,7 @@ class PaddockPortal {
     onChange = () => {},
     interfaces = addresses,
     host = '0.0.0.0'
-  }) {
+  }: any) {
     Object.assign(this, { getStore, available, validatePhoto, makeThumbnail, onStatus, onChange, interfaces, host });
     this.active = null;
     this.starting = null;
@@ -89,18 +89,18 @@ class PaddockPortal {
       this.onStatus();
     } catch {}
   }
-  guard(s) {
+  guard(s: any) {
     const stopped = () =>
       fault('PORTAL_STOPPED', 'Paddock Portal is off or the collection changed. Enable it again on the computer.', 409);
     if (this.active !== s || this.getStore() !== s.store) throw stopped();
-    const validate = store => {
+    const validate = (store: any) => {
       if (!this.available(store)) throw stopped();
       require('./portal-store.cjs').identity(store, s);
     };
     try {
       validate(s.store);
     } catch (error) {
-      if (error.code !== 'QUERY_CHANGED') throw error;
+      if ((error as any).code !== 'QUERY_CHANGED') throw error;
       // Validate all the same protections against a fresh read-only generation.
       // The worker independently refreshes and revalidates before any write.
       validate(new (require('./store.cjs').Store)(s.store.file, { deferred: true }));
@@ -143,7 +143,7 @@ class PaddockPortal {
       port: 0
     };
     this.reason = '';
-    s.server = http.createServer((req, res) => {
+    s.server = http.createServer((req: any, res: any) => {
       void s.work
         .run(() => this.handle(s, req, res))
         .catch(() => {
@@ -163,7 +163,7 @@ class PaddockPortal {
         throw Error('The collection changed while starting the Portal.');
       s.port = s.server.address().port;
       this.active = s;
-      s.links = s.addresses.map(ip => {
+      s.links = s.addresses.map((ip: any) => {
         const url = `http://${ip}:${s.port}/`;
         return {
           url,
@@ -217,7 +217,7 @@ class PaddockPortal {
       this.stopping = null;
     }
   }
-  async body(s, req, limit) {
+  async body(s: any, req: any, limit: any) {
     if (!/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type'] || ''))
       throw fault('INVALID_CONTENT_TYPE', 'Send JSON data.', 415);
     if (req.headers['content-encoding'] || Number(req.headers['content-length']) > limit)
@@ -244,7 +244,7 @@ class PaddockPortal {
       s.reading.delete(req);
     }
   }
-  authenticate(s, req) {
+  authenticate(s: any, req: any) {
     const token = (req.headers.authorization || '').replace(/^Bearer /, '');
     const until = s.sessions.get(token);
     if (!until || until < Date.now()) {
@@ -252,8 +252,8 @@ class PaddockPortal {
       throw fault('ACCESS_REQUIRED', 'Enter the code shown in Paddock or scan its QR code.', 401);
     }
   }
-  async handle(s, req, res) {
-    const send = (status, value, type = 'application/json; charset=utf-8') => {
+  async handle(s: any, req: any, res: any) {
+    const send = (status: any, value: any, type = 'application/json; charset=utf-8') => {
       if (res.destroyed) return;
       res.writeHead(status, {
         'Content-Type': type,
@@ -282,15 +282,15 @@ class PaddockPortal {
       const url = new URL(req.url, origin);
       if (url.search) throw fault('INVALID_ROUTE', 'Unknown Portal address.', 404);
       if (req.method === 'GET' && Object.hasOwn(staticFiles, url.pathname)) {
-        const [file, type] = staticFiles[url.pathname];
+        const [file, type] = (staticFiles as any)[url.pathname];
         return send(200, portalFile(file), type);
       }
       if (req.method === 'POST' && url.pathname === '/api/session') {
         const now = Date.now(),
           ip = req.socket.remoteAddress;
-        s.globalAttempts = s.globalAttempts.filter(t => now - t < 60000);
+        s.globalAttempts = s.globalAttempts.filter((t: any) => now - t < 60000);
         for (const [key, tries] of s.attempts) if (now - (tries.at(-1) || 0) > 60000) s.attempts.delete(key);
-        const tries = (s.attempts.get(ip) || []).filter(t => now - t < 60000);
+        const tries = (s.attempts.get(ip) || []).filter((t: any) => now - t < 60000);
         if (tries.length >= 8 || s.globalAttempts.length >= 60)
           throw fault('TOO_MANY_ATTEMPTS', 'Too many attempts. Wait a minute and try again.', 429);
         tries.push(now);
@@ -335,7 +335,7 @@ class PaddockPortal {
         )
           throw fault('INVALID_QUERY', 'Invalid car selection.');
         const expected = { databaseId: s.databaseId, recoveryId: s.recoveryId },
-          run = input =>
+          run = (input: any) =>
             require('./domain-tasks.cjs').run(s.store, { kind: 'portal-read', input, expected }, () => this.guard(s));
         if (url.pathname === '/api/car-list') return send(200, await run({ ...input, kind: 'list' }));
         if (s.thumbnails >= 2) throw fault('PORTAL_BUSY', 'Retry the thumbnail shortly.', 503);
@@ -410,7 +410,7 @@ class PaddockPortal {
       if (
         !req.complete &&
         !req.destroyed &&
-        e.httpStatus !== 413 &&
+        (e as any).httpStatus !== 413 &&
         Number(req.headers['content-length'] || 0) <= MAX_PHOTOS_BODY
       )
         await new Promise<void>(resolve => {
@@ -427,11 +427,11 @@ class PaddockPortal {
           req.resume();
         }).finally(() => s.reading.delete(req));
       const known = ['COMMAND_CONFLICT', 'COMMAND_EPOCH_CHANGED', 'QUERY_CHANGED', 'WRITE_UNCERTAIN', 'WORKER_BUSY'];
-      send(e.httpStatus || (known.includes(e.code) ? 409 : 500), {
-        code: e.code || 'UPLOAD_FAILED',
-        error: e.httpStatus
-          ? e.message
-          : e.code === 'COMMAND_CONFLICT'
+      send((e as any).httpStatus || (known.includes((e as any).code) ? 409 : 500), {
+        code: (e as any).code || 'UPLOAD_FAILED',
+        error: (e as any).httpStatus
+          ? (e as any).message
+          : (e as any).code === 'COMMAND_CONFLICT'
             ? 'This upload was already saved with different details. Check Paddock before adding another car.'
             : 'Paddock could not confirm the save. Keep this page open and retry; the same upload will not create another car.'
       });

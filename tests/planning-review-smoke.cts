@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {initial,makePackage}=require('../src/store.cjs');
-module.exports=async({win,store,js,wait,click,submit,qa,dialog})=>{
-  const checks=[],act=(action,p: Record<string, any>={})=>store.mutate(action,{revision:store.data.revision,...p}).result;
+module.exports=async({win,store,js,wait,click,submit,qa,dialog}: any)=>{
+  const checks=[],act=(action: any,p: Record<string, any>={})=>store.mutate(action,{revision:store.data.revision,...p}).result;
   store.data=initial();
   const carId=act('car.save',{data:{name:'Review car'}}),partId=act('part.save',{data:{name:'Original motor',quantity:3,tracking:'quantity'}});
   act('part.install',{carId,partId,quantity:1,position:'Motor mount'});act('setup.save',{carId,name:'Historical setup'});const setupId=store.data.setups[0].id;
@@ -12,7 +12,7 @@ module.exports=async({win,store,js,wait,click,submit,qa,dialog})=>{
   await js(`(async()=>{db=(await api('read')).data;source='local';await openJob(${JSON.stringify(jobId)});})()`);
   await js(`{const steps=[...document.querySelectorAll('[data-job-step]')];steps[0].click();steps[1].click();}`);
   await wait('db.planning.jobs[0].checklist.every(s=>s.done)');
-  assert.ok(store.data.planning.jobs[0].checklist.every(s=>s.done));
+  assert.ok(store.data.planning.jobs[0].checklist.every((s: any)=>s.done));
   checks.push('rapid checklist clicks persist both steps without revision conflicts');
 
   await js(`openSetupComparison(${JSON.stringify(setupId)})`);
@@ -27,13 +27,13 @@ module.exports=async({win,store,js,wait,click,submit,qa,dialog})=>{
 
   const pack=makePackage(store.data,[carId],{setups:true}),subId=act('submission.add',{package:pack});
   act('submission.review',{id:subId,carId,revision:store.data.cars[0].revision,fields:[],decision:'accept',includeSetups:true});
-  const imported=store.data.setups.find(s=>s.sourceId);
+  const imported=store.data.setups.find((s: any)=>s.sourceId);
   await js(`(async()=>{db=(await api('read')).data;openSetupComparison(${JSON.stringify(imported.id)});})()`);
   assert.match(await js(`document.querySelector('#comparison-result').innerText`),/no tracked-inventory record/i);
   assert.equal(await js(`document.querySelector('#comparison-result').innerText.includes('Corrected motor × 1')`),false);
   await click('[data-action="close-modal"]');checks.push('shared setups show unknown inventory instead of false removed-part differences');
 
-  const assemblyId=act('assembly.create',{name:'Dedicated motor',components:[{partId,quantity:1,position:'Motor'}]}),dedicated=store.data.assemblies.find(a=>a.id===assemblyId).components[0].partId;
+  const assemblyId=act('assembly.create',{name:'Dedicated motor',components:[{partId,quantity:1,position:'Motor'}]}),dedicated=store.data.assemblies.find((a: any)=>a.id===assemblyId).components[0].partId;
   const individual=act('part.save',{data:{name:'Serialised item',tracking:'individual',quantity:1}}),unowned=act('part.save',{data:{name:'Unowned individual',tracking:'individual',quantity:0}});
   await js(`(async()=>{db=(await api('read')).data;page='Parts';partsTab='Stock';stockScope='catalogue';partCategory=db.parts.find(p=>p.id===${JSON.stringify(dedicated)}).category;partId=${JSON.stringify(dedicated)};render();})()`);
   assert.equal(await js(`!!document.querySelector('[data-action="receive-stock"]')`),false);

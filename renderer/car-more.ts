@@ -19,10 +19,10 @@ const carMoreIcons = {
   research: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   delete: '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>'
 };
-function carMoreItem(action, id, iconName, tone, title, text, cls = '') {
-  return `<button type="button" class="car-more-item ${cls}" data-action="${action}" data-id="${esc(id)}" data-tone="${tone}" role="menuitem"><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${carMoreIcons[iconName]}</svg></i><span><b>${title}</b><small>${text}</small></span></button>`;
+function carMoreItem(action: any, id: any, iconName: any, tone: any, title: any, text: any, cls = '') {
+  return `<button type="button" class="car-more-item ${cls}" data-action="${action}" data-id="${esc(id)}" data-tone="${tone}" role="menuitem"><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${(carMoreIcons as any)[iconName]}</svg></i><span><b>${title}</b><small>${text}</small></span></button>`;
 }
-function carMoreMenu(c) {
+function carMoreMenu(c: any) {
   const id = c.id,
     wish = slotforgeDomain.isWishlist(c),
     groups: any[] = [
@@ -123,7 +123,7 @@ function carMoreMenu(c) {
       ''
     )}<div class="car-more-sep"></div>${carMoreItem('car-delete', id, 'delete', 'red', 'Permanently delete car…', 'Removes the car and its history. You type its name to confirm.', 'danger')}</div>`;
 }
-let carMoreOpen = null;
+let carMoreOpen: any = null;
 const carMoreButton = () =>
   carMoreOpen ? $(`#main [data-action="car-more"][data-id="${CSS.escape(carMoreOpen)}"]`) : null;
 function closeCarMore(focusButton = false) {
@@ -149,9 +149,9 @@ function placeCarMore() {
   menu.style.top = (below >= h || below > r.top ? r.bottom + 8 : Math.max(8, r.top - h - 8)) + 'px';
   menu.style.maxHeight = Math.max(220, below >= h || below > r.top ? below : r.top - 16) + 'px';
 }
-function toggleCarMore(id) {
+function toggleCarMore(id: any) {
   if (closeCarMore()) return;
-  const c = db.cars.find(c => c.id === id),
+  const c = db.cars.find((c: any) => c.id === id),
     button = $(`[data-action="car-more"][data-id="${CSS.escape(id)}"]`);
   if (!c || !button) return;
   carMoreOpen = id;
@@ -172,7 +172,7 @@ addEventListener('DOMContentLoaded', () =>
     button.setAttribute('aria-expanded', 'true');
     button.classList.add('on');
     placeCarMore();
-  }).observe(document.getElementById('main'), { childList: true })
+  }).observe(document.getElementById('main')!, { childList: true })
 );
 // Picking an item closes the menu (the action itself runs through the normal click handler);
 // so does a click elsewhere, Escape, scrolling the page away or resizing the window.
@@ -182,10 +182,10 @@ document.addEventListener(
     const menu = $('#car-more-menu');
     if (!menu) return;
     if (menu.contains(e.target)) {
-      if (e.target.closest('[data-action]')) setTimeout(() => closeCarMore(), 0);
+      if (e.target!.closest('[data-action]')) setTimeout(() => closeCarMore(), 0);
       return;
     }
-    if (!e.target.closest('[data-action="car-more"]')) closeCarMore();
+    if (!e.target!.closest('[data-action="car-more"]')) closeCarMore();
   },
   true
 );

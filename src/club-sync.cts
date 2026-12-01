@@ -9,10 +9,10 @@ const S = require('./sqlite-storage.cjs'),
 const KEY = JSON.stringify(['timing', 'key']),
   CHUNK = 1024 * 1024,
   MAX = 220 * 1024 * 1024;
-const check = (v, m) => {
+const check = (v: any, m: any) => {
   if (!v) throw Error(m);
 };
-function removeStage(folder, target) {
+function removeStage(folder: any, target: any) {
   const root = path.resolve(folder),
     resolved = path.resolve(target);
   check(
@@ -25,7 +25,7 @@ function removeStage(folder, target) {
 // belongs to a copy that was cut off (computer switched off, app closed mid-transfer). It can hold every
 // photo of the collection, so it is removed at once instead of after a day.
 const activeStages = new Set<any>();
-function cleanup(folder) {
+function cleanup(folder: any) {
   for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
     if (!/^sync-(snapshot-[a-f0-9-]{36}|stage-[a-zA-Z0-9]+)$/.test(entry.name)) continue;
     const file = path.join(folder, entry.name);
@@ -41,18 +41,18 @@ function cleanup(folder) {
   }
 }
 
-function cursor(store) {
+function cursor(store: any) {
   const s = S.syncState(store.file);
   return { epoch: s.epoch, after: s.after, revision: s.identity[1] };
 }
-function project(entry) {
-  return { ...entry, changes: entry.changes.filter(c => c.key !== KEY) };
+function project(entry: any) {
+  return { ...entry, changes: entry.changes.filter((c: any) => c.key !== KEY) };
 }
-function changes(store, epoch, after) {
+function changes(store: any, epoch: any, after: any) {
   const r = S.changesSince(store.file, { epoch, after, limit: 32, maxBytes: 2 * CHUNK });
   return { version: 2, ...r, entries: r.entries?.map(project) };
 }
-function safePath(root, parts) {
+function safePath(root: any, parts: any) {
   let node = root;
   for (const p of parts) {
     check(
@@ -66,7 +66,7 @@ function safePath(root, parts) {
   }
   return node;
 }
-function patch(manifest, ops) {
+function patch(manifest: any, ops: any) {
   let root = manifest;
   for (const op of ops) {
     check(Array.isArray(op.path), 'Invalid manifest patch.');
@@ -95,8 +95,8 @@ function patch(manifest, ops) {
   }
   return root;
 }
-function decode(manifest, rows, assets, unchanged = null) {
-  function record(key) {
+function decode(manifest: any, rows: any, assets: any, unchanged: any = null) {
+  function record(key: any) {
     if (!rows.has(key) && unchanged?.has(key)) return unchanged.get(key);
     check(rows.has(key), 'Missing replicated record.');
     const e = JSON.parse(rows.get(key));
@@ -113,11 +113,11 @@ function decode(manifest, rows, assets, unchanged = null) {
     }
     return e.value;
   }
-  function tree(t) {
+  function tree(t: any) {
     if (t.record) return t.record === KEY ? null : record(t.record);
     if (t.array || t.object) {
       const target = t.array ? [] : {};
-      for (const [key, n] of t.array ? t.array.map((n, i) => [i, n]) : t.object) {
+      for (const [key, n] of t.array ? t.array.map((n: any, i: any) => [i, n]) : t.object) {
         const value = tree(n);
         if (lazy.isAsset(value)) lazy.attach(target, key, value);
         else Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true });
@@ -132,7 +132,7 @@ function decode(manifest, rows, assets, unchanged = null) {
   db.timing.key = null;
   return db;
 }
-async function fetchAssets(club, hashes, assets, route, stage) {
+async function fetchAssets(club: any, hashes: any, assets: any, route: any, stage: any) {
   for (const hash of hashes) {
     if (assets.has(hash)) continue;
     let offset = 0,
@@ -161,10 +161,10 @@ async function fetchAssets(club, hashes, assets, route, stage) {
     assets.set(hash, lazy.asset(stage.file, meta));
   }
 }
-function hashes(rows) {
-  return new Set<any>([...rows.values()].flatMap(json => JSON.parse(json).refs.map(r => r.hash)));
+function hashes(rows: any) {
+  return new Set<any>([...rows.values()].flatMap(json => JSON.parse(json).refs.map((r: any) => r.hash)));
 }
-async function staging(club, fn) {
+async function staging(club: any, fn: any) {
   const { Store } = require('./store.cjs'),
     dir = fs.mkdtempSync(path.join(club.folder, 'sync-stage-'));
   activeStages.add(path.resolve(dir));
@@ -181,7 +181,7 @@ async function staging(club, fn) {
     }
   }
 }
-async function apply(club, batch, generation) {
+async function apply(club: any, batch: any, generation: any) {
   const state = S.syncState(club.cache.file).replica;
   check(batch.version === 2 && state && batch.epoch === state.epoch, 'Replication epoch changed.');
   if (batch.snapshotRequired) return false;
@@ -193,7 +193,7 @@ async function apply(club, batch, generation) {
   check(batch.entries.length > 0, 'Empty advancing change batch.');
   let current = { ...state },
     manifest = JSON.parse(state.manifest);
-  const keys = [...new Set<any>(batch.entries.flatMap(e => e.changes.map(c => c.key)))],
+  const keys = [...new Set<any>(batch.entries.flatMap((e: any) => e.changes.map((c: any) => c.key)))],
     rows = S.envelopes(club.cache.file, keys),
     unchanged = S.recordValues(club.cache.data),
     assets = new Map<any, any>();
@@ -233,12 +233,12 @@ async function apply(club, batch, generation) {
   if (current.after === state.after) return true;
   for (const meta of S.availableAssetMetadata(club.cache.file, [...hashes(rows)]))
     assets.set(meta.hash, lazy.asset(club.cache.file, meta));
-  return staging(club, async stage => {
+  return staging(club, async (stage: any) => {
     await fetchAssets(
       club,
       hashes(rows),
       assets,
-      (hash, offset) => '/v1/club/sync/asset?hash=' + hash + '&offset=' + offset,
+      (hash: any, offset: any) => '/v1/club/sync/asset?hash=' + hash + '&offset=' + offset,
       stage
     );
     check(generation === club.generation && !club.closed, 'Connection changed during synchronization.');
@@ -259,7 +259,7 @@ async function apply(club, batch, generation) {
 class Snapshots {
   declare club: any;
   declare sessions: any;
-  constructor(club) {
+  constructor(club: any) {
     this.club = club;
     this.sessions = new Map<any, any>();
     if (fs.existsSync(club.folder)) cleanup(club.folder);
@@ -294,7 +294,7 @@ class Snapshots {
     return { version: 2, id, size: s.size, digest: s.digest, cursor: s.cursor, chunkSize: CHUNK };
   }
 
-  get(id) {
+  get(id: any) {
     this.prune();
     const s = this.sessions.get(id);
     check(s, 'Snapshot transfer expired. Restart the transfer.');
@@ -302,7 +302,7 @@ class Snapshots {
     s.used = Date.now();
     return s;
   }
-  chunk(id, offset) {
+  chunk(id: any, offset: any) {
     const s = this.get(id);
     check(Number.isSafeInteger(offset) && offset >= 0 && offset < s.size, 'Invalid snapshot offset.');
     const fd = fs.openSync(s.file, 'r');
@@ -314,7 +314,7 @@ class Snapshots {
       fs.closeSync(fd);
     }
   }
-  release(id) {
+  release(id: any) {
     const s = this.sessions.get(id);
     if (s) {
       this.sessions.delete(id);
@@ -329,9 +329,9 @@ class Snapshots {
     for (const id of this.sessions.keys()) this.release(id);
   }
 }
-async function snapshot(club, connection, expected) {
+async function snapshot(club: any, connection: any, expected: any) {
   const generation = club.generation;
-  const request = route => club.request(route, undefined, connection),
+  const request = (route: any) => club.request(route, undefined, connection),
     head = await request('/v1/club/sync/snapshot');
   check(head.version === 2 && head.size > 0 && head.size <= MAX && head.chunkSize === CHUNK, 'Invalid snapshot offer.');
   try {
@@ -362,19 +362,19 @@ async function snapshot(club, connection, expected) {
       rows = new Map<any, any>(payload.rows),
       assets = new Map<any, any>(
         club.cache.expectedIdentity
-          ? S.availableAssetMetadata(club.cache.file, [...hashes(rows)]).map(meta => [
+          ? S.availableAssetMetadata(club.cache.file, [...hashes(rows)]).map((meta: any) => [
               meta.hash,
               lazy.asset(club.cache.file, meta)
             ])
           : []
       );
-    return await staging(club, async stage => {
+    return await staging(club, async (stage: any) => {
       const adapter = { request };
       await fetchAssets(
         adapter,
         hashes(rows),
         assets,
-        (hash, offset) => '/v1/club/sync/asset?id=' + head.id + '&hash=' + hash + '&offset=' + offset,
+        (hash: any, offset: any) => '/v1/club/sync/asset?id=' + head.id + '&hash=' + hash + '&offset=' + offset,
         stage
       );
       const data = club.verify(

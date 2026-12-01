@@ -28,7 +28,7 @@ function origin(reader: Reader, sourceId: string, timingCarId: string) {
     .get(JSON.stringify(sourceId), timingCarId);
   if (!row) return null;
   const sub = reader.record(row.record as string, { assetHandle: true });
-  return { sub, item: sub.localTransfer.items.find(i => i.timingCarId === timingCarId) };
+  return { sub, item: sub.localTransfer.items.find((i: any) => i.timingCarId === timingCarId) };
 }
 const api = { find, origin };
 module.exports = api;

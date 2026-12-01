@@ -26,7 +26,7 @@ function summary(reader: { db: DatabaseSync }) {
   const cars = new Map<string, Record<string, unknown>>();
   for (const row of rows) {
     if (!cars.has(row.key)) cars.set(row.key, { archived: !!row.archived });
-    if (row.path) cars.get(row.key)[JSON.parse(row.path)[0]] = row.value;
+    if (row.path) cars.get(row.key)![JSON.parse(row.path)[0]] = row.value;
   }
   // Cars merged into another car are history, not part of the collection.
   const list = [...cars.values()]

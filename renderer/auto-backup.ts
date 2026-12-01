@@ -1,14 +1,14 @@
 'use strict';
 // Settings → Database → Automatic backups. The settings live on this computer, not in the collection.
-let autoBackupState = null;
+let autoBackupState: any = null;
 let autoBackupLoading = false;
 const AUTO_BACKUP_EVERY = { day: 'Every day', week: 'Every week', month: 'Every month' };
 
-function autoBackupWhen(ms) {
+function autoBackupWhen(ms: any) {
   return new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-function autoBackupSize(bytes) {
+function autoBackupSize(bytes: any) {
   if (bytes >= 1024 * 1024 * 1024) return (bytes / 1024 / 1024 / 1024).toFixed(1) + ' GB';
   if (bytes >= 1024 * 1024) return Math.round(bytes / 1024 / 1024) + ' MB';
   return Math.max(1, Math.round(bytes / 1024)) + ' KB';
@@ -20,14 +20,14 @@ async function loadAutoBackupStatus() {
   try {
     autoBackupState = await api('autoBackup', 'status');
   } catch (e) {
-    autoBackupState = { error: e.message };
+    autoBackupState = { error: (e as any).message };
   } finally {
     autoBackupLoading = false;
   }
   if (page === 'Settings' && settingsSection === 'Database') render();
 }
 
-function autoBackupNextText(s) {
+function autoBackupNextText(s: any) {
   if (!s.enabled) return 'Off';
   if (s.running) return 'Running now…';
   if (!s.nextDue || s.nextDue <= Date.now()) return 'Soon, the next time Paddock is not in use';
@@ -49,14 +49,14 @@ function renderAutoBackupSettings() {
       ? `<p class="note warning auto-backup-problem"><strong>The last automatic backup did not work.</strong> ${esc(s.lastError.message)}</p>`
       : '';
   const intro = s.enabled
-    ? `<p class="muted">Paddock makes a complete backup ${esc(AUTO_BACKUP_EVERY[s.every].toLowerCase())} and keeps the newest ${s.keep}. It waits until you are not using Paddock and stops at once when you start working again.</p>`
+    ? `<p class="muted">Paddock makes a complete backup ${esc((AUTO_BACKUP_EVERY as any)[s.every].toLowerCase())} and keeps the newest ${s.keep}. It waits until you are not using Paddock and stops at once when you start working again.</p>`
     : '<p class="muted">Automatic backups are off. Turn them on to keep recent complete backups without having to remember.</p>';
   const body =
     intro +
     problem +
     dl([
       ['Status', s.enabled ? 'On' : 'Off'],
-      ['Schedule', `${AUTO_BACKUP_EVERY[s.every]} · keep ${s.keep}`],
+      ['Schedule', `${(AUTO_BACKUP_EVERY as any)[s.every]} · keep ${s.keep}`],
       ['Last backup', last],
       ['Next backup', autoBackupNextText(s)]
     ]) +
@@ -73,9 +73,9 @@ function renderAutoBackupSettings() {
   return panel('Automatic backups', body);
 }
 
-async function autoBackupAction(action) {
+async function autoBackupAction(action: any) {
   if (!action.startsWith('auto-backup-')) return false;
-  const refresh = value => {
+  const refresh = (value: any) => {
     if (value && typeof value === 'object' && 'enabled' in value) autoBackupState = value;
     render();
   };
@@ -90,7 +90,7 @@ async function autoBackupAction(action) {
         `<label class="field">How often<select name="every">${everyOptions}</select></label>` +
         `<label class="field">Backups to keep<input name="keep" type="number" min="${s.keepRange?.[0] || 1}" max="${s.keepRange?.[1] || 50}" step="1" value="${esc(s.keep || 5)}" required></label>` +
         '<p class="tiny muted wide">Each backup is a complete copy including photos and documents, so keeping many can take a lot of disk space.</p>',
-      async values => {
+      async (values: any) => {
         autoBackupState = await api('autoBackup', 'save', {
           enabled: values.enabled === 'on',
           every: values.every,

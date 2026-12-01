@@ -14,30 +14,30 @@ const ROOT = path.resolve(__dirname, '..');
 // The folders electron-builder packages (package.json "build.files").
 const FOLDERS = ['src', 'packages/shared-library', 'renderer', 'assets'];
 const TYPESCRIPT = { '.ts': '.js', '.cts': '.cjs', '.mts': '.mjs' };
-const skipped = name => /\.d\.[cm]?ts$/.test(name) || /^tsconfig(\..+)?\.json$/.test(name);
+const skipped = (name: any) => /\.d\.[cm]?ts$/.test(name) || /^tsconfig(\..+)?\.json$/.test(name);
 
 // Removes the types; the result has the same length, lines and columns.
-function strip(code, file) {
+function strip(code: any, file: any) {
   const warn = process.emitWarning;
   process.emitWarning = () => {}; // "stripTypeScriptTypes is experimental": known, not news on every build.
   try {
     return stripTypeScriptTypes(code, { mode: 'strip' });
   } catch (error) {
-    throw Error(`${path.relative(ROOT, file)}: ${error.message}`);
+    throw Error(`${path.relative(ROOT, file)}: ${(error as any).message}`);
   } finally {
     process.emitWarning = warn;
   }
 }
 
 // Lists [source, output], both relative to root, for one folder.
-function plan(root, folder, out = []) {
+function plan(root: any, folder: any, out: any[] = []) {
   if (!fs.existsSync(path.join(root, folder))) return out;
   for (const entry of fs.readdirSync(path.join(root, folder), { withFileTypes: true })) {
     const rel = path.posix.join(folder, entry.name);
     if (entry.isDirectory()) plan(root, rel, out);
     else if (entry.isFile() && !skipped(entry.name)) {
       const ext = path.extname(entry.name);
-      out.push([rel, TYPESCRIPT[ext] ? rel.slice(0, -ext.length) + TYPESCRIPT[ext] : rel]);
+      out.push([rel, (TYPESCRIPT as any)[ext] ? rel.slice(0, -ext.length) + (TYPESCRIPT as any)[ext] : rel]);
     }
   }
   return out;
@@ -56,7 +56,7 @@ function build({ root = ROOT, out = path.join(root, 'app'), folders = FOLDERS, q
   try {
     if (fs.lstatSync(out).isSymbolicLink()) throw Error(`${out} is a link; app/ must be a real folder.`);
   } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
+    if ((error as any).code !== 'ENOENT') throw error;
   }
   // First remove what has no source, with names compared exactly. Doing this before writing means a
   // rename that changes only letter case (race.js to Race.js) on Windows or macOS replaces the file
@@ -64,7 +64,7 @@ function build({ root = ROOT, out = path.join(root, 'app'), folders = FOLDERS, q
   const wanted = new Set<any>(files.map(([, target]) => path.join(out, target)));
   const base = fs.existsSync(out) ? fs.realpathSync(out) + path.sep : null;
   let removed = 0;
-  const prune = dir => {
+  const prune = (dir: any) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
       if (entry.isSymbolicLink()) {
@@ -86,7 +86,7 @@ function build({ root = ROOT, out = path.join(root, 'app'), folders = FOLDERS, q
   for (const [source, target] of files) {
     const from = path.join(root, source),
       to = path.join(out, target);
-    const typescript = !!TYPESCRIPT[path.extname(source)];
+    const typescript = !!(TYPESCRIPT as any)[path.extname(source)];
     // Each output carries its source's modification time; a match means it is current.
     const stat = fs.statSync(from);
     let current = false;
@@ -101,7 +101,7 @@ function build({ root = ROOT, out = path.join(root, 'app'), folders = FOLDERS, q
     fs.utimesSync(to, stat.atime, stat.mtime);
     written++;
   }
-  const typescript = files.filter(([source]) => TYPESCRIPT[path.extname(source)]).length;
+  const typescript = files.filter(([source]) => (TYPESCRIPT as any)[path.extname(source)]).length;
   if (!quiet)
     console.log(
       `app/ built: ${files.length} files (${typescript} TypeScript), ${written} written, ${removed} removed, ${Date.now() - started} ms.`

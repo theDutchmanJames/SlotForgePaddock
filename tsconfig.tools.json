@@ -7,7 +7,11 @@
     "moduleResolution": "nodenext",
     "types": ["node"],
     // Tests and scripts also load interface scripts, which use the browser types.
-    "lib": ["es2024", "dom", "dom.iterable"]
+    "lib": ["es2024", "dom", "dom.iterable"],
+    // The build scripts load electron-builder, whose own published types do not check: they name a
+    // file the package does not ship (app-builder-lib targets/snap/snapcraft) and a module without
+    // types (yargs). Library files are therefore not checked here; every other project checks them.
+    "skipLibCheck": true
   },
   "include": ["tests/**/*", "scripts/**/*", "types/renderer-globals.d.ts", "types/renderer-in-node.d.ts"]
 }

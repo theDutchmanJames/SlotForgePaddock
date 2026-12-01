@@ -10,19 +10,19 @@ test('photo-aware JSON copies isolate all mutable containers and preserve unsafe
 
 test('snapshots and protected copies cannot mutate live data or leak the signing key',()=>{
  const s=new Store();s.mutate('car.save',{data:{name:'Car',technical:{motor:'Original'},picture:'data:image/png;base64,AAAA'}});
- s.transact(db=>{db.timing.key='1'.repeat(64);db.club={id:'club',proposals:[]};});
+ s.transact((db: any)=>{db.timing.key='1'.repeat(64);db.club={id:'club',proposals:[]};});
  const snapshot=s.snapshot(),shared=M.shared(s.data);snapshot.cars[0].technical.motor='Changed';shared.cars[0].picture='';
  assert.equal(s.data.cars[0].technical.motor,'Original');assert.equal(s.data.cars[0].picture,'data:image/png;base64,AAAA');
  assert.equal(shared.timing.key,null);assert.equal(shared.club.replica,true);assert.equal(s.data.timing.key,'1'.repeat(64));assert.equal(s.data.club.replica,undefined);
  assert.equal(M.digest(s.data),require('node:crypto').createHash('sha256').update(JSON.stringify((()=>{const db=structuredClone(s.data);delete db.club;delete db.revision;delete db.catalogueRevision;db.timing.key=null;return db;})())).digest('hex'));
 });
 
-test('transactions persist the exact validated data and keep failure rollback and previous revision',t=>{
+test('transactions persist the exact validated data and keep failure rollback and previous revision',(t: any)=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-save-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const s=new Store(path.join(dir,'db.json'));
- const persist=s.persist.bind(s);let count=0;s.persist=db=>{count++;persist(db);assert.deepEqual(new Store(s.file).data,db);};
+ const persist=s.persist.bind(s);let count=0;s.persist=(db: any)=>{count++;persist(db);assert.deepEqual(new Store(s.file).data,db);};
  s.mutate('car.save',{data:{name:'Original'}});const before=s.snapshot();s.mutate('car.save',{id:s.data.cars[0].id,revision:1,data:{name:'Updated'}});
  assert.deepEqual(s.previousSnapshot(),before);assert.deepEqual(new Store(s.file).data,s.data);assert.equal(count,2);
- const current=s.snapshot();s.persist=()=>{throw Error('disk full');};assert.throws(()=>s.transact(db=>db.cars[0].name='Rejected'),/disk full/);assert.deepEqual(s.data,current);assert.deepEqual(new Store(s.file).data,current);
+ const current=s.snapshot();s.persist=()=>{throw Error('disk full');};assert.throws(()=>s.transact((db: any)=>db.cars[0].name='Rejected'),/disk full/);assert.deepEqual(s.data,current);assert.deepEqual(new Store(s.file).data,current);
 });
 
 test('fast string validation retains Unicode code-point limits, patterns and dates',()=>{
@@ -35,12 +35,12 @@ test('fast string validation retains Unicode code-point limits, patterns and dat
  assert.throws(()=>contract.validate('not-a-date',{type:'string',format:'date-time'}));
 });
 
-test('review approval performs one fresh simulation and still refuses a stale token',async t=>{
+test('review approval performs one fresh simulation and still refuses a stale token',async (t: any)=>{
  const {Network}=require('../src/network.cjs'),{Club}=require('../src/club.cjs');
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-review-perf-')),s=new Store(),net=new Network(s),club=new Club(s,net,dir);t.after(()=>{club.close();net.close();fs.rmSync(dir,{recursive:true,force:true});});
  s.mutate('car.save',{data:{name:'Original'}});club.enable('Main','Club test password');const id=s.data.cars[0].id;
  await club.propose('car.save',{id,revision:1,data:{name:'Proposed'}});const proposal=s.data.club.proposals[0].id,preview=club.preview(proposal);
  s.mutate('car.save',{id,revision:1,data:{name:'Intervening edit'}});assert.throws(()=>club.review({id:proposal,token:preview.token,decision:'accept'}),/changed again/);
- const current=club.preview(proposal);let calls=0,simulate=club.simulation.bind(club);club.simulation=(...args)=>{calls++;return simulate(...args);};
+ const current=club.preview(proposal);let calls=0,simulate=club.simulation.bind(club);club.simulation=(...args: any[])=>{calls++;return simulate(...args);};
  club.review({id:proposal,token:current.token,decision:'accept',confirmConflict:true});assert.equal(calls,1);assert.equal(s.data.cars[0].name,'Proposed');
 });

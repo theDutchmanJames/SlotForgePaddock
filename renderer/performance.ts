@@ -9,17 +9,17 @@ const performanceMetrics: any[] = [
   ['peakPowerW', 'Estimated peak motor power', 'W', 2, 1],
   ['peakMotorRpm', 'Motor speed at peak power', 'RPM', 0, 1]
 ];
-function performanceNumber(n, d = 2) {
+function performanceNumber(n: any, d = 2) {
   return Number.isFinite(n) ? n.toLocaleString('en-GB', { maximumFractionDigits: d }) : '—';
 }
-function performanceValue(m, key, d, multiplier = 1) {
+function performanceValue(m: any, key: any, d: any, multiplier = 1) {
   return m[key] === null || m[key] === undefined ? '—' : performanceNumber(m[key] * multiplier, d);
 }
-function performanceStats(input) {
+function performanceStats(input: any) {
   const m = PerformanceModel.calculate(input);
   return `<div class="performance-stats">${performanceMetrics.map(([key, label, unit, d, multiplier]) => `<div class="performance-stat"><span>${label}</span><strong data-performance-result="${key}">${performanceValue(m, key, d, multiplier)} <small>${unit}</small></strong></div>`).join('')}</div><p class="tiny muted">Torque basis: <strong>${esc(m.torqueType)}</strong> at ${performanceNumber(m.torqueVoltage)} V. RPM basis: ${performanceNumber(m.ratedVoltage)} V. ${m.torqueType === 'Stall' ? 'Stall torque and force apply at zero speed, not at the no-load speed above.' : m.torqueType === 'Rated running' ? 'Rated torque and force apply at the manufacturer’s rated operating point, not at no-load RPM.' : 'Confirm the torque type to calculate axle torque and driving force.'}</p>`;
 }
-function performanceCurve(input, kind) {
+function performanceCurve(input: any, kind: any) {
   const m = PerformanceModel.calculate(input),
     torque = kind === 'torque',
     max = torque ? m.motorTorque : m.peakPowerW;
@@ -58,19 +58,19 @@ function buildPerformanceEditor() {
     .join('')}${(Object.entries(PerformanceModel.choices) as [string, any][])
     .map(
       ([key, choices]) =>
-        `<label class="field">${key === 'motorType' ? 'Motor type' : 'Torque rating type'}<select data-build-performance="${key}">${choices.map(value => `<option ${values[key] === value ? 'selected' : ''}>${esc(value)}</option>`).join('')}</select></label>`
+        `<label class="field">${key === 'motorType' ? 'Motor type' : 'Torque rating type'}<select data-build-performance="${key}">${choices.map((value: any) => `<option ${values[key] === value ? 'selected' : ''}>${esc(value)}</option>`).join('')}</select></label>`
     )
     .join(
       ''
     )}</div><p class="tiny muted">Torque uses gram-force centimetres (gf·cm), often labelled g·cm. Use the fitted rear tyre’s outside diameter. Recheck these entries after changing parts.</p></section>`;
 }
-function buildPerformanceComparison(input) {
+function buildPerformanceComparison(input: any) {
   const reference = buildState.performanceBaseline;
   if (!reference)
     return '<p class="muted tiny">Keep the current figures as a reference, then change the gears, motor or tyre diameter to compare. The reference stays with this draft.</p>';
   const before = PerformanceModel.calculate(reference),
     after = PerformanceModel.calculate(input);
-  const delta = (key, d, multiplier) => {
+  const delta = (key: any, d: any, multiplier: any) => {
     const a = before[key],
       b = after[key];
     if (a === null || b === null || a === undefined || b === undefined) return '—';
@@ -84,7 +84,7 @@ function buildPerformanceComparison(input) {
     Number(reference.torqueVoltage) !== Number(input.torqueVoltage);
   return `<p class="tiny muted">Reference: ${esc(reference.pinion || '—')} / ${esc(reference.gear || '—')} teeth · ${esc(reference.ratedRpm || '—')} RPM · ${esc(reference.motorTorque || '—')} gf·cm (${esc(reference.torqueType)}) · ${esc(reference.rearDiameter || '—')} mm tyres. RPM at ${esc(reference.ratedVoltage || '—')} V; torque at ${esc(reference.torqueVoltage || '—')} V.</p>${changedBasis ? '<p class="note info tiny">Motor type, torque type or test voltages differ. These are different rating conditions, not a like-for-like motor comparison.</p>' : ''}<div class="table-wrap"><table class="performance-comparison"><thead><tr><th>Statistic</th><th>Reference</th><th>Current</th><th>Change</th></tr></thead><tbody>${performanceMetrics.map(([key, label, unit, d, multiplier]) => `<tr><th>${label}<small class="muted"> ${unit}</small></th><td>${performanceValue(before, key, d, multiplier)}</td><td>${performanceValue(after, key, d, multiplier)}</td><td>${changedBasis && ['axleTorque', 'forceN', 'peakPowerW', 'peakMotorRpm'].includes(key) ? 'Different basis' : delta(key, d, multiplier)}</td></tr>`).join('')}</tbody></table></div>`;
 }
-function buildPerformanceReadout(input) {
+function buildPerformanceReadout(input: any) {
   const p = PerformanceModel.point(input, buildCurvePercent);
   if (!p) return '';
   return `<strong>${performanceNumber(p.rpm, 0)} motor RPM</strong> · ${performanceNumber(p.torqueGfCm, 1)} gf·cm · ${performanceNumber(p.powerW)} W<br><span class="muted">${performanceNumber(p.axleRpm, 0)} axle RPM · ${performanceNumber(p.speedKmh)} km/h · ${performanceNumber(p.forceN)} N driving force (before losses / grip limits)</span>`;
@@ -108,15 +108,15 @@ function refreshBuildPerformance() {
 }
 document.addEventListener('input', event => {
   const el = event.target,
-    key = el.dataset.buildPerformance;
+    key = el!.dataset.buildPerformance;
   if (key && Object.hasOwn(PerformanceModel.numbers, key)) {
     buildState.performance ??= PerformanceModel.blank();
-    buildState.performance[key] = el.validity.badInput ? 'invalid' : el.value;
+    buildState.performance[key] = el!.validity.badInput ? 'invalid' : el!.value;
     markBuildDirty();
     refreshBuildPerformance();
   }
-  if (el.id === 'build-curve-speed') {
-    buildCurvePercent = Number(el.value);
+  if (el!.id === 'build-curve-speed') {
+    buildCurvePercent = Number(el!.value);
     $('#build-curve-percent').textContent = buildCurvePercent + '% of no-load RPM';
     $('#build-curve-readout').innerHTML = buildPerformanceReadout(buildPerformanceInput());
     for (const cursor of document.querySelectorAll('[data-curve-cursor]')) {
@@ -126,10 +126,10 @@ document.addEventListener('input', event => {
   }
 });
 document.addEventListener('change', event => {
-  const key = event.target.dataset.buildPerformance;
+  const key = event.target!.dataset.buildPerformance;
   if (key && Object.hasOwn(PerformanceModel.choices, key)) {
     buildState.performance ??= PerformanceModel.blank();
-    buildState.performance[key] = event.target.value;
+    buildState.performance[key] = event.target!.value;
     markBuildDirty();
     refreshBuildPerformance();
   }

@@ -1,14 +1,14 @@
 const { randomUUID } = require('node:crypto');
 const { supplies } = require('../renderer/catalogue.js');
 const iconAppearance = require('../renderer/icon-catalogue.js');
-const check = (ok, message) => {
+const check = (ok: any, message: any) => {
   if (!ok) throw Error(message);
 };
-const text = (v, max = 200) => {
+const text = (v: any, max = 200) => {
   check(typeof v === 'string' && v.length <= max, 'Invalid toolbox text.');
   return v;
 };
-function amount(value) {
+function amount(value: any) {
   if (value === null || value === undefined || value === '') return null;
   check(
     (typeof value === 'string' || typeof value === 'number') && String(value).trim() !== '',
@@ -18,7 +18,7 @@ function amount(value) {
   check(Number.isFinite(n) && n >= 0 && n <= 1e9, 'Amounts must be between 0 and 1,000,000,000.');
   return n;
 }
-function validate(db, photo) {
+function validate(db: any, photo: any) {
   check(Array.isArray(db.supplies) && db.supplies.length <= 10000, 'Invalid workshop supplies.');
   const ids = new Set<any>();
   for (const s of db.supplies) {
@@ -67,17 +67,17 @@ function validate(db, photo) {
     }
   }
 }
-function mutate(db, action, p, photo) {
+function mutate(db: any, action: any, p: any, photo: any) {
   check(p.revision === db.revision, 'The database changed. Reopen this toolbox item before saving.');
-  const old = p.id ? db.supplies.find(s => s.id === p.id) : null;
+  const old = p.id ? db.supplies.find((s: any) => s.id === p.id) : null;
   check(!p.id || old, 'Toolbox item not found.');
   if (action === 'supply.delete') {
     check(old, 'Choose a toolbox item.');
     check(
-      !db.planning.shopping.some(s => s.purchase?.item.kind === 'supply' && s.purchase.item.id === old.id),
+      !db.planning.shopping.some((s: any) => s.purchase?.item.kind === 'supply' && s.purchase.item.id === old.id),
       'This supply is linked to purchasing history. Archive it instead.'
     );
-    db.supplies = db.supplies.filter(s => s.id !== old.id);
+    db.supplies = db.supplies.filter((s: any) => s.id !== old.id);
     return old.id;
   }
   if (action === 'supply.archive') {
@@ -107,7 +107,7 @@ function mutate(db, action, p, photo) {
   v.notes = text(d.notes || '', 20000);
   v.picture = photo(d.picture ?? old?.picture ?? '');
   v.updated = new Date().toISOString();
-  const counts = s => ({
+  const counts = (s: any) => ({
     kind: s.kind,
     quantity: s.quantity,
     remaining: s.remaining,

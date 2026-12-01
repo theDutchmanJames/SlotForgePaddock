@@ -40,7 +40,7 @@ fs.writeFileSync(
 );
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
-let peer, peerLog;
+let peer, peerLog: any;
 if (live) {
   const timing = path.resolve(
     process.env.SF_TIMING_QA_SOURCE || path.join(base, '../SlotForge Timing - Analog/SlotForgeTiming')
@@ -62,7 +62,7 @@ if (live) {
       stdio: ['ignore', peerLog, peerLog]
     }
   );
-  peer.on('error', error => {
+  peer.on('error', (error: any) => {
     console.error(error);
     process.exitCode = 1;
   });
@@ -92,7 +92,7 @@ if (result.status !== 0) {
   process.exitCode = 1;
 }
 if (peer)
-  peer.on('exit', code => {
+  peer.on('exit', (code: any) => {
     fs.closeSync(peerLog);
     const file = path.join(exchange, 'result.json');
     if (code !== 0 || !fs.existsSync(file) || !JSON.parse(fs.readFileSync(file)).passed) {

@@ -7,15 +7,15 @@ function fixture(tracking='quantity'): any{
  s.mutate('part.install',{carId:car,partId:part,quantity:tracking==='individual'?1:2,field:'rearTyres'});
  return {s,car,part};
 }
-function submit(f,technical: Record<string, any>={rearTyres:'New tyres',pinion:'13',gear:'31'}): any{
+function submit(f: any,technical: Record<string, any>={rearTyres:'New tyres',pinion:'13',gear:'31'}): any{
  const pack=makePackage(f.s.data,[f.car]);pack.cars[0].technical=technical;
  return f.s.mutate('submission.add',{package:pack}).result;
 }
-function accept(f,id,extra={}): any{return f.s.mutate('submission.review',{id,carId:f.car,revision:f.s.data.cars[0].revision,decision:'accept',...extra});}
+function accept(f: any,id: any,extra={}): any{return f.s.mutate('submission.review',{id,carId:f.car,revision:f.s.data.cars[0].revision,decision:'accept',...extra});}
 test('incoming technical fields can be selected independently without changing installed stock',()=>{
  const f=fixture(),id=submit(f),stock=structuredClone(f.s.data.parts),installs=structuredClone(f.s.data.installations);
  const incoming=f.s.data.submissions[0].package.cars[0],rows=model.incomingFields(incoming,f.s.data.cars[0]);
- assert.deepEqual(rows.map(r=>r.key).sort(),['technical.gear','technical.pinion','technical.rearTyres']);
+ assert.deepEqual(rows.map((r: any)=>r.key).sort(),['technical.gear','technical.pinion','technical.rearTyres']);
  accept(f,id,{fields:['technical.pinion']});
  assert.equal(f.s.data.cars[0].technical.pinion,'13');assert.equal(f.s.data.cars[0].technical.gear,'27');assert.equal(f.s.data.cars[0].technical.rearTyres,'Original rear tyres');assert.equal(f.s.data.cars[0].technical.frontTyres,'Original fronts');assert.equal(f.s.data.cars[0].privateNotes,'Private');
  assert.deepEqual(f.s.data.parts,stock);assert.deepEqual(f.s.data.installations,installs);
@@ -24,11 +24,11 @@ test('overriding fitted quantity stock requires explicit consent and returns onl
  const f=fixture(),id=submit(f),before=f.s.snapshot();
  assert.throws(()=>accept(f,id,{fields:['technical.rearTyres']}),/stock-return/);assert.deepEqual(f.s.snapshot(),before);
  accept(f,id,{fields:['technical.rearTyres','technical.gear'],stockOverrides:['rearTyres']});
- const old=f.s.data.parts.find(p=>p.id===f.part),used=f.s.data.parts.find(p=>p.sourcePartId===f.part);
+ const old=f.s.data.parts.find((p: any)=>p.id===f.part),used=f.s.data.parts.find((p: any)=>p.sourcePartId===f.part);
  assert.equal(old.quantity,6);assert.equal(old.condition,'New');assert.equal(used.quantity,2);assert.equal(used.condition,'Used');assert.equal(used.location,'Used spares');assert.equal(available(f.s.data,used),2);
- assert.equal(f.s.data.parts.reduce((n,p)=>n+p.quantity,0),8);assert.equal(f.s.data.installations.filter(i=>!i.removed).length,0);
+ assert.equal(f.s.data.parts.reduce((n: any,p: any)=>n+p.quantity,0),8);assert.equal(f.s.data.installations.filter((i: any)=>!i.removed).length,0);
  assert.equal(f.s.data.cars[0].technical.rearTyres,'New tyres');assert.equal(f.s.data.cars[0].technical.gear,'31');assert.equal(f.s.data.cars[0].technical.pinion,'9');
- assert.ok(f.s.data.events.some(e=>e.title.includes('returned Original rear tyres to stock')));
+ assert.ok(f.s.data.events.some((e: any)=>e.title.includes('returned Original rear tyres to stock')));
  assert.throws(()=>accept(f,id,{fields:['technical.rearTyres'],stockOverrides:['rearTyres']}),/reviewed/);assert.equal(f.s.data.parts.length,2);
 });
 test('individual stock returns to the same inventory record without creating duplicates',()=>{
@@ -46,13 +46,13 @@ test('accepting an unchanged fitted name does not return stock, and rejecting ne
 });
 test('assembly overrides release one component while the other components remain fitted',()=>{
  const s=new Store(),car=s.mutate('car.save',{data:{name:'Assembly car'}}).result;
- const part=(name,quantity): any=>s.mutate('part.save',{data:{name,quantity,tracking:'quantity',category:'Other'}}).result;
+ const part=(name: any,quantity: any): any=>s.mutate('part.save',{data:{name,quantity,tracking:'quantity',category:'Other'}}).result;
  const tyres=part('Tyres',4),axle=part('Axle',2),assembly=s.mutate('assembly.create',{revision:s.data.revision,name:'Rear assembly',components:[{partId:tyres,quantity:2,field:'rearTyres'},{partId:axle,quantity:1,field:'rearAxle'}]}).result;
- s.mutate('assembly.install',{id:assembly,carId:car,revision:s.data.revision});const f: any={s,car},id=submit(f),axleInstallation=structuredClone(s.data.installations.find(i=>i.field==='rearAxle'));
+ s.mutate('assembly.install',{id:assembly,carId:car,revision:s.data.revision});const f: any={s,car},id=submit(f),axleInstallation=structuredClone(s.data.installations.find((i: any)=>i.field==='rearAxle'));
  accept(f,id,{fields:['technical.rearTyres'],stockOverrides:['rearTyres']});
- assert.equal(s.data.assemblies[0].components.length,1);assert.equal(s.data.assemblies[0].carId,car);assert.deepEqual(s.data.installations.find(i=>i.field==='rearAxle'),axleInstallation);assert.equal(s.data.cars[0].technical.rearAxle,'Axle');assert.equal(s.data.cars[0].technical.rearTyres,'New tyres');assert.equal(s.data.parts.reduce((n,p)=>n+p.quantity,0),6);validateDatabase(s.snapshot());
+ assert.equal(s.data.assemblies[0].components.length,1);assert.equal(s.data.assemblies[0].carId,car);assert.deepEqual(s.data.installations.find((i: any)=>i.field==='rearAxle'),axleInstallation);assert.equal(s.data.cars[0].technical.rearAxle,'Axle');assert.equal(s.data.cars[0].technical.rearTyres,'New tyres');assert.equal(s.data.parts.reduce((n: any,p: any)=>n+p.quantity,0),6);validateDatabase(s.snapshot());
  const last=submit(f,{rearAxle:'Replacement axle'});accept(f,last,{fields:['technical.rearAxle'],stockOverrides:['rearAxle']});
- assert.ok(s.data.assemblies[0].dismantled);assert.equal(s.data.assemblies[0].carId,null);assert.equal(s.data.installations.filter(i=>!i.removed).length,0);assert.equal(s.data.parts.reduce((n,p)=>n+p.quantity,0),6);validateDatabase(s.snapshot());
+ assert.ok(s.data.assemblies[0].dismantled);assert.equal(s.data.assemblies[0].carId,null);assert.equal(s.data.installations.filter((i: any)=>!i.removed).length,0);assert.equal(s.data.parts.reduce((n: any,p: any)=>n+p.quantity,0),6);validateDatabase(s.snapshot());
 });
 test('new car submissions still need a name and support technical selection',()=>{
  const f=fixture(),pack=makePackage(f.s.data,[f.car]),s=new Store(),id=s.mutate('submission.add',{package:pack}).result;
@@ -73,7 +73,7 @@ test('setup-based workshop proposals and checklist steps identify their car and 
  const removal=model.proposalContext(db,{action:'part.remove',payload:{id:'installation'}});assert.equal(removal.carId,'car');assert.equal(removal.detail,'Motor');
 });
 test('review list markup does not repeat full-size photos for every pending or historical proposal',()=>{
- const vm=require('node:vm'),fs=require('node:fs'),picture='data:image/png;base64,'+'A'.repeat(1024*1024),context={ReviewModel:model,db:{cars:[{id:'car',name:'Car',picture}]},esc:String,uiTile:()=>'<icon>',fieldLabel:String};
+ const vm=require('node:vm');const picture='data:image/png;base64,'+'A'.repeat(1024*1024),context={ReviewModel:model,db:{cars:[{id:'car',name:'Car',picture}]},esc:String,uiTile:()=>'<icon>',fieldLabel:String};
  vm.createContext(context);vm.runInContext(require('./support/renderer-source.cjs')('club.js'),context);
  (context as any).proposal={action:'work.add',payload:{carId:'car',title:'Work'}};
  const markup=vm.runInContext('clubReviewIdentity(proposal)',context);assert.ok(markup.length<1000);assert.ok(!markup.includes(picture));
@@ -87,6 +87,6 @@ test('overriding every assembly component in one review returns each once and di
  const assembly=s.mutate('assembly.create',{revision:s.data.revision,name:'Rear assembly',components:[{partId:f.part,quantity:1,field:'rearTyres'},{partId:axle,quantity:1,field:'rearAxle'}]}).result;
  s.mutate('assembly.install',{id:assembly,carId:f.car,revision:s.data.revision});
  const id=submit(f,{rearTyres:'New tyres',rearAxle:'New axle'});accept(f,id,{fields:['technical.rearTyres','technical.rearAxle'],stockOverrides:['rearTyres','rearAxle']});
- assert.equal(s.data.parts.length,2);assert.equal(s.data.installations.filter(i=>!i.removed).length,0);assert.ok(s.data.assemblies[0].dismantled);assert.ok(s.data.parts.every(p=>available(s.data,p)===1&&p.condition==='Used'));
- assert.ok(s.data.events.some(e=>e.notes.includes('assembly dismantled')));validateDatabase(s.snapshot());
+ assert.equal(s.data.parts.length,2);assert.equal(s.data.installations.filter((i: any)=>!i.removed).length,0);assert.ok(s.data.assemblies[0].dismantled);assert.ok(s.data.parts.every((p: any)=>available(s.data,p)===1&&p.condition==='Used'));
+ assert.ok(s.data.events.some((e: any)=>e.notes.includes('assembly dismantled')));validateDatabase(s.snapshot());
 });

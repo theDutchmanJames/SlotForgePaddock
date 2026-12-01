@@ -10,15 +10,15 @@ const interfaces = () => [
       .map(i => i.address)
   )
 ];
-function privateIP(ip) {
+function privateIP(ip: any) {
   const a = ip.split('.').map(Number);
   return (
     a.length === 4 &&
-    a.every(n => Number.isInteger(n) && n >= 0 && n <= 255) &&
+    a.every((n: any) => Number.isInteger(n) && n >= 0 && n <= 255) &&
     (a[0] === 10 || a[0] === 127 || (a[0] === 192 && a[1] === 168) || (a[0] === 172 && a[1] >= 16 && a[1] <= 31))
   );
 }
-function decode(bytes) {
+function decode(bytes: any) {
   if (bytes.length > 2048) return null;
   try {
     return JSON.parse(bytes.toString());
@@ -26,7 +26,7 @@ function decode(bytes) {
     return null;
   }
 }
-function advertisement(bytes, peer, nonce) {
+function advertisement(bytes: any, peer: any, nonce: any) {
   const p = decode(bytes);
   if (
     !p ||
@@ -46,7 +46,7 @@ function advertisement(bytes, peer, nonce) {
     return null;
   return { id: p.id, name: p.name, address: peer.address + ':' + p.port };
 }
-async function advertise(info) {
+async function advertise(info: any) {
   const socket = dgram.createSocket({ type: 'udp4', reuseAddr: true });
   try {
     await new Promise((resolve, reject) => {
@@ -65,7 +65,7 @@ async function advertise(info) {
     socket.setMulticastTTL(1);
     socket.on('error', () => {});
     const limits = new Map();
-    socket.on('message', (bytes, peer) => {
+    socket.on('message', (bytes: any, peer: any) => {
       const p = decode(bytes);
       if (
         !p ||
@@ -110,7 +110,7 @@ async function scan({ duration = 1800, signal }: { duration?: number; signal?: A
   const socket = dgram.createSocket('udp4'),
     nonce = crypto.randomBytes(16).toString('hex'),
     found = new Map();
-  let timer, abort;
+  let timer: any, abort: any;
   try {
     return await new Promise((resolve, reject) => {
       const finish = () => resolve([...found.values()].sort((a, b) => a.name.localeCompare(b.name)));
@@ -118,7 +118,7 @@ async function scan({ duration = 1800, signal }: { duration?: number; signal?: A
       if (signal?.aborted) return finish();
       signal?.addEventListener('abort', abort, { once: true });
       socket.on('error', reject);
-      socket.on('message', (bytes, peer) => {
+      socket.on('message', (bytes: any, peer: any) => {
         const item = advertisement(bytes, peer, nonce);
         if (item && found.size < 100) found.set(item.id + '@' + item.address, item);
       });

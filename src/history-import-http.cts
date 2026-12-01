@@ -1,9 +1,9 @@
 'use strict';
 const T = require('./timing-integration.cjs'),
-  fail = (code, message, status = 400) => {
+  fail = (code: any, message: any, status = 400) => {
     throw T.fault(code, message, status);
   };
-async function handle(network, req, url, guard) {
+async function handle(network: any, req: any, url: any, guard: any) {
   const match = url.pathname.match(
     /^\/v1\/shared-history\/imports(?:\/([a-zA-Z0-9_-]{1,100})\/([a-zA-Z0-9_-]{1,100})(\/cancel)?)?$/
   );

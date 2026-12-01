@@ -1,9 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{shell}=require('electron');
-module.exports=async({win,store,js,wait,click,qa})=>{
- const checks=[],opened=[],original=shell.openExternal; shell.openExternal=async url=>{opened.push(url);};
+module.exports=async({win,store,js,wait,click,qa}: any)=>{
+ const checks=[],opened: any[]=[],original=shell.openExternal; shell.openExternal=async (url: any)=>{opened.push(url);};
  const save=async(): Promise<any>=>{await js(`document.querySelector('.quick-links-manager form').requestSubmit()`);await wait(`!document.querySelector('.quick-links-manager')`);};
- const edit=async(name,url): Promise<any>=>js(`(()=>{const r=document.querySelector('.quick-links-manager [data-quick-row]');r.querySelector('[data-quick-field=name]').value=${JSON.stringify(name)};r.querySelector('[data-quick-field=url]').value=${JSON.stringify(url)};})()`);
+ const edit=async(name: any,url: any): Promise<any>=>js(`(()=>{const r=document.querySelector('.quick-links-manager [data-quick-row]');r.querySelector('[data-quick-field=name]').value=${JSON.stringify(name)};r.querySelector('[data-quick-field=url]').value=${JSON.stringify(url)};})()`);
  try{
   await js(`(async()=>{const r=await window.slotforge.quickLinks('read');await window.slotforge.quickLinks('save',{revision:r.value.revision,links:r.value.defaults});})()`);
   const baseline=store.data.revision;

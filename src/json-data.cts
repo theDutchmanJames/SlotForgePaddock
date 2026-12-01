@@ -16,7 +16,7 @@ function cloneJSON<T>(value: T): T {
         enumerable: true,
         configurable: true,
         writable: true,
-        value: cloneJSON(value[key])
+        value: cloneJSON((value as any)[key])
       });
   }
   return out;

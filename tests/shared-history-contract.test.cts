@@ -5,42 +5,42 @@
 require('./support/history-closed-preload.cjs');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto');
 const Ajv=require('ajv/dist/2020'),{schema}=require('./fixtures/contracts/shared-racing-history-v1/contract.cjs');
-const root=path.join(__dirname,'./fixtures/contracts/shared-racing-history-v1'),read=name=>JSON.parse(fs.readFileSync(path.join(root,name),'utf8'));
-const ajv=new Ajv({strict:false,allErrors:true});ajv.addFormat('date-time',{type:'string',validate:s=>Number.isFinite(Date.parse(s))&&new Date(s).toISOString()===s});ajv.addSchema(schema);
-const validators=new Map<any, any>();function validate(value,name): any{if(!validators.has(name))validators.set(name,ajv.compile({$ref:schema.$id+'#/$defs/'+name}));const v=validators.get(name);assert.ok(v(value),name+': '+JSON.stringify(v.errors));}
+const root=path.join(__dirname,'./fixtures/contracts/shared-racing-history-v1'),read=(name: any)=>JSON.parse(fs.readFileSync(path.join(root,name),'utf8'));
+const ajv=new Ajv({strict:false,allErrors:true});ajv.addFormat('date-time',{type:'string',validate:(s: any)=>Number.isFinite(Date.parse(s))&&new Date(s).toISOString()===s});ajv.addSchema(schema);
+const validators=new Map<any, any>();function validate(value: any,name: any): any{if(!validators.has(name))validators.set(name,ajv.compile({$ref:schema.$id+'#/$defs/'+name}));const v=validators.get(name);assert.ok(v(value),name+': '+JSON.stringify(v.errors));}
 // Deliberately independent from the runtime's digest implementation.
-const canonical=v=>v===null||typeof v!=='object'?JSON.stringify(v):Array.isArray(v)?'['+v.map(canonical).join(',')+']':'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}';
-const hash=v=>crypto.createHash('sha256').update(canonical(v)).digest('hex');
-const fixture=name=>read('fixtures/'+name+'.json');
-function historySemantics(bundle): any{
+const canonical=(v: any): any=>v===null||typeof v!=='object'?JSON.stringify(v):Array.isArray(v)?'['+v.map(canonical).join(',')+']':'{'+Object.keys(v).sort().map((k): any=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}';
+const hash=(v: any)=>crypto.createHash('sha256').update(canonical(v)).digest('hex');
+const fixture=(name: any)=>read('fixtures/'+name+'.json');
+function historySemantics(bundle: any): any{
  if(bundle.format!=='history-v1')return;
- const race=bundle.race,unique=(rows)=>{assert.equal(new Set<any>(rows.map(r=>r.id)).size,rows.length,'Duplicate identity');return new Set<any>(rows.map(r=>r.id));},heats=unique(race.heats),participants=unique(race.participants),classes=unique(bundle.context.classes),teams=unique(bundle.context.teams),carIds=new Set<any>(),lapIds=new Set<any>();
+ const race=bundle.race,unique=(rows: any)=>{assert.equal(new Set<any>(rows.map((r: any)=>r.id)).size,rows.length,'Duplicate identity');return new Set<any>(rows.map((r: any)=>r.id));},heats=unique(race.heats),participants=unique(race.participants),classes=unique(bundle.context.classes),teams=unique(bundle.context.teams),carIds=new Set<any>(),lapIds=new Set<any>();
  for(const p of race.participants){const drivers=unique(p.drivers),stints=unique(p.stints);assert.ok(p.teamId===null||teams.has(p.teamId));
   if(p.kind==='virtual'){assert.equal(p.carId,null);assert.equal(p.configuration,null);}
   if(p.carId){assert.ok(!carIds.has(p.carId),'Repeated physical car');carIds.add(p.carId);if(bundle.provenance.kind==='measured')assert.equal(p.configuration?.carId,p.carId);}
   for(const s of p.stints){assert.ok(heats.has(s.heatId));assert.ok(drivers.has(s.driverId));}
-  for(const l of p.laps){assert.ok(!lapIds.has(l.id),'Duplicate lap');lapIds.add(l.id);if(l.stintId!==null)assert.ok(stints.has(l.stintId));if(l.heatId!==null)assert.ok(heats.has(l.heatId));if(l.driverId!==null)assert.ok(drivers.has(l.driverId));if(l.lane!==null)assert.ok(race.track.lanes.some(x=>x.lane===l.lane));
-   if(l.stintId!==null){const s=p.stints.find(s=>s.id===l.stintId);assert.equal(l.heatId,s.heatId);assert.equal(l.driverId,s.driverId);assert.equal(l.lane,s.lane);}
+  for(const l of p.laps){assert.ok(!lapIds.has(l.id),'Duplicate lap');lapIds.add(l.id);if(l.stintId!==null)assert.ok(stints.has(l.stintId));if(l.heatId!==null)assert.ok(heats.has(l.heatId));if(l.driverId!==null)assert.ok(drivers.has(l.driverId));if(l.lane!==null)assert.ok(race.track.lanes.some((x: any)=>x.lane===l.lane));
+   if(l.stintId!==null){const s=p.stints.find((s: any)=>s.id===l.stintId);assert.equal(l.heatId,s.heatId);assert.equal(l.driverId,s.driverId);assert.equal(l.lane,s.lane);}
    if(l.personalRecordEligible===true||l.trackRecordEligible===true){assert.equal(l.valid,true);assert.equal(l.pit,false);assert.ok(l.durationMs>0);}
    if(bundle.provenance.kind==='historical'){assert.notEqual(l.personalRecordEligible,true);assert.notEqual(l.trackRecordEligible,true);}
   }
  }
- for(const c of bundle.context.classification){assert.ok(participants.has(c.participantId));if(c.classId!==null)assert.ok(classes.has(c.classId));if(c.scope==='class')assert.ok(classes.has(c.scopeId));if(c.scope==='heat')assert.ok(heats.has(c.scopeId));for(const id of [...c.countedHeatIds,...c.droppedHeatIds])assert.ok(heats.has(id));assert.ok(!c.countedHeatIds.some(id=>c.droppedHeatIds.includes(id)));assert.equal(c.score===null,c.scoreUnit===null);}
+ for(const c of bundle.context.classification){assert.ok(participants.has(c.participantId));if(c.classId!==null)assert.ok(classes.has(c.classId));if(c.scope==='class')assert.ok(classes.has(c.scopeId));if(c.scope==='heat')assert.ok(heats.has(c.scopeId));for(const id of [...c.countedHeatIds,...c.droppedHeatIds])assert.ok(heats.has(id));assert.ok(!c.countedHeatIds.some((id: any)=>c.droppedHeatIds.includes(id)));assert.equal(c.score===null,c.scoreUnit===null);}
 }
 test('proposed shared-history schemas and all published fixtures are deterministic and structurally valid',()=>{
  assert.deepEqual(read('schema.json'),schema);const manifest=read('fixtures/manifest.json'),generated=require('./support/history-contract-examples.cjs').examples();assert.equal(manifest.fixtures.length,generated.length);
- for(const r of generated){assert.deepEqual(read('fixtures/'+r.file),r.value);validate(r.value,r.definition);assert.equal(manifest.fixtures.find(x=>x.file===r.file).status,'proposed');}
+ for(const r of generated){assert.deepEqual(read('fixtures/'+r.file),r.value);validate(r.value,r.definition);assert.equal(manifest.fixtures.find((x: any)=>x.file===r.file).status,'proposed');}
  for(const v of manifest.hashes)assert.equal(hash(read('fixtures/'+v.file)),v.sha256);
 });
 test('implemented wire subset matches runtime schemas and advertised feature flags',()=>{
  const runtime=require('../src/shared-history-schema.cjs'),wire=read('implemented/schema.json');assert.deepEqual(wire.$defs.operation,runtime.operation);assert.deepEqual(wire.$defs.receipt,runtime.receipt);assert.deepEqual(read('implemented/capability.json'),runtime.capability);validate(runtime.capability,'capability');
- const actual=new Ajv({strict:false,allErrors:true});actual.addFormat('date-time',s=>Number.isFinite(Date.parse(s))&&new Date(s).toISOString()===s);actual.addSchema(wire);
+ const actual=new Ajv({strict:false,allErrors:true});actual.addFormat('date-time',(s: any)=>Number.isFinite(Date.parse(s))&&new Date(s).toISOString()===s);actual.addSchema(wire);
  for(const entry of read('implemented/manifest.json').fixtures){const validator=actual.compile({$ref:wire.$id+'#/$defs/'+entry.definition});assert.ok(validator(read('implemented/'+entry.file)),JSON.stringify(validator.errors));}
 });
 test('implemented historical upload fixtures preserve bytes, batch identity and Review-only commitment',()=>{
  const start=read('implemented/import-upload-start.json'),chunk=read('implemented/import-upload-chunk.json'),commit=read('implemented/import-upload-commit.json'),done=read('implemented/import-upload-committed.json'),bytes=Buffer.from(chunk.data,'base64');
  assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),start.sha256);assert.equal(bytes.length,start.byteLength);assert.equal(chunk.sha256,commit.sha256);assert.equal(commit.sha256,start.sha256);
- const input=JSON.parse(bytes as any);assert.deepEqual(input,read('implemented/import-request.json'));assert.equal(hash(input),done.receipt.requestHash);assert.equal(start.kind,'import');assert.equal(done.state,'committed');assert.ok(done.receipt.items.every(i=>i.status==='pending'&&i.accepted===null));
+ const input=JSON.parse(bytes as any);assert.deepEqual(input,read('implemented/import-request.json'));assert.equal(hash(input),done.receipt.requestHash);assert.equal(start.kind,'import');assert.equal(done.state,'committed');assert.ok(done.receipt.items.every((i: any)=>i.status==='pending'&&i.accepted===null));
  assert.equal(read('implemented/import-upload-after-cancellation.json').receipt.items[0].status,'cancelled');
 });
 test('guarded fixtures preserve request identity, accepted content hashes and stale expected revisions',()=>{
@@ -52,8 +52,8 @@ test('guarded fixtures preserve request identity, accepted content hashes and st
 });
 test('coverage examples preserve class context, independent eligibility and honest historical unknowns',()=>{
  for(const name of ['classes-and-eligibility','unlinked-and-virtual'])historySemantics(fixture(name).bundle);
- const c=fixture('classes-and-eligibility').bundle;assert.equal(c.race.participants[0].laps[0].personalRecordEligible,true);assert.equal(c.race.participants[0].laps[0].trackRecordEligible,false);assert.equal(c.context.classification.filter(r=>r.scope==='class').length,2);
- const old=fixture('historical-import').items[0].bundle;historySemantics(old);assert.equal(old.race.startedAt,null);assert.equal(old.race.participants[0].configuration,null);assert.ok(old.race.participants[0].laps.every(l=>l.endedAtMs===null&&l.distanceM===null));
+ const c=fixture('classes-and-eligibility').bundle;assert.equal(c.race.participants[0].laps[0].personalRecordEligible,true);assert.equal(c.race.participants[0].laps[0].trackRecordEligible,false);assert.equal(c.context.classification.filter((r: any)=>r.scope==='class').length,2);
+ const old=fixture('historical-import').items[0].bundle;historySemantics(old);assert.equal(old.race.startedAt,null);assert.equal(old.race.participants[0].configuration,null);assert.ok(old.race.participants[0].laps.every((l: any)=>l.endedAtMs===null&&l.distanceM===null));
  assert.equal(fixture('import-pending').items[0].accepted,null);assert.equal(fixture('import-cancelled').items[0].accepted,null);assert.equal(fixture('import-approved').items[0].accepted.contentHash,hash(old));
  assert.equal(fixture('historical-import').items[0].originHash,hash(fixture('origin-evidence')));
  const delivered=fixture('already-delivered').items[0],original=fixture('create');assert.equal(delivered.sourceId,original.sourceId);assert.equal(delivered.sessionId,original.sessionId);assert.deepEqual(delivered.accepted,fixture('create-receipt').accepted);
@@ -61,7 +61,7 @@ test('coverage examples preserve class context, independent eligibility and hone
  const broken=structuredClone(c);broken.race.participants[0].laps[0].driverId='missing';assert.throws(()=>historySemantics(broken));
 });
 test('proposed schemas reject missing concurrency guards, wrong units, unknown fields and malformed eligibility',()=>{
- for(const change of [x=>delete x.recoveryId,x=>delete x.expected,x=>x.extra=true,x=>x.bundle.payload.participants[0].laps[0].durationMs='10 seconds']){const x=fixture('create');change(x);assert.throws(()=>validate(x,'operation'));}
+ for(const change of [(x: any)=>delete x.recoveryId,(x: any)=>delete x.expected,(x: any)=>x.extra=true,(x: any)=>x.bundle.payload.participants[0].laps[0].durationMs='10 seconds']){const x=fixture('create');change(x);assert.throws(()=>validate(x,'operation'));}
  const x=fixture('classes-and-eligibility');x.bundle.race.participants[0].laps[0].personalRecordEligible='yes';assert.throws(()=>validate(x,'operation'));
  const chunk=fixture('upload-chunk');chunk.index=256;assert.throws(()=>validate(chunk,'chunk'));
  const create=fixture('create');create.expected=fixture('create-receipt').accepted;assert.throws(()=>validate(create,'operation'));
@@ -76,12 +76,12 @@ test('upload fixture bytes, chunk hash and operation hash agree; staging is not 
  const large=Buffer.concat([Buffer.alloc(262144,32),bytes]),pieces=[large.subarray(0,262144),large.subarray(262144)];assert.deepEqual(JSON.parse(Buffer.concat(pieces) as any),fixture('create'));assert.equal(pieces[0].length,262144);assert.notEqual(crypto.createHash('sha256').update(pieces[0]).digest('hex'),crypto.createHash('sha256').update(pieces[1]).digest('hex'));
 });
 test('published totals distinguish physical distance from eligible pace and exclude manual counters',()=>{
- const p=fixture('create').bundle.payload.participants[0],s=fixture('car-statistics'),valid=p.laps.filter(l=>l.valid&&!l.pit);assert.equal(s.measuredLaps,p.laps.length);assert.equal(s.validLaps,valid.length);assert.equal(s.measuredTimeMs,valid.reduce((n,l)=>n+l.durationMs,0));assert.equal(s.averageLapMs,s.measuredTimeMs/s.validLaps);assert.equal(s.distanceM,p.laps.filter(l=>l.countsForDistance).reduce((n,l)=>n+(l.distanceM||0),0));assert.equal(s.manualIncluded,false);
+ const p=fixture('create').bundle.payload.participants[0],s=fixture('car-statistics'),valid=p.laps.filter((l: any)=>l.valid&&!l.pit);assert.equal(s.measuredLaps,p.laps.length);assert.equal(s.validLaps,valid.length);assert.equal(s.measuredTimeMs,valid.reduce((n: any,l: any)=>n+l.durationMs,0));assert.equal(s.averageLapMs,s.measuredTimeMs/s.validLaps);assert.equal(s.distanceM,p.laps.filter((l: any)=>l.countsForDistance).reduce((n: any,l: any)=>n+(l.distanceM||0),0));assert.equal(s.manualIncluded,false);
 });
-test('existing protected local API supplies complete paginated history to a fresh reader and signals correction/restore',async t=>{
+test('existing protected local API supplies complete paginated history to a fresh reader and signals correction/restore',async (t: any)=>{
  const {Store}=require('../src/store.cjs'),{LocalLibrary}=require('../src/local-library.cjs'),T=require('../src/timing-integration.cjs'),f=require('./support/timing-fixtures.cjs').fixtures();
  const folder=fs.mkdtempSync(path.join(os.tmpdir(),'sf-history-contract-')),store=new Store(path.join(folder,'database.sqlite'));store.replace(f.store.snapshot());const host=new LocalLibrary({store,profile:folder,folder:path.join(folder,'discovery')});t.after(async()=>{host.quiesce();await host.idle();host.close();fs.rmSync(folder,{recursive:true,force:true});});await host.start();assert.equal(host.error,'');
- const get=async route=>{const r=await fetch('http://127.0.0.1:'+host.network.port+route,{headers:{Authorization:'Bearer '+host.token,'X-SlotForge-Instance':host.instanceId,'X-SlotForge-Database':store.data.id,'X-SlotForge-Extensions':'scalable-v1'}});return {status:r.status,body:await r.json()};};
+ const get=async (route: any)=>{const r=await fetch('http://127.0.0.1:'+host.network.port+route,{headers:{Authorization:'Bearer '+host.token,'X-SlotForge-Instance':host.instanceId,'X-SlotForge-Database':store.data.id,'X-SlotForge-Extensions':'scalable-v1'}});return {status:r.status,body:await r.json()};};
  const payload=structuredClone(f.normal);payload.endedAt='2026-10-31T10:11:00.000Z';payload.heats[0].endedAtMs=600000;payload.participants[0].stints[0].endedAtMs=600000;const template=payload.participants[0].laps[0];payload.participants[0].laps=Array.from({length:501},(_,i)=>({...template,id:'lap-'+i,number:i+1,durationMs:1000,endedAtMs:(i+1)*1000}));T.receive(store,payload);
  const list=await get('/v1/scalable/results?carId=car-a');assert.equal(list.status,200);assert.equal(list.body.results.length,1);const route='/v1/scalable/results/timing-demo/session-normal',head=(await get(route)).body,rebuilt=structuredClone(head.payload);assert.equal(head.payload.participants[0].laps,undefined);
  const laps=[];for(let offset=0;offset!==null;){const page=(await get(route+'/laps/entry-1?token='+head.resultToken+'&offset='+offset)).body;assert.ok(page.laps.length<=250);laps.push(...page.laps);offset=page.nextOffset;}rebuilt.participants[0].laps=laps;assert.deepEqual(rebuilt,payload);

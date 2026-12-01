@@ -1,6 +1,6 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-module.exports=async({win,store,network,js,wait,click,qa})=>{
+module.exports=async({win,store,network,js,wait,click,qa}: any)=>{
  const size=win.getSize(),saved=store.snapshot(),local=network.localLibrary,enabled=local.enabled,checks=[];
  try{
   store.replace(require('../src/store.cjs').initial());if(!local.enabled)await local.setEnabled(true);
