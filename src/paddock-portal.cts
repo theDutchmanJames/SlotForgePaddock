@@ -283,7 +283,7 @@ class PaddockPortal {
       if (url.search) throw fault('INVALID_ROUTE', 'Unknown Portal address.', 404);
       if (req.method === 'GET' && Object.hasOwn(staticFiles, url.pathname)) {
         const [file, type] = staticFiles[url.pathname];
-        return send(200, fs.readFileSync(path.join(__dirname, '..', 'assets', 'portal', file)), type);
+        return send(200, portalFile(file), type);
       }
       if (req.method === 'POST' && url.pathname === '/api/session') {
         const now = Date.now(),
@@ -438,6 +438,15 @@ class PaddockPortal {
       req.resume();
     }
   }
+}
+// The Portal page's files. Its scripts are TypeScript in the sources: app/ and the packaged app hold the
+// .js (types removed by scripts/build-app.cjs), which is read as before; during development only the .ts
+// exists and is served with its types removed the same way.
+function portalFile(file: string): Buffer {
+  const full = path.join(__dirname, '..', 'assets', 'portal', file);
+  if (!file.endsWith('.js') || fs.existsSync(full)) return fs.readFileSync(full);
+  const typed = full.slice(0, -'.js'.length) + '.ts';
+  return Buffer.from(require('./dev-renderer.cjs').strip(fs.readFileSync(typed, 'utf8')));
 }
 const api = { PaddockPortal, privateIP, MAX_BODY, MAX_PHOTOS_BODY };
 module.exports = api;
