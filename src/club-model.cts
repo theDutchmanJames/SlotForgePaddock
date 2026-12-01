@@ -1,45 +1,49 @@
-const fs = require('node:fs');
-const { isDeepStrictEqual } = require('node:util');
-const { cloneJSON } = require('./json-data.cjs');
-const ACTIONS = new Set<any>(
+import type { Collection } from '../types/domain.js';
+import type { ChangeRow, DeltaChange, DeltaPath } from '../types/any-src-services.js';
+const fs: typeof import('node:fs') = require('node:fs');
+const { isDeepStrictEqual }: typeof import('node:util') = require('node:util');
+const { cloneJSON }: import('./json-data.cjs').JsonData = require('./json-data.cjs');
+/** A JSON object or array read by key. */
+type Bag = Record<string | number, unknown>;
+const ACTIONS = new Set<string>(
   'car.save car.purchase car.favourite car.duplicate car.archive car.delete car.bulk part.save part.delete part.deleteMany part.appearance part.install part.remove assembly.photo assembly.create assembly.replace assembly.install assembly.remove assembly.dismantle setup.save setup.apply work.add test.add job.shopping job.edit job.note job.start job.fit job.remove job.setting job.complete job.cancel supply.save supply.delete supply.archive document.add document.remove guide.add guide.edit guide.remove choice.add choice.rename columns.save settings.save view.save view.delete custom.add rebuild.start build.draft.save build.draft.delete build.create catalogue.picture catalogue.apply submission.add planning.order.place planning.order.cancel planning.delivery.receive planning.receipt.correct planning.checklist.edit planning.checklist.done planning.checklist.delete planning.checklist.restore planning.shopping.applyRequirements planning.shopping.reconcile planning.shopping.add planning.shopping.edit planning.list.save planning.receive planning.shopping.remove planning.job.save planning.job.check planning.job.photo planning.job.photo.remove planning.shelf.save planning.shelf.remove planning.focus'.split(
     ' '
   )
 );
-const check = (v: any, m: any) => {
+const check = (v: unknown, m: string) => {
   if (!v) throw Error(m);
 };
-const { hash } = require('./json-encoding.cjs');
-function clean(value: any) {
+const { hash }: import('./json-encoding.cjs').JsonEncodingApi = require('./json-encoding.cjs');
+function clean(value: unknown) {
   if (value && typeof value === 'object') {
     for (const key of Object.keys(value)) {
       check(!['__proto__', 'prototype', 'constructor'].includes(key), 'Unsafe change property.');
-      if (!require('./lazy-assets.cjs').property(value, key)) clean(value[key]);
+      if (!require('./lazy-assets.cjs').property(value, key)) clean((value as Bag)[key]);
     }
   }
 }
-function approved(db: any) {
-  const copy = cloneJSON(db);
+function approved(db: Collection) {
+  const copy: Partial<Collection> = cloneJSON(db);
   delete copy.club;
   delete copy.revision;
   delete copy.catalogueRevision;
   if (copy.timing) copy.timing.key = null;
   return copy;
 }
-function digest(db: any) {
+function digest(db: Collection) {
   check(
     require('./json-encoding.cjs').byteLength(db) <= 220 * 1024 * 1024,
     'This collection needs an updated Dealership connection for reviews. Reconnect with a current Paddock.'
   );
   return hash(approved(db));
 }
-function shared(db: any) {
+function shared(db: Collection) {
   const copy = cloneJSON(db);
   copy.timing.key = null;
   if (copy.club) copy.club.replica = true;
   return copy;
 }
-function validate(db: any) {
+function validate(db: Collection) {
   if (db.club === null) return;
   const c = db.club;
   check(
@@ -51,7 +55,7 @@ function validate(db: any) {
     'Invalid shared club state.'
   );
   check(c.replica === undefined || typeof c.replica === 'boolean', 'Invalid club copy flag.');
-  const ids = new Set<any>();
+  const ids = new Set<string>();
   for (const p of c.proposals) {
     check(
       typeof p.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(p.id) && !ids.has(p.id),
@@ -63,7 +67,7 @@ function validate(db: any) {
     check(typeof p.received === 'string' && typeof p.receiptHash === 'string', 'Invalid club receipt.');
   }
 }
-function command(p: any) {
+function command(p: any) { // any: wire data
   check(p?.baselineVersion === undefined || p.baselineVersion === 1, 'Unsupported review baseline version.');
   check(p && typeof p === 'object' && ACTIONS.has(p.action), 'This operation cannot be proposed to a club.');
   check(p.payload && typeof p.payload === 'object' && !Array.isArray(p.payload), 'Invalid change payload.');
@@ -82,46 +86,46 @@ function command(p: any) {
 }
 // Replication digests cover JSON bytes, including object key order. Deep value
 // equality alone misses reordered keys in corrected/imported Timing payloads.
-function sameOrderedData(a: any, b: any): any {
+function sameOrderedData(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
   const left = Object.keys(a),
     right = Object.keys(b);
   return left.length === right.length && left.every((key, i) => key === right[i] && sameMember(a, b, key));
 }
-function sameMember(a: any, b: any, key: any): any {
-  const lazy = require('./lazy-assets.cjs'),
-    left = lazy.property(a, key),
-    right = lazy.property(b, key);
+function sameMember(a: unknown, b: unknown, key: string | number): boolean {
+  const lazy: import('./lazy-assets.cjs').LazyAssetsApi = require('./lazy-assets.cjs'),
+    left = lazy.property(a as Bag, key),
+    right = lazy.property(b as Bag, key);
   if (left || right) {
     if (left && right) return left.meta.hash === right.meta.hash;
-    const value = left ? b?.[key] : a?.[key];
-    return typeof value === 'string' && lazy.digest(value) === (left || right).meta.hash;
+    const value = left ? (b as Bag | undefined)?.[key] : (a as Bag | undefined)?.[key];
+    return typeof value === 'string' && lazy.digest(value) === (left || right)!.meta.hash;
   }
-  return sameOrderedData(a?.[key], b?.[key]);
+  return sameOrderedData((a as Bag | undefined)?.[key], (b as Bag | undefined)?.[key]);
 }
-function deltaMember(a: any, b: any, key: any, path: any, out: any) {
+function deltaMember(a: object, b: object, key: string | number, path: DeltaPath, out: DeltaChange[]) {
   if (sameMember(a, b, key)) return;
-  const lazy = require('./lazy-assets.cjs'),
+  const lazy: import('./lazy-assets.cjs').LazyAssetsApi = require('./lazy-assets.cjs'),
     left = lazy.property(a, key),
     right = lazy.property(b, key);
   if (right) {
-    const change = { path: [...path, key] };
+    const change: DeltaChange = { path: [...path, key] };
     lazy.attach(change, 'value', right);
     out.push(change);
-  } else if (left) out.push({ path: [...path, key], value: cloneJSON(b[key]) });
-  else delta(a[key], b[key], [...path, key], out);
+  } else if (left) out.push({ path: [...path, key], value: cloneJSON((b as Bag)[key]) });
+  else delta((a as Bag)[key], (b as Bag)[key], [...path, key], out);
 }
-function delta(a: any, b: any, path: any[] = [], out: any[] = []) {
+function delta(a: unknown, b: unknown, path: DeltaPath = [], out: DeltaChange[] = []): DeltaChange[] {
   if (sameOrderedData(a, b)) return out;
   if (
     Array.isArray(a) &&
     Array.isArray(b) &&
     [...a, ...b].every(x => x && typeof x.id === 'string') &&
-    new Set<any>(a.map(x => x.id)).size === a.length &&
-    new Set<any>(b.map(x => x.id)).size === b.length
+    new Set<string>(a.map(x => x.id)).size === a.length &&
+    new Set<string>(b.map(x => x.id)).size === b.length
   ) {
-    const old = new Map<any, any>(a.map(x => [x.id, x]));
+    const old = new Map<string, unknown>(a.map((x): [string, unknown] => [x.id, x]));
     out.push({
       path,
       order: b.map(x => x.id),
@@ -133,8 +137,8 @@ function delta(a: any, b: any, path: any[] = [], out: any[] = []) {
   }
   if (a && b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b)) {
     if (Array.isArray(a)) {
-      for (let i = 0; i < b.length; i++) deltaMember(a, b, i, path, out);
-      if (a.length > b.length) out.push({ path, trim: b.length });
+      for (let i = 0; i < (b as unknown[]).length; i++) deltaMember(a, b, i, path, out);
+      if (a.length > (b as unknown[]).length) out.push({ path, trim: (b as unknown[]).length });
     } else {
       const left = Object.keys(a),
         right = Object.keys(b),
@@ -143,7 +147,7 @@ function delta(a: any, b: any, path: any[] = [], out: any[] = []) {
       // works at a record root, where an empty replacement path is not allowed.
       if (!isDeepStrictEqual(rebuilt, right)) {
         for (const k of left) out.push({ path: [...path, k], remove: true });
-        for (const k of right) out.push({ path: [...path, k], value: cloneJSON(b[k]) });
+        for (const k of right) out.push({ path: [...path, k], value: cloneJSON((b as Bag)[k]) });
       } else {
         for (const k of left) if (!Object.hasOwn(b, k)) out.push({ path: [...path, k], remove: true });
         for (const k of right) deltaMember(a, b, k, path, out);
@@ -153,16 +157,16 @@ function delta(a: any, b: any, path: any[] = [], out: any[] = []) {
   return out;
 }
 const { apply } = require('../renderer/snapshot-patch.js');
-function describe(value: any) {
+function describe(value: unknown) {
   if (value === undefined) return 'Not recorded';
   if (typeof value === 'string' && value.startsWith('data:')) return 'Image / attachment';
   const text = typeof value === 'string' ? value : JSON.stringify(value);
   return (text ?? 'Empty').slice(0, 500);
 }
-function summary(a: any, b: any, action = '') {
-  const rows: any[] = [],
-    ignored = new Set<any>(['id', 'revision', 'updated', 'created', 'date', 'received', 'reviewed']);
-  function walk(before: any, after: any, path: any[] = []) {
+function summary(a: unknown, b: unknown, action = '') {
+  const rows: ChangeRow[] = [],
+    ignored = new Set<string>(['id', 'revision', 'updated', 'created', 'date', 'received', 'reviewed']);
+  function walk(before: unknown, after: unknown, path: string[] = []) {
     if (rows.length >= 200 || sameOrderedData(before, after)) return;
     if (before === undefined && (after === '' || after === null || (Array.isArray(after) && after.length === 0)))
       return;
@@ -171,10 +175,10 @@ function summary(a: any, b: any, action = '') {
       Array.isArray(after) &&
       [...before, ...after].every(x => x && typeof x.id === 'string')
     ) {
-      const old = new Map<any, any>(before.map(x => [x.id, x])),
-        next = new Map<any, any>(after.map(x => [x.id, x]));
-      for (const id of new Set<any>([...old.keys(), ...next.keys()])) {
-        const record = old.get(id) || next.get(id),
+      const old = new Map<string, Bag>(before.map((x): [string, Bag] => [x.id, x])),
+        next = new Map<string, Bag>(after.map((x): [string, Bag] => [x.id, x]));
+      for (const id of new Set<string>([...old.keys(), ...next.keys()])) {
+        const record = (old.get(id) || next.get(id))!,
           label = record.name || record.title || record.device || record.id;
         walk(old.get(id), next.get(id), [...path, String(label).slice(0, 100)]);
       }
@@ -184,11 +188,11 @@ function summary(a: any, b: any, action = '') {
       (before === undefined || (before && typeof before === 'object' && !Array.isArray(before))) &&
       (after === undefined || (after && typeof after === 'object' && !Array.isArray(after)))
     ) {
-      const keys = [...new Set<any>([...Object.keys(before || {}), ...Object.keys(after || {})])].sort(
+      const keys = [...new Set<string>([...Object.keys(before || {}), ...Object.keys(after || {})])].sort(
         (x, y) => (['name', 'title'].includes(x) ? -1 : 0) - (['name', 'title'].includes(y) ? -1 : 0)
       );
       for (const key of keys)
-        if (!ignored.has(key) && !sameMember(before, after, key)) walk(before?.[key], after?.[key], [...path, key]);
+        if (!ignored.has(key) && !sameMember(before, after, key)) walk((before as Bag | undefined)?.[key], (after as Bag | undefined)?.[key], [...path, key]);
       return;
     }
     rows.push({
@@ -199,14 +203,14 @@ function summary(a: any, b: any, action = '') {
   }
   // Preserve unchanged record identities so an ordinary review does not clone
   // and compare all cars, histories and laps. This projection is read-only.
-  const ignoredRoots = new Set<any>([
+  const ignoredRoots = new Set<string>([
     'club',
     'revision',
     'catalogueRevision',
     'timing',
     ...(!action.startsWith('choice.') ? ['choices'] : [])
   ]);
-  const project = (db: any) =>
+  const project = (db: unknown) =>
     Object.defineProperties(
       {},
       Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(db)).filter(([key]) => !ignoredRoots.has(key)))
@@ -214,12 +218,18 @@ function summary(a: any, b: any, action = '') {
   walk(project(a), project(b));
   return rows;
 }
+/** A save payload as far as compactPayload() looks into it (car.save and part.save). */
+interface EditPayload {
+  id?: string;
+  stockOverrides?: unknown;
+  data: Bag;
+}
 // Existing car editors submit complete forms. Preserve only deliberate edits so a
 // later approval cannot overwrite an unrelated edit or resend an unchanged photo.
-function compactPayload(db: any, action: any, payload: any) {
-  const p = cloneJSON(payload);
+function compactPayload<P>(db: Pick<Collection, 'cars' | 'parts'>, action: string, payload: P): P {
+  const p = cloneJSON(payload) as P & EditPayload;
   if (action === 'car.save' && p.id && p.stockOverrides === undefined) {
-    const old = db.cars.find((x: any) => x.id === p.id);
+    const old = db.cars.find(x => x.id === p.id);
     if (old)
       for (const key of Object.keys(p.data)) {
         if (
@@ -228,7 +238,7 @@ function compactPayload(db: any, action: any, payload: any) {
           typeof p.data[key] === 'object'
         ) {
           for (const sub of Object.keys(p.data[key]))
-            if (sameMember(p.data[key], old[key], sub)) delete p.data[key][sub];
+            if (sameMember(p.data[key], old[key], sub)) delete (p.data[key] as Bag)[sub];
           if (!Object.keys(p.data[key]).length) delete p.data[key];
         } else if (sameMember(p.data, old, key)) delete p.data[key];
       }
@@ -238,14 +248,14 @@ function compactPayload(db: any, action: any, payload: any) {
     p.id &&
     sameMember(
       p.data,
-      db.parts.find((x: any) => x.id === p.id),
+      db.parts.find(x => x.id === p.id),
       'picture'
     )
   )
     delete p.data.picture;
   return p;
 }
-function write(file: any, data: any) {
+function write(file: string | null | undefined, data: unknown) {
   if (!file) return;
   fs.mkdirSync(require('node:path').dirname(file), { recursive: true });
   const tmp = file + '.tmp',
