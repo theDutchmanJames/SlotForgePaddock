@@ -8,7 +8,8 @@ type Store = InstanceType<import('./store.cjs').StoreApi['Store']>;
 export interface ReceiptCommand {
   id: string;
   databaseId: string;
-  epoch: string;
+  /** The collection's change epoch. Callers pass what they read (which may be null or missing); check() rejects that. */
+  epoch?: string | null;
   action: string;
   payload?: any; // any: forwarded unchanged
 }
@@ -24,7 +25,7 @@ const fault = (code: string, message: string) => Object.assign(Error(message), {
 function ensure(db: Database) {
   require('./storage-structure.cjs').initializeReceipts(db);
 }
-function check(command: ReceiptCommand) {
+function check(command: ReceiptCommand): asserts command is ReceiptCommand & { epoch: string } {
   if (
     !command ||
     typeof command.id !== 'string' ||

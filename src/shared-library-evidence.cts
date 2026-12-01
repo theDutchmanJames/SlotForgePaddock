@@ -13,7 +13,9 @@ function encode(value: unknown) {
   for (let i = 0; i < bytes.length; i += CHUNK) chunks.push({ data: bytes.subarray(i, i + CHUNK).toString('base64') });
   return { hash: T.digest(value), encoding: 'gzip-json-chunks-v1', chunks };
 }
-function decode(row: EvidenceRow) {
+/** The encoded part of an evidence row (what encode() returns, plus a companion's overrides): all decode() reads. */
+type EncodedEvidence = Pick<EvidenceRow, 'hash' | 'baseHash' | 'encoding' | 'data' | 'chunks' | 'overrides'>;
+function decode(row: EncodedEvidence) {
   let bytes;
   if (row.encoding === 'gzip-json-v1') bytes = Buffer.from(row.data!, 'base64');
   else if (
@@ -44,7 +46,7 @@ function decode(row: EvidenceRow) {
 // as well as its declared digest, so corruption is never hidden by a cached summary.
 const summaries = new Map<string, { value: RawOriginal; bytes: number }>();
 let summaryBytes = 0;
-function summary(row: EvidenceRow) {
+function summary(row: EncodedEvidence) {
   const key = T.digest(row);
   if (summaries.has(key)) return structuredClone(summaries.get(key)!.value);
   const value = decode(row);

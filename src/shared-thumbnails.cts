@@ -11,12 +11,18 @@ interface ThumbnailRow {
   expires: number;
 }
 /** What read() found in the cache: the thumbnail, a lease to make it, or that another app is making it. */
-interface CacheAnswer {
-  key: string;
-  data?: string;
-  lease?: string;
-  pending?: boolean;
-}
+type CacheAnswer =
+  | { key: string; data: string; lease?: undefined; pending?: undefined }
+  | { key: string; pending: true; data?: undefined; lease?: undefined }
+  | { key: string; lease: import('node:crypto').UUID; data?: undefined; pending?: undefined };
+/**
+ * What read() answers: no photograph (or not the expected one), the cached thumbnail, that another app is making it,
+ * or a lease with the photograph to make it from (then storeResult() takes the thumbnail).
+ */
+export type ThumbnailReply =
+  | { data: null; key?: undefined; lease?: undefined; pending?: undefined; source?: undefined }
+  | (Exclude<CacheAnswer, { lease: import('node:crypto').UUID }> & { source?: undefined })
+  | (Extract<CacheAnswer, { lease: import('node:crypto').UUID }> & { source: string });
 const fs: typeof import('node:fs') = require('node:fs'),
   path: typeof import('node:path') = require('node:path'),
   crypto: typeof import('node:crypto') = require('node:crypto');
@@ -59,12 +65,16 @@ function cache<T>(root: string, fn: (db: DatabaseSync) => T) {
     db.close();
   }
 }
-function read(store: import('../types/any-src-services.js').LibraryStore, root: string, input: LibraryInput) {
+function read(
+  store: import('../types/any-src-services.js').LibraryStore,
+  root: string,
+  input: LibraryInput
+): ThumbnailReply {
   if (!input || typeof input.carId !== 'string' || !/^[\w-]{1,100}$/.test(input.carId))
     throw Error('Choose a car for its thumbnail.');
   if (input.expectedHash !== undefined && !/^[a-f0-9]{64}$/.test(input.expectedHash))
     throw Error('Invalid expected photograph hash.');
-  return Q.read(store, input.token, (r: import('../types/any-src-services.js').LibraryReader) => {
+  return Q.read(store, input.token, (r: import('../types/any-src-services.js').LibraryReader): ThumbnailReply => {
     const car = r.one('cars', input.carId);
     if (!car) throw Object.assign(Error('Car no longer exists.'), { code: 'CAR_NOT_FOUND' });
     const asset = lazy.property(car, 'picture'),

@@ -1,5 +1,6 @@
 import type { HostAccess } from '../types/any-src-services.js';
 import type { PendingSubmission } from './submission-recovery.cjs';
+import type { PublicCar } from '../types/domain.js';
 const http: typeof import('node:http') = require('node:http');
 const os: typeof import('node:os') = require('node:os');
 const crypto: typeof import('node:crypto') = require('node:crypto');
@@ -36,6 +37,8 @@ interface RemoteHost {
 }
 /** The public part of a host's collection, as shared and as cached by a connected computer. */
 type PublicView = ReturnType<typeof publicView>;
+/** Where the open library is saved, and whether it is registered for sharing (src/library-status.cjs). */
+type SharedFileStatus = ReturnType<import('./library-status.cjs').LibraryStatus['libraryStatus']>;
 /** A part of Paddock that reports its own state in status(). */
 interface StatusSource {
   status(): unknown;
@@ -47,7 +50,7 @@ function identityError() {
   error.identityChanged = true;
   return error;
 }
-function publicView(id: string, revision: number, name: string, cars: unknown[]) {
+function publicView(id: string, revision: number, name: string, cars: PublicCar[]) {
   return {
     schema: 1,
     id,
@@ -93,10 +96,11 @@ function localAddress(address: unknown) {
 class Network {
   /** Set by the main process right after construction (not for a local library's network). */
   declare retirement: InstanceType<import('./sharing-retirement.cjs').SharingRetirementApi['SharingRetirement']>;
-  declare sharedFileStatus: (() => unknown) | undefined;
-  declare portal: StatusSource | undefined;
+  /** Set by the main process (src/library-status.cjs libraryStatus()); status() only passes it on. */
+  declare sharedFileStatus: (() => Pick<SharedFileStatus, 'file'> & Partial<SharedFileStatus>) | undefined;
+  declare portal: InstanceType<import('./paddock-portal.cjs').PaddockPortalApi['PaddockPortal']> | undefined;
   declare backgroundMode: StatusSource | undefined;
-  declare localLibrary: StatusSource | undefined;
+  declare localLibrary: InstanceType<import('./local-library.cjs').LocalLibraryApi['LocalLibrary']> | undefined;
   declare club: Club | undefined;
   declare transferTimeoutMs: number | undefined;
   declare local: LocalGate | null;

@@ -52,13 +52,24 @@ interface ChangeEntry {
   changes: RecordChange[];
 }
 /** A page of the change log (changes() on the dealership, the wire answer on a member). */
-interface ChangeBatch {
+type ChangeBatch = {
   version: number;
-  epoch: string;
-  snapshotRequired?: boolean;
-  entries: ChangeEntry[];
-  next: number;
-}
+  /** The dealership's change epoch (null before its first change). */
+  epoch: string | null;
+  latest: number;
+  /** [database id, revision] */
+  identity: [string, number];
+} & (
+  | {
+      /** The cursor is from another epoch or too old: the member needs a whole snapshot. */
+      snapshotRequired: true;
+      reason: string;
+      entries: undefined;
+      next?: undefined;
+      more?: undefined;
+    }
+  | { snapshotRequired?: undefined; entries: ChangeEntry[]; next: number; more: boolean }
+);
 /** A member's copy of a shared snapshot, while it is being transferred. */
 type SnapshotSession = ReturnType<import('./sqlite-storage.cjs').SqliteStorageApi['sharedSnapshot']> & {
   file: string;
@@ -113,6 +124,8 @@ function cursor(store: Store) {
 function project(entry: ChangeEntry) {
   return { ...entry, changes: entry.changes.filter(c => c.key !== KEY) };
 }
+// The declared result: sqlite-storage changesSince() always has entries unless it requires a snapshot.
+function changes(store: Store, epoch: string | null, after: number): ChangeBatch;
 function changes(store: Store, epoch: string | null, after: number) {
   const r = S.changesSince(store.file!, { epoch, after, limit: 32, maxBytes: 2 * CHUNK });
   return { version: 2, ...r, entries: (r as { entries?: ChangeEntry[] }).entries?.map(project) };

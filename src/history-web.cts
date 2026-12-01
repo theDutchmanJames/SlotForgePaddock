@@ -94,17 +94,18 @@ function pageURL(value: string) {
   u.hash = '';
   return u;
 }
+/** download()'s stand-ins for tests: the DNS lookup and the request, and a shorter deadline. */
+interface DownloadOptions {
+  lookup?: (host: string, options: { all: true; verbatim: boolean }) => Promise<{ address: string; family: number }[]>;
+  request?: Requester;
+  timeoutMs?: number;
+}
+// The page, or a throw: every pass of the redirect loop returns, throws, or follows a redirect (at most three, the
+// fourth throws), but TypeScript cannot see that the loop never ends, so the implementation's type also has void.
+function download(value: string, options?: DownloadOptions): Promise<{ html: string; url: string }>;
 async function download(
   value: string,
-  {
-    lookup = dns.lookup,
-    request,
-    timeoutMs = 15000
-  }: {
-    lookup?: (host: string, options: { all: true; verbatim: boolean }) => Promise<{ address: string; family: number }[]>;
-    request?: Requester;
-    timeoutMs?: number;
-  } = {}
+  { lookup = dns.lookup, request, timeoutMs = 15000 }: DownloadOptions = {}
 ): Promise<{ html: string; url: string } | void> {
   const deadline = Date.now() + Math.min(15000, Math.max(1, timeoutMs));
   let url = pageURL(value);
@@ -338,7 +339,7 @@ function parse(html: string, url: string) {
 }
 async function read(url: string) {
   const page = await download(url);
-  return parse(page!.html, page!.url);
+  return parse(page.html, page.url);
 }
 const api = { read, parse, download, publicAddress, pageURL, MAX_BYTES };
 module.exports = api;

@@ -466,7 +466,15 @@ function readWith(r: Reader, raw: string) {
     fail('RESPONSE_TOO_LARGE', 'History response exceeds 8 MiB.', 413);
   return value;
 }
-function read(store: LibraryStore, raw: string) {
+/** A query string, or none. */
+type HistoryQuery = '' | `?${string}`;
+/** read() by route, for a caller that passes the URL as a literal; any other string gets the union of every route's answer. */
+function read(store: LibraryStore, raw: `${string}/v1/shared-history/sessions${HistoryQuery}`): HistoryListing;
+function read(store: LibraryStore, raw: `${string}/v1/shared-history/sessions/${string}/${string}/laps/${string}`): HistoryLapPage;
+function read(store: LibraryStore, raw: `${string}/v1/shared-history/sessions/${string}/${string}`): HistorySessionHead;
+function read(store: LibraryStore, raw: `${string}/v1/shared-history/cars/${string}/statistics${HistoryQuery}`): HistoryCarStatistics;
+function read(store: LibraryStore, raw: string): HistoryReply;
+function read(store: LibraryStore, raw: string): HistoryReply {
   return Q.read(store, null, (r: Reader) => readWith(r, raw)).value;
 }
 const api = { read, readWith, statistics };
@@ -477,3 +485,5 @@ export type HistoryListing = ReturnType<typeof list>;
 export type HistorySessionHead = Extract<ReturnType<typeof session>, { lapCounts: unknown }>;
 export type HistoryLapPage = Extract<ReturnType<typeof session>, { laps: unknown }>;
 export type HistoryCarStatistics = ReturnType<typeof statistics>;
+/** Whatever read() answers when the route is not known from the URL's type. */
+export type HistoryReply = ReturnType<typeof readWith>;

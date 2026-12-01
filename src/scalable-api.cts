@@ -250,13 +250,62 @@ function changes(r: Reader, url: URL) {
     more: next < now.after
   };
 }
+/** The fields every reply read inside one snapshot starts with. */
+interface ScalableBase {
+  version: number;
+  databaseId: string;
+}
+/** A page of a listing: its snapshot cursor and where the next page starts. */
+interface ScalablePage extends ScalableBase {
+  snapshot: string;
+  cursor: string;
+  nextOffset: number | null;
+}
+/** The reply of each route of handle(), keyed by a name for the route (the route is in the URL). */
+export interface ScalableReplies {
+  /** GET /v1/scalable or /v1/scalable/ */
+  root: ScalableBase & typeof capability;
+  /** GET /status */
+  status: ScalableBase & { cursor: string };
+  /** GET /changes?kind=cars|results&cursor=… (a reset when the cursor cannot resume) */
+  changes: ReturnType<typeof changes>;
+  /** GET /cars */
+  cars: ScalablePage & { cars: ReturnType<typeof carValue>[] };
+  /** GET /cars/:id/media/:hash */
+  media: ScalableBase & { hash: string; offset: number; size: number; data: string; nextOffset: number | null };
+  /** GET /cars/:id/profile (not read inside a snapshot, so no databaseId) */
+  profile: { version: number; profile: ReturnType<typeof T.profile>; media: ReturnType<typeof media> };
+  /** GET /results */
+  results: ScalablePage & { results: ReturnType<typeof resultValue>[] };
+  /** GET /results/:source/:session */
+  session: ScalableBase & {
+    resultToken: string;
+    payload: HeadPayload;
+    summaries: TimingSummary[];
+    requiresCorrection: boolean;
+    warnings: TimingRecord['warnings'];
+    lapCounts: { participantId: string; count: number }[];
+  };
+  /** GET /results/:source/:session/laps/:participant */
+  laps: ScalableBase & {
+    sourceId: string;
+    sessionId: string;
+    participantId: string;
+    resultToken: string;
+    laps: TimingLap[];
+    total: number;
+    nextOffset: number | null;
+  };
+}
+/** Whatever handle() answers: one of the route replies. */
+export type ScalableReply = ScalableReplies[keyof ScalableReplies];
 function handle(
   store: StoreInstance,
   method: string | undefined,
   url: URL,
   access: { browse?: boolean; timingResults?: boolean },
   expected: string | string[] | undefined
-) {
+): ScalableReply {
   if (method !== 'GET') fail('METHOD_NOT_ALLOWED', 'This extension is read-only.', 405);
   if (!expected) fail('DATABASE_REQUIRED', 'Send X-SlotForge-Database.');
   if (expected !== store.data.id) fail('DATABASE_MISMATCH', 'A different database is at this address.', 409);
@@ -283,7 +332,7 @@ function handle(
     });
   }
   return bounded(
-    Q.read(store, null, (r: Reader) => {
+    Q.read(store, null, (r: Reader): ScalableReply => {
       const base = { version: 1, databaseId: r.id };
       if (route === '' || route === '/') {
         params(url, []);
@@ -388,7 +437,7 @@ function handle(
             r.db
               .prepare('SELECT json FROM query_laps WHERE key=? AND participant=? ORDER BY position LIMIT ? OFFSET ?')
             .all(row.key, session[3], LAPS, offset) as { json: string }[]
-          ).map((l: { json: string }) => JSON.parse(l.json));
+          ).map((l: { json: string }): TimingLap => JSON.parse(l.json));
           return {
             ...base,
             sourceId: session[1],
@@ -414,7 +463,7 @@ function handle(
           warnings: record.warnings,
           lapCounts: r.db
             .prepare('SELECT participant participantId,count(*) count FROM query_laps WHERE key=? GROUP BY participant')
-            .all(row.key)
+            .all(row.key) as { participantId: string; count: number }[]
         };
       }
       fail('NOT_FOUND', 'Unknown scalable API route.', 404);

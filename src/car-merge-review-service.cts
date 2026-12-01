@@ -2,9 +2,30 @@
 const S: import('./car-merge-storage.cjs').CarMergeStorageApi = require('./car-merge-storage.cjs');
 // Compiled availability plus collection-authority checks. Preferences, IPC
 // arguments and environment flags cannot bypass a disabled build or replica.
+type ReviewQuery = import('./car-merge-review.cjs').ReviewQuery;
+type ReviewReplies = import('./car-merge-review.cjs').ReviewReplies;
+type Repository = ReturnType<import('./car-merge-storage.cjs').CarMergeStorageApi['openHost']>;
+/** What the merge editor sends: the status check, a merge command, or a review query (src/domain-worker.cjs). */
+type DispatchInput =
+  | { action: 'status' }
+  | { command: Parameters<Repository['command']>[0]; action?: undefined }
+  | ReviewQuery;
+/** The reply to each input: status at once; a command's or query's reply from the background worker. */
+type DispatchReply<I> = I extends { action: 'status' }
+  ? { enabled: boolean }
+  : I extends { command: object }
+    ? Promise<ReturnType<Repository['command']>>
+    : I extends ReviewQuery
+      ? Promise<ReviewReplies[I['action']]>
+      : never;
+function dispatch<I extends DispatchInput>(
+  input: I | null | undefined,
+  store?: import('../types/any-src-services.js').LibraryStore | null,
+  selectionGuard?: () => void
+): DispatchReply<I>;
 function dispatch(
-  input: { action?: string } | null | undefined,
-  store: import('../types/any-src-services.js').LibraryStore | null | undefined,
+  input: DispatchInput | null | undefined,
+  store?: import('../types/any-src-services.js').LibraryStore | null,
   selectionGuard = () => {}
 ) {
   if (input?.action === 'status') return { enabled: S.enabled() && !store?.data.club?.replica };

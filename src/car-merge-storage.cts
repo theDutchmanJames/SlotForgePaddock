@@ -5,10 +5,7 @@ import type { LibraryError, MergeDb } from '../types/any-src-services.js';
 const fs: typeof import('node:fs') = require('node:fs'),
   path: typeof import('node:path') = require('node:path'),
   os: typeof import('node:os') = require('node:os');
-// packChanges() is called here without its cache: pack() then makes its own (sqlite-storage.cjs declares it required).
-const S: Omit<import('./sqlite-storage.cjs').SqliteStorageApi, 'packChanges'> & {
-    packChanges(before: MergeDb, after: MergeDb, cache?: unknown): Packed;
-  } = require('./sqlite-storage.cjs'),
+const S: import('./sqlite-storage.cjs').SqliteStorageApi = require('./sqlite-storage.cjs'),
   M: import('./car-merge-model.cjs').CarMergeModelApi = require('./car-merge-model.cjs'),
   A: import('./car-merge-archive.cjs').CarMergeArchiveApi = require('./car-merge-archive.cjs'),
   R: import('./command-receipts.cjs').CommandReceiptsApi = require('./command-receipts.cjs'),
@@ -81,10 +78,11 @@ function repository(file: string, root: string, qualification: boolean) {
   }
   return {
     file,
-    initialize(data: MergeDb) {
+    /** Writes a plain collection as a new qualification file; M.init() below adds the merge collections. */
+    initialize(data: import('../types/domain.js').Collection) {
       if (!qualification) execute();
       if (fs.existsSync(file)) throw Error('Qualification file already exists.');
-      const next = clone(data);
+      const next = clone(data) as MergeDb;
       next.schema = 12;
       M.init(next);
       check(next);

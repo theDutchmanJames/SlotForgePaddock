@@ -13,7 +13,7 @@ interface PicturePayload {
   picture: string;
 }
 const fault = (code: string, message: string) => Object.assign(Error(message), { code });
-const action: import('../types/mutate.js').MutateAction = 'catalogue.picture';
+const action: Extract<import('../types/mutate.js').MutateAction, 'catalogue.picture'> = 'catalogue.picture';
 function validate(p: PicturePayload) {
   if (!p || Object.keys(p).some(k => !['intent', 'picture'].includes(k)))
     throw fault('INVALID_INTENT', 'Invalid picture-only command.');
@@ -108,7 +108,8 @@ function prepare(store: Store, p: PicturePayload) {
     after = { ...before, revision: before.revision + 1, [bucket]: [afterRecord] };
   return require('./scoped-write.cjs').prepare(store, before, after, result);
 }
-function command(p: Pick<PicturePayload, 'intent'>) {
+/** The receipt command of a payload: the whole payload to save, or just its intent to look the receipt up. */
+function command<T extends Pick<PicturePayload, 'intent'> & Partial<Pick<PicturePayload, 'picture'>>>(p: T) {
   return { id: p.intent.operationId, action, payload: p, databaseId: p.intent.databaseId, epoch: p.intent.recoveryId };
 }
 // Review includes both originals in its admission budget even though its small

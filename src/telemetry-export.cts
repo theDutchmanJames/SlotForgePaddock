@@ -10,7 +10,7 @@ import type {
 import type { Reader } from './sqlite-query.cjs';
 const timing: import('./timing-integration.cjs').TimingIntegrationApi = require('./timing-integration.cjs');
 /** What the telemetry index reads of a collection: the whole collection, or handleStore()'s small model. */
-interface TelemetrySource {
+export interface TelemetrySource {
   id: string;
   revision: number;
   settings: { name: string };
@@ -123,7 +123,32 @@ function parameters(url: URL, allowed: string[]) {
     seen.add(key);
   }
 }
-function handle(db: TelemetrySource, method: string | undefined, url: URL, access: HistoryAccess, expected: unknown) {
+/** The fields every result reply after the status route starts with. */
+interface TelemetryBase {
+  version: number;
+  databaseId: string;
+  databaseRevision: number;
+  snapshot: string;
+  changeToken: string;
+}
+/** The reply of each route of handle() and handleStore(), keyed by a name for the route (the route is in the URL). */
+export interface TelemetryReplies {
+  /** GET /v1/telemetry/status */
+  status: { version: number; databaseId: string; databaseRevision: number; snapshot: string };
+  /** GET /v1/telemetry/results: one page of the index */
+  index: TelemetryBase & { name: string; entries: TelemetryEntry[]; nextOffset: number | null };
+  /** GET /v1/telemetry/results/:source/:session */
+  session: TelemetryBase & { payload: SessionRecord['payload']; receipt: ReturnType<typeof timing.receipt> };
+}
+/** Whatever handle() and handleStore() answer: one of the route replies. */
+export type TelemetryReply = TelemetryReplies[keyof TelemetryReplies];
+function handle(
+  db: TelemetrySource,
+  method: string | undefined,
+  url: URL,
+  access: HistoryAccess,
+  expected: unknown
+): TelemetryReply {
   authorize(db, method, access, expected);
   if (url.pathname === '/v1/telemetry/status') {
     parameters(url, []);
@@ -377,7 +402,13 @@ class Events {
     for (const c of [...this.clients, ...this.waiters]) this.end(c);
   }
 }
-function handleStore(store: LibraryStore, method: string | undefined, url: URL, access: HistoryAccess, expected: unknown) {
+function handleStore(
+  store: LibraryStore,
+  method: string | undefined,
+  url: URL,
+  access: HistoryAccess,
+  expected: unknown
+): TelemetryReply {
   if (!store.file || store.expectedIdentity === null) return handle(store.data, method, url, access, expected);
   authorize(store.data, method, access, expected);
   return require('./sqlite-query.cjs').read(store, null, (r: Reader) => {

@@ -16,8 +16,7 @@ const fs: typeof import('node:fs') = require('node:fs'),
   { randomUUID }: typeof import('node:crypto') = require('node:crypto'),
   { DatabaseSync }: typeof import('node:sqlite') = require('node:sqlite');
 const C: import('./catalogue-pictures-contract.cjs').CataloguePicturesContractApi = require('./catalogue-pictures-contract.cjs'),
-  // This file opens a Reader without an expected identity.
-  { Reader }: { Reader: new (file: string) => Reader } = require('./sqlite-query.cjs');
+  { Reader }: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs');
 type Reader = InstanceType<import('./sqlite-query.cjs').SqliteQueryApi['Reader']>;
 type Db = import('node:sqlite').DatabaseSync;
 /** A collection as these queries need it: its saved database file (workers get only that). */

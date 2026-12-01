@@ -356,7 +356,22 @@ function cancel(
   const decisions = new Map<string, HistoryImportRow>(after.map(row => [row.id, row]));
   return commit(store, work.before, after, receipt(work.rows.map(row => decisions.get(row.id) || row)));
 }
-function inbox(r: Reader, offset: number | null = null) {
+/** One page of the historical-import review, with its counts. */
+export interface HistoryImportInbox {
+  /** The pending items. */
+  total: number;
+  approvalEnabled: boolean;
+  /** All items, decided or not. */
+  count: number;
+  rows: (HistoryImportListed & { recoveryChanged: boolean })[];
+  databaseId: string;
+  recoveryId: string | undefined;
+}
+/** The review's count of pending items alone (no page asked). */
+export type HistoryImportCount = { total: number } & { [K in Exclude<keyof HistoryImportInbox, 'total'>]?: undefined };
+function inbox(r: Reader, offset: number): HistoryImportInbox;
+function inbox(r: Reader, offset?: number | null): HistoryImportCount | HistoryImportInbox;
+function inbox(r: Reader, offset: number | null = null): HistoryImportCount | HistoryImportInbox {
   const total = (r.db
     .prepare(
       `SELECT count(*) n FROM records r WHERE r.bucket=? AND EXISTS(SELECT 1 FROM record_fields s WHERE s.record=r.key AND s.path='["status"]' AND s.json='"pending"')`
@@ -375,7 +390,8 @@ function inbox(r: Reader, offset: number | null = null) {
     total,
     approvalEnabled: require('./historical-approval-gate.cjs').enabled(),
     count: (r.db.prepare('SELECT count(*) n FROM records WHERE bucket=?').get(bucket) as { n: number }).n,
-    rows: keys.map((key: string) => ({ ...byId.get(key), recoveryChanged: byId.get(key)!.batch.recoveryId !== r.epoch })),
+    // Every key's row was just projected.
+    rows: keys.map((key: string) => ({ ...byId.get(key)!, recoveryChanged: byId.get(key)!.batch.recoveryId !== r.epoch })),
     databaseId: r.id,
     recoveryId: r.epoch
   };

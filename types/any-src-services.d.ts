@@ -78,7 +78,11 @@ export type MergeCar = import('./domain.js').Car & {
   realHistory?: { photos?: import('./domain.js').Photo[]; [key: string]: unknown };
 };
 type MergeCollectionBase = import('./domain.js').Collection;
-/** The collection as merging reads it; the merge collections exist once src/car-merge-model.cjs init() ran (reads before that guard them). */
+/**
+ * The collection as merging reads it; the merge collections exist once src/car-merge-model.cjs init() ran (reads
+ * before that guard them). A MergeDb is a Collection; a plain Collection becomes one through init() (which takes
+ * it), or src/car-merge-storage.cjs initialize().
+ */
 export interface MergeDb extends MergeCollectionBase {
   cars: MergeCar[];
   timing: {
@@ -97,6 +101,13 @@ export interface MergeDb extends MergeCollectionBase {
   libraryOrigins?: LibraryOrigin[];
   libraryExtras?: EvidenceRow[];
 }
+/**
+ * A car's frozen graph as src/car-merge-archive.cjs thaw() returns it from a stored archive (src/car-merge-model.cjs
+ * graph()). Its sessions are the collection's whole session records, not merging's partial view of them.
+ */
+export type MergeGraph = Omit<ReturnType<import('../src/car-merge-model.cjs').CarMergeModelApi['graph']>, 'sessions'> & {
+  sessions: SessionRecord[];
+};
 /** A car's merge identity (src/car-merge-query.cjs and src/car-merge-model.cjs resolve()). */
 export interface MergeIdentity {
   version: number;
@@ -127,7 +138,7 @@ export interface MergeIndex {
   ): MergeContributionStatus;
   active: boolean;
   revision: number;
-  mappings(input?: { limit?: number; cursor?: string }): ReturnType<import('../src/car-merge-model.cjs').CarMergeModelApi['mappingPage']>;
+  mappings(input?: { limit?: number; cursor?: string | null }):ReturnType<import('../src/car-merge-model.cjs').CarMergeModelApi['mappingPage']>;
   originalIds(target: string): string[];
 }
 
@@ -362,15 +373,6 @@ type StoreClassInstance = InstanceType<import('../src/store.cjs').StoreApi['Stor
 export type StoreInstance = StoreClassInstance & {
   // Override: drop once store.cts declares resultInbox (set by src/main-process.cjs, read by view-query.cjs).
   resultInbox?: unknown;
-};
-type ReaderClass = import('../src/sqlite-query.cjs').SqliteQueryApi['Reader'];
-/** src/sqlite-query.cjs, with the override below until sqlite-query.cts states it itself. */
-export type SqliteQueryModule = Omit<import('../src/sqlite-query.cjs').SqliteQueryApi, 'Reader'> & {
-  // Override: drop once sqlite-query.cts makes the Reader constructor's `expected` optional.
-  Reader: new (
-    file: ConstructorParameters<ReaderClass>[0],
-    expected?: ConstructorParameters<ReaderClass>[1]
-  ) => InstanceType<ReaderClass>;
 };
 /** Progress of a backup operation (src/portable-backup.cjs, reported through src/backup-jobs.cjs). */
 export interface BackupProgress {

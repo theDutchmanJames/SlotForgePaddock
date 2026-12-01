@@ -1,5 +1,5 @@
 require('./typescript-dev.cjs'); // Development: load converted .cts files (see that file).
-import type { BackupJobProgress, SqliteQueryModule, StoreInstance } from '../types/any-src-services.js';
+import type { BackupJobProgress, StoreInstance } from '../types/any-src-services.js';
 import type { Car, Collection, Document as CollectionDocument, Installation, Part } from '../types/domain.js';
 type IpcMainEvent = import('electron').IpcMainEvent;
 type IpcMainInvokeEvent = import('electron').IpcMainInvokeEvent;
@@ -253,7 +253,7 @@ function reportPhoto(c: { picture?: string }, size: string) {
 // collection; the first report after start used to take seconds on a large catalogue.
 async function reportData(p: any) { // any: untrusted IPC payload
   await store.whenIdle();
-  const { Reader }: SqliteQueryModule = require('./sqlite-query.cjs'),
+  const { Reader }: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs'),
     { relatedIds }: import('./page-query.cjs').PageQueryApi = require('./page-query.cjs');
   let r: InstanceType<typeof Reader>;
   try {
@@ -576,7 +576,7 @@ async function files(action: string, p: any = {}) { // any: untrusted IPC payloa
       // Products that already have a picture get it attached as a reference only (no photo bytes are read).
       // The window shows it through the usual cached thumbnail, made once per photo.
       if (result.rows.some(row => row.hasPicture)) {
-        const { Reader }: SqliteQueryModule = require('./sqlite-query.cjs'),
+        const { Reader }: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs'),
           lazy: import('./lazy-assets.cjs').LazyAssetsApi = require('./lazy-assets.cjs'),
           reader = new Reader(store.file!);
         try {
