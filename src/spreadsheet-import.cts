@@ -25,7 +25,8 @@ const selected = (data: RowData, keys: string[]) => {
 class SpreadsheetImports {
   declare file: string;
   declare getStore: () => FileStore;
-  declare club: Club;
+  /** The dealership connection; used only when the collection is in a club. */
+  declare club: Club | undefined;
   declare onChange: () => void;
   declare busy: boolean;
   declare work: ImportWork | null;
@@ -39,7 +40,7 @@ class SpreadsheetImports {
   }: {
     profile: string;
     getStore: () => FileStore;
-    club: Club;
+    club?: Club;
     onChange?: () => void;
   }) {
     this.file = path.join(profile, 'spreadsheet-imports.sqlite');
@@ -489,9 +490,9 @@ class SpreadsheetImports {
               row.attempt.proposal = this.proposal(row.attempt, j);
               this.rowSave(id, row);
             }
-            const receipt = this.club.active
-              ? await this.club.request('/v1/club/proposals', row.attempt.proposal)
-              : await this.club.receiveAsync(row.attempt.proposal);
+            const receipt = this.club!.active // a dealership row
+              ? await this.club!.request('/v1/club/proposals', row.attempt.proposal)
+              : await this.club!.receiveAsync(row.attempt.proposal);
             if (receipt.id !== row.attempt.id || !['pending', 'accepted', 'rejected'].includes(receipt.status))
               throw Error('The dealership acknowledgement is invalid. Retry this import.');
             result = { queued: true, result: null };
@@ -523,7 +524,7 @@ class SpreadsheetImports {
     const M: import('./club-model.cjs').ClubModelApi = require('./club-model.cjs'),
       review: import('./field-review.cjs').FieldReviewApi = require('./field-review.cjs'),
       store = this.getStore(),
-      club = this.club;
+      club = this.club!; // proposals are made only for dealership rows
     if (club.active && club.state !== 'connected') throw Error('Reconnect to the dealership before importing');
     const simulation = club.simulation('car.save', attempt.payload, false, store),
       compact = store.deferredState

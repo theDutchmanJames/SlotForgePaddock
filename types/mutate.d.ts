@@ -133,6 +133,20 @@ export type MutatePayload<A extends MutateAction> = A extends keyof MutatePayloa
   ? MutatePayloads[A]
   : Record<string, unknown>;
 
+/** What a save answers in MutateResponse.result: the id of the record it added or changed. Other actions: unknown. */
+export interface MutateResults {
+  'car.save': string;
+  'car.purchase': string;
+  'car.favourite': string;
+  'car.duplicate': string;
+  'part.save': string;
+  'part.appearance': string;
+  'document.add': string;
+  'setup.save': string;
+  'submission.add': string;
+}
+export type MutateResult<A extends MutateAction> = A extends keyof MutateResults ? MutateResults[A] : unknown;
+
 /** What Store.mutate returns. */
 export interface MutateResponse<R = unknown> {
   result: R;

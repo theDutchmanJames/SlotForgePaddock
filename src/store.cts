@@ -1,4 +1,4 @@
-import type { MutateAction, MutatePayload, MutateResponse, PlanAction, CarData } from '../types/mutate.js';
+import type { MutateAction, MutatePayload, MutateResponse, MutateResult, PlanAction, CarData } from '../types/mutate.js';
 import type {
   Collection,
   Car,
@@ -757,9 +757,13 @@ function validateDatabase(
   validatedMetadataSizes.set(db, metadataSize);
   return db;
 }
-class Store {
+/**
+ * An open collection. `File` is the type of its file: a store opened on a path (`new Store(path)`,
+ * `Store.open(path)`) has a string; an in-memory store (`new Store()`, which never saves) has none.
+ */
+class Store<File extends string | null | undefined = string | null | undefined> {
   declare listeners: Set<() => void>;
-  declare file: string | null | undefined;
+  declare file: File;
   declare data: Collection;
   declare assetHashes: import('./string-cache.cjs').StringCache<string>;
   /** JSON [id, revision] the file must still hold before the next save; null before the first save. */
@@ -789,11 +793,11 @@ class Store {
     return store;
   }
   constructor(
-    file?: string | null,
+    file?: File,
     { deferred = false, prepared = null }: { deferred?: boolean; prepared?: OpenPrepared | null } = {}
   ) {
     this.listeners = new Set<() => void>();
-    this.file = sqlite.sqlitePath(file);
+    this.file = sqlite.sqlitePath(file) as File; // a path stays a path (.json becomes .sqlite)
     this.data = initial();
     this.assetHashes = new (require('./string-cache.cjs') as StringCacheApi).StringCache<string>();
     this.expectedIdentity = null;
@@ -959,7 +963,7 @@ class Store {
       release!();
     }
   }
-  async replaceReplica(data: unknown, state: unknown, guard?: (() => void) | null) {
+  async replaceReplica(data: unknown, state: import('./sqlite-storage.cjs').ReplicaState, guard?: (() => void) | null) {
     await transactions.runAsync(this, () => {
       guard?.();
       return { data: validateDatabase(data, this.data), scope: { kind: 'replica.sync', state, before: this.data } };
@@ -1000,8 +1004,9 @@ class Store {
     );
   }
   /** Answers a read-only question about the collection (channel sf:plan). */
-  plan(action: PlanAction, p?: Record<string, unknown>): unknown;
-  plan(action: PlanAction, p: any = {}) { // any: untrusted IPC payload, each preview checks its fields
+  /** A preview, read-only (channel sf:plan). Its result type depends on the action (PlanResults). */
+  plan<A extends PlanAction>(action: A, p?: Record<string, unknown>): PlanResults[A];
+  plan(action: PlanAction, p: any = {}): unknown { // any: untrusted IPC payload, each preview checks its fields
     if (action === 'setup.suggest') return (require('./setup-suggestions.cjs') as SetupSuggestions).plan(this, p);
     if (this.deferredState && (require('./review-query.cjs') as ReviewQuery).supportsPlan(action))
       return (require('./review-query.cjs') as ReviewQuery).plan(this, action, p);
@@ -1133,7 +1138,7 @@ class Store {
       return { packed: scope.packed, currentAssets: new Set<string>(), currentRefs: new Map<string, string[]>() };
     }
     this.ensureLoaded();
-    this.file = sqlite.sqlitePath(this.file);
+    this.file = sqlite.sqlitePath(this.file) as File;
     if (this.file !== this.persistedFile) {
       assert(!fs.existsSync(this.file!), 'Open the destination database before saving.');
       this.persistedFile = this.file;
@@ -1341,7 +1346,7 @@ class Store {
   async mutateAsync(
     action: MutateAction,
     p: any = {}, // any: untrusted IPC payload, checked by the command
-    options: { commandId?: string; databaseId?: string; epoch?: string; snapshot?: boolean } = {}
+    options: { commandId?: string; databaseId?: string; epoch?: string | null; snapshot?: boolean } = {}
   ) {
     if (action === 'assembly.photo' && !options.commandId && !this.deferredState) {
       await transactions.runAsync(
@@ -1561,7 +1566,11 @@ class Store {
   /**
    * Applies one save action to the collection and saves it.
    */
-  mutate<A extends MutateAction>(action: A, p?: MutatePayload<A>, options?: { snapshot?: boolean }): MutateResponse;
+  mutate<A extends MutateAction>(
+    action: A,
+    p?: MutatePayload<A>,
+    options?: { snapshot?: boolean }
+  ): MutateResponse<MutateResult<A>>;
   mutate(
     action: MutateAction,
     p: any = {}, // any: untrusted IPC payload, each command checks its fields
@@ -2390,7 +2399,7 @@ export type PersistScope =
   | { kind: 'records.edit'; before: Collection }
   | CarEditScope
   | ClubEditScope
-  | { kind: 'replica.sync'; state: unknown; before: Collection }
+  | { kind: 'replica.sync'; state: import('./sqlite-storage.cjs').ReplicaState; before: Collection }
   | { kind: 'backup.restore' }
   | ScopedWriteScope;
 /** The last command Store.mutate ran. */
@@ -2412,6 +2421,29 @@ type CarSortScript = { valid(key: unknown): boolean; direction(key: unknown, val
 type JobTypesScript = { valid(value: unknown): boolean };
 type SlotcarResearchScript = { identity: Record<string, unknown> };
 // Modules required lazily (load order or cycles).
+/** What Store.plan() answers for each preview. */
+export interface PlanResults {
+  'assembly.photo': ReturnType<AssemblyPhoto['plan']>;
+  'build.draft': BuildDraft | null;
+  'build.preview': ReturnType<import('./build.cjs').BuildApi['plan']>;
+  'bulk.preview': ReturnType<import('./collection.cjs').CollectionApi['applyBulk']>;
+  'car.compare': ReturnType<CarComparison['compare']>;
+  'car.delete': ReturnType<CarRemovalApi['plan']>;
+  'catalogue.preview': ReturnType<import('./catalogue-import.cjs').CatalogueImportApi['preview']>;
+  'catalogue.selection': ReturnType<import('./catalogue-import.cjs').CatalogueImportApi['selected']>;
+  'choice.preview': ReturnType<import('./collection.cjs').CollectionApi['renameChoice']>;
+  'choices.catalogue': ReturnType<import('./collection.cjs').CollectionApi['catalogue']>;
+  'custom.usage': { revision: number; counts: Record<string, number> };
+  'database.reset': { databaseId: string; revision: number; name: string; counts: Record<string, number>; sessions: number };
+  'job.view': import('./jobs.cjs').GeneralJobModel | import('./jobs.cjs').SetupJobModel;
+  'part.delete': ReturnType<import('./inventory.cjs').InventoryApi['deletion']>;
+  'part.deleteMany': ReturnType<import('./inventory.cjs').InventoryApi['deletions']>;
+  'rebuild.context': ReturnType<Rebuild['context']>;
+  'rebuild.draft': { id: string } | null;
+  'setup.options': ReturnType<import('./workshop.cjs').WorkshopApi['setupOptions']>;
+  'setup.preview': ReturnType<import('./workshop.cjs').WorkshopApi['applySetup']>;
+  'setup.suggest': ReturnType<SetupSuggestions['plan']>;
+}
 type AssemblyPhoto = import('./assembly-photo.cjs').AssemblyPhotoApi;
 type CarComparison = import('./car-comparison.cjs').CarComparisonApi;
 type CarFile = import('./car-file.cjs').CarFileApi;

@@ -2,6 +2,18 @@
 // Records the app owns are typed field by field; records it mostly passes through keep an index
 // signature, so code that reads other fields still type-checks while those types are filled in.
 
+import type {
+  MergeMeta,
+  MergeProposal,
+  MergeMapping,
+  MergeInclusion,
+  MergeArchive,
+  MergeChunk,
+  MergeCompanion,
+  LibraryOrigin,
+  EvidenceRow
+} from './any-src-core-records.js';
+
 /** Text fields a car can have (src/store.cjs TEXT_FIELDS). All are free text, stored as strings. */
 export type CarTextField =
   | 'name'
@@ -702,7 +714,20 @@ export interface Collection {
   club: Club | null;
   planning: Planning;
   /** Timing's sessions (src/timing-integration.cjs checks them). */
-  timing: { key: string | null; sessions: Record<string, unknown>[] };
+  /**
+   * Timing. Each list holds one record type of types/any-src-core-records.d.ts (sessions: SessionRecord,
+   * audit: HistoryAuditRow, imports: HistoryImportRow). They are typed as plain records here because modules
+   * that read only some fields (types/any-src-services.d.ts MergeDb, src/shared-library-key.cjs) declare their own
+   * views of them, and test doubles hold partial sessions.
+   */
+  timing: {
+    key: string | null;
+    sessions: Record<string, unknown>[];
+    /** Accepted revisions, kept once a session is revised (src/shared-history.cjs). */
+    audit?: object[];
+    /** Historical import items awaiting or after review (src/history-imports.cjs). */
+    imports?: object[];
+  };
   buildDrafts: BuildDraft[];
   supplies: Supply[];
   jobs: Job[];
@@ -719,19 +744,18 @@ export interface Collection {
   documents: Document[];
   views: SavedView[];
   customFields: CustomField[];
-  // Records other modules keep in the collection. Their exact types are in types/any-src-services.d.ts
-  // (MergeDb), which this file cannot import.
+  // Records other modules keep in the collection (types/any-src-core-records.d.ts).
   /** Car merges (src/car-merge-model.cjs init() adds them). */
-  mergeMeta?: unknown;
-  mergeProposals?: unknown[];
-  mergeMappings?: unknown[];
-  mergeInclusions?: unknown[];
-  mergeArchives?: unknown[];
-  mergeChunks?: unknown[];
-  mergeCompanions?: unknown[];
+  mergeMeta?: MergeMeta;
+  mergeProposals?: MergeProposal[];
+  mergeMappings?: MergeMapping[];
+  mergeInclusions?: MergeInclusion[];
+  mergeArchives?: MergeArchive[];
+  mergeChunks?: MergeChunk[];
+  mergeCompanions?: MergeCompanion[];
   /** Raw history kept for the shared car library (src/shared-library-raw-history.cjs). */
-  libraryOrigins?: unknown[];
-  libraryExtras?: unknown[];
+  libraryOrigins?: LibraryOrigin[];
+  libraryExtras?: EvidenceRow[];
   /** Set while a shared-library restore is written (src/shared-library-restore.cjs). */
   libraryRestore?: unknown;
 }

@@ -1,8 +1,14 @@
 'use strict';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Store } from '../types/any-src-core.js';
+import type { Car, Specifications } from '../types/domain.js';
+/** A compared car: the fields the comparison shows. */
+export type ComparedCar = Pick<Car, 'id' | 'name' | 'technical'> &
+  Partial<
+    Pick<Car, 'maker' | 'marque' | 'model' | 'scale' | 'reference' | 'raceClass' | 'usage' | 'availability' | 'archived' | 'custom' | 'picture'>
+  >;
 /** A run on the pace chart; renderer/pace-model.js has the other fields. */
-type PaceRun = { carId: string; date: string; [key: string]: unknown };
+type PaceRun = { carId: string; date: string; technical: Specifications; [key: string]: unknown };
 /** renderer/pace-model.js, a script shared with the interface (its types are written out here). */
 type PaceModel = { runs(db: object): PaceRun[] };
 /** The parts of a collection reader (src/sqlite-query.cjs) the comparison uses. */
@@ -39,7 +45,7 @@ function compare(store: Store, ids: string[]) {
         ])
           if (Object.hasOwn(c, k)) out[k] = c[k];
         lazy.copyProperty(out, 'picture', c);
-        return out;
+        return out as ComparedCar; // copied from a stored car
       });
       const tests = read
         ? ids.flatMap(id => {

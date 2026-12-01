@@ -106,7 +106,7 @@ function count(reader: Reader, wanted: LapWanted[]): Map<string, number> {
  */
 function attach(
   reader: Reader,
-  rows: ReminderRow[],
+  rows: ReminderInput[],
   day = domain.today(),
   { counter = count }: { counter?: (reader: Reader, wanted: LapWanted[]) => Map<string, number> } = {}
 ): ReminderRow[] {
@@ -124,9 +124,10 @@ function attach(
     if (row.laps === null) continue;
     const every = Number(row.laps),
       laps = counts.get(row.key) || 0;
-    row.laps = { driven: laps, interval: every, reached: laps >= every };
+    (row as unknown as ReminderRow).laps = { driven: laps, interval: every, reached: laps >= every };
   }
-  return rows.sort(
+  // Every row now has its progress (or null).
+  return (rows as unknown as ReminderRow[]).sort(
     (a, b) =>
       Number(due(b, day)) - Number(due(a, day)) ||
       (a.due || '9999-12-31').localeCompare(b.due || '9999-12-31') ||
@@ -166,4 +167,7 @@ export type LapProgress = { driven: number; interval: number; reached: boolean }
  * `laps` holds the lap interval as read from the database (a number, or null for none) until
  * attach() replaces it with the progress.
  */
+/** A reminder with its lap progress (attach()). */
 export type ReminderRow = { key: string; due: string; carId: string; laps: LapProgress | null };
+/** A reminder as attach() takes it: `laps` is the lap interval, or null for a date-only reminder. */
+export type ReminderInput = Omit<ReminderRow, 'laps' | 'carId'> & { carId?: string; laps?: number | null };

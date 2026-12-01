@@ -176,7 +176,7 @@ function classificationGuide() {
     ]
   };
 }
-function kit(groupId: unknown, selectedCurrency: unknown): Kit {
+function kit(groupId?: unknown, selectedCurrency?: unknown): Kit {
   if (selectedCurrency !== undefined) pricing.currency(selectedCurrency);
   const result: Kit = {
     format: 'slotforge-catalogue',

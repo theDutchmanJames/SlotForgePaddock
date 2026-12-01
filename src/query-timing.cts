@@ -194,33 +194,12 @@ function full(reader: Reader, source: string, id: string): TimingSessionRecord |
 const api = { schema, update, page, session, receipt, allMetadata, full };
 module.exports = api;
 export type QueryTimingApi = typeof api;
-/** A lap as Timing sends it; kept as stored. */
-export interface TimingLap {
-  endedAtMs?: number;
-  [key: string]: unknown;
-}
-/** A racer in a Timing session payload. */
-export interface TimingParticipant {
-  id: string;
-  carId?: string;
-  kind?: string;
-  laps?: TimingLap[];
-  [key: string]: unknown;
-}
-/** The session as Timing sends it (a stored session's payload). */
-export interface TimingSessionPayload {
-  source: { id: string };
-  sessionId: string;
-  state?: string;
-  revision?: number;
-  name?: string;
-  type?: string;
-  startedAt?: string;
-  endedAt?: string;
-  track?: { id?: string; name?: string };
-  participants?: TimingParticipant[];
-  [key: string]: unknown;
-}
+// A stored session's payload, participants and laps (types/any-src-core-records.d.ts).
+export type {
+  TimingLap,
+  TimingParticipant,
+  TimingPayload as TimingSessionPayload
+} from '../types/any-src-core-records.js';
 /** A participant's result summary (renderer/timing-results-model.js participantSummary), kept in _query. */
 export type SessionSummary = import('../types/any-src-services.js').TimingSummary;
 /** A measured pace run (renderer/pace-model.js sessionRuns), kept in _query. */

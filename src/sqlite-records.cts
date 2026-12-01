@@ -1,6 +1,6 @@
 'use strict';
 const crypto: typeof import('node:crypto') = require('node:crypto');
-const hash = (value: string) => crypto.createHash('sha256').update(value).digest('hex');
+const hash = (value: import('node:crypto').BinaryLike) => crypto.createHash('sha256').update(value).digest('hex');
 /** A location inside a record value: object keys and array indexes. */
 type JsonPath = (string | number)[];
 /** A photo or document extracted from a record, stored once in the assets table by its hash. */
