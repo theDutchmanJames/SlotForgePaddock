@@ -7,7 +7,7 @@ module.exports=async(win: import('electron').BrowserWindow,store: import('../typ
  await wait('typeof db!=="undefined"&&!!db');await wait('!!window.slotforge.sharedThumbnailReady');assert(sharedEncoder.ready);
  const makePhoto=(colour: string)=>js(`(()=>{const c=document.createElement('canvas');c.width=1600;c.height=1000;const x=c.getContext('2d');x.fillStyle=${JSON.stringify(colour)};x.fillRect(0,0,1600,1000);x.fillStyle='#ffffff';x.font='80px sans-serif';x.fillText('Full-resolution test photograph',90,480);return c.toDataURL('image/png');})()`);
  const original=await makePhoto('#285a70'),replacement=await makePhoto('#905025');
- const id=store.mutate('car.save',{data:{name:'A thumbnail test car',maker:'NSR',picture:original,photos:[{id:'extra-photo',name:'Gallery original',data:replacement}]}}).result as string;
+ const id=store.mutate('car.save',{data:{name:'A thumbnail test car',maker:'NSR',picture:original,photos:[{id:'extra-photo',name:'Gallery original',data:replacement}]}}).result;
  const duplicate=store.mutate('car.save',{data:{name:'B shared photograph',picture:original}}).result;
  for(let i=0;i<53;i++)store.mutate('car.save',{data:{name:'Z test car '+String(i).padStart(2,'0')}});
  const cacheFile=path.join(root,'shared/thumbnails/png-512-v1/cache.sqlite'),rows=()=>{if(!fs.existsSync(cacheFile))return [];const db=new DatabaseSync(cacheFile);try{return db.prepare('SELECT key,data FROM thumbnails WHERE data IS NOT NULL').all();}finally{db.close();}};

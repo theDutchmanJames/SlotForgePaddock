@@ -19,16 +19,16 @@ test('unrelated edits coexist and a reviewed comparison remains usable after ano
 });
 test('proposal and rejection persistence submit only review metadata and preserve preceding recovery',async (t)=>{
  const x=fixture(t),before=x.s.snapshot(),p=await propose(x,{livery:'Proposed'});assert.equal(x.s.lastWrite.submittedRecords,2);assert.deepEqual(x.s.previousSnapshot(),before);
- const pending=x.s.snapshot(),v=x.c.preview(p.id) as Preview;await x.c.reviewAsync({id:p.id,token:v.token,decision:'reject'});assert.equal(x.s.lastWrite.submittedRecords,2);assert.deepEqual(x.s.previousSnapshot(),pending);assert.deepEqual(new Store(x.s.file).data,x.s.data);
+ const pending=x.s.snapshot(),v=x.c.preview(p.id);await x.c.reviewAsync({id:p.id,token:v.token,decision:'reject'});assert.equal(x.s.lastWrite.submittedRecords,2);assert.deepEqual(x.s.previousSnapshot(),pending);assert.deepEqual(new Store(x.s.file).data,x.s.data);
 });
 test('failed targeted approval leaves durable field versions and review receipt pending',async (t)=>{
- const x=fixture(t),p=await propose(x,{livery:'Proposed'}),view=x.c.preview(p.id) as Preview,before=x.s.snapshot(),{DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite');let db=new DatabaseSync(x.s.file);db.exec("CREATE TRIGGER fail_review BEFORE INSERT ON change_log BEGIN SELECT RAISE(ABORT,'review disk failure'); END");db.close();
+ const x=fixture(t),p=await propose(x,{livery:'Proposed'}),view=x.c.preview(p.id),before=x.s.snapshot(),{DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite');let db=new DatabaseSync(x.s.file);db.exec("CREATE TRIGGER fail_review BEFORE INSERT ON change_log BEGIN SELECT RAISE(ABORT,'review disk failure'); END");db.close();
  await assert.rejects(x.c.reviewAsync({id:p.id,token:view.token,decision:'accept'}),/review disk failure/);assert.deepEqual(x.s.data,before);assert.deepEqual(new Store(x.s.file).data,before);assert.equal(x.c.preview(p.id).token,view.token);
  db=new DatabaseSync(x.s.file);db.exec('DROP TRIGGER fail_review');db.close();await x.c.reviewAsync({id:p.id,token:view.token,decision:'accept'});assert.equal(new Store(x.s.file).data.cars[0].livery,'Proposed');
 });
 test('same-field ABA changes survive restart and require an explicit override',async (t)=>{
  const x=fixture(t),p=await propose(x,{livery:'Proposed'}),before=x.c.preview(p.id);edit(x,{livery:'Intermediate'});edit(x,{livery:'Original'});
- assert.equal(F.inspect(new Store(x.s.file),p).conflict,true);const view=x.c.preview(p.id) as Preview;assert.equal(view.conflict,true);assert.notEqual(view.token,before.token);
+ assert.equal(F.inspect(new Store(x.s.file),p).conflict,true);const view=x.c.preview(p.id);assert.equal(view.conflict,true);assert.notEqual(view.token,before.token);
  assert.throws(()=>x.c.review({id:p.id,token:view.token,decision:'accept'}),/confirm/);x.c.review({id:p.id,token:view.token,decision:'accept',confirmConflict:true});assert.equal(x.s.data.cars[0].livery,'Proposed');
 });
 test('removed and restored fields, including extracted image strings, retain ABA evidence',async (t)=>{

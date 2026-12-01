@@ -30,7 +30,7 @@ test('multiple values for one field require a choice and source overflow is expl
  assert.throws(()=>model.merge({},p,[-1]),/Invalid/);assert.throws(()=>model.merge({},p,[100]),/Invalid/);
 });
 test('research evidence survives store persistence and packages; old imports clear stale provenance',()=>{
- const s=new Store(),id=s.mutate('car.save',{data:{name:'Car'}}).result as string,preview=model.preview(filled(),target);
+ const s=new Store(),id=s.mutate('car.save',{data:{name:'Car'}}).result,preview=model.preview(filled(),target);
  s.mutate('car.save',{id,revision:1,data:{realHistory:model.merge({},preview,[0])}});
  const h=s.data.cars[0].realHistory;assert.deepEqual(migrate(s.snapshot()).cars[0].realHistory,h);assert.deepEqual(validatePackage(makePackage(s.data,[id])).cars[0].realHistory,h);
  assert.throws(()=>s.mutate('car.save',{id,revision:1,data:{realHistory:model.merge({},preview,[1])}}),/changed/i);
@@ -58,7 +58,7 @@ test('web URL guard excludes local, mapped, reserved and private networks',()=>{
 function transport(responses: Reply[],seen: Sent[]=[]){return ((url: URL,options: Sent['options'],cb: (res: Response)=>void)=>{const req: import('node:events').EventEmitter&{destroy?: ()=>void; end?: ()=>void}=new EventEmitter();req.destroy=()=>{};req.end=()=>queueMicrotask(()=>{seen.push({url,options});const item=responses.shift()!,res: Response=Readable.from(item.chunks||[Buffer.from(item.body||'')]);res.statusCode=item.status||200;res.headers=item.headers||{'content-type':'text/html'};cb(res);});return req;}) as unknown as WebRequest /* test double */;}
 const lookup=async()=>[{address:'8.8.8.8',family:4}];
 test('web fetch pins DNS, sends no credentials and follows validated redirects',async()=>{
- const seen: Sent[]=[],page=await web.download('https://example.org/start',{lookup,request:transport([{status:302,headers:{location:'/final'}},{body:'<title>Final</title>'}],seen)}) as {html: string; url: string}; // src download() declares a void result it never returns
+ const seen: Sent[]=[],page=await web.download('https://example.org/start',{lookup,request:transport([{status:302,headers:{location:'/final'}},{body:'<title>Final</title>'}],seen)}); // src download() declares a void result it never returns
  assert.equal(page.url,'https://example.org/final');assert.equal(page.html,'<title>Final</title>');assert.equal(seen[0].options.headers.Cookie,undefined);
  seen[0].options.lookup('example.org',{all:true},(err,addresses)=>{assert.equal(err,null);assert.deepEqual(addresses,[{address:'8.8.8.8',family:4}]);});
 });

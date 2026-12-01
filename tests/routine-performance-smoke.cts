@@ -2,7 +2,7 @@
 const assert: typeof import('node:assert/strict')=require('node:assert/strict');
 module.exports=async({store,js,wait,click,fill,submit}: import('../types/any-tests-a.js').SmokeContext)=>{
  const checks=[],act=(a: import('../types/mutate.js').MutateAction,p={})=>store.mutate(a,{revision:store.data.revision,...p}).result;
- const picture='data:image/png;base64,'+(require('node:fs') as typeof import('node:fs')).readFileSync((require('node:path') as typeof import('node:path')).join(__dirname,'../assets/icon.png')).toString('base64');
+ const picture='data:image/png;base64,'+(require('node:fs')).readFileSync((require('node:path')).join(__dirname,'../assets/icon.png')).toString('base64');
  const part=act('part.save',{data:{name:'Target motor',maker:'NSR',category:'Motors & motor parts',partType:'Motor',quantity:2,tracking:'quantity',picture}});
  act('part.save',{data:{name:'Suggestion motor',maker:'Other maker',category:'Motors & motor parts',partType:'Custom motor',material:'Other material',quantity:0,tracking:'quantity'}});
  const supply=act('supply.save',{data:{name:'Oil',kind:'Consumable',category:'Cleaning & lubrication',quantity:2,remaining:10,minimum:2,unit:'ml',picture}});

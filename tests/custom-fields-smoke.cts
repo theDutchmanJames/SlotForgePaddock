@@ -18,7 +18,7 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: impor
     ['Custom QA light', '45'],
     ['Custom QA heavy', '9,50'],
     ['Custom QA none', '']
-  ].map(([name, price]) => store.mutate('car.save', { data: { name, price } }).result as string /* the new car's id */);
+  ].map(([name, price]) => store.mutate('car.save', { data: { name, price } }).result);
   await js(
     "(async()=>{await loadView();page='Library';libraryTab='fields';carId=null;await loadCustomFieldUsage();render()})()"
   );
@@ -120,7 +120,7 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: impor
     store.data.customFields.some((f: import('../types/domain.js').CustomField) => f.id === weight),
     false
   );
-  assert.equal(car(cars[1]).custom!/* saved above */[weight], undefined);
+  assert.equal(car(cars[1]).custom[weight], undefined);
   assert.ok(store.data.events.some((e: import('../types/domain.js').CarEvent) => e.carId === cars[1] && e.title === 'Custom field removed'));
   for (const id of [club, glue]) {
     await js(`(async()=>{page='Library';libraryTab='fields';render()})()`);

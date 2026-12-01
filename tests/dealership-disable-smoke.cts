@@ -8,7 +8,7 @@ module.exports=async(win: import('electron').BrowserWindow,store: import('../typ
  await wait("document.body.textContent.includes('On the workbench')");
  await click('[data-action="nav"][data-id="Connections"]');
  await wait("document.body.textContent.includes('Dealership offline')");
- const timing=await (require('../packages/shared-library/index.cjs') as import('../packages/shared-library/index.cjs').SharedLibraryApi).open({application:'SlotForge Timing',installationId:'disable-test',sharedRoot:path.join(root,'shared')});
+ const timing=await (require('../packages/shared-library/index.cjs')).open({application:'SlotForge Timing',installationId:'disable-test',sharedRoot:path.join(root,'shared')});
  try{
   const before=await timing.status();await click('[data-action="club-disable"]');
   await wait("document.querySelector('#dialog').open");await js("document.querySelector('#modal-form').requestSubmit()");

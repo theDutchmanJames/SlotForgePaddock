@@ -1,20 +1,20 @@
 'use strict';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs');
 const {open}=require(process.env.SLOTFORGE_MERGE_TEST_ENGINE||'../packages/shared-library/index.cjs'),S=require('../src/sqlite-storage.cjs'),M: import('../src/car-merge-model.cjs').CarMergeModelApi=require('../src/car-merge-model.cjs'); // any: engine chosen at run time; any: src sqlite-storage packChanges marks an optional parameter required (cross-session fix)
-const schema: {$defs: Record<string, import('../types/any-src-services.js').JsonSchema>}=require('./fixtures/contracts/car-merges-v1/timing-settings.schema.json'),validate=(require('../src/timing-schema.cjs') as import('../src/timing-schema.cjs').TimingSchemaApi).validate;
+const schema: {$defs: Record<string, import('../types/any-src-services.js').JsonSchema>}=require('./fixtures/contracts/car-merges-v1/timing-settings.schema.json'),validate=(require('../src/timing-schema.cjs')).validate;
 type Fault={code: string; message: string; details: {identity: Record<string, unknown>; [key: string]: unknown}};
 type Origin={entity: string; carId: string; originalId: string};
 type Extra={id: string; namespace: string; revision: number; originalId: string};
 type Companion={sourceId: string; localCarId: string};
 type Library={libraryOrigins: Origin[]; libraryExtras: Extra[]; mergeCompanions: Companion[]};
 async function fixture(t: import('node:test').TestContext){
- const root=(require('./support/temp-dir.cjs') as import('./support/temp-dir.cjs').TempDir)('merge-settings-'),h=await open({application:'Timing',installationId:'timing-test',sharedRoot:root});
+ const root=(require('./support/temp-dir.cjs'))('merge-settings-'),h=await open({application:'Timing',installationId:'timing-test',sharedRoot:root});
  t.after(async()=>{await h.close();fs.rmSync(root,{recursive:true,force:true});});
  const status=await h.status(),identity={databaseId:status.databaseId,recoveryId:status.recoveryId},sourceId='timing-test';
  const main=await h.adoptCar({...identity,operationId:'main',sourceId,originalId:'main-original',data:{name:'Main car'},rawOriginal:{damageFactor:2,tyreCompound:'M',picture:'preserve unchanged'}});
  const old=await h.adoptCar({...identity,operationId:'old',sourceId,originalId:'old-original',data:{name:'Duplicate'},rawOriginal:{damageFactor:0,failureFactor:null,tyreCompound:'SS'}});
  const before=S.read(status.file);let db=before,n=0;
- function cmd(action: string,payload: Record<string, unknown>){const out=M.prepare(db,{...identity,sourceId:'reviewer',operationId:'review-'+ ++n,action,payload},{recoveryId:identity.recoveryId,backup:{verified:true,path:'synthetic-reader-fixture',digest:'a'.repeat(64),databaseId:identity.databaseId,recoveryId:identity.recoveryId,dependencyToken:(action==='approve'?M.token(db,main.carId,old.carId):undefined) as string /* src MergeBackup marks dependencyToken required */}});db=out.data;return out.result as import('../types/any-src-services.js').MergeProposal /* the steps below create and save proposals */;}
+ function cmd(action: string,payload: Record<string, unknown>){const out=M.prepare(db,{...identity,sourceId:'reviewer',operationId:'review-'+ ++n,action,payload},{recoveryId:identity.recoveryId,backup:{verified:true,path:'synthetic-reader-fixture',digest:'a'.repeat(64),databaseId:identity.databaseId,recoveryId:identity.recoveryId,dependencyToken:(action==='approve'?M.token(db,main.carId,old.carId):undefined)}});db=out.data;return out.result as import('../types/any-src-services.js').MergeProposal /* the steps below create and save proposals */;}
  let p=cmd('create',{mainCarId:main.carId,retiredCarId:old.carId});const choices=structuredClone(p.choices);choices.settings['["timing-test","damageFactor"]']='["incoming","origin:old-original"]';p=cmd('save',{id:p.id,expectedRevision:p.revision,choices});cmd('approve',{id:p.id,expectedRevision:p.revision});
  // Synthetic committed state for common-engine protocol tests. Real backup
  // atomicity is covered separately by car-merges.test.cjs qualification.

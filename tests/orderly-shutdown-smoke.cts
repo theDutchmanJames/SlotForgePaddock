@@ -23,7 +23,7 @@ BrowserWindow.prototype.loadFile=async function(file,...args){
 const deadline=setTimeout(()=>{console.error('Shutdown did not complete');app.exit(1);},15000);
 app.on('will-quit',()=>{
  clearTimeout(deadline);
- try{const store=new ((require('../src/store.cjs') as import('../src/store.cjs').StoreApi).Store)(path.join(folder,'database.json'));assert.equal(store.data.cars.filter((c: import('../types/domain.js').Car)=>c.name==='Accepted before closing').length,1);assert.equal(store.data.cars.some((c: import('../types/domain.js').Car)=>c.name==='Too late'),false);assert.equal(accepted,true);if(failure){assert.equal(errors.length,1);assert.match(errors[0].message,/Injected/);}else{assert.equal(errors.length,0);assert.equal(lateRejected,true);}console.log('PASS '+(failure?'main-page failure':'ordinary quit')+': accepted save persisted, no late write, clean shutdown');}
+ try{const store=new ((require('../src/store.cjs')).Store)(path.join(folder,'database.json'));assert.equal(store.data.cars.filter((c: import('../types/domain.js').Car)=>c.name==='Accepted before closing').length,1);assert.equal(store.data.cars.some((c: import('../types/domain.js').Car)=>c.name==='Too late'),false);assert.equal(accepted,true);if(failure){assert.equal(errors.length,1);assert.match(errors[0].message,/Injected/);}else{assert.equal(errors.length,0);assert.equal(lateRejected,true);}console.log('PASS '+(failure?'main-page failure':'ordinary quit')+': accepted save persisted, no late write, clean shutdown');}
  catch(e){console.error(e);process.exitCode=1;}
 });
-(require('../src/main.cjs') as typeof import('../src/main.cjs'));
+(require('../src/main.cjs'));

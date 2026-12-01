@@ -24,13 +24,13 @@ test('a status response must identify the paired database before marking it conn
   for(const id of [undefined,null,'',false,0]){
     client.request=async()=>({id,protocol:2,revision:1,name:'Club',permissions:{browse:true,submit:true}});
     client.nextPoll=0;await client.poll();
-    assert.equal(client.remote!/* set above */.state,'offline','Unverified identity: '+JSON.stringify(id));
-    assert.equal(client.remote!/* set above */.lastSync,'unchanged');
-    assert.equal(client.remote!.permissions!.submit,false); // set above
+    assert.equal(client.remote.state,'offline','Unverified identity: '+JSON.stringify(id));
+    assert.equal(client.remote.lastSync,'unchanged');
+    assert.equal(client.remote.permissions!.submit,false); // set above
     assert.equal(client.cached,cached);
   }
   client.request=async()=>({id:'other-club',protocol:2,revision:1,name:'Club',permissions:{browse:true,submit:true}});
-  client.nextPoll=0;await client.poll();assert.equal(client.remote!/* set above */.state,'access-required');
-  assert.equal(client.remote!/* set above */.identityChanged,true);
+  client.nextPoll=0;await client.poll();assert.equal(client.remote.state,'access-required');
+  assert.equal(client.remote.identityChanged,true);
   client.disconnect();
 });

@@ -23,7 +23,7 @@ const age = (file: string, days: number) => {
 
 test('a backup clears day-old leftovers of cut-off backups in its folder, and keeps recent ones', (t) => {
   const dir = tmp(t),
-    store = new Store(path.join(dir, 'db.sqlite')) as import('../types/any-tests-a.js').Store & { file: string }; // made with a file
+    store = new Store(path.join(dir, 'db.sqlite')); // made with a file
   store.mutate('car.save', { data: { name: 'Backed up' } });
   const folder = path.join(dir, 'backups');
   fs.mkdirSync(folder);

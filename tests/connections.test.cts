@@ -6,7 +6,7 @@ const {advertisement,scan}: import('../src/discovery.cjs').Discovery=require('..
 async function pair(t: import('node:test').TestContext){const hs=new Store(),cs=new Store(),host=new Network(hs),client=new Network(cs);const status=await host.start();t.after(()=>host.stop());return {hs,cs,host,client,status,address:'127.0.0.1:'+status.port};}
 test('browse-only access can read public cars but cannot submit, including direct HTTP requests',async (t)=>{
   const {hs,cs,client,status,address}=await pair(t);hs.mutate('car.save',{data:{name:'Club car',privateNotes:'Never share'}});const id=cs.mutate('car.save',{data:{name:'Member'}}).result;
-  await client.connect(address,status.browseCode);assert.equal(client.status().remote!.permissions!.submit,false);assert.equal((client.cached!.cars[0] as import('../types/domain.js').Car).privateNotes,undefined); // connected: remote and cache are set
+  await client.connect(address,status.browseCode);assert.equal(client.status().remote!.permissions!.submit,false);assert.equal((client.cached!.cars[0]).privateNotes,undefined); // connected: remote and cache are set
   await assert.rejects(client.submit([id],{}),/browse-only/);await assert.rejects(client.request(address,status.browseCode,'/v1/submissions',makePackage(cs.data,[id])),(e: {httpStatus?: number})=>e.httpStatus===403);assert.equal(hs.data.submissions.length,0);
   assert.equal(JSON.stringify(client.status()).includes(status.browseCode),false);
 });
@@ -20,7 +20,7 @@ test('host can pause submissions, retain browsing, resume, and revoke both codes
 test('polling checks revisions cheaply and refreshes changes without touching the personal collection',async (t)=>{
   const {hs,cs,client,status,address}=await pair(t);await client.connect(address,status.code);const before=cs.snapshot(),request=client.request.bind(client),routes: string[]=[];client.request=(...args: Parameters<import('../types/any-tests-a.js').Network['request']>)=>{routes.push(args[2]);return request(...args);};
   client.nextPoll=0;await client.poll();assert.deepEqual(routes,['/v1/status']);routes.length=0;
-  hs.mutate('car.save',{data:{name:'New approved car'}});client.nextPoll=0;await client.poll();assert.equal((client.cached!/* connected */.cars[0] as import('../types/domain.js').PublicCar).name,'New approved car');assert.deepEqual(cs.snapshot(),before);assert.deepEqual(routes,['/v1/status','/v1/collection']);
+  hs.mutate('car.save',{data:{name:'New approved car'}});client.nextPoll=0;await client.poll();assert.equal((client.cached!/* connected */.cars[0]).name,'New approved car');assert.deepEqual(cs.snapshot(),before);assert.deepEqual(routes,['/v1/status','/v1/collection']);
   client.autoRefresh(false);routes.length=0;await client.poll();assert.deepEqual(routes,[]);
 });
 test('temporary outages retain the public cache, back off, and recover without a new pairing',async (t)=>{
@@ -32,9 +32,9 @@ test('disconnect during a status read cannot reinstate a connection',async (t)=>
   const {client,status,address}=await pair(t);await client.connect(address,status.code);const request=client.request.bind(client);client.request=async(...args: Parameters<import('../types/any-tests-a.js').Network['request']>)=>{const response=await request(...args);client.disconnect();return response;};client.nextPoll=0;await client.poll();assert.equal(client.remote,null);assert.equal(client.cached,null);
 });
 test('unacknowledged submissions retry the identical package even if the car changes afterwards',async (t)=>{
-  const {client,status,address,cs,hs}=await pair(t),id=cs.mutate('car.save',{data:{name:'Original entry'}}).result as string;await client.connect(address,status.code);const request=client.request.bind(client);
+  const {client,status,address,cs,hs}=await pair(t),id=cs.mutate('car.save',{data:{name:'Original entry'}}).result;await client.connect(address,status.code);const request=client.request.bind(client);
   client.request=async(...args: Parameters<import('../types/any-tests-a.js').Network['request']>)=>{await request(...args);throw Error('Connection dropped after the host saved');};await assert.rejects(client.submit([id]),/retry copy/);assert.equal(hs.data.submissions.length,1);const packageId=client.pending!/* kept for retry */.bundle.packageId;
-  cs.mutate('car.save',{id,revision:cs.data.cars[0].revision,data:{name:'Edited later'}} as import('../types/mutate.js').MutatePayload<'car.save'> /* src type lacks revision */);await assert.rejects(client.submit([id]),/previous submission/);client.request=request;
+  cs.mutate('car.save',{id,revision:cs.data.cars[0].revision,data:{name:'Edited later'}});await assert.rejects(client.submit([id]),/previous submission/);client.request=request;
   const result=await client.retrySubmission();assert.equal(result.duplicate,true);assert.equal(hs.data.submissions.length,1);assert.equal(hs.data.submissions[0].package.packageId,packageId);assert.equal(hs.data.submissions[0].package.cars[0].name,'Original entry');assert.equal(client.pending,null);
 });
 test('pending submissions cannot move to another host and cannot be discarded during transmission',async (t)=>{

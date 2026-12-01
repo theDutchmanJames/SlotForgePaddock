@@ -122,7 +122,7 @@ test('renames update discovery; reset invalidates old identities and transfer re
  assert.equal((await request(f,'/v1/scalable/cars',{headers:{'X-SlotForge-Database':old}})).value.code,'DATABASE_MISMATCH');assert.equal((await receipt(f)).value.code,'IMPORT_NOT_FOUND');
 });
 test('existing Timing results, corrections, withdrawals and Telemetry work through local transport',async (t)=>{
- const fixtureData=(require('./support/timing-fixtures.cjs') as typeof import('./support/timing-fixtures.cjs')).fixtures(),f=await fixture(t,fixtureData.store.data);
+ const fixtureData=(require('./support/timing-fixtures.cjs')).fixtures(),f=await fixture(t,fixtureData.store.data);
  const profile=await request(f,'/v1/timing/cars/car-a');assert.equal(profile.status,200);assert.equal(profile.value.configuration.carId,'car-a');
  for(const body of [fixtureData.normal,fixtureData.normal,fixtureData.correction,fixtureData.withdrawal]){const r=await request(f,'/v1/timing/sessions',{method:'POST',body});assert.equal(r.status,200,JSON.stringify(r.value));}
  const r=await request(f,'/v1/scalable/results/timing-demo/session-normal');assert.equal(r.value.payload.state,'withdrawn');assert.equal(r.value.payload.revision,3);assert.equal(f.store.data.timing.sessions.length,1);
@@ -196,9 +196,9 @@ test('invalid plans and failed commits leave neither origin associations nor sub
  const fresh=transfer(store.data);store.persist=()=>{throw Error('Disk full');};assert.throws(()=>api.receive(store,fresh),/Disk full/);assert.equal(store.data.submissions.length,0);assert.throws(()=>api.originReceipt(store,'timing-home','timing-car-a'),(e: {apiCode?: string})=>e.apiCode==='ORIGIN_NOT_FOUND');
 });
 test('published local-library messages match schemas and canonical request hashes',()=>{
- const root=path.join(__dirname,'fixtures','contracts','local-library-v1'),schema=JSON.parse(fs.readFileSync(path.join(root,'schema.json'))),validate=(require('../src/timing-schema.cjs') as import('../src/timing-schema.cjs').TimingSchemaApi).validate;
+ const root=path.join(__dirname,'fixtures','contracts','local-library-v1'),schema=JSON.parse(fs.readFileSync(path.join(root,'schema.json'))),validate=(require('../src/timing-schema.cjs')).validate;
  const read=(name: string)=>JSON.parse(fs.readFileSync(path.join(root,'fixtures',name)));
  for(const name of fs.readdirSync(path.join(root,'fixtures'))){const type=name==='discovery.json'?'descriptor':name==='request-cancel.json'?'cancel':name.startsWith('request-')?'request':name.startsWith('receipt-')?'receipt':name.startsWith('error-')?'error':null;if(type)assert.doesNotThrow(()=>validate(read(name),schema.$defs[type]),name);}
- for(const fixture of read('hashes.json'))assert.equal((require('node:crypto') as typeof import('node:crypto')).createHash('sha256').update((require('../src/timing-integration.cjs') as import('../src/timing-integration.cjs').TimingIntegrationApi).canonical(read(fixture.request))).digest('hex'),fixture.sha256);
+ for(const fixture of read('hashes.json'))assert.equal((require('node:crypto')).createHash('sha256').update((require('../src/timing-integration.cjs')).canonical(read(fixture.request))).digest('hex'),fixture.sha256);
  assert.deepEqual(read('receipt-cancelled.json').cars.map((c: {status: string})=>c.status),['approved','cancelled']);assert.equal(read('receipt-linked.json').cars[0].action,'link');
 });

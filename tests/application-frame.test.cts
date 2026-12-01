@@ -32,7 +32,7 @@ test('portable short paths compare equally across Node and Chromium URL encoding
   assert.notEqual(frame.canonicalURL('file:///tmp/index.html%3Fquery',platform),'file:///tmp/index.html?query');
   assert.notEqual(frame.canonicalURL('file:///tmp/index.html%23anchor',platform),'file:///tmp/index.html#anchor');
  }
- const url=frame.fileURL((require('node:path') as typeof import('node:path')).join(__dirname,'short~1','index.html')),actual=url.replace('%7E','~'),mainFrame={url:actual},sender={mainFrame,isDestroyed:()=>false},window=({webContents:sender,isDestroyed:()=>false} as unknown as FrameWindow);
+ const url=frame.fileURL((require('node:path')).join(__dirname,'short~1','index.html')),actual=url.replace('%7E','~'),mainFrame={url:actual},sender={mainFrame,isDestroyed:()=>false},window=({webContents:sender,isDestroyed:()=>false} as unknown as FrameWindow);
  assert.equal(frame.owns(window,{sender,senderFrame:mainFrame} as unknown as FrameEvent /* test double */,url),true);
  assert.equal(frame.owns(window,{sender,senderFrame:{url:actual}} as unknown as FrameEvent /* test double */,url),false,'equivalent URL still cannot authorize a child frame');
 });

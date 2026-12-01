@@ -37,7 +37,7 @@ test('every nested query that builds a JSON list or object is wrapped in json(..
 });
 
 test('json(...) around a nested list keeps it a list', () => {
-  const db = new ((require('node:sqlite') as typeof import('node:sqlite')).DatabaseSync)(':memory:');
+  const db = new ((require('node:sqlite')).DatabaseSync)(':memory:');
   try {
     const row = db
       .prepare(

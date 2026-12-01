@@ -3,8 +3,8 @@
 const {app,BrowserWindow,Menu,dialog,powerMonitor}: typeof import('electron')=require('electron'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-background-ui-'));app.setPath('userData',root);process.env.LOCALAPPDATA=root;process.env.XDG_RUNTIME_DIR=root;
 fs.writeFileSync(path.join(root,'desktop-settings.json'),JSON.stringify({version:1,background:true}));
-const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),f=(require('./support/timing-fixtures.cjs') as typeof import('./support/timing-fixtures.cjs')).fixtures();new Store(path.join(root,'database.json')).replace(f.store.snapshot());
-const Local=(require('../src/local-library.cjs') as import('../src/local-library.cjs').LocalLibraryApi).LocalLibrary,originalStart=Local.prototype.start;let service: InstanceType<typeof Local>;
+const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),f=(require('./support/timing-fixtures.cjs')).fixtures();new Store(path.join(root,'database.json')).replace(f.store.snapshot());
+const Local=(require('../src/local-library.cjs')).LocalLibrary,originalStart=Local.prototype.start;let service: InstanceType<typeof Local>;
 Local.prototype.start=function(){service=this;return originalStart.call(this);};
 const buildMenu=Menu.buildFromTemplate;let trayMenu: {label?: string; click(): void}[];Menu.buildFromTemplate=function(items){if(items.some((i)=>i.label==='Quit Paddock completely'))trayMenu=items as {label?: string; click(): void}[];return buildMenu.call(this,items);};
 const errors=[];dialog.showErrorBox=(title,message)=>errors.push({title,message});
@@ -36,4 +36,4 @@ async function run(win: import('electron').BrowserWindow){
 }
 const deadline=setTimeout(()=>{console.error('Background smoke timed out');app.exit(1);},30000);
 app.on('will-quit',()=>{clearTimeout(deadline);try{assert.equal(success,true);assert.equal(fs.existsSync(service.file),false);const reopened=new Store(path.join(root,'database.json'));assert.equal((reopened.data.timing.sessions[0].payload as {revision: number}).revision,2);assert.equal(errors.length,0);console.log('PASS native background lifecycle: hidden delivery, Review notice, correction, car navigation, wake, reopen, disable and complete quit');}catch(e){console.error(e);process.exitCode=1;}});
-(require('../src/main.cjs') as typeof import('../src/main.cjs'));
+(require('../src/main.cjs'));

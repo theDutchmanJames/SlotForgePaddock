@@ -9,8 +9,8 @@ test('closing rejects new work and waits for every accepted operation, including
  const idle=gate.idle().then(()=>done=true);first.resolve();await a;assert.equal(done,false);second.resolve();await results;await idle;assert.equal(done,true);assert.equal(gate.tasks.size,0);
 });
 async function host(t: import('node:test').TestContext){
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-shutdown-')),f=(require('./support/timing-fixtures.cjs') as typeof import('./support/timing-fixtures.cjs')).fixtures(),store=new Store(path.join(dir,'db.sqlite'));store.replace(f.store.snapshot());
- t.mock.method((require('../src/discovery.cjs') as import('../src/discovery.cjs').Discovery),'advertise',async()=>({close(){}}));const network=new Network(store);await network.start();t.after(async()=>{network.close();await network.idle();fs.rmSync(dir,{recursive:true,force:true});});
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-shutdown-')),f=(require('./support/timing-fixtures.cjs')).fixtures(),store=new Store(path.join(dir,'db.sqlite'));store.replace(f.store.snapshot());
+ t.mock.method((require('../src/discovery.cjs')),'advertise',async()=>({close(){}}));const network=new Network(store);await network.start();t.after(async()=>{network.close();await network.idle();fs.rmSync(dir,{recursive:true,force:true});});
  const address='http://127.0.0.1:'+network.port,headers={Authorization:'Bearer '+network.timingCode,'Content-Type':'application/json','X-SlotForge-Database':store.data.id};return {store,network,f,address,headers};
 }
 test('Timing result accepted before shutdown is committed and acknowledged; later work receives retryable 503',async (t)=>{
@@ -30,12 +30,12 @@ test('notification streams close during shutdown without waiting for their heart
  const {network,address,headers}=await host(t),response=await fetch(address+'/v1/telemetry/events',{headers});assert.equal(response.status,200);const reader=response.body!.getReader();assert.equal((await reader.read()).done,false);network.quiesce();let ended=false;while(!ended)ended=(await reader.read()).done;await network.idle();assert.equal(network.work.tasks.size,0);
 });
 test('closing while discovery starts cannot restart advertising or admit requests',async (t)=>{
- const held=pause();let closed=0;t.mock.method((require('../src/discovery.cjs') as import('../src/discovery.cjs').Discovery),'advertise',async()=>{await held.promise;return {close(){closed++;}};});const network=new Network(new Store());t.after(()=>network.close());const starting=network.start();await until(()=>network.port!>0);network.quiesce();held.resolve();await starting;await network.idle();assert.equal(closed,1);assert.equal(network.advertiser,null);assert.equal(network.work.closing,true);
+ const held=pause();let closed=0;t.mock.method((require('../src/discovery.cjs')),'advertise',async()=>{await held.promise;return {close(){closed++;}};});const network=new Network(new Store());t.after(()=>network.close());const starting=network.start();await until(()=>network.port!>0);network.quiesce();held.resolve();await starting;await network.idle();assert.equal(closed,1);assert.equal(network.advertiser,null);assert.equal(network.work.closing,true);
 });
 
 test('a stalled response has bounded shutdown grace only after its handler finishes',async()=>{
  const {EventEmitter}: typeof import('node:events')=require('node:events'),gate=new WorkGate(),held=pause();const res: import('node:events').EventEmitter & {destroyed?: boolean; writableFinished?: boolean; destroy?: ()=>void}=new EventEmitter();res.destroyed=false;res.writableFinished=false;res.destroy=()=>{res.destroyed=true;res.emit('close');};
- (require('../src/work-gate.cjs') as import('../src/work-gate.cjs').WorkGateApi).http(gate,()=>held.promise,{drainTimeoutMs:20})({} as import('node:http').IncomingMessage,res as unknown as import('node:http').ServerResponse);gate.stop();
+ (require('../src/work-gate.cjs')).http(gate,()=>held.promise,{drainTimeoutMs:20})({} as import('node:http').IncomingMessage,res as unknown as import('node:http').ServerResponse);gate.stop();
  await new Promise<void>(r=>setTimeout(r,40));assert.equal(res.destroyed,false);held.resolve();
  let deadline;try{await Promise.race([gate.idle(),new Promise<never>((_,reject)=>{deadline=setTimeout(()=>reject(Error('Response did not drain')),1000);})]);}finally{clearTimeout(deadline);}assert.equal(res.destroyed,true);assert.equal(gate.stopListeners.size,0);
 });

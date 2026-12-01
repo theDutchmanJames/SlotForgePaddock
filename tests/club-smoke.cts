@@ -32,7 +32,7 @@ module.exports=async({win,store,network,js,wait,click,fill,submit,qa}: import('.
  assert.equal(store.data.cars.find((c: Car)=>c.id===car.id)!.name,'Club review UI car');checks.push('dealership computer rejects a proposed edit without changing the car'); // !: the car exists
  await club.propose('car.save',{id:car.id,revision:store.data.cars.find((c: Car)=>c.id===car.id)!/* the car exists */.revision,data:{name:'Selective UI name',livery:'Do not apply'}});
  await click('[data-action="club-review"]');await click('[data-action="club-compare"]');await wait(`!!document.querySelector('[data-club-accept-field="livery"]')`);await click('[data-review-bulk="none"]');assert.equal(await js("document.querySelectorAll('[data-club-accept-field]:checked').length"),0);await click('[data-review-bulk="all"]');assert.equal(await js("document.querySelectorAll('[data-club-accept-field]:checked').length"),2);await js(`document.querySelector('[data-club-accept-field="livery"]').checked=false`);await submit();assert.equal(store.data.cars.find((c: Car)=>c.id===car.id)!.name,'Selective UI name');assert.notEqual(store.data.cars.find((c: Car)=>c.id===car.id)!.livery,'Do not apply');checks.push('Dealership review applies only selected independent text fields'); // !: the car exists
- const folder=fs.mkdtempSync(path.join((require('node:os') as typeof import('node:os')).tmpdir(),'paddock-club-ui-'));
+ const folder=fs.mkdtempSync(path.join((require('node:os')).tmpdir(),'paddock-club-ui-'));
  const remoteStore=new Store(path.join(folder,'database.json'));remoteStore.mutate('car.save',{data:{name:'Remote club Lexus'}});
  const remoteNet=new Network(remoteStore),remoteClub=new Club(remoteStore,remoteNet,folder);
  try{

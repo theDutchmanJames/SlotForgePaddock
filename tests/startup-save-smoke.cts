@@ -25,4 +25,4 @@ app.on('browser-window-created',(_event,win)=>win.webContents.on('did-finish-loa
   console.log('PASS first save: stable generation, lost IPC reply, renderer reload, exact retry and one car');app.exit(0);
  }catch(e){console.error(e);app.exit(1);}
 }));
-(require('../src/main.cjs') as typeof import('../src/main.cjs'));
+(require('../src/main.cjs'));

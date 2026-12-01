@@ -5,7 +5,7 @@ type Proposal=import('../types/any-src-services.js').MergeProposal;type Inclusio
 module.exports=async({win,store,js,wait,click,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
  win.webContents.setBackgroundThrottling(false);
  const gate: typeof import('../src/car-merge-activation.json')=require('../src/car-merge-activation.json'),initialActivation=gate.enabled;assert.equal(await js('mergeReviewAvailable'),initialActivation);
- const f=(require('./support/timing-fixtures.cjs') as typeof import('./support/timing-fixtures.cjs')).fixtures();store.data=f.store.data;store.persist(store.data);
+ const f=(require('./support/timing-fixtures.cjs')).fixtures();store.data=f.store.data;store.persist(store.data);
  await store.whenIdle();
  const threads: typeof import('node:worker_threads')=require('node:worker_threads'),Worker=threads.Worker;
  threads.Worker=class extends Worker{constructor(file: string | URL,options?: import('node:worker_threads').WorkerOptions){super(/^domain-worker\.c[jt]s$/.test(path.basename(String(file)))?path.join(__dirname,'support/merge-host-worker.cts'):file,options);}};
@@ -27,7 +27,7 @@ module.exports=async({win,store,js,wait,click,qa}: import('../types/any-tests-a.
   await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true});await new Promise(r=>setTimeout(r,500));fs.writeFileSync(path.join(qa,'merge-host-late-review.png'),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());
   await mc('include');assert.equal((store.data.mergeInclusions as Inclusion[])[0].status,'included');
   await mc('close');await js('loadView()');assert.ok(await js("document.querySelector('#review-button').getAttribute('aria-label').includes('0 merge or late-history reviews')"));
-  assert.equal((require('../src/sqlite-storage.cjs') as import('../src/sqlite-storage.cjs').SqliteStorageApi).read(store.file!/* smoke store has a file */).schema,11);
+  assert.equal((require('../src/sqlite-storage.cjs')).read(store.file!/* smoke store has a file */).schema,11);
   return 'Host merge UI: closed gate, real IPC/background approval, archive, durable pending review, automatic intake, Review badge and late inclusion passed.';
  }finally{gate.enabled=initialActivation;}
 };

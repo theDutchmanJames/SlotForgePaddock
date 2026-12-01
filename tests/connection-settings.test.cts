@@ -1,10 +1,10 @@
 'use strict';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');const vm: typeof import('node:vm')=require('node:vm');
-const {libraryStatus}=require('../src/library-status.cjs');// any: src library-status libraryStatus marks a nullable parameter (root) as string (cross-session fix)
+const {libraryStatus}: import('../src/library-status.cjs').LibraryStatus=require('../src/library-status.cjs');
 function renderer(){
  const esc=(x: unknown)=>String(x??'').replace(/[&<>"']/g,c=>(({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'} as Record<string, string>)[c]));
  const c=vm.createContext({net:{portal:{enabled:false,available:true},localLibrary:{enabled:false,name:'Personal'},sharedFile:{shared:true,databaseId:'personal',name:'Personal',file:'C:/personal/library.sqlite',folder:'C:/personal'}},db:{settings:{name:'Personal'}},clubState:{},document:{querySelectorAll:()=>[]},local:()=>true,esc,icon:()=>'',btn:(s: string,a: string)=>`<button data-action="${a}">${s}</button>`,panel:(t: string,b: string)=>`<section><h2>${t}</h2>${b}</section>`,heading:(t: string)=>`<h1>${t}</h1>`,badge:(s: string)=>s,dl:()=>'',renderClubConnections:()=>'<h2>Dealership Mode</h2>',renderDealershipExit:()=>'',switchCollection:()=>{},render:()=>{},simpleForm:(title: string,body: string,save: (values: Record<string, unknown>)=>unknown)=>{c.form={title,body,save};}});
- vm.runInContext((require('./support/renderer-source.cjs') as import('./support/renderer-source.cjs').RendererSource)('connections.js'),c);return c;
+ vm.runInContext((require('./support/renderer-source.cjs'))('connections.js'),c);return c;
 }
 test('desktop library status reads only main identity/settings/file and does not hydrate collection records',()=>{
  const data={id:'canonical',settings:{name:'Main'}};for(const k of ['cars','events','parts','timing'])Object.defineProperty(data,k,{get(){throw Error('Hydrated '+k);}});

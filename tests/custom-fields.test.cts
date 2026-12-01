@@ -17,7 +17,7 @@ function collection(t: import('node:test').TestContext): string {
   return path.join(dir, 'db.sqlite');
 }
 const run = (store: import('../types/any-tests-a.js').Store, scoped: boolean, action: import('../types/mutate.js').MutateAction, p: Record<string, unknown>) =>
-  scoped ? store.mutateAsync(action, p, { snapshot: false }).then((r) => r.result as Record<string, unknown>) : store.mutate(action, p).result as Record<string, unknown>;
+  scoped ? store.mutateAsync(action, p, { snapshot: false }).then((r) => r.result) : store.mutate(action, p).result as Record<string, unknown>;
 
 test('a new field remembers its car section; an unknown section is refused', () => {
   const s = new Store();
