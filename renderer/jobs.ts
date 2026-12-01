@@ -18,7 +18,10 @@ type JobStep = {
 /** A setting compared between the car and the job's target (src/jobs.cts model). */
 type JobSetting = { key: string; target: string; actual: string; done: boolean };
 /** A car's configuration at one moment (src/jobs.cts snapshot): a job's target, actual and baseline. */
-type JobSnapshot = { technical: Record<string, string>; installations?: import('../types/domain.js').Installation[] };
+type JobSnapshot = {
+  technical: import('../types/domain.js').Specifications;
+  installations?: (import('../types/domain.js').AssemblyComponent & { name?: string })[];
+};
 /** One entry of a job's log. */
 type JobLogEntry = { action: string; note: string; date: string };
 /** What 'job.view' returns (src/jobs.cts model). Free-form (general) jobs have no rows, settings or extras. */
@@ -27,7 +30,7 @@ type JobView = {
   job: import('../types/domain.js').Job;
   carName: string;
   remaining: number;
-  actual: JobSnapshot;
+  actual: import('../types/domain.js').JobSnapshot;
   rows?: JobStep[];
   settings?: JobSetting[];
   extras?: import('../types/domain.js').Installation[];
@@ -148,7 +151,7 @@ function renderJob() {
   if (j.status !== 'active')
     return (
       head +
-      `<div class="note info">${j.status === 'completed' ? 'Completed' : 'Cancelled'} ${date(j.finished)}. This record preserves the actual configuration when the job closed.</div><div class="two-col mt">${panel('Actual configuration', snapshotDetails(j.actual))}${panel('Original target', snapshotDetails(j.target))}</div>` +
+      `<div class="note info">${j.status === 'completed' ? 'Completed' : 'Cancelled'} ${date(j.finished)}. This record preserves the actual configuration when the job closed.</div><div class="two-col mt">${panel('Actual configuration', snapshotDetails(j.actual!))}${panel('Original target', snapshotDetails(j.target))}</div>` +
       jobLog(j)
     );
   const uniqueExtras = m.extras!.filter(

@@ -43,7 +43,7 @@
       ? String(Number(value))
       : '';
   function partTeeth(part: import('../types/domain.js').Part | null | undefined) {
-    const specs = (part?.catalogue?.product?.specifications || part?.catalogue?.specifications || []).filter((s: BuildModelSpecification) =>
+    const specs = (part?.catalogue?.product?.specifications || (part?.catalogue as { specifications?: BuildModelSpecification[] } | undefined)?.specifications || []).filter((s: BuildModelSpecification) =>
       ['teeth', 'tooth count', 'number of teeth'].includes(s.name.trim().toLowerCase())
     );
     if (

@@ -248,9 +248,9 @@ async function queryAction(action: string, id: string | undefined) {
     return true;
   }
   if (action === 'query-next' || action === 'query-prev') {
-    const info = id ? db._view?.[id] : db._view?.list || db._view?.history;
+    const info = (id ? db._view?.[id] : db._view?.list || db._view?.history) as QueryPager | undefined;
     if (info) {
-      const offset = action === 'query-next' ? info.nextOffset : Math.max(0, info.offset - info.limit);
+      const offset = action === 'query-next' ? info.nextOffset! : Math.max(0, info.offset - info.limit);
       if (id) detailOffsets[id] = offset;
       else viewOffset = offset;
       await loadView(desiredView(), db._view!.token);

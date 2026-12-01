@@ -128,7 +128,8 @@
     const out: PaceModelRun[] = [];
     for (const record of db.timing?.sessions || [])
       if (record.format !== 'history-v1')
-        for (const run of sessionRuns(record.payload, carId, recordsOnly)) out.push(run);
+        // Timing's stored sessions (checked by src/timing-integration.cts; domain.d.ts leaves them untyped).
+        for (const run of sessionRuns(record.payload as PaceModelSession, carId, recordsOnly)) out.push(run);
     for (const t of db.tests || []) {
       const track = (t.track || '').trim();
       if (!track || (carId && t.carId !== carId)) continue;

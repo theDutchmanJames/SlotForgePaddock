@@ -4,6 +4,13 @@
 // fills the banner, race-number plate, big name) above Timing-style cards.
 /** The text of a car's Real Car History (src/real-history.cts); other keys hold sources and photos. */
 type CarHistoryText = Partial<Record<'classification' | 'team' | 'drivers' | 'event' | 'year' | 'raceNumber' | 'qualifying' | 'finish' | 'history', string>> & Record<string, unknown>;
+/** The figures' service reminder with its lap interval (src/lap-reminders.cts); types/view.d.ts leaves laps and done untyped. */
+type CarPageService = {
+  task: unknown;
+  done?: string;
+  due: string;
+  laps?: { driven: number; interval: number; reached: boolean } | null;
+};
 function carPageFigures(c: import('../types/domain.js').Car): import('../types/view.js').CarFigures {
   const f = local() && db._view?.carFigures;
   if (f) return f;
@@ -62,8 +69,8 @@ function renderCarSide(c: import('../types/domain.js').Car, wish: boolean) {
     .join('');
   return `<aside class="car-side" aria-label="Car sections">${btn(icon('arrow') + (wish ? ' Wishlist' : ' Cars'), 'back-cars', 'ghost small car-side-back')}<div class="car-side-title"><span class="label">${esc([c.maker, c.scale].filter(Boolean).join(' · '))}</span><h1>${esc(c.name)}</h1>${c.number ? `<span class="tiny muted">${esc(c.number)}</span>` : ''}</div>${chips.length ? `<div class="car-side-chips">${chips.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}${actions}<nav class="car-side-nav"><span class="label">Sections</span>${list}</nav></aside>`;
 }
-function carLap(ms: number) {
-  return Number.isFinite(ms) ? (ms / 1000).toFixed(3) : '';
+function carLap(ms: number | null) {
+  return Number.isFinite(ms) ? (ms! / 1000).toFixed(3) : '';
 }
 function carDigits(n: number) {
   return `<span class="car-digits" aria-label="${esc(n)}">${String(Math.max(0, n || 0))
@@ -114,10 +121,10 @@ function renderCarOverviewDesign(c: import('../types/domain.js').Car) {
     ? `<div class="car-bench overview-workbench-job">${icon('tool')}<div><span class="label">On the workbench</span><strong>${esc(job.name)}</strong><span class="tiny muted">${esc(job.kind === 'general' ? JobTypes.get(job.category).label : 'Setup job')}</span></div><span class="car-grow"></span>${btn('Open job ' + icon('next'), 'open-job', '', job.id)}</div>`
     : '';
   const record = t
-    ? `<div class="car-record">${carLap(t.bestLapMs)}<small>s</small></div><div class="car-vs"><span>best</span><span>average ${carLap(t.averageLapMs)} s</span></div><div class="car-bar"><i data-style-width="${t.averageLapMs ? Math.round((t.bestLapMs / t.averageLapMs) * 100) : 0}"></i></div><p class="cpg-card-note">${t.races} ${t.races === 1 ? 'race' : 'races'} · ${t.validLaps} valid laps</p>`
+    ? `<div class="car-record">${carLap(t.bestLapMs)}<small>s</small></div><div class="car-vs"><span>best</span><span>average ${carLap(t.averageLapMs)} s</span></div><div class="car-bar"><i data-style-width="${t.averageLapMs ? Math.round((t.bestLapMs! / t.averageLapMs) * 100) : 0}"></i></div><p class="cpg-card-note">${t.races} ${t.races === 1 ? 'race' : 'races'} · ${t.validLaps} valid laps</p>`
     : `<div class="car-record is-empty">–.–––<small>s</small></div><p class="cpg-card-note">Race it in SlotForge Timing and its best lap shows here.</p>`;
   const odometer = `<div class="car-odo"><div>${carDigits(t?.laps || 0)}<small>laps in Timing</small></div><div>${carDigits(t?.races || 0)}<small>races</small></div><div>${carDigits(f.services)}<small>services</small></div><div>${carDigits(f.setups)}<small>saved setups</small></div></div>`;
-  const s = f.service;
+  const s = f.service as CarPageService | null;
   const service = s?.laps
     ? `<div class="car-service">${carGauge(s.laps.driven, s.laps.interval)}<div><strong>${esc(s.task)}</strong><p class="cpg-card-note">${s.laps.reached ? 'Due now.' : `Due in ${(s.laps.interval - s.laps.driven).toLocaleString()} laps.`}${s.done ? ' Last done ' + esc(date(s.done)) + '.' : ''}</p>${local() ? btn(icon('tool') + ' Record work', 'add-work', 'small', c.id) : ''}</div></div>`
     : s?.due

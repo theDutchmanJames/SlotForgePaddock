@@ -82,8 +82,7 @@ function choiceSuggestions(name: string, values: unknown[]) {
   }
   return [
     ...new Set<string>(
-      all
-        .filter(v => typeof v === 'string' && v.trim())
+      (all.filter(v => typeof v === 'string' && v.trim()) as string[])
         .map(value => db?.choiceAliases?.find((a: ChoiceAlias) => a.field === key && a.from === value)?.to || value)
     )
   ];
