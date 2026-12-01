@@ -1,7 +1,7 @@
 const {Store}=/** @type {import('../../src/store.cjs').StoreApi} */ (require('../../src/store.cjs'));
 const timing=/** @type {import('../../src/timing-integration.cjs').TimingIntegrationApi} */ (require('../../src/timing-integration.cjs'));
 function fixtures(store=new Store()){
-  const add=(/** @type {string} */ id,/** @type {string} */ name)=>{store.mutate('car.save',{data:{name,maker:'Example maker',raceClass:'GT3',technical:{motor:'21.5k',pinion:'9',gear:'27',technicalNotes:'private technical note'},privateNotes:'private ownership note',owner:'Private owner'}});const original=store.data.cars.at(-1).id;store.data.cars.at(-1).id=id;for(const event of store.data.events)if(event.carId===original)event.carId=id;};
+  const add=(/** @type {string} */ id,/** @type {string} */ name)=>{store.mutate('car.save',{data:{name,maker:'Example maker',raceClass:'GT3',technical:{motor:'21.5k',pinion:'9',gear:'27',technicalNotes:'private technical note'},privateNotes:'private ownership note',owner:'Private owner'}});const original=/** @type {import('../../types/domain.js').Car} */ (store.data.cars.at(-1)).id;/** @type {import('../../types/domain.js').Car} */ (store.data.cars.at(-1)).id=id;for(const event of store.data.events)if(event.carId===original)event.carId=id;};
   // Deterministic, artificial database for documentation and tests; never user data.
   store.data.id='paddock-demo';store.data.settings.name='Timing integration demo';store.data.timing.key='1'.repeat(64);
   add('car-a','Example GT3');add('car-b','Example prototype');
