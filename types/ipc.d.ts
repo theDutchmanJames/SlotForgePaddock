@@ -3,7 +3,7 @@
 import type { MutateAction, MutatePayload, PlanAction } from './mutate.js';
 
 /** Every answer from an ipcMain handler wrapped by reply() in src/main.cjs. */
-export type Reply<T = any> =
+export type Reply<T = any> = // any: wire data
   | { ok: true; value: T }
   | { ok?: undefined; error: string; code?: string; definiteRejection: boolean };
 
@@ -26,6 +26,28 @@ export interface Change {
 }
 
 type Unsubscribe = () => void;
+
+/** A background file job's progress (src/backup-jobs.cjs); null when it ends. */
+export interface FileProgress {
+  id: string;
+  phase: string;
+  done?: number;
+  total?: number;
+  cancelable: boolean;
+}
+
+/** A slotforge-paddock://car/ link (src/reports.cjs parseLink). */
+export interface CarLink {
+  databaseId: string;
+  carId: string;
+}
+
+/** A photograph to decode in the interface (src/assembly-photo-decoder.cjs). */
+export interface AssemblyPhotoJob {
+  id: string;
+  picture: unknown;
+  thumbnail: unknown;
+}
 
 /** window.slotforge (src/preload.cjs). */
 export interface SlotforgeBridge {
@@ -55,20 +77,20 @@ export interface SlotforgeBridge {
 
   // Background image work done in the interface on behalf of the main process.
   thumbnailResult(id: string, result: unknown): void;
-  onThumbnail(callback: (job: any) => void): void;
-  onAssemblyPhoto(callback: (job: any) => void): void;
+  onThumbnail(callback: (job: unknown) => void): void;
+  onAssemblyPhoto(callback: (job: AssemblyPhotoJob) => void): void;
   onAssemblyPhotoCancel(callback: (id: string) => void): void;
   assemblyPhotoResult(id: string, result: unknown): void;
   sharedThumbnailReady(): void;
   sharedThumbnailFailed(): void;
   sharedThumbnailResult(id: string, result: unknown): void;
-  onSharedThumbnail(callback: (job: any) => void): void;
+  onSharedThumbnail(callback: (job: unknown) => void): void;
 
   // Notifications from the main process. The ones that return a function stop listening when called.
-  onFileProgress(callback: (value: any) => void): void;
+  onFileProgress(callback: (value: FileProgress | null) => void): void;
   onUpdateCheck(callback: () => void): Unsubscribe;
   onAutoBackup(callback: () => void): Unsubscribe;
-  onOpenCar(callback: (value: any) => void): Unsubscribe;
-  onNetwork(callback: (value: any) => void): Unsubscribe;
+  onOpenCar(callback: (value: CarLink) => void): Unsubscribe;
+  onNetwork(callback: (value: any) => void): Unsubscribe; // any: wire data
   onChange(callback: (change: Change) => void): Unsubscribe;
 }

@@ -33,7 +33,7 @@ function context(store: Store, action: string, p: any) { // any: untrusted IPC p
     catalogueRevision: source.catalogueRevision,
     planning: { shopping: source.planning.shopping }
   };
-  for (const key of ['purchasingVersion', 'shoppingLists'])
+  for (const key of ['purchasingVersion', 'shoppingLists'] as const)
     if (source.planning[key] !== undefined) (before.planning as Record<string, unknown>)[key] = source.planning[key];
   const receiving = action === 'planning.receive' || (action === 'planning.checklist.done' && p.addStock);
   const receiptLine = before.planning.shopping.find(

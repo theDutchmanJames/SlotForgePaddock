@@ -48,7 +48,7 @@ function remove(db: Collection, p: MutatePayloads['car.delete']) {
     workshop.detachAssembly(db, a, 'Used assemblies');
   for (const i of db.installations.filter((i) => i.carId === p.id && !i.removed))
     workshop.returnPart(db, i, 'Used spares');
-  const jobs = new Set<string>(db.jobs.filter((j) => j.carId === p.id).map((j) => j.id));
+  const jobs = new Set<string | null>(db.jobs.filter((j) => j.carId === p.id).map((j) => j.id));
   for (const d of db.buildDrafts.filter((d: BuildDraft) => d.data.rebuild?.carId === p.id))
     (require('./purchasing.cjs') as BuildCancel).cancelBuild(db, d.id, new Date().toISOString());
   for (const j of db.jobs.filter((j) => jobs.has(j.id) && j.shoppingRequirements)) {

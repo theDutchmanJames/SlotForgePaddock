@@ -513,7 +513,7 @@ export type ShoppingLine = {
   /** Empty for supply and free-text purchases. */
   partId: string;
   /** Empty when not bought for a workshop job. */
-  jobId: string;
+  jobId: string | null;
   buildId?: string;
   buildName?: string;
   buildCarId?: string;

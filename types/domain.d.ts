@@ -180,7 +180,7 @@ export interface Collection {
   catalogueRevision: number;
   settings: Settings;
   club: Record<string, any> | null;
-  planning: Record<string, any>;
+  planning: import('../src/planning.cjs').Planning;
   timing: { key: string | null; sessions: any[] };
   buildDrafts: any[];
   supplies: Supply[];
