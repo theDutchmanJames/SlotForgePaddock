@@ -8,6 +8,7 @@ type Kit={target: {carId: string; databaseId: string}; version: number; language
 /** A canned web response; the request the code under test sent; the response object it receives. */
 type Reply={status?: number; headers?: Record<string, string|undefined>; body?: string; chunks?: Buffer[]};
 type Sent={url: URL; options: {headers: Record<string, string>; lookup: (hostname: string, options: {all?: boolean}, cb: (err: Error|null, ...addresses: unknown[])=>void)=>void}};
+type WebRequest=NonNullable<NonNullable<Parameters<typeof web.download>[1]>['request']>;
 type Response=import('node:stream').Readable&{statusCode?: number; headers?: Record<string, string|undefined>};
 function kit(){return model.kit({id:target.databaseId},{id:target.carId,name:'Example livery',maker:'NSR',privateNotes:'SECRET',owner:'PRIVATE',picture:'large image'});}
 function filled(){const x=kit();x.sources=[{title:'Race result',url:'https://example.org/result'}];x.research.team={value:'Example Team',sourceUrls:[x.sources[0].url],uncertainty:'Team spelling needs checking.'};x.research.finish={value:'DNF',sourceUrls:[x.sources[0].url],uncertainty:''};return x;}
@@ -29,19 +30,19 @@ test('multiple values for one field require a choice and source overflow is expl
  assert.throws(()=>model.merge({},p,[-1]),/Invalid/);assert.throws(()=>model.merge({},p,[100]),/Invalid/);
 });
 test('research evidence survives store persistence and packages; old imports clear stale provenance',()=>{
- const s=new Store(),id=s.mutate('car.save',{data:{name:'Car'}}).result,preview=model.preview(filled(),target);
+ const s=new Store(),id=s.mutate('car.save',{data:{name:'Car'}}).result as string,preview=model.preview(filled(),target);
  s.mutate('car.save',{id,revision:1,data:{realHistory:model.merge({},preview,[0])}});
  const h=s.data.cars[0].realHistory;assert.deepEqual(migrate(s.snapshot()).cars[0].realHistory,h);assert.deepEqual(validatePackage(makePackage(s.data,[id])).cars[0].realHistory,h);
  assert.throws(()=>s.mutate('car.save',{id,revision:1,data:{realHistory:model.merge({},preview,[1])}}),/changed/i);
- s.mutate('car.save',{id,revision:2,data:{realHistory:{team:'Manually replaced'}}});assert.deepEqual(s.data.cars[0].realHistory.evidence,[]);
+ s.mutate('car.save',{id,revision:2,data:{realHistory:{team:'Manually replaced'}}});assert.deepEqual(s.data.cars[0].realHistory!.evidence,[]); // fixture has it
 });
 test('generic HTML extracts labelled fields, decodes text and keeps alternatives separate',()=>{
  const p=web.parse('<title>A &amp; B</title><table><tr><th>Team:</th><td>A &amp; B</td></tr><tr><th>Team</th><td>Other entry</td></tr></table><dl><dt>Finishing result</dt><dd>DNF</dd></dl><script>team: fake</script><table hidden><tr><td>Year</td><td>2000</td></tr></table>','https://example.org/page');
- assert.equal(p.sources[0].title,'A & B');assert.equal(p.proposals.filter((p)=>p.field==='team').length,2);assert.equal(p.proposals.find((p)=>p.field==='finish').value,'DNF');assert.ok(!p.proposals.some((p)=>p.field==='year'));assert.ok(p.proposals.every((p)=>p.method==='webpage'&&p.sourceUrls[0]==='https://example.org/page'));
+ assert.equal(p.sources[0].title,'A & B');assert.equal(p.proposals.filter((p)=>p.field==='team').length,2);assert.equal(p.proposals.find((p)=>p.field==='finish')!.value,'DNF');assert.ok(!p.proposals.some((p)=>p.field==='year'));assert.ok(p.proposals.every((p)=>p.method==='webpage'&&p.sourceUrls[0]==='https://example.org/page')); // fixture has it
 });
 test('structured metadata is only a proposal, unknown JSON-LD fields do not execute or become claims',()=>{
  const p=web.parse('<meta name="description" content="An example miniature"><script type="application/ld+json">{"@type":"Product","description":"Another description","additionalProperty":[{"@type":"PropertyValue","name":"Race number","value":"12"}]}</script>','https://example.org');
- assert.equal(p.proposals.filter((p)=>p.field==='history').length,2);assert.equal(p.proposals.find((p)=>p.field==='raceNumber').value,'12');assert.ok(!p.proposals.some((p)=>p.field==='classification'));assert.match(p.proposals[0].uncertainty,/confirm/);
+ assert.equal(p.proposals.filter((p)=>p.field==='history').length,2);assert.equal(p.proposals.find((p)=>p.field==='raceNumber')!.value,'12');assert.ok(!p.proposals.some((p)=>p.field==='classification'));assert.match(p.proposals[0].uncertainty,/confirm/); // fixture has it
  assert.throws(()=>web.parse('<script>alert(1)</script><p>No labelled facts</p>','https://example.org'),/No supported/);
 });
 test('generic reader bounds input, depth and repeated candidate count',()=>{
@@ -54,10 +55,10 @@ test('web URL guard excludes local, mapped, reserved and private networks',()=>{
  assert.equal(web.publicAddress('8.8.8.8'),true);assert.equal(web.publicAddress('2606:4700:4700::1111'),true);
  for(const url of ['file:///etc/passwd','http://localhost:1234','https://user:secret@example.org'])assert.throws(()=>web.pageURL(url));
 });
-function transport(responses: Reply[],seen: Sent[]=[]){return (url: URL,options: Sent['options'],cb: (res: Response)=>void)=>{const req: import('node:events').EventEmitter&{destroy?: ()=>void; end?: ()=>void}=new EventEmitter();req.destroy=()=>{};req.end=()=>queueMicrotask(()=>{seen.push({url,options});const item=responses.shift()!,res: Response=Readable.from(item.chunks||[Buffer.from(item.body||'')]);res.statusCode=item.status||200;res.headers=item.headers||{'content-type':'text/html'};cb(res);});return req;};}
+function transport(responses: Reply[],seen: Sent[]=[]){return ((url: URL,options: Sent['options'],cb: (res: Response)=>void)=>{const req: import('node:events').EventEmitter&{destroy?: ()=>void; end?: ()=>void}=new EventEmitter();req.destroy=()=>{};req.end=()=>queueMicrotask(()=>{seen.push({url,options});const item=responses.shift()!,res: Response=Readable.from(item.chunks||[Buffer.from(item.body||'')]);res.statusCode=item.status||200;res.headers=item.headers||{'content-type':'text/html'};cb(res);});return req;}) as unknown as WebRequest /* test double */;}
 const lookup=async()=>[{address:'8.8.8.8',family:4}];
 test('web fetch pins DNS, sends no credentials and follows validated redirects',async()=>{
- const seen: Sent[]=[],page=await web.download('https://example.org/start',{lookup,request:transport([{status:302,headers:{location:'/final'}},{body:'<title>Final</title>'}],seen)});
+ const seen: Sent[]=[],page=await web.download('https://example.org/start',{lookup,request:transport([{status:302,headers:{location:'/final'}},{body:'<title>Final</title>'}],seen)}) as {html: string; url: string}; // src download() declares a void result it never returns
  assert.equal(page.url,'https://example.org/final');assert.equal(page.html,'<title>Final</title>');assert.equal(seen[0].options.headers.Cookie,undefined);
  seen[0].options.lookup('example.org',{all:true},(err,addresses)=>{assert.equal(err,null);assert.deepEqual(addresses,[{address:'8.8.8.8',family:4}]);});
 });

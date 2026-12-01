@@ -35,5 +35,5 @@ async function run(win: import('electron').BrowserWindow){
  assert.equal(errors.length,0);success=true;trayMenu.at(-1)!.click();
 }
 const deadline=setTimeout(()=>{console.error('Background smoke timed out');app.exit(1);},30000);
-app.on('will-quit',()=>{clearTimeout(deadline);try{assert.equal(success,true);assert.equal(fs.existsSync(service.file),false);const reopened=new Store(path.join(root,'database.json'));assert.equal(reopened.data.timing.sessions[0].payload.revision,2);assert.equal(errors.length,0);console.log('PASS native background lifecycle: hidden delivery, Review notice, correction, car navigation, wake, reopen, disable and complete quit');}catch(e){console.error(e);process.exitCode=1;}});
+app.on('will-quit',()=>{clearTimeout(deadline);try{assert.equal(success,true);assert.equal(fs.existsSync(service.file),false);const reopened=new Store(path.join(root,'database.json'));assert.equal((reopened.data.timing.sessions[0].payload as {revision: number}).revision,2);assert.equal(errors.length,0);console.log('PASS native background lifecycle: hidden delivery, Review notice, correction, car navigation, wake, reopen, disable and complete quit');}catch(e){console.error(e);process.exitCode=1;}});
 (require('../src/main.cjs') as typeof import('../src/main.cjs'));

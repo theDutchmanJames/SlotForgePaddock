@@ -26,7 +26,7 @@ test('published schema, limits and English prompt exactly match the inactive con
   assert.match(C.instructions, /optional/); assert.match(C.instructions, /Do not guess URLs/);
 });
 for (const [file, definition] of [['request', 'request'], ['response', 'response'], ['partial-response', 'response'], ['journal', 'journal'], ['active', 'identity'], ['intent', 'intent'], ['assembly-intent', 'intent'], ['current', 'current'], ['receipt', 'receipt']]) {
-  test('independent JSON Schema validation: ' + file, () => {independent(read(file), definition); C.shape(read(file), definition);});
+  test('independent JSON Schema validation: ' + file, () => {independent(read(file), definition); C.shape(read(file), definition as Parameters<typeof C.shape>[1]);});
 }
 test('blank request and trusted journal are valid; duplicate SKUs have distinct row/record identities', () => {
   C.validateJournal(read('journal')); C.validateRequest(read('request'));
@@ -145,7 +145,7 @@ test('validation does not change request, response or intent objects', () => {
 test('response byte budget also applies to validated object callers, not only raw file parsing', () => {
   const journal = read('journal');
   journal.request.items = Array.from({length: 100}, (_, i) => ({...journal.request.items[0], itemId: 'row-' + i}));
-  journal.targets = journal.request.items.map((row: {itemId: string; kind: string},i: number) => ({itemId: row.itemId, kind: row.kind, recordId: 'record-' + i, expected: {revision: 10, productHash: C.productHash(row), pictureHash: null}}));
+  journal.targets = journal.request.items.map((row: Parameters<typeof C.productHash>[0]&{itemId: string; kind: string},i: number) => ({itemId: row.itemId, kind: row.kind, recordId: 'record-' + i, expected: {revision: 10, productHash: C.productHash(row), pictureHash: null}}));
   const response = copy(journal.request);
   for (const row of response.items) {row.imageUrl = 'https://example.invalid/' + '😀'.repeat(4000); row.imagePageUrl = row.imageUrl;}
   fail(() => C.validateResponse(response, journal, read('active')), 'FILE_TOO_LARGE');

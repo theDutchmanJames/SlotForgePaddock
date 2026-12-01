@@ -33,6 +33,6 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/
  
  await js(`document.documentElement.dataset.theme='light';document.documentElement.dataset.tone='light'`);await capture('part-sheet-edit-light.png');await js(`document.documentElement.dataset.theme='dark';document.documentElement.dataset.tone='dark'`);await capture('part-sheet-edit.png');
  win.setSize(860,720);await capture('part-sheet-narrow.png');assert.equal(await js('document.querySelector(".dialog-body").scrollWidth<=document.querySelector(".dialog-body").clientWidth+1'),true);win.setSize(1440,980);
- await fill({notes:'Checked'});await submit();assert.equal(store.data.parts.find((p: import('../types/domain.js').Part)=>p.id===saved.id).notes,'Checked');assert.equal(store.data.parts.find((p: import('../types/domain.js').Part)=>p.id===saved.id).condition,'Used');
+ await fill({notes:'Checked'});await submit();assert.equal(store.data.parts.find((p: import('../types/domain.js').Part)=>p.id===saved.id)!.notes,'Checked');assert.equal(store.data.parts.find((p: import('../types/domain.js').Part)=>p.id===saved.id)!.condition,'Used'); // !: the step created these
  return ['Part card follows the typed name, maker and reference','Category tiles, part type chips, tracking choices and switches write the form values','Save & add another keeps category and manufacturer','Editing restores the saved choices'];
 };

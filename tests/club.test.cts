@@ -1,10 +1,16 @@
 // Explicit legacy proposals remain supported; routine-save policy is covered in routine-dealership.test.cjs.
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
 const {Store,migrate}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),{Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs'),{Club}: import('../src/club.cjs').ClubApi=require('../src/club.cjs'),M: import('../src/club-model.cjs').ClubModelApi=require('../src/club-model.cjs');
+/** timing-fixtures.cjs is plain JS: its states widen to string, so its payloads are typed here. */
+type TimingFixtures=ReturnType<typeof import('./support/timing-fixtures.cjs').fixtures>&Record<'normal'|'multi'|'endurance'|'correction'|'withdrawal',import('../types/any-src-services.js').TimingPayload>;
 type Change={field: string; before: unknown; after: unknown};
+/** What Club.preview returns (src types it Record<string, unknown>). */
+type Preview={token: string; error: string; conflict: boolean; changes: Change[]};
+/** A store whose collection is a club's: each test enables or joins the club before reading data.club. */
+type ClubStore=import('../types/any-tests-a.js').Store&{file: string; data: import('../types/domain.js').Collection&{club: import('../types/domain.js').Club}};
 type ClubInstance=InstanceType<import('../src/club.cjs').ClubApi['Club']>;
-interface Instance{dir: string; store: import('../types/any-tests-a.js').Store; net: any; club: ClubInstance; address?: string} // any: src network start marks an optional parameter required (cross-session fix)
-function fixture(t: import('node:test').TestContext): (name: string)=>Instance{const root=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-club-'));const instances: Instance[]=[];t.after(async()=>{for(const x of instances){x.club.close();await x.net.stop();x.net.close();}fs.rmSync(root,{recursive:true,force:true});});return function instance(name: string): Instance{const dir=path.join(root,name),store=new Store(path.join(dir,'database.json'));store.mutate('car.save',{data:{name:name+' car',technical:{motor:'21.5k'}}});const net=new Network(store),club=new Club(store,net,dir);const out: Instance={dir,store,net,club};instances.push(out);return out;};}
+interface Instance{dir: string; store: ClubStore; net: import('../types/any-tests-a.js').Network; club: ClubInstance; address?: string}
+function fixture(t: import('node:test').TestContext): (name: string)=>Instance{const root=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-club-'));const instances: Instance[]=[];t.after(async()=>{for(const x of instances){x.club.close();await x.net.stop();x.net.close();}fs.rmSync(root,{recursive:true,force:true});});return function instance(name: string): Instance{const dir=path.join(root,name),store=new Store(path.join(dir,'database.json'));store.mutate('car.save',{data:{name:name+' car',technical:{motor:'21.5k'}}});const net=new Network(store),club=new Club(store,net,dir);const out={dir,store,net,club} as Instance;instances.push(out);return out;};}
 async function host(t: import('node:test').TestContext): Promise<{h: Instance; make: (name: string)=>Instance}>{const make=fixture(t),h=make('Club');h.club.enable('Club PC','Club test password');await h.net.start();h.address='127.0.0.1:'+h.net.port;return {h,make};}
 async function join(h: Instance,c: Instance): Promise<void>{await c.club.connect({address:h.address,code:h.net.clubCode,name:'Laptop'});}
 test('Dealership passwords survive hosting and app restarts without entering replicated data',async (t)=>{
@@ -12,7 +18,7 @@ test('Dealership passwords survive hosting and app restarts without entering rep
  assert.deepEqual(h.net.access('4321'),permissions);assert.equal(h.net.code,'');assert.equal(h.net.browseCode,'');assert.equal(h.net.timingCode,'');
  assert.throws(()=>h.net.controls({rotate:true}),/Dealership/);assert.throws(()=>h.net.controls({allowSubmissions:false}),/Dealership/);
  await h.net.stop();await h.net.start();assert.deepEqual(h.net.access('4321'),permissions);
- await h.net.stop();h.club.close();h.net.close();h.store=new Store(h.store.file);h.net=new Network(h.store);h.club=new Club(h.store,h.net,h.dir);await h.net.start();
+ await h.net.stop();h.club.close();h.net.close();h.store=new Store(h.store.file) as ClubStore;h.net=new Network(h.store);h.club=new Club(h.store,h.net,h.dir);await h.net.start();
  assert.deepEqual(h.net.access('4321'),permissions);assert.equal(h.club.status().password,'4321');
  assert.ok(!JSON.stringify(M.shared(h.store.data)).includes('4321'));assert.ok(!JSON.stringify(h.store.snapshot()).includes('4321'));
 });
@@ -24,7 +30,7 @@ test('password changes are validated and durably saved before changing live acce
  h.club.setPassword('4321');assert.equal(h.net.access(old),null);assert.ok(h.net.access('4321'));
 });
 async function until(fn: ()=>unknown): Promise<void>{for(let n=0;n<150;n++){if(fn())return;await new Promise<void>(r=>setTimeout(r,20));}assert.fail('Expected club state was not reached');}
-function approve(c: ClubInstance,id: string,confirmConflict=false): void{const p=c.preview(id);c.review({id,token:p.token,decision:'accept',confirmConflict});}
+function approve(c: ClubInstance,id: string,confirmConflict=false): void{const p=c.preview(id) as Preview;c.review({id,token:p.token,decision:'accept',confirmConflict});}
 
 test('incoming stock overrides on the dealership persist and replicate returned stock and selected specifications',async (t)=>{
  const {h,make}=await host(t),carId=h.store.data.cars[0].id;
@@ -34,28 +40,28 @@ test('incoming stock overrides on the dealership persist and replicate returned 
  const id=h.store.mutate('submission.add',{package:pack}).result,a=make('Stock laptop');await join(h,a);
  await h.club.propose('submission.review',{id,carId,decision:'accept',revision:h.store.data.cars[0].revision,fields:['technical.rearTyres'],stockOverrides:['rearTyres']});
  await until(()=>a.club.cache.data.cars[0].technical.rearTyres==='Imported tyres');
- const saved=new Store(h.store.file).data;assert.equal(saved.cars[0].technical.motor,'21.5k');assert.equal(saved.installations.filter((i: import('../types/domain.js').Installation)=>!i.removed).length,0);assert.equal(saved.parts.find((p: import('../types/domain.js').Part)=>p.sourcePartId===partId).quantity,2);assert.deepEqual(a.club.cache.data.parts,saved.parts);assert.deepEqual(a.club.cache.data.installations,saved.installations);
+ const saved=new Store(h.store.file).data;assert.equal(saved.cars[0].technical.motor,'21.5k');assert.equal(saved.installations.filter((i: import('../types/domain.js').Installation)=>!i.removed).length,0);assert.equal(saved.parts.find((p: import('../types/domain.js').Part)=>p.sourcePartId===partId)!.quantity,2);assert.deepEqual(a.club.cache.data.parts,saved.parts);assert.deepEqual(a.club.cache.data.installations,saved.installations); // !: the fixture has these
 });
-test('schema 10 migrates safely; club proposals remain private in public exports',()=>{const old=new Store().snapshot();old.schema=10;delete old.club;const next=migrate(old);assert.equal(next.schema,11);assert.equal(next.club,null);assert.equal(old.club,undefined);});
-test('dealership computer edits queue; approval is atomic, durable and cannot be replayed',async (t)=>{const {h}=await host(t),id=h.store.data.cars[0].id;const result=await h.club.propose('car.save',{id,revision:1,data:{technical:{motor:'25k'}}});assert.equal(result.queued,true);assert.equal(h.store.data.cars[0].technical.motor,'21.5k');const q=h.store.data.club.proposals[0];approve(h.club,q.id);assert.equal(h.store.data.cars[0].technical.motor,'25k');assert.equal(new Store(h.store.file).data.club.proposals[0].status,'accepted');assert.throws(()=>approve(h.club,q.id),/already/);});
+test('schema 10 migrates safely; club proposals remain private in public exports',()=>{const old=new Store().snapshot();old.schema=10;delete (old as Partial<typeof old>).club /* an old collection has no club */;const next=migrate(old);assert.equal(next.schema,11);assert.equal(next.club,null);assert.equal(old.club,undefined);});
+test('dealership computer edits queue; approval is atomic, durable and cannot be replayed',async (t)=>{const {h}=await host(t),id=h.store.data.cars[0].id;const result=await h.club.propose('car.save',{id,revision:1,data:{technical:{motor:'25k'}}});assert.equal((result as {queued?: boolean}).queued,true);assert.equal(h.store.data.cars[0].technical.motor,'21.5k');const q=h.store.data.club.proposals[0];approve(h.club,q.id);assert.equal(h.store.data.cars[0].technical.motor,'25k');assert.equal(new Store(h.store.file).data.club!.proposals[0].status,'accepted');assert.throws(()=>approve(h.club,q.id),/already/);}); // !: the fixture has these
 
 test('research approvals persist and replicate classification and uncertainty without resending photos',async (t)=>{
  const {h,make}=await host(t),id=h.store.data.cars[0].id;
  const photo={id:'reference',name:'Reference',data:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aJ1kAAAAASUVORK5CYII=',caption:'',sourceUrl:''};
- h.store.mutate('car.save',{id,revision:1,data:{realHistory:{photos:[photo]}}});
+ h.store.mutate('car.save',{id,revision:1,data:{realHistory:{photos:[photo]}}} as import('../types/mutate.js').MutatePayload<'car.save'> /* src type lacks revision */);
  const a=make('Research laptop');await join(h,a);const c=a.club.cache.data.cars[0],research=require('../renderer/history-research-model.js');
  const history=research.textHistory(c.realHistory);Object.assign(history,{classification:'Real Racing Car',team:'Team',sources:[{title:'Race',url:'https://example.org'}],evidence:[{field:'team',method:'external-file',sourceUrls:['https://example.org'],uncertainty:'Check spelling'}]});
- await a.club.propose('car.save',{id,revision:c.revision,data:{realHistory:history}});const q=h.store.data.club.proposals[0];assert.equal(q.payload.data.realHistory.photos,undefined);assert.ok(h.club.preview(q.id).changes.some((r: Change)=>r.field.endsWith('classification')&&r.after==='Real Racing Car'));approve(h.club,q.id);
- await until(()=>a.club.cache.data.cars[0].realHistory.classification==='Real Racing Car');const saved=new Store(h.store.file).data.cars[0].realHistory;assert.deepEqual(saved.photos,[photo]);assert.equal(saved.evidence[0].uncertainty,'Check spelling');assert.deepEqual(a.club.cache.data.cars[0].realHistory,saved);
+ await a.club.propose('car.save',{id,revision:c.revision,data:{realHistory:history}});const q=h.store.data.club.proposals[0];assert.equal((q.payload!.data as {realHistory: {photos?: unknown}}).realHistory.photos,undefined);assert.ok((h.club.preview(q.id) as Preview).changes.some((r: Change)=>r.field.endsWith('classification')&&r.after==='Real Racing Car'));approve(h.club,q.id); // !: the fixture has these
+ await until(()=>a.club.cache.data.cars[0].realHistory!.classification==='Real Racing Car');const saved=new Store(h.store.file).data.cars[0].realHistory!/* the fixture has it */;assert.deepEqual(saved.photos,[photo]);assert.equal((saved.evidence as {uncertainty: string}[])[0].uncertainty,'Check spelling');assert.deepEqual(a.club.cache.data.cars[0].realHistory,saved); // !: the fixture has these
 });
-test('simultaneous edits need a new current comparison and explicit conflict confirmation',async (t)=>{const {h}=await host(t),id=h.store.data.cars[0].id;await h.club.propose('car.save',{id,revision:1,data:{technical:{motor:'25k'}}});const a=h.store.data.club.proposals[0].id;await h.club.propose('car.save',{id,revision:1,data:{technical:{motor:'30k'}}});const b=h.store.data.club.proposals[0].id,old=h.club.preview(b);approve(h.club,a);assert.throws(()=>h.club.review({id:b,token:old.token,decision:'accept',confirmConflict:true}),/changed again/);const p=h.club.preview(b);assert.equal(p.conflict,true);assert.ok(p.changes.some((r: Change)=>r.before==='25k'&&r.after==='30k'));assert.throws(()=>approve(h.club,b),/confirm/);approve(h.club,b,true);assert.equal(h.store.data.cars[0].technical.motor,'30k');});
-test('approval revalidates stock and never partially installs unavailable inventory',async (t)=>{const {h}=await host(t);h.store.mutate('part.save',{data:{name:'Only motor',quantity:1,tracking:'quantity'}});h.store.mutate('car.save',{data:{name:'Second'}});const partId=h.store.data.parts[0].id;for(const c of h.store.data.cars)await h.club.propose('part.install',{carId:c.id,partId,quantity:1,field:'motor'});const [a,b]=h.store.data.club.proposals;approve(h.club,a.id);const before=h.store.snapshot(),p=h.club.preview(b.id);assert.match(p.error,/stock|quantity/i);assert.throws(()=>approve(h.club,b.id,true),/stock|quantity/i);assert.deepEqual(h.store.data,before);});
+test('simultaneous edits need a new current comparison and explicit conflict confirmation',async (t)=>{const {h}=await host(t),id=h.store.data.cars[0].id;await h.club.propose('car.save',{id,revision:1,data:{technical:{motor:'25k'}}});const a=h.store.data.club.proposals[0].id;await h.club.propose('car.save',{id,revision:1,data:{technical:{motor:'30k'}}});const b=h.store.data.club.proposals[0].id,old=h.club.preview(b) as Preview;approve(h.club,a);assert.throws(()=>h.club.review({id:b,token:old.token,decision:'accept',confirmConflict:true}),/changed again/);const p=h.club.preview(b) as Preview;assert.equal(p.conflict,true);assert.ok(p.changes.some((r: Change)=>r.before==='25k'&&r.after==='30k'));assert.throws(()=>approve(h.club,b),/confirm/);approve(h.club,b,true);assert.equal(h.store.data.cars[0].technical.motor,'30k');});
+test('approval revalidates stock and never partially installs unavailable inventory',async (t)=>{const {h}=await host(t);h.store.mutate('part.save',{data:{name:'Only motor',quantity:1,tracking:'quantity'}});h.store.mutate('car.save',{data:{name:'Second'}});const partId=h.store.data.parts[0].id;for(const c of h.store.data.cars)await h.club.propose('part.install',{carId:c.id,partId,quantity:1,field:'motor'});const [a,b]=h.store.data.club.proposals;approve(h.club,a.id);const before=h.store.snapshot(),p=h.club.preview(b.id) as Preview;assert.match(p.error,/stock|quantity/i);assert.throws(()=>approve(h.club,b.id,true),/stock|quantity/i);assert.deepEqual(h.store.data,before);});
 test('save failure leaves proposal pending and car unchanged',async (t)=>{const {h}=await host(t);await h.club.propose('car.save',{id:h.store.data.cars[0].id,revision:1,data:{name:'Changed'}});const before=h.store.snapshot(),save=h.store.persist;h.store.persist=()=>{throw Error('disk full');};assert.throws(()=>approve(h.club,h.store.data.club.proposals[0].id),/disk full/);assert.deepEqual(h.store.data,before);h.store.persist=save;});
-test('three computers share approved changes by push; personal collections remain separate',async (t)=>{const {h,make}=await host(t),a=make('Personal'),b=make('Laptop');const personal=a.store.snapshot();await join(h,a);await join(h,b);assert.equal(a.club.state,'connected');assert.equal(a.club.cache.data.club.replica,true);assert.equal(a.club.cache.data.timing.key,null);const n=h.store.data.catalogueRevision;assert.equal(a.club.cache.data.catalogueRevision,n);const id=a.club.cache.data.cars[0].id;await a.club.propose('car.save',{id,revision:1,data:{name:'Shared Lexus'}});await until(()=>b.club.cache.data.club.proposals.length===1);assert.equal(b.club.cache.data.catalogueRevision,n);assert.equal(b.club.cache.data.cars[0].name,'Club car');approve(h.club,h.store.data.club.proposals[0].id);await until(()=>b.club.cache.data.cars[0].name==='Shared Lexus');await until(()=>a.club.cache.data.cars[0].name==='Shared Lexus');assert.equal(h.store.data.catalogueRevision,n+1);assert.equal(a.club.cache.data.catalogueRevision,n+1);assert.equal(b.club.cache.data.catalogueRevision,n+1);assert.deepEqual(a.store.data,personal);assert.throws(()=>a.club.assertHost(),/cannot host/);assert.throws(()=>a.club.preview(h.store.data.club.proposals[0].id),/dealership computer/);});
-test('outdated reconnect requires confirmed replacement with a recoverable backup',async (t)=>{const {h,make}=await host(t),a=make('Personal');await join(h,a);a.club.disconnect();const old=a.club.cache.snapshot();h.store.mutate('car.save',{id:h.store.data.cars[0].id,revision:1,data:{name:'Latest'}});h.store.replace(h.store.snapshot());await join(h,a);assert.equal(a.club.state,'outdated');assert.deepEqual(a.club.cache.data,old);await assert.rejects(a.club.propose('car.save',{data:{name:'Offline'}}),/out of date/);await assert.rejects(a.club.update(old.revision),/changed/);await a.club.update(h.store.data.revision);assert.equal(a.club.cache.data.cars[0].name,'Latest');const stage=path.join(a.dir,'verify-backup.sqlite');(require('../src/portable-backup.cjs') as import('../src/portable-backup.cjs').PortableBackupApi).stageBackup(a.club.backupPath,stage);assert.deepEqual(new Store(stage).data,old);assert.equal(a.store.data.cars[0].name,'Personal car');});
-test('Dealership password, database identity and Origin checks protect private snapshots',async (t)=>{const {h}=await host(t);async function get(code: string,headers={}): Promise<Response>{return fetch('http://'+h.address+'/v1/club/snapshot',{headers:{Authorization:'Bearer '+code,'X-SlotForge-Database':h.store.data.id,...headers}});}assert.equal((await get(h.net.code)).status,401);assert.equal((await get(h.net.browseCode)).status,401);assert.equal((await get(h.net.timingCode)).status,401);assert.equal((await get(h.net.clubCode,{'X-SlotForge-Database':'wrong'})).status,409);assert.equal((await get(h.net.clubCode,{Origin:'http://example.test'})).status,403);const data=await (await get(h.net.clubCode)).json();assert.equal(data.id,h.store.data.id);assert.equal(data.timing.key,null);});
-test('uncertain delivery retries the same durable proposal without duplicates across restart',async (t)=>{const {h,make}=await host(t),a=make('Personal');await join(h,a);const request=a.club.request.bind(a.club);a.club.request=async(route,body)=>{const r=await request(route,body);if(route.endsWith('/proposals'))throw Error('lost acknowledgement');return r;};await a.club.propose('car.save',{id:a.club.cache.data.cars[0].id,revision:1,data:{name:'Once'}});assert.equal(a.club.device.outbox.length,1);assert.equal(h.store.data.club.proposals.length,1);const saved=readOutbox(a);assert.equal(saved.length,1);a.club.request=request;await a.club.sendOutbox();assert.equal(a.club.device.outbox.length,0);assert.equal(h.store.data.club.proposals.length,1);const input=saved[0];const original=h.club.receive(input);assert.equal((original as {duplicate?: boolean}).duplicate,true);assert.throws(()=>h.club.receive({...input,device:'Other'}),/different content/);approve(h.club,input.id);assert.equal(h.club.receive(input).status,'accepted');assert.equal(new Store(h.store.file).data.club.proposals[0].status,'accepted');});
-function readOutbox(a: Instance): {id: string}[]{return JSON.parse(fs.readFileSync(a.club.file)).outbox;}
+test('three computers share approved changes by push; personal collections remain separate',async (t)=>{const {h,make}=await host(t),a=make('Personal'),b=make('Laptop');const personal=a.store.snapshot();await join(h,a);await join(h,b);assert.equal(a.club.state,'connected');assert.equal(a.club.cache.data.club!.replica,true);assert.equal(a.club.cache.data.timing.key,null);const n=h.store.data.catalogueRevision;assert.equal(a.club.cache.data.catalogueRevision,n);const id=a.club.cache.data.cars[0].id;await a.club.propose('car.save',{id,revision:1,data:{name:'Shared Lexus'}});await until(()=>b.club.cache.data.club!.proposals.length===1);assert.equal(b.club.cache.data.catalogueRevision,n);assert.equal(b.club.cache.data.cars[0].name,'Club car');approve(h.club,h.store.data.club.proposals[0].id);await until(()=>b.club.cache.data.cars[0].name==='Shared Lexus');await until(()=>a.club.cache.data.cars[0].name==='Shared Lexus');assert.equal(h.store.data.catalogueRevision,n+1);assert.equal(a.club.cache.data.catalogueRevision,n+1);assert.equal(b.club.cache.data.catalogueRevision,n+1);assert.deepEqual(a.store.data,personal);assert.throws(()=>a.club.assertHost(),/cannot host/);assert.throws(()=>a.club.preview(h.store.data.club.proposals[0].id),/dealership computer/);}); // !: the fixture has these
+test('outdated reconnect requires confirmed replacement with a recoverable backup',async (t)=>{const {h,make}=await host(t),a=make('Personal');await join(h,a);a.club.disconnect();const old=a.club.cache.snapshot();h.store.mutate('car.save',{id:h.store.data.cars[0].id,revision:1,data:{name:'Latest'}} as import('../types/mutate.js').MutatePayload<'car.save'> /* src type lacks revision */);h.store.replace(h.store.snapshot());await join(h,a);assert.equal(a.club.state,'outdated');assert.deepEqual(a.club.cache.data,old);await assert.rejects(a.club.propose('car.save',{data:{name:'Offline'}}),/out of date/);await assert.rejects(a.club.update(old.revision),/changed/);await a.club.update(h.store.data.revision);assert.equal(a.club.cache.data.cars[0].name,'Latest');const stage=path.join(a.dir,'verify-backup.sqlite');(require('../src/portable-backup.cjs') as import('../src/portable-backup.cjs').PortableBackupApi).stageBackup(a.club.backupPath!/* the replacement made a backup */,stage);assert.deepEqual(new Store(stage).data,old);assert.equal(a.store.data.cars[0].name,'Personal car');});
+test('Dealership password, database identity and Origin checks protect private snapshots',async (t)=>{const {h}=await host(t);async function get(code: string,headers={}): Promise<Response>{return fetch('http://'+h.address+'/v1/club/snapshot',{headers:{Authorization:'Bearer '+code,'X-SlotForge-Database':h.store.data.id,...headers}});}assert.equal((await get(h.net.code)).status,401);assert.equal((await get(h.net.browseCode)).status,401);assert.equal((await get(h.net.timingCode!)).status,401);assert.equal((await get(h.net.clubCode!,{'X-SlotForge-Database':'wrong'})).status,409);assert.equal((await get(h.net.clubCode!,{Origin:'http://example.test'})).status,403);const data=await (await get(h.net.clubCode!)).json();assert.equal(data.id,h.store.data.id);assert.equal(data.timing.key,null);}); // !: the host is running, so it has its codes
+test('uncertain delivery retries the same durable proposal without duplicates across restart',async (t)=>{const {h,make}=await host(t),a=make('Personal');await join(h,a);const request=a.club.request.bind(a.club);a.club.request=async(route,body)=>{const r=await request(route,body);if(route.endsWith('/proposals'))throw Error('lost acknowledgement');return r;};await a.club.propose('car.save',{id:a.club.cache.data.cars[0].id,revision:1,data:{name:'Once'}});assert.equal(a.club.device.outbox.length,1);assert.equal(h.store.data.club.proposals.length,1);const saved=readOutbox(a);assert.equal(saved.length,1);a.club.request=request;await a.club.sendOutbox();assert.equal(a.club.device.outbox.length,0);assert.equal(h.store.data.club.proposals.length,1);const input=saved[0];const original=h.club.receive(input);assert.equal((original as {duplicate?: boolean}).duplicate,true);assert.throws(()=>h.club.receive({...input,device:'Other'}),/different content/);approve(h.club,input.id);assert.equal(h.club.receive(input).status,'accepted');assert.equal(new Store(h.store.file).data.club!.proposals[0].status,'accepted');}); // !: the fixture has these
+function readOutbox(a: Instance): Parameters<ClubInstance['receive']>[0][]{return JSON.parse(fs.readFileSync(a.club.file)).outbox;}
 
 test('approving an already received car package still advances and replicates the review decision',async (t)=>{
  const {h,make}=await host(t),a=make('Personal');await join(h,a);
@@ -65,7 +71,7 @@ test('approving an already received car package still advances and replicates th
  const [first,second]=h.store.data.club.proposals;approve(h.club,first.id);
  const revision=h.store.data.revision;approve(h.club,second.id,true);
  assert.equal(h.store.data.revision,revision+1);assert.equal(h.store.data.submissions.length,1);
- await until(()=>a.club.cache.data.club.proposals.every((p: {status: string})=>p.status==='accepted'));
+ await until(()=>a.club.cache.data.club!.proposals.every((p: {status: string})=>p.status==='accepted')); // !: the fixture has these
  assert.equal(new Store(h.store.file).data.revision,h.store.data.revision);
 });
 
@@ -113,7 +119,7 @@ test('a failed explicit outbox discard keeps the retry list in memory and on dis
  a.club.request=async()=>{throw Error('offline');};await a.club.propose('car.save',{data:{name:'Retain on failure'}});
  a.club.saveDevice=()=>{throw Error('disk full');};assert.throws(()=>a.club.discardOutbox(),/disk full/);
  assert.equal(a.club.device.outbox.length,1);assert.equal(readOutbox(a).length,1);
- assert.equal(JSON.parse(fs.readFileSync(a.club.backupPath)).proposals.length,1);
+ assert.equal(JSON.parse(fs.readFileSync(a.club.backupPath!/* the club made a backup */)).proposals.length,1);
 });
 
 test('failed first-copy persistence does not remember a new pairing over an old leftover copy',async (t)=>{
@@ -128,14 +134,14 @@ test('failed first-copy persistence does not remember a new pairing over an old 
 
 test('failed password persistence on reconnect preserves the existing connection and credential',async (t)=>{
  const {h,make}=await host(t),a=make('Personal');await join(h,a);await until(()=>h.club.clients.size===1);
- const save=a.club.saveDevice.bind(a.club),oldAbort=a.club.abort,before=fs.readFileSync(a.club.file,'utf8');
+ const save=a.club.saveDevice.bind(a.club),oldAbort=a.club.abort!/* connected */,before=fs.readFileSync(a.club.file,'utf8');
  a.club.saveDevice=()=>{throw Error('settings locked');};await assert.rejects(join(h,a),/settings locked/);
  assert.equal(a.club.state,'connected');assert.equal(a.club.abort,oldAbort);assert.equal(oldAbort.signal.aborted,false);assert.equal(fs.readFileSync(a.club.file,'utf8'),before);
  a.club.saveDevice=save;
 });
 
 test('corrected Timing payloads with reordered JSON fields replicate without digest failures',async (t)=>{
- const {h,make}=await host(t),f=(require('./support/timing-fixtures.cjs') as typeof import('./support/timing-fixtures.cjs')).fixtures(),timing: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs');
+ const {h,make}=await host(t),f=(require('./support/timing-fixtures.cjs') as typeof import('./support/timing-fixtures.cjs')).fixtures() as TimingFixtures,timing: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs');
  h.store.replace({...f.store.snapshot(),club:h.store.data.club});timing.receive(h.store,f.normal);
  const a=make('Personal');await join(h,a);
  f.correction.track=Object.fromEntries(Object.entries(f.correction.track).reverse()) as typeof f.correction.track;
@@ -152,21 +158,21 @@ test('leaving stays paired on a settings save failure and handles a failed copy 
  a.club.saveDevice=save;const persist=a.club.cache.persist.bind(a.club.cache);
  a.club.cache.persist=()=>{throw Error('copy locked');};a.club.leave();
  assert.equal(a.club.active,false);assert.equal(a.club.device.pair,null);assert.equal(a.club.status().hasCopy,false);
- assert.equal(JSON.parse(fs.readFileSync(a.club.file)).pair,null);assert.match(a.club.lastError,/copy locked/);
+ assert.equal(JSON.parse(fs.readFileSync(a.club.file)).pair,null);assert.match(a.club.lastError!/* the failure was recorded */,/copy locked/);
  a.club.cache.persist=persist;
  const other=make('Other dealership');other.club.enable('Other','Club test password');await other.net.start();other.address='127.0.0.1:'+other.net.port;
  await join(other,a);assert.equal(a.club.cache.data.id,other.store.data.id);assert.equal(a.club.state,'connected');
 });
 test('small text deltas do not resend an unchanged photograph and reject unsafe paths',()=>{const a={revision:1,cars:[{name:'Old',picture:'data:image/jpeg;base64,'+'A'.repeat(100000)}]},b=structuredClone(a);b.revision=2;b.cars[0].name='New';const delta=M.delta(a,b);assert.ok(JSON.stringify(delta).length<300);assert.deepEqual(M.apply(a,delta),b);assert.throws(()=>M.apply(a,[{path:['__proto__','polluted'],value:true}]),/key/);});
-test('outdated copies cannot re-host even if restored as a local database',async (t)=>{const {h,make}=await host(t),a=make('Personal');await join(h,a);const db=a.club.cache.snapshot();a.club.active=false;a.store.replace(db);a.club.device.coordinator=db.club.id;assert.equal(a.club.coordinator,false);await assert.rejects(a.net.start(),/cannot host/);});
+test('outdated copies cannot re-host even if restored as a local database',async (t)=>{const {h,make}=await host(t),a=make('Personal');await join(h,a);const db=a.club.cache.snapshot();a.club.active=false;a.store.replace(db);a.club.device.coordinator=db.club!.id;assert.equal(a.club.coordinator,false);await assert.rejects(a.net.start(),/cannot host/);}); // !: the fixture has these
 
 
 test('complete car forms keep only changed fields and omit unchanged photographs',async (t)=>{
  const {h}=await host(t),car=h.store.data.cars[0];car.picture='data:image/png;base64,iVBORw0KGgo=';
  const full={name:car.name,picture:car.picture,technical:{...car.technical,gear:'27'}};
  await h.club.propose('car.save',{id:car.id,revision:car.revision,data:full});
- const proposal=h.store.data.club.proposals[0];assert.deepEqual(proposal.payload.data,{technical:{gear:'27'}});
- h.store.mutate('car.save',{id:car.id,revision:car.revision,data:{name:'Latest name'}});approve(h.club,proposal.id,true);
+ const proposal=h.store.data.club.proposals[0];assert.deepEqual(proposal.payload!.data,{technical:{gear:'27'}}); // !: the fixture has these
+ h.store.mutate('car.save',{id:car.id,revision:car.revision,data:{name:'Latest name'}} as import('../types/mutate.js').MutatePayload<'car.save'> /* src type lacks revision */);approve(h.club,proposal.id,true);
  assert.equal(h.store.data.cars[0].name,'Latest name');assert.equal(h.store.data.cars[0].technical.gear,'27');
 });
 
@@ -179,14 +185,14 @@ test('record insertion does not resend attachments in older review items',()=>{
 });
 
 test('an older queued push is ignored after catching up to a newer revision',async (t)=>{
- const {h,make}=await host(t),a=make('Personal');await join(h,a);a.club.abort.abort();clearTimeout(a.club.watchdog);
+ const {h,make}=await host(t),a=make('Personal');await join(h,a);a.club.abort!.abort();clearTimeout(a.club.watchdog); // !: the fixture has these
  h.store.mutate('car.save',{data:{name:'Second'}});const first=h.store.data.revision;
  h.store.mutate('car.save',{data:{name:'Third'}});await a.club.catchUp(first);await a.club.catchUp(first);
  assert.equal(a.club.state,'connected');assert.equal(a.club.cache.data.revision,h.store.data.revision);
 });
 
 test('full refresh invalidates an in-flight delta before replacing the cache',async (t)=>{
- const {h,make}=await host(t),a=make('Personal');await join(h,a);a.club.abort.abort();clearTimeout(a.club.watchdog);
+ const {h,make}=await host(t),a=make('Personal');await join(h,a);a.club.abort!.abort();clearTimeout(a.club.watchdog); // !: the fixture has these
  h.store.mutate('car.save',{data:{name:'Second'}});
  const request=a.club.request.bind(a.club);let release: ()=>void,entered: ()=>void;const ready=new Promise<void>(r=>entered=r);
  a.club.request=async(route,body)=>{const value=await request(route,body);if(route.includes('/changes')){entered();await new Promise<void>(r=>release=r);}return value;};
@@ -200,7 +206,7 @@ test('club copy and unsent outbox survive an app restart with the remembered pas
  const request=a.club.request.bind(a.club);a.club.request=async(route,body)=>{const value=await request(route,body);if(route.endsWith('/proposals'))throw Error('lost response');return value;};
  await a.club.propose('car.save',{id:a.club.cache.data.cars[0].id,revision:1,data:{name:'Retry after restart'}});
  a.club.close();a.club=new Club(a.store,a.net,a.dir);assert.equal(a.club.device.outbox.length,1);assert.equal(a.club.code,h.net.clubCode);
- assert.equal(a.club.device.pair.password,h.net.clubCode);assert.equal(a.club.active,false);
+ assert.equal(a.club.device.pair!.password,h.net.clubCode);assert.equal(a.club.active,false); // !: the fixture has these
  a.club.switch(true);assert.equal(a.club.state,'offline');await a.club.connect({address:h.address,name:'Laptop'});await a.club.sendOutbox();assert.equal(h.store.data.club.proposals.length,1);
  assert.equal(a.club.device.outbox.length,0);
 });
@@ -209,16 +215,16 @@ test('discarding unsent proposals saves a recovery copy without withdrawing a re
  const {h,make}=await host(t),a=make('Personal');await join(h,a);const request=a.club.request.bind(a.club);
  a.club.request=async(route,body)=>{const r=await request(route,body);if(route.endsWith('/proposals'))throw Error('lost response');return r;};
  await a.club.propose('car.save',{data:{name:'Possibly received'}});assert.throws(()=>a.club.leave(),/Retry/);
- a.club.discardOutbox();assert.equal(JSON.parse(fs.readFileSync(a.club.backupPath)).proposals.length,1);assert.equal(h.store.data.club.proposals[0].status,'pending');
+ a.club.discardOutbox();assert.equal(JSON.parse(fs.readFileSync(a.club.backupPath!/* discarding made a backup */)).proposals.length,1);assert.equal(h.store.data.club.proposals[0].status,'pending');
  a.club.leave();assert.equal(a.club.active,false);assert.equal(a.store.data.cars[0].name,'Personal car');
 });
 
 test('Timing sessions remain readable in protected copies without leaking the capture signing key',async (t)=>{
  const {fixtures}: typeof import('./support/timing-fixtures.cjs')=require('./support/timing-fixtures.cjs'),timing: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs');
- const {h,make}=await host(t),f=fixtures();h.store.replace({...f.store.snapshot(),club:h.store.data.club});h.address='127.0.0.1:'+h.net.port;
+ const {h,make}=await host(t),f=fixtures() as TimingFixtures;h.store.replace({...f.store.snapshot(),club:h.store.data.club});h.address='127.0.0.1:'+h.net.port;
  timing.receive(h.store,f.normal);const a=make('Personal');await join(h,a);
  assert.equal(a.club.cache.data.timing.sessions.length,1);assert.equal(a.club.cache.data.timing.key,null);
- assert.ok(!JSON.stringify(a.club.cache.data).includes(h.store.data.timing.key));
+ assert.ok(!JSON.stringify(a.club.cache.data).includes(h.store.data.timing.key!/* the fixture has a timing key */));
  assert.equal(new Store(a.club.cache.file).data.timing.sessions.length,1);
  const exported=(require('../src/store.cjs') as import('../src/store.cjs').StoreApi).makePackage(h.store.data,['car-a']);assert.equal((exported as {club?: unknown}).club,undefined);
  const response=await fetch('http://'+h.address+'/v1/collection',{headers:{Authorization:'Bearer '+h.net.clubCode}});assert.equal(response.status,200);const publicData=await response.json();assert.equal(publicData.club,undefined);assert.equal(publicData.cars[0].owner,undefined);assert.equal(publicData.timing,undefined);
@@ -237,17 +243,17 @@ test('password rotation closes existing push streams and reconnect remembers the
  const revision=a.club.cache.data.revision;h.club.setPassword('new dealership password');await until(()=>a.club.state==='offline');
  h.store.mutate('car.save',{data:{name:'After password rotation'}});
  assert.equal(a.club.cache.data.revision,revision);assert.equal(h.club.clients.size,0);
- await join(h,a);assert.equal(a.club.state,'connected');assert.equal(a.club.device.pair.password,'new dealership password');
+ await join(h,a);assert.equal(a.club.state,'connected');assert.equal(a.club.device.pair!.password,'new dealership password'); // !: the fixture has these
  await a.club.update(h.store.data.revision);assert.equal(a.club.state,'connected');
  assert.equal(JSON.parse(fs.readFileSync(a.club.file)).pair.password,'new dealership password');
- a.club.discardOutbox();assert.equal(JSON.parse(fs.readFileSync(a.club.backupPath)).pair.password,undefined);
+ a.club.discardOutbox();assert.equal(JSON.parse(fs.readFileSync(a.club.backupPath!/* discarding made a backup */)).pair.password,undefined);
 });
 
 test('metadata review baselines negotiate explicitly and legacy pending reviews remain overridable',async (t)=>{
- const {h,make}=await host(t),a=make('Baseline laptop');await join(h,a);assert.equal(a.club.device.pair.reviewBaseline,1);
+ const {h,make}=await host(t),a=make('Baseline laptop');await join(h,a);assert.equal(a.club.device.pair!.reviewBaseline,1); // !: the fixture has these
  await a.club.propose('work.add',{carId:a.club.cache.data.cars[0].id,type:'maintenance',title:'Negotiated baseline'},{snapshot:false});const proposal=h.store.data.club.proposals[0];assert.equal(proposal.baselineVersion,1);assert.equal(h.club.preview(proposal.id).conflict,false);approve(h.club,proposal.id);
  const input={id:'legacy-pending',databaseId:h.store.data.id,clubId:h.store.data.club.id,sourceId:'old-laptop',device:'Old laptop',action:'work.add',payload:{carId:h.store.data.cars[0].id,type:'maintenance',title:'Legacy work'},base:M.digest(h.store.data),original:[]};h.club.receive(input);assert.equal(h.club.preview(input.id).conflict,false);
- const encoding: import('../src/json-encoding.cjs').JsonEncodingApi=require('../src/json-encoding.cjs'),size=encoding.byteLength;encoding.byteLength=(value: unknown,...rest: Parameters<typeof size> extends [unknown,...infer R]?R:never)=>value===h.store.data?221*1024*1024:size(value,...rest);try{const preview=h.club.preview(input.id);assert.equal(preview.conflict,true);assert.equal(preview.error,'');assert.throws(()=>h.club.review({id:input.id,token:preview.token,decision:'accept'}),/confirm/);h.club.review({id:input.id,token:preview.token,decision:'accept',confirmConflict:true});assert.equal(h.store.data.club.proposals.find((p: {id: string})=>p.id===input.id).status,'accepted');}finally{encoding.byteLength=size;}
+ const encoding: import('../src/json-encoding.cjs').JsonEncodingApi=require('../src/json-encoding.cjs'),size=encoding.byteLength;encoding.byteLength=(value: unknown,...rest: Parameters<typeof size> extends [unknown,...infer R]?R:never)=>value===h.store.data?221*1024*1024:size(value,...rest);try{const preview=h.club.preview(input.id) as Preview;assert.equal(preview.conflict,true);assert.equal(preview.error,'');assert.throws(()=>h.club.review({id:input.id,token:preview.token,decision:'accept'}),/confirm/);h.club.review({id:input.id,token:preview.token,decision:'accept',confirmConflict:true});assert.equal(h.store.data.club.proposals.find((p: {id: string})=>p.id===input.id)!.status,'accepted');}finally{encoding.byteLength=size;} // !: the fixture has these
  assert.throws(()=>M.command({...input,baselineVersion:2}),/baseline/i);
 });
 
@@ -256,7 +262,7 @@ test('workshop category edits are reviewed, persisted and pushed without changin
  const id=h.store.mutate('job.start',{revision:h.store.data.revision,kind:'general',carId,name:'Service',notes:'Plan',category:'maintenance'}).result;
  const a=make('Workshop laptop');await join(h,a);const before=h.store.snapshot().cars;
  await a.club.propose('job.edit',{id,revision:a.club.cache.data.revision,name:'Service',notes:'Plan',category:'motor'});
- assert.equal(h.store.data.jobs[0].category,'maintenance');const proposal=h.store.data.club.proposals[0];assert.ok(h.club.preview(proposal.id).changes.some((r: Change)=>r.after==='motor'));approve(h.club,proposal.id);
+ assert.equal(h.store.data.jobs[0].category,'maintenance');const proposal=h.store.data.club.proposals[0];assert.ok((h.club.preview(proposal.id) as Preview).changes.some((r: Change)=>r.after==='motor'));approve(h.club,proposal.id);
  await until(()=>a.club.cache.data.jobs[0].category==='motor');assert.equal(new Store(h.store.file).data.jobs[0].category,'motor');assert.deepEqual(h.store.snapshot().cars,before);
 });
 
@@ -287,7 +293,7 @@ test('reset stops a live dealership and retains a recoverable original identity'
 
 
 test('slotcar product research follows Dealership review and preserves current modifications',async (t)=>{
- const {h,make}=await host(t),id=h.store.data.cars[0].id;h.store.mutate('car.save',{id,revision:h.store.data.cars[0].revision,data:{maker:'Example Maker',reference:'SKU-1',scale:'1:32',technical:{motor:'Modified motor'}}});const a=make('Research laptop');await join(h,a);
+ const {h,make}=await host(t),id=h.store.data.cars[0].id;h.store.mutate('car.save',{id,revision:h.store.data.cars[0].revision,data:{maker:'Example Maker',reference:'SKU-1',scale:'1:32',technical:{motor:'Modified motor'}}} as import('../types/mutate.js').MutatePayload<'car.save'> /* src type lacks revision */);const a=make('Research laptop');await join(h,a);
  const model=require('../renderer/slotcar-research-model.js'),c=a.club.cache.data.cars[0],kit=model.kit(a.club.cache.data,c),url='https://example.org/SKU-1';kit.sources=[{title:'Product',url}];kit.identification={status:'exact',maker:c.maker,reference:c.reference,scale:c.scale,sourceUrls:[url],uncertainty:''};kit.research['factory.motor']={value:'Factory motor',sourceUrls:[url],uncertainty:'Original specification'};
- const preview=model.preview(kit,kit.target,c),data=model.patch(c,preview,[0]);await a.club.propose('car.save',{id,revision:c.revision,data});assert.equal(h.store.data.cars[0].factory.motor,undefined);approve(h.club,h.store.data.club.proposals[0].id);await until(()=>a.club.cache.data.cars[0].factory.motor==='Factory motor');assert.equal(h.store.data.cars[0].technical.motor,'Modified motor');assert.ok(new Store(h.store.file).data.cars[0].factory.technicalNotes.includes('https://example.org'));
+ const preview=model.preview(kit,kit.target,c),data=model.patch(c,preview,[0]);await a.club.propose('car.save',{id,revision:c.revision,data});assert.equal(h.store.data.cars[0].factory.motor,undefined);approve(h.club,h.store.data.club.proposals[0].id);await until(()=>a.club.cache.data.cars[0].factory.motor==='Factory motor');assert.equal(h.store.data.cars[0].technical.motor,'Modified motor');assert.ok(new Store(h.store.file).data.cars[0].factory.technicalNotes!/* the fixture has it */.includes('https://example.org'));
 });

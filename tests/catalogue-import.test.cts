@@ -33,9 +33,9 @@ test('additional catalogue types import as zero-stock items and survive backup v
 });
 test('selected products create zero-owned parts and supplies with packaging and units intact',()=>{
   const s=new Store(),pack=input([product({packSize:4,packUnit:'pieces'}),product({kind:'supply',name:'Oil',reference:'OIL',category:'Cleaning & lubrication',partType:'Bearing oil',supplyKind:'Consumable',specifications:[{name:'Capacity',value:'20',unit:'ml'}]}),product({name:'Not selected',reference:'SKIP'})]);
-  const before=s.snapshot(),preview=s.plan('catalogue.preview',{input:pack});assert.deepEqual(s.snapshot(),before);assert.ok(preview.rows.every((r: {status: string})=>r.status==='new'));
+  const before=s.snapshot(),preview=s.plan('catalogue.preview',{input:pack}) as import('../src/catalogue-import.cjs').Preview;assert.deepEqual(s.snapshot(),before);assert.ok(preview.rows.every((r: {status: string})=>r.status==='new'));
   assert.deepEqual(apply(s,pack,[{index:0,create:true},{index:1,create:true}]),{created:2,updated:0});
-  assert.equal(s.data.parts.length,1);assert.equal(s.data.parts[0].quantity,0);assert.equal(s.data.parts[0].catalogue.product.packSize,4);assert.equal(s.data.parts[0].catalogue.product.specifications[0].unit,'rpm');
+  assert.equal(s.data.parts.length,1);assert.equal(s.data.parts[0].quantity,0);assert.equal(s.data.parts[0].catalogue!/* imported part */.product.packSize,4);assert.equal(s.data.parts[0].catalogue!/* imported part */.product.specifications[0].unit,'rpm');
   assert.equal(s.data.supplies.length,1);assert.equal(s.data.supplies[0].quantity,0);assert.equal(s.data.supplies[0].remaining,null);
   assert.deepEqual(migrate(s.snapshot()),s.snapshot());
 });
@@ -48,11 +48,11 @@ test('approved metadata updates preserve installed stock, local notes, fields, i
   const car=act(s,'car.save',{data:{name:'Car'}});act(s,'part.install',{partId:p.id,carId:car,field:'motor',quantity:1});act(s,'setup.save',{carId:car,name:'Before import'});const before=s.snapshot();
   const changed=input([product({name:'Revised official name',specifications:[{name:'RPM',value:'22000',unit:'rpm'}]})]);assert.equal(C.preview(s.data,changed).rows[0].status,'update');
   apply(s,changed,[{index:0,targetId:p.id}]);assert.deepEqual(s.data.parts.map(({catalogue,updated,...v}: import('../types/domain.js').Part)=>v),before.parts.map(({catalogue,updated,...v}: import('../types/domain.js').Part)=>v));
-  for(const key of ['cars','installations','setups','events','jobs','assemblies'])assert.deepEqual(s.data[key],before[key]);assert.equal(s.data.parts[0].catalogue.product.name,'Revised official name');
+  for(const key of ['cars','installations','setups','events','jobs','assemblies'] as const)assert.deepEqual(s.data[key],before[key]);assert.equal(s.data.parts[0].catalogue!/* imported part */.product.name,'Revised official name');
   assert.equal(JSON.stringify(makePackage(s.data,[car],{setups:true})).includes('https://example.com'),false);
 });
 test('existing manually entered products match by normalized manufacturer and reference',()=>{
-  const s=new Store(),id=act(s,'part.save',{data:{name:'Different local name',maker:' EXAMPLE racing ',reference:' m-01 ',quantity:5,tracking:'quantity'}});
+  const s=new Store(),id=act(s,'part.save',{data:{name:'Different local name',maker:' EXAMPLE racing ',reference:' m-01 ',quantity:5,tracking:'quantity'}}) as string /* part.save returns the new id */;
   const model=C.preview(s.data,input());assert.equal(model.rows[0].status,'update');assert.equal(model.rows[0].matches[0].id,id);apply(s,input(),[{index:0,targetId:id}]);assert.equal(s.data.parts[0].quantity,5);
 });
 test('name similarity never silently merges a different reference; ambiguous lots require a choice',()=>{
@@ -84,7 +84,7 @@ test('stale reviews, forged selections, absent confirmation and failed persisten
 });
 test('stored metadata is validated on restore and quantity is never inferred from a pack',()=>{
   const s=new Store();apply(s,input([product({packSize:10})]),[{index:0,create:true}]);assert.equal(s.data.parts[0].quantity,0);
-  const bad=s.snapshot();bad.parts[0].catalogue.product.sourceUrl='javascript:bad';assert.throws(()=>migrate(bad),/catalogue/);
+  const bad=s.snapshot();bad.parts[0].catalogue!/* imported part */.product.sourceUrl='javascript:bad';assert.throws(()=>migrate(bad),/catalogue/);
   assert.throws(()=>C.parse({format:'other',version:1,products:[]}));
 });
 
@@ -107,5 +107,5 @@ test('manufacturer and reference keys cannot collide through delimiter character
 
 test('incomplete stored catalogue metadata is rejected before it reaches the renderer',()=>{
   const s=new Store();apply(s,input(),[{index:0,create:true}]);
-  for(const value of [undefined,null]){const backup=s.snapshot();backup.parts[0].catalogue.product.specifications=value;assert.throws(()=>migrate(backup),/catalogue/i);}
+  for(const value of [undefined,null]){const backup=s.snapshot();backup.parts[0].catalogue!/* imported part */.product.specifications=value as never /* deliberately invalid input */;assert.throws(()=>migrate(backup),/catalogue/i);}
 });

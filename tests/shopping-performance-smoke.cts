@@ -12,17 +12,17 @@ module.exports=async({store,js,wait,click,qa}: import('../types/any-tests-a.js')
  views.view=function(...args){const t=performance.now();try{return originalView(...args);}finally{phases.push({phase:'screen projection',ms:Math.round(performance.now()-t)});}};
  const sample=async(selector: string)=>{await js('shoppingPerformanceCalls=[]');phases.length=0;const start=performance.now();await click(selector);await new Promise(r=>setTimeout(r,250));return {wallMs:Math.round(performance.now()-start-250),calls:await js<{method: string; revision: number; filters: unknown; action: string; finder: boolean; ms: number}[]>('shoppingPerformanceCalls'),phases:[...phases]};};
  const add=await sample('[data-action="shop-quick-add"][data-id="'+id+'"]');assert.equal(store.data.planning.shopping.length,201);
- const newest=store.data.planning.shopping.at(-1).id;const remove=await sample('[data-action="shop-delete"][data-id="'+newest+'"]');assert.equal(store.data.planning.shopping.at(-1).purchase.checklist.deleted,true);
+ const newest=store.data.planning.shopping.at(-1)!/* just added */.id;const remove=await sample('[data-action="shop-delete"][data-id="'+newest+'"]');assert.equal(store.data.planning.shopping.at(-1)!.purchase!.checklist!/* just added, from a purchase */.deleted,true);
  for(const sample of [add,remove])assert.ok(!sample.calls.some((c)=>c.method==='read'&&c.action.startsWith('shop-')),'Immediate shopping actions must not request an editor context');
  for(const sample of [add,remove])assert.ok(sample.calls.filter((c)=>c.finder).length<=1,'A save must not launch a queued stale search followed by a duplicate refresh');
- assert.equal(store.lastWrite.recordWrites,2,'Delete changes its shopping row and collection revision only');
+ assert.equal(store.lastWrite!/* saved above */.recordWrites,2,'Delete changes its shopping row and collection revision only');
  // Deleting the last visible row must return to the preceding page. Adding
  // from that page must still show the new item immediately on the first page.
  await js(`(async()=>{viewOffset=180;await loadView()})()`);await wait('!viewPendingKey');
  for(let i=0;i<20;i++)await click('[data-action="shop-delete"]');
  await wait('viewOffset===150&&!viewPendingKey');assert.ok(await js('document.querySelectorAll("[data-shopping-row]").length>0'));
  await wait(`!!document.querySelector('[data-action="shop-quick-add"][data-id="${id}"]')`);await click('[data-action="shop-quick-add"][data-id="'+id+'"]');await wait('viewOffset===0&&!viewPendingKey');
- assert.equal(await js('document.querySelector("[data-shopping-row]").dataset.shoppingRow'),store.data.planning.shopping.at(-1).id);
+ assert.equal(await js('document.querySelector("[data-shopping-row]").dataset.shoppingRow'),store.data.planning.shopping.at(-1)!/* just added */.id);
  store.mutateAsync=originalMutate;views.view=originalView;await js('api=originalShoppingApi;true');const report={parts:3001,shoppingRows:200,add,remove};fs.writeFileSync(path.join(qa,process.env.SHOPPING_PERF_FILE||'shopping-performance.json'),JSON.stringify(report,null,2));return report;
 };
 

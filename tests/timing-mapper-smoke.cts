@@ -4,7 +4,7 @@ module.exports=async({win,store,js,wait,click,qa}: import('../types/any-tests-a.
  const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),H: import('../src/shared-history.cjs').SharedHistoryApi=require('../src/shared-history.cjs'),R: import('../src/rich-history.cjs').RichHistoryApi=require('../src/rich-history.cjs'),I: import('../src/history-imports.cjs').HistoryImportsApi=require('../src/history-imports.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs');
  store.replace((require('./support/timing-fixtures.cjs') as typeof import('./support/timing-fixtures.cjs')).fixtures().store.snapshot());const writer=new Store(store.file,{deferred:true});
  const f=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/timing-production-mapper/heats-finals.json')));
- const op={version:1,databaseId:'paddock-demo',recoveryId:H.status(writer).recoveryId,operationId:'native-mapper',editor:{installationId:'timing-mapper',application:'SlotForge Timing',name:'Synthetic native test'},sourceId:'timing-mapper',sessionId:f.evidence.session.id,action:'create',expected:null,reason:'Qualification only',bundle:f.bundle};R.receiveQualified(writer,op);
+ const op: Parameters<typeof R.receiveQualified>[1]={version:1,databaseId:'paddock-demo',recoveryId:H.status(writer).recoveryId!/* the library has an epoch */,operationId:'native-mapper',editor:{installationId:'timing-mapper',application:'SlotForge Timing',name:'Synthetic native test'},sourceId:'timing-mapper',sessionId:f.evidence.session.id,action:'create',expected:null,reason:'Qualification only',bundle:f.bundle};R.receiveQualified(writer,op);
  // A separately identified synthetic historical variant exercises the same display
  // while remaining pending. This is not a migration of the measured session.
  const b=structuredClone(f.bundle);b.provenance.kind='historical';for(const p of b.race.participants)for(const l of p.laps){l.personalRecordEligible=false;l.trackRecordEligible=false;}
@@ -26,7 +26,7 @@ module.exports=async({win,store,js,wait,click,qa}: import('../types/any-tests-a.
   assert.equal(await js("(()=>{const wrap=document.querySelector('#historical-evidence .table-wrap');return wrap.scrollWidth>wrap.clientWidth&&getComputedStyle(wrap).overflowX==='auto';})()"),true);
   fs.writeFileSync(path.join(qa,'mapper-classification-'+theme+'.png'),(await win.webContents.capturePage()).toPNG());
  }
- assert.equal(store.data.timing.imports[0].status,'pending');assert.equal(store.data.timing.sessions.length,1);
+ assert.equal((store.data.timing as Pick<import('../types/any-src-services.js').HistoryCollection['timing'], 'imports' | 'audit'>).imports!/* Collection.timing lacks imports and audit (cross-session) */[0].status,'pending');assert.equal(store.data.timing.sessions.length,1);
  await click('[data-action="close-modal"]');
  return ['production awarded points and score remain separate','counted and dropped heat names','final awards do not inflate overall wins or distance','historical gap and incomplete/estimated evidence','escaped adjustment text','approval remains disabled and evidence pending','dark/light narrow table scroll without page overflow'];
 };

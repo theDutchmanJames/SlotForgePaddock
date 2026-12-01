@@ -33,7 +33,7 @@ module.exports=async({win,store,js,wait,click,qa}: import('../types/any-tests-a.
  win.setContentSize(1050,800);await js("document.documentElement.dataset.theme='light'");await js('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(resolve,150))))');fs.writeFileSync(path.join(qa,'shared-history-evidence-light.png'),(await win.webContents.capturePage()).toPNG());
  assert.equal(await js('document.documentElement.scrollWidth<=window.innerWidth'),true);
  await click('[data-action="history-evidence-tab"][data-id="Configuration"]');
- assert.equal(store.data.timing.imports[0].status,'pending');
+ assert.equal((store.data.timing as import('../types/domain.js').Collection['timing'] & {imports: import('../types/any-src-services.js').HistoryImportRow[]} /* src Collection type lacks timing.imports */).imports[0].status,'pending');
  writer=new Store(store.file,{deferred:true});I.cancel(writer,batch.editor.installationId,batch.operationId,{version:1,databaseId:batch.databaseId,recoveryId:batch.recoveryId,operationId:batch.operationId,itemIds:batch.items.map((i: {itemId: string})=>i.itemId)});
  await (require('../src/domain-tasks.cjs') as import('../src/domain-tasks.cjs').DomainTasksApi).run(store,{kind:'refresh',databaseId:store.data.id});await click('[data-action="history-evidence-tab"][data-id="Laps"]');
  assert.equal(await js("document.querySelector('#dialog button[type=submit]')===null&&modalSubmit===null"),true);assert.equal(await js("document.querySelector('#historical-evidence').textContent.includes('Cancelled')"),true);

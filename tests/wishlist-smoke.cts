@@ -9,13 +9,13 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/
  await click('[data-action="add-car"]');assert.equal(await js('document.querySelector("[name=ownership]").value'),'Wanted');
  await fill({name:'Desired <GT>',maker:'Slot.it',reference:'CA-1',model:'Vintage GT',price:'79.95',currency:'EUR',usage:'Vintage',description:'Saved research'});
  await js(`modalPhoto=${JSON.stringify(image)}`);await submit();await wait('!!carId&&!viewPendingKey');
- const wish=await js('carId');assert.notEqual(wish,owned);assert.equal(store.data.cars.find((c: import('../types/domain.js').Car)=>c.id===wish).collectionStatus,'wishlist');
+ const wish=await js('carId');assert.notEqual(wish,owned);assert.equal(store.data.cars.find((c: import('../types/domain.js').Car)=>c.id===wish)!.collectionStatus,'wishlist'); // !: the step created these
  assert.equal(await js('!!document.querySelector("[data-action=add-work]")'),false);assert.equal(await js('!!document.querySelector(".rail [data-id=Performance]")'),false);
  assert.equal(await js('document.querySelector(".hero-photo img").alt'),'Desired <GT>');assert.equal(await js('document.querySelectorAll("gt").length'),0);
  await click('[data-action="section"][data-id="Technical & parts"]');assert.equal(await js('!!document.querySelector("[data-action=install-part]")'),false);assert.equal(await js('!!document.querySelector("[data-action=slotcar-kit]")'),true);
  await click('[data-action="edit-car"]');await click('[data-action="form-tab"][data-id="Collection"]');assert.equal(await js('document.querySelector("[name=price]").parentElement.textContent.trim()'),'Price');
  await fill({ownership:'Owned',price:'75',model:'Updated model','technical.motor':'Desired motor'});await submit();await wait('!viewPendingKey');
- const saved=store.data.cars.find((c: import('../types/domain.js').Car)=>c.id===wish);assert.equal(saved.collectionStatus,'wishlist');assert.equal(saved.price,'75');assert.ok(saved.picture);assert.equal(saved.technical.motor,'Desired motor');
+ const saved=store.data.cars.find((c: import('../types/domain.js').Car)=>c.id===wish)!/* the step created it */;assert.equal(saved.collectionStatus,'wishlist');assert.equal(saved.price,'75');assert.ok(saved.picture);assert.equal(saved.technical.motor,'Desired motor');
  await click('[data-action="car-more"]');assert.equal(await js('!!document.querySelector("#car-more-menu [data-action=export-car]")'),true);assert.equal(await js('!!document.querySelector("#car-more-menu [data-action=rebuild-start]")'),false);await js("closeCarMore()");
  await click('[data-action="back-cars"]');assert.equal(await js('carScope'),'wishlist');assert.equal(await js('filteredCars().length'),1);
  await click('[data-action="select-filtered"]');assert.deepEqual(await js('[...selected]'),[wish]);assert.equal(await js('!!document.querySelector("[data-action=export-selected]")'),true);
@@ -31,7 +31,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/
  await click('[data-action="open-car"]');await click('[data-action="car-more"]');await click('[data-action="archive-car"]');await wait('!viewPendingKey');assert.equal(await js('filteredCars().length'),0);
  await js('document.querySelector("#archived").click()');await wait('!viewPendingKey&&filteredCars().length===1');
  await click('[data-action="open-car"]');await click('[data-action="car-more"]');await click('[data-action="archive-car"]');await wait('!viewPendingKey');
- assert.equal(store.data.cars.find((c: import('../types/domain.js').Car)=>c.id===wish).archived,false);assert.equal(store.data.cars.find((c: import('../types/domain.js').Car)=>c.id===wish).collectionStatus,'wishlist');
+ assert.equal(store.data.cars.find((c: import('../types/domain.js').Car)=>c.id===wish)!.archived,false);assert.equal(store.data.cars.find((c: import('../types/domain.js').Car)=>c.id===wish)!.collectionStatus,'wishlist'); // !: the step created these
  checks.push('Wishlist create/edit/photo/price; membership independent of ownership; table and scoped saved views; selection, archive/restore and back navigation');
  await click('[data-action="nav"][data-id="Showroom"]');assert.deepEqual(await js('showroomCars().map(c=>c.id)'),[owned]);
  await click('[data-action="nav"][data-id="Cars"]');await click('[data-action="cars-tab"][data-id="wishlist"]');await click('[data-action="mode"][data-id="gallery"]');

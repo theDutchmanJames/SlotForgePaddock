@@ -1,13 +1,13 @@
 'use strict';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
-const {Store,initial}=require('../src/store.cjs'),{LocalLibrary,directory}: import('../src/local-library.cjs').LocalLibraryApi=require('../src/local-library.cjs'); // any: src store Store.persist marks an optional parameter required (cross-session fix)
+const {Store,initial}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),{LocalLibrary,directory}: import('../src/local-library.cjs').LocalLibraryApi=require('../src/local-library.cjs');
 const api: import('../src/local-library-api.cjs').LocalLibraryApiApi=require('../src/local-library-api.cjs');
 type Fixture=Awaited<ReturnType<typeof fixture>>;
 type Transfer={version: number; databaseId: string; sourceId: string; transferId: string; export: {format: string; fileVersion: number; exported: string; items: {slotcars: Record<string, unknown>[]}}};
 async function fixture(t: import('node:test').TestContext,data?: import('../types/domain.js').Collection){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'sf-local-')),file=path.join(root,'database.json');
  const store=new Store(file);if(data)store.data=data;store.persist(store.data);
- const options: {store: unknown; folder: string; profile: string}={store,folder:path.join(root,'discovery'),profile:root};let service=new LocalLibrary(options);await service.start();assert.equal(service.error,'');
+ const options: ConstructorParameters<typeof LocalLibrary>[0]={store,folder:path.join(root,'discovery'),profile:root};let service=new LocalLibrary(options);await service.start();assert.equal(service.error,'');
  t.after(async()=>{service.quiesce();await service.idle();service.close();fs.rmSync(root,{recursive:true,force:true});});
  return {root,store,get service(){return service;},async restart(){service.quiesce();await service.idle();service.close();const reopened=new Store(file,{deferred:true});service=new LocalLibrary({...options,store:reopened});await service.start();return reopened;}};
 }
@@ -21,7 +21,7 @@ const receipt=(f: Fixture)=>request(f,'/v1/local-library/imports/timing-home/tra
 
 test('receipt and origin queries read only the matching package and linked car',async (t)=>{
  const f=await fixture(t);const input=transfer(f.store.data);await post(f,input);
- const store=new Store(f.store.file,{deferred:true}),state=store.deferredState;
+ const store=new Store(f.store.file,{deferred:true}),state=store.deferredState!; // a deferred store has it
  const before=state.stats.recordReads;const r=api.lookup(store,input.sourceId,input.transferId);assert.equal(r.cars[0].status,'pending');
  assert.ok(state.stats.recordReads-before<=2);assert.equal(state.stats.loadedSections.includes('cars'),false);assert.equal(state.stats.loadedSections.includes('submissions'),false);
  const origin=api.originReceipt(store,input.sourceId,'timing-car-a');assert.equal(origin.transferId,input.transferId);assert.equal(state.stats.loadedSections.includes('submissions'),false);
@@ -58,7 +58,7 @@ test('a stopped listener is recovered with a new credential and shutdown waits f
 });
 test('local discovery is private, loopback-only and independent of LAN credentials',async (t)=>{
  const f=await fixture(t),n=f.service.network,entry=JSON.parse(fs.readFileSync(f.service.file));
- assert.equal(n.server.address().address,'127.0.0.1');assert.equal(n.advertiser,null);assert.equal(n.code,'');assert.equal(n.timingCode,'');
+ assert.equal((n.server!.address() as import('node:net').AddressInfo).address,'127.0.0.1');assert.equal(n.advertiser,null);assert.equal(n.code,'');assert.equal(n.timingCode,''); // the service is listening
  assert.equal(entry.format,'slotforge-local-library');assert.equal(entry.databaseId,f.store.data.id);assert.equal(entry.address,'http://127.0.0.1:'+n.port);assert.equal(entry.token,f.service.token);assert.equal(entry.token.length,43);
  assert.equal(directory({platform:'win32',env:{LOCALAPPDATA:'base'}}),path.join('base','SlotForge','local-libraries','v1'));
  if(process.platform!=='win32'){assert.equal(fs.statSync(f.service.file).mode&0o777,0o600);assert.equal(fs.statSync(f.service.folder).mode&0o777,0o700);}
@@ -112,8 +112,8 @@ test('identical model names never silently merge; source identities scope import
  const r=await request(f,'/v1/local-library/imports/other-installation/transfer-1');assert.equal(r.value.cars[0].decision,'reject');assert.equal(r.value.cars[0].present,false);
 });
 test('availability guards pause local access without stopping existing LAN hosting',async (t)=>{
- const f=await fixture(t),{Network}=require('../src/network.cjs'),lan=new Network(f.store);t.after(()=>lan.stop());await lan.start(); // any: src network Network.start marks an optional parameter required (cross-session fix)
- f.service.network.local.available=()=>false;assert.equal((await request(f,'/v1/status')).status,503);
+ const f=await fixture(t),{Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs'),lan=new Network(f.store);t.after(()=>lan.stop());await lan.start();
+ f.service.network.local!.available=()=>false;assert.equal((await request(f,'/v1/status')).status,503); // the service is listening
  const response=await fetch('http://127.0.0.1:'+lan.port+'/v1/status',{headers:{Authorization:'Bearer '+lan.timingCode}});const status=await response.json();assert.equal(response.status,200);assert.equal(status.permissions.timingResults,true);assert.equal(status.capabilities.localLibrary,undefined);
 });
 test('renames update discovery; reset invalidates old identities and transfer receipts',async (t)=>{

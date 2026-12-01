@@ -19,18 +19,18 @@ test('part edits reject missing or coerced quantities without losing existing st
 test('a status response must identify the paired database before marking it connected',async()=>{
   const client=new Network(new Store());
   const cached={id:'club-id',revision:1,settings:{name:'Club'},cars:[]};
-  client.cached=cached;
-  client.remote={id:cached.id,address:'http://127.0.0.1:1234',code:'test',name:'Club',state:'offline',autoRefresh:true,lastSync:'unchanged',permissions:{browse:true,submit:false}};
+  client.cached=cached as unknown as NonNullable<typeof client.cached>; // test double: only the fields poll() reads
+  client.remote={id:cached.id,address:'http://127.0.0.1:1234',code:'test',name:'Club',state:'offline',autoRefresh:true,lastSync:'unchanged',permissions:{browse:true,submit:false}} as NonNullable<typeof client.remote>; // test double: no lastError yet
   for(const id of [undefined,null,'',false,0]){
     client.request=async()=>({id,protocol:2,revision:1,name:'Club',permissions:{browse:true,submit:true}});
     client.nextPoll=0;await client.poll();
-    assert.equal(client.remote.state,'offline','Unverified identity: '+JSON.stringify(id));
-    assert.equal(client.remote.lastSync,'unchanged');
-    assert.equal(client.remote.permissions.submit,false);
+    assert.equal(client.remote!/* set above */.state,'offline','Unverified identity: '+JSON.stringify(id));
+    assert.equal(client.remote!/* set above */.lastSync,'unchanged');
+    assert.equal(client.remote!.permissions!.submit,false); // set above
     assert.equal(client.cached,cached);
   }
   client.request=async()=>({id:'other-club',protocol:2,revision:1,name:'Club',permissions:{browse:true,submit:true}});
-  client.nextPoll=0;await client.poll();assert.equal(client.remote.state,'access-required');
-  assert.equal(client.remote.identityChanged,true);
+  client.nextPoll=0;await client.poll();assert.equal(client.remote!/* set above */.state,'access-required');
+  assert.equal(client.remote!/* set above */.identityChanged,true);
   client.disconnect();
 });

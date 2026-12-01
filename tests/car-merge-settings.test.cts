@@ -1,7 +1,7 @@
 'use strict';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs');
 const {open}=require(process.env.SLOTFORGE_MERGE_TEST_ENGINE||'../packages/shared-library/index.cjs'),S=require('../src/sqlite-storage.cjs'),M: import('../src/car-merge-model.cjs').CarMergeModelApi=require('../src/car-merge-model.cjs'); // any: engine chosen at run time; any: src sqlite-storage packChanges marks an optional parameter required (cross-session fix)
-const schema: typeof import('./fixtures/contracts/car-merges-v1/timing-settings.schema.json')=require('./fixtures/contracts/car-merges-v1/timing-settings.schema.json'),validate=(require('../src/timing-schema.cjs') as import('../src/timing-schema.cjs').TimingSchemaApi).validate;
+const schema: {$defs: Record<string, import('../types/any-src-services.js').JsonSchema>}=require('./fixtures/contracts/car-merges-v1/timing-settings.schema.json'),validate=(require('../src/timing-schema.cjs') as import('../src/timing-schema.cjs').TimingSchemaApi).validate;
 type Fault={code: string; message: string; details: {identity: Record<string, unknown>; [key: string]: unknown}};
 type Origin={entity: string; carId: string; originalId: string};
 type Extra={id: string; namespace: string; revision: number; originalId: string};
@@ -14,7 +14,7 @@ async function fixture(t: import('node:test').TestContext){
  const main=await h.adoptCar({...identity,operationId:'main',sourceId,originalId:'main-original',data:{name:'Main car'},rawOriginal:{damageFactor:2,tyreCompound:'M',picture:'preserve unchanged'}});
  const old=await h.adoptCar({...identity,operationId:'old',sourceId,originalId:'old-original',data:{name:'Duplicate'},rawOriginal:{damageFactor:0,failureFactor:null,tyreCompound:'SS'}});
  const before=S.read(status.file);let db=before,n=0;
- function cmd(action: string,payload: Record<string, unknown>){const out=M.prepare(db,{...identity,sourceId:'reviewer',operationId:'review-'+ ++n,action,payload},{recoveryId:identity.recoveryId,backup:{verified:true,path:'synthetic-reader-fixture',digest:'a'.repeat(64),databaseId:identity.databaseId,recoveryId:identity.recoveryId,dependencyToken:action==='approve'?M.token(db,main.carId,old.carId):undefined}});db=out.data;return out.result;}
+ function cmd(action: string,payload: Record<string, unknown>){const out=M.prepare(db,{...identity,sourceId:'reviewer',operationId:'review-'+ ++n,action,payload},{recoveryId:identity.recoveryId,backup:{verified:true,path:'synthetic-reader-fixture',digest:'a'.repeat(64),databaseId:identity.databaseId,recoveryId:identity.recoveryId,dependencyToken:(action==='approve'?M.token(db,main.carId,old.carId):undefined) as string /* src MergeBackup marks dependencyToken required */}});db=out.data;return out.result as import('../types/any-src-services.js').MergeProposal /* the steps below create and save proposals */;}
  let p=cmd('create',{mainCarId:main.carId,retiredCarId:old.carId});const choices=structuredClone(p.choices);choices.settings['["timing-test","damageFactor"]']='["incoming","origin:old-original"]';p=cmd('save',{id:p.id,expectedRevision:p.revision,choices});cmd('approve',{id:p.id,expectedRevision:p.revision});
  // Synthetic committed state for common-engine protocol tests. Real backup
  // atomicity is covered separately by car-merges.test.cjs qualification.
@@ -78,7 +78,7 @@ test('native optional blanks project as clears while originals and strict new wr
  }
  // Review treats a legacy blank and an explicit null as the same clear, not
  // conflicting originals. Missing remains distinct; unrelated invalid text stays invalid.
- const state=(raw: Record<string, unknown>)=>({libraryOrigins:[{entity:'car',carId:'a',sourceId:'s',originalId:'o'}],libraryExtras:[{namespace:'timing.carExtras',sourceId:'s',originalId:'o',...codec.encode(raw)}]});
+ const state=(raw: Record<string, unknown>)=>({libraryOrigins:[{entity:'car',carId:'a',sourceId:'s',originalId:'o'}],libraryExtras:[{namespace:'timing.carExtras',sourceId:'s',originalId:'o',...codec.encode(raw)}]}) as Parameters<typeof settings.states>[0] /* minimal rows: states() reads only these fields */;
  const blank=settings.states(state({damageFactor:''}),'a','s')[0],clear=settings.states(state({damageFactor:null}),'a','s')[0];assert.equal(settings.baseline([blank,clear],'damageFactor').ambiguous,false);
  for(const raw of [{damageFactor:'garbage'},{damageFactor:' '},{serviceInterval:0},{tyreCompound:''}])assert.throws(()=>settings.validateFields(settings.states(state(raw),'a','s')[0].fields),{code:'INVALID_FIELD'});
 });

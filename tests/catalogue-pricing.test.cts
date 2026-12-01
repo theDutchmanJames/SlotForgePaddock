@@ -22,11 +22,11 @@ test('malformed price metadata cannot be imported or silently presented as publi
 test('price updates preserve inventory and linked setup data; legacy metadata still migrates',()=>{
  const s=new Store();const id=act(s,'part.save',{data:{name:'Personal motor',maker:'Example',reference:'M1',quantity:4,tracking:'quantity',notes:'Keep'}});
  const car=act(s,'car.save',{data:{name:'Price test car'}});act(s,'part.install',{partId:id,carId:car,field:'motor',quantity:1});act(s,'setup.save',{carId:car,name:'Original setup'});
- const before=structuredClone(s.data.parts.find((p: import('../types/domain.js').Part)=>p.id===id)),setups=structuredClone(s.data.setups),installations=structuredClone(s.data.installations),cars=structuredClone(s.data.cars);
+ const before=structuredClone(s.data.parts.find((p: import('../types/domain.js').Part)=>p.id===id)!),setups=structuredClone(s.data.setups),installations=structuredClone(s.data.installations),cars=structuredClone(s.data.cars); // fixture has it
  act(s,'catalogue.apply',{input:input([product({price:price()})]),selections:[{index:0,targetId:id}],confirmed:true});
- const after=s.data.parts.find((p: import('../types/domain.js').Part)=>p.id===id);for(const key of Object.keys(before))if(!['updated','catalogue'].includes(key))assert.deepEqual(after[key],before[key],key);
- assert.deepEqual(s.data.setups,setups);assert.deepEqual(s.data.installations,installations);assert.deepEqual(s.data.cars,cars);assert.deepEqual(migrate(s.data).parts.find((p: import('../types/domain.js').Part)=>p.id===id).catalogue.product.price,price());
- const legacy=new Store();act(legacy,'catalogue.apply',{input:input([product()]),selections:[{index:0,create:true}],confirmed:true});assert.equal(Object.hasOwn(migrate(legacy.data).parts[0].catalogue.product,'price'),false);
+ const after=s.data.parts.find((p: import('../types/domain.js').Part)=>p.id===id)!;for(const key of Object.keys(before))if(!['updated','catalogue'].includes(key))assert.deepEqual(after[key],before[key],key); // fixture has it
+ assert.deepEqual(s.data.setups,setups);assert.deepEqual(s.data.installations,installations);assert.deepEqual(s.data.cars,cars);assert.deepEqual(migrate(s.data).parts.find((p: import('../types/domain.js').Part)=>p.id===id)!.catalogue!.product.price,price()); // fixture has it
+ const legacy=new Store();act(legacy,'catalogue.apply',{input:input([product()]),selections:[{index:0,create:true}],confirmed:true});assert.equal(Object.hasOwn(migrate(legacy.data).parts[0].catalogue!.product,'price'),false); // fixture has it
 });
 test('price and currency differences remain conflicts in combined files',()=>{
  const file=(name: string,p: object)=>({name,input:input([product({price:p})])});
@@ -39,5 +39,5 @@ test('parts and supplies retain prices across SQLite restart and deferred catalo
  act(s,'catalogue.apply',{input:pack,selections:[{index:0,create:true},{index:1,create:true}],confirmed:true});
  const reopened=new Store(file,{deferred:true}),id=s.data.parts[0].id;
  await reopened.mutateAsync('catalogue.apply',{revision:reopened.data.revision,input:input([product({price:price({amount:27})})]),selections:[{index:0,targetId:id}],confirmed:true},{snapshot:false});
- const final=new Store(file);assert.equal(final.data.parts[0].catalogue.product.price.amount,27);assert.equal(final.data.supplies[0].catalogue.product.price.amount,5);assert.equal(final.data.parts[0].quantity,0);assert.equal(final.data.supplies[0].quantity,0);
+ const final=new Store(file);assert.equal(final.data.parts[0].catalogue!.product.price!.amount,27);assert.equal(final.data.supplies[0].catalogue!.product.price!.amount,5);assert.equal(final.data.parts[0].quantity,0);assert.equal(final.data.supplies[0].quantity,0); // fixture has it
 });

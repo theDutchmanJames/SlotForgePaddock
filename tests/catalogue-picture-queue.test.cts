@@ -19,12 +19,12 @@ function largePng(seed: number){
 }
 
 test('combined large catalogues automatically advance after confirmed imports with bounded staging',{timeout:300000},async (t: TestContext)=>{
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-combined-large-')),store=new Store(path.join(root,'library.sqlite')),profile=path.join(root,'profile');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-combined-large-')),store=new Store(path.join(root,'library.sqlite')) as InstanceType<typeof Store> & {file: string} /* opened on a file */,profile=path.join(root,'profile');
  const {PictureBatches}: import('../src/catalogue-picture-batches.cjs').CataloguePictureBatchesApi=require('../src/catalogue-picture-batches.cjs'),images=new Map<string, Buffer>(),inputs=[];let service: PicturePreviews,batch,downloads=0,live=0,peak=0,peakBytes=0;
  const opts={profile,getStore:()=>store,decode:async()=>({bytes:thumb,mime:'image/png',width:24,height:16}),download:async (url: string)=>{peak=Math.max(peak,++live);try{await new Promise<void>(r=>setTimeout(r,2));downloads++;const bytes=images.get(new URL(url).hostname)!;return {bytes,mime:'image/png',picture:'data:image/png;base64,'+bytes.toString('base64')};}finally{live--;}}};
- const open=(): void=>{service=new PicturePreviews(opts);new PictureApplication(service,null);batch=new PictureBatches(service);const write=service.write.bind(service);service.write=async(...a: Parameters<PicturePreviews['write']>)=>{const result=await write(...a);peakBytes=Math.max(peakBytes,service.used());assert.ok(service.used()<=C.limits.stagingBytes);return result;};};open();
+ const open=(): void=>{service=new PicturePreviews(opts);new PictureApplication(service,null as never /* src PictureApplication club rejects null (cross-session fix) */);batch=new PictureBatches(service);const write=service.write.bind(service);service.write=async(...a: Parameters<PicturePreviews['write']>)=>{const result=await write(...a);peakBytes=Math.max(peakBytes,service.used());assert.ok(service.used()<=C.limits.stagingBytes);return result;};};open();
  t.after(async()=>{await service.close();fs.rmSync(root,{recursive:true,force:true});});
- for(let n=0;n<3;n++){const manufacturer='Combined '+n,selected=[];images.set('brand'+n+'.example',largePng(7654321+n));for(let i=0;i<100;i++){const kind=i%10?'part':'supply',data={name:'Product '+i,maker:manufacturer,reference:'P'+i,quantity:0,...(kind==='part'?{category:'Motors & motor parts',partType:'Motor',tracking:'quantity'}:{category:'Cleaning & lubrication',partType:'Bearing oil',kind:'Consumable'})};selected.push({kind,id:store.mutate(kind+'.save' as 'part.save'|'supply.save',{revision:store.data.revision,data}).result});}
+ for(let n=0;n<3;n++){const manufacturer='Combined '+n,selected: {kind: import('../types/any-src-services.js').PictureKind; id: string}[]=[];images.set('brand'+n+'.example',largePng(7654321+n));for(let i=0;i<100;i++){const kind=i%10?'part':'supply',data={name:'Product '+i,maker:manufacturer,reference:'P'+i,quantity:0,...(kind==='part'?{category:'Motors & motor parts',partType:'Motor',tracking:'quantity'}:{category:'Cleaning & lubrication',partType:'Bearing oil',kind:'Consumable'})};selected.push({kind,id:store.mutate(kind+'.save' as 'part.save'|'supply.save',{revision:store.data.revision,data}).result as string});}
   const d=P.prepare(store,{expected:P.browse(store,{}),manufacturer,selected})[0];service!.journal.save([d]);const r=structuredClone(d.request);r.items.forEach((x: RequestItem)=>x.imageUrl='https://brand'+n+'.example/'+x.itemId);inputs.push({name:'brand-'+n+'.json',bytes:Buffer.from(JSON.stringify(r))});}
  let v=await batch!.importFiles(inputs),id=v.requestId;await batch!.work?.promise;v=await batch!.view(id);assert.equal(v.files.length,3);assert.equal(v.rows.length,300);assert.equal(v.downloadPause.code,'STAGING_FULL');
  const firstDownloads=downloads;await service!.close();open();assert.equal(downloads,firstDownloads);await batch!.open(id);await batch!.work?.promise;v=await batch!.view(id);
@@ -35,30 +35,30 @@ test('combined large catalogues automatically advance after confirmed imports wi
   assert.equal(v.saveError,'');assert.ok(v.rows.every((r: ViewRow)=>!r.selected),'continuation must never select or apply another picture');
  }
  assert.equal(downloads,300);assert.ok(peak<=2);assert.equal(v.remainingDownloads,0);assert.equal(service!.used(),0);
- const reader=new (require('../src/sqlite-query.cjs').Reader)(store.file);try{for(const table of ['parts','supplies'])for(const item of store.data[table]){const record=reader.record(JSON.stringify([table,'id:'+item.id]));assert.equal(record.picture,'data:image/png;base64,'+images.get('brand'+item.maker.split(' ')[1]+'.example')!.toString('base64'));assert.equal(record.quantity,0);}}finally{reader.close();}// any: src sqlite-query Reader constructor marks an optional parameter required (cross-session fix)
+ const reader=new (require('../src/sqlite-query.cjs').Reader)(store.file);try{for(const table of ['parts','supplies'] as const)for(const item of store.data[table]){const record=reader.record(JSON.stringify([table,'id:'+item.id]));assert.equal(record.picture,'data:image/png;base64,'+images.get('brand'+item.maker!/* fixture has it */.split(' ')[1]+'.example')!.toString('base64'));assert.equal(record.quantity,0);}}finally{reader.close();}// any: src sqlite-query Reader constructor marks an optional parameter required (cross-session fix)
  t.diagnostic(JSON.stringify({combinedFiles:3,products:300,downloads,peakDownloads:peak,peakStagingMiB:peakBytes/1048576,confirmationRounds:rounds,finalStagingBytes:service!.used()}));
 });
 test('three 100-product catalogues pause, import and resume without accumulated staging or lost originals',{timeout:240000},async (t: TestContext)=>{
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-large-catalogues-')),store=new Store(path.join(root,'library.sqlite')),profile=path.join(root,'profile');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-large-catalogues-')),store=new Store(path.join(root,'library.sqlite')) as InstanceType<typeof Store> & {file: string} /* opened on a file */,profile=path.join(root,'profile');
  let service: PicturePreviews,application,downloads=0,live=0,peakLive=0,peakBytes=0;const batches=[],pictures=new Map<string, Buffer>();
  const opts={profile,getStore:()=>store,decode:async()=>({bytes:thumb,mime:'image/png',width:24,height:16}),download:async (url: string)=>{
   peakLive=Math.max(peakLive,++live);try{await new Promise<void>(r=>setTimeout(r,2));downloads++;const bytes=pictures.get(new URL(url).hostname)!;return {bytes,mime:'image/png',picture:'data:image/png;base64,'+bytes.toString('base64')};}finally{live--;}
  }};
- const open=(): void=>{service=new PicturePreviews(opts);application=new PictureApplication(service,null);const write=service.write.bind(service);service.write=async(...args: Parameters<PicturePreviews['write']>)=>{const result=await write(...args);peakBytes=Math.max(peakBytes,service.used());assert.ok(service.used()<=C.limits.stagingBytes);return result;};};
+ const open=(): void=>{service=new PicturePreviews(opts);application=new PictureApplication(service,null as never /* src PictureApplication club rejects null (cross-session fix) */);const write=service.write.bind(service);service.write=async(...args: Parameters<PicturePreviews['write']>)=>{const result=await write(...args);peakBytes=Math.max(peakBytes,service.used());assert.ok(service.used()<=C.limits.stagingBytes);return result;};};
  t.after(async()=>{await service?.close();fs.rmSync(root,{recursive:true,force:true});});open();
  for(let brand=1;brand<=3;brand++){
-  const maker='Brand '+brand,selected=[],bytes=largePng(brand*1234567),image='data:image/png;base64,'+bytes.toString('base64');pictures.set('brand'+brand+'.example',bytes);
+  const maker='Brand '+brand,selected: {kind: import('../types/any-src-services.js').PictureKind; id: string}[]=[],bytes=largePng(brand*1234567),image='data:image/png;base64,'+bytes.toString('base64');pictures.set('brand'+brand+'.example',bytes);
   assert.ok(bytes.length>1024*1024);
   for(let n=0;n<100;n++){
    const kind=n%10===0?'supply':'part',data={name:'Product '+n,maker,reference:'REF-'+n,quantity:0,...(kind==='part'?{category:'Motors & motor parts',partType:'Motor',tracking:'quantity'}:{category:'Cleaning & lubrication',partType:'Bearing oil',kind:'Consumable'})};
-   const id=store.mutate(kind+'.save' as 'part.save'|'supply.save',{revision:store.data.revision,data}).result;selected.push({kind,id});
+   const id=store.mutate(kind+'.save' as 'part.save'|'supply.save',{revision:store.data.revision,data}).result as string;selected.push({kind,id});
   }
   const descriptor=P.prepare(store,{expected:P.browse(store,{}),manufacturer:maker,selected})[0];service!.journal.save([descriptor]);
   const response=structuredClone(descriptor.request);response.items.forEach((r: RequestItem)=>r.imageUrl='https://brand'+brand+'.example/'+r.itemId+'.png');const id=response.requestId;
   await service!.importAndDownload(Buffer.from(JSON.stringify(response)));await service!.running.get(id)?.promise;
-  let view=await service!.view(id);assert.equal(view.downloadPause.code,'STAGING_FULL');assert.ok(view.rows.some((r: ViewRow)=>r.status==='ready'));assert.ok(view.rows.some((r: ViewRow)=>r.status==='needs-download'));assert.ok(view.rows.every((r: ViewRow)=>r.status!=='download-failed'));
+  let view=await service!.view(id);assert.equal(view.downloadPause!.code,'STAGING_FULL');assert.ok(view.rows.some((r: ViewRow)=>r.status==='ready'));assert.ok(view.rows.some((r: ViewRow)=>r.status==='needs-download'));assert.ok(view.rows.every((r: ViewRow)=>r.status!=='download-failed')); // the pause is set
   // A paused request is durable, and merely reopening it never fetches again.
-  if(brand===2){const count=downloads;await service!.close();open();view=await service!.view(id);assert.equal(downloads,count);assert.equal(view.downloadPause.code,'STAGING_FULL');}
+  if(brand===2){const count=downloads;await service!.close();open();view=await service!.view(id);assert.equal(downloads,count);assert.equal(view.downloadPause!.code,'STAGING_FULL');} // the pause is set
   let rounds=0;
   while(view.rows.some((r: ViewRow)=>!['applied','unchanged'].includes(r.status))){
    assert.ok(++rounds<=3,'queue must make bounded progress');const ready=view.rows.filter((r: ViewRow)=>r.status==='ready');assert.ok(ready.length);

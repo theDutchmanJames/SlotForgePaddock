@@ -1,6 +1,6 @@
 const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 const {Store,initial,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),{focusWindow}: import('./support/window-focus.cjs').WindowFocusApi=require('./support/window-focus.cts');
-module.exports=async({win,store,network,js,wait,click,fill,submit,qa}: import('../types/any-tests-a.js').SmokeContext & {store: any})=>{ // any: src store persist marks an optional parameter required (cross-session fix)
+module.exports=async({win,store,network,js,wait,click,fill,submit,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
   const checks=[];store.data=initial();store.persist(store.data);
   const act=(a: import('../types/mutate.js').MutateAction,p={})=>store.mutate(a,{revision:store.data.revision,...p}).result;
   const carId=act('car.save',{data:{name:'Audi R8 GT2'}}),second=act('car.save',{data:{name:'Aston Martin Vantage'}});
@@ -30,7 +30,7 @@ module.exports=async({win,store,network,js,wait,click,fill,submit,qa}: import('.
   await js(`remote=structuredClone(db);source='remote';page='Cars';render()`);await click('#review-button');assert.equal(await js('source'),'local');assert.equal(await js('page'),'Review');
   checks.push('Connections contains connection controls; header Review switches a shared view back to the host database');
   for(const [width,tone]of [[1440,'dark'],[960,'light']] as [number, string][]){win.setSize(width,980);await js(`db.settings.theme='${tone}';openReview('Maintenance')`);await js('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');await new Promise(r=>setTimeout(r,180));assert.equal(await js('document.documentElement.scrollWidth<=innerWidth'),true);fs.writeFileSync(path.join(qa,`review-maintenance-${width}.png`),(await win.webContents.capturePage({} as import('electron').Rectangle, {stayHidden:true,stayAwake:true})).toPNG());await click('[data-action="review-tab"][data-id="Workshop jobs"]');await js('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');await new Promise(r=>setTimeout(r,180));fs.writeFileSync(path.join(qa,`review-jobs-${width}.png`),(await win.webContents.capturePage({} as import('electron').Rectangle, {stayHidden:true,stayAwake:true})).toPNG());}
-  await win.webContents.reload();await wait('typeof db!=="undefined"&&!!db');assert.equal(store.data.jobs.find((j: import('../types/domain.js').Job)=>j.id===jobId).name,'Race night preparation');await click('#review-button');assert.equal(await js(`!!document.querySelector('.review-alert-dot')`),true);
+  await win.webContents.reload();await wait('typeof db!=="undefined"&&!!db');assert.equal(store.data.jobs.find((j: import('../types/domain.js').Job)=>j.id===jobId)!/* started above */.name,'Race night preparation');await click('#review-button');assert.equal(await js(`!!document.querySelector('.review-alert-dot')`),true);
   checks.push('Review fits desktop and narrow windows; edited jobs and pending submissions survive reopening');
   return checks;
 };

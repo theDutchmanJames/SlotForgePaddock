@@ -29,7 +29,7 @@ module.exports=async({ win, store, js, wait, click, qa }: import('../types/any-t
     (_, i) =>
       store.mutate('car.save', {
         data: { name: 'Per row QA ' + (i + 1), maker: 'NSR', scale: '1:32', picture: photos[i % 3] }
-      }).result
+      }).result as string
   );
   await js(
     "(()=>{try{localStorage.removeItem('paddock-per-row-cars');localStorage.removeItem('paddock-per-row-showroom')}catch{}})()"
@@ -99,7 +99,7 @@ module.exports=async({ win, store, js, wait, click, qa }: import('../types/any-t
       id,
       revision: store.data.revision,
       confirmed: true,
-      confirmName: store.data.cars.find((c: import('../types/domain.js').Car)=> c.id === id).name
+      confirmName: store.data.cars.find((c: import('../types/domain.js').Car)=> c.id === id)!.name
     });
   await js("(async()=>{query='';page='Overview';carId=null;await loadView();render()})()");
   win.setSize(1440, 980);

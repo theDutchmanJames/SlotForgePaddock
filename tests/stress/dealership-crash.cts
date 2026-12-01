@@ -11,7 +11,7 @@ const fs: typeof import('node:fs') = require('node:fs'),
   { fork }: typeof import('node:child_process') = require('node:child_process');
 const SRC = path.join(__dirname, '../../src');
 const { Store }: import('../../src/store.cjs').StoreApi = require(SRC + '/store.cjs'),
-  { Network } = require(SRC + '/network.cjs'), // any: src network start marks an optional parameter required (cross-session fix)
+  { Network }: import('../../src/network.cjs').NetworkApi = require(SRC + '/network.cjs'),
   { Club }: import('../../src/club.cjs').ClubApi = require(SRC + '/club.cjs');
 /** A reply from tests/stress/dealership-crash-member.cjs. */
 type Reply = { id: number; error?: string; result: { state?: string; rev?: number; cars?: number; ok?: boolean } };
@@ -88,7 +88,7 @@ function member(dir: string) {
   club.enable('Crash host', 'crash password', false);
   await net.start();
   const address = '127.0.0.1:' + net.port,
-    code = net.clubCode;
+    code = net.clubCode!; // !: club.enable() above set the club code
   const problems = [];
   let killed = 0,
     finished = 0;

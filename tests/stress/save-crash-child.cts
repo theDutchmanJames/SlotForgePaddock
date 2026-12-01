@@ -43,7 +43,7 @@ const ack = (text: string) => {
       const jobs = new BackupJobs(),
         target = path.join(path.dirname(file), 'backup-' + i + '.sfpbackup');
       await store.exclusiveFileOperation(() =>
-        jobs.run('export', store.file, target, {
+        jobs.run('export', store.file!/* opened on a file */, target, {
           expectedIdentity: store.expectedIdentity,
           protectedFiles: store.protectedFiles()
         })

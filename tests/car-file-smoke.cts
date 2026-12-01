@@ -21,7 +21,7 @@ module.exports=async (ctx: import('../types/any-tests-a.js').SmokeContext)=>{
   // A new source identity exercises the actual file importer and Review UI.
   out.packageId='wishlist-ui-import';out.cars[0].id='wishlist-ui-new-car';fs.writeFileSync(file,JSON.stringify(out));dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});
   await click('[data-action="nav"][data-id="Import & Export"]');await wait('!viewPendingKey');await click('[data-action="import"]');await wait('document.body.textContent.includes("Destination: Wishlist")');
-  await click('[data-action="accept-review"]');await wait('!actionBusy');assert.equal(store.data.cars.find((c: Car)=>c.id==='wishlist-ui-new-car').collectionStatus,'wishlist');assert.equal(store.data.cars.find((c: Car)=>c.id==='wishlist-ui-new-car').ownership,'Wanted');
+  await click('[data-action="accept-review"]');await wait('!actionBusy');assert.equal(store.data.cars.find((c: Car)=>c.id==='wishlist-ui-new-car')!.collectionStatus,'wishlist');assert.equal(store.data.cars.find((c: Car)=>c.id==='wishlist-ui-new-car')!.ownership,'Wanted'); // !: the review added it
   checks.push('Choose cars starts My Cars with export instructions; Wishlist selection and More export work','Wishlist format preserves membership and omits Timing export','Actual JSON import and Review create a Wishlist car without purchasing it');
  }finally{dialog.showSaveDialog=prev;dialog.showOpenDialog=prevOpen;}
  return checks;

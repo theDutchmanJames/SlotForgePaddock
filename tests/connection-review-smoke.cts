@@ -24,7 +24,7 @@ module.exports=async({win,store,network,js,wait,click,fill}: import('../types/an
 
  // The main process can switch stores before the explicit reload finishes.
  // A background response must not apply the new store in the old UI context.
- const club=network.club,active=club.active,id=store.data.id;
+ const club=network.club!/* the network has a club service */,active=club.active,id=store.data.id;
  try{
   club.active=true;win.webContents.send('sf:changed',{kind:'club'});
   await new Promise(r=>setTimeout(r,180));await settle();
@@ -47,8 +47,8 @@ module.exports=async({win,store,network,js,wait,click,fill}: import('../types/an
  if(first){
   const picture=first.picture;
   const queued=await js(`(async()=>{const r=await api('mutate','car.save',{id:${JSON.stringify(first.id)},revision:db.cars.find(c=>c.id===${JSON.stringify(first.id)}).revision,data:{name:'IPC refresh checked'}});acceptSnapshot(r.data);if(r.club)clubState=r.club;return !!r.queued;})()`);
-  assert.equal(store.data.cars.find((c: Car)=>c.id===first.id).name,queued?first.name:'IPC refresh checked');
-  if(queued)assert.equal(store.data.club.proposals[0].payload.data.name,'IPC refresh checked');
+  assert.equal(store.data.cars.find((c: Car)=>c.id===first.id)!.name,queued?first.name:'IPC refresh checked'); // !: the step created these
+  if(queued)assert.equal((store.data.club!.proposals[0].payload!.data as {name: string}).name,'IPC refresh checked'); // !: the step created these
   assert.equal(await js(`db.cars.find(c=>c.id===${JSON.stringify(first.id)}).picture`),picture);
   assert.equal(await js('db.revision'),store.data.revision);
   checks.push('saving through preload rebuilds the updated snapshot and retains photos');
@@ -57,7 +57,7 @@ module.exports=async({win,store,network,js,wait,click,fill}: import('../types/an
  await click('[data-action="nav"][data-id="Connections"]');
  assert.equal(await js(`document.querySelector('#main .panel').classList.contains('club-connections')`),true);
  assert.match(await js(`document.querySelector('.club-connections h2').innerText`),/Dealership Mode/i);
- assert.equal(await js(`!!document.querySelector('.connection-cards')`),!network.club.coordinator);
+ assert.equal(await js(`!!document.querySelector('.connection-cards')`),!network.club!/* the step created it */.coordinator);
  for(const theme of ['dark','light']){
   await js(`db.settings.theme=${JSON.stringify(theme)};render()`);win.setSize(960,760);
   assert.equal(await js('document.documentElement.scrollWidth>innerWidth+1'),false);

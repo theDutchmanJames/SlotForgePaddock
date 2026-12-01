@@ -7,7 +7,7 @@ const test: typeof import('node:test') = require('node:test'),
   fs: typeof import('node:fs') = require('node:fs'),
   os: typeof import('node:os') = require('node:os'),
   path: typeof import('node:path') = require('node:path');
-const { Store } = require('../src/store.cjs'); // any: src store persist marks an optional parameter required (cross-session fix)
+const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs');
 const tmp = (t: import('node:test').TestContext) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-gaps-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -91,7 +91,7 @@ test('phone and assembly photos report width and height for JPEG and every WebP 
 });
 
 test('leaving a club keeps a backup of the copy and forgets the pairing', async (t) => {
-  const { Network } = require('../src/network.cjs'), // any: src network start marks an optional parameter required (cross-session fix)
+  const { Network }: import('../src/network.cjs').NetworkApi = require('../src/network.cjs'),
     { Club }: import('../src/club.cjs').ClubApi = require('../src/club.cjs'),
     root = tmp(t),
     all: { club: InstanceType<typeof Club>; net: { stop(): Promise<unknown>; close(): void } }[] = [];
@@ -121,9 +121,9 @@ test('leaving a club keeps a backup of the copy and forgets the pairing', async 
   const copyRevision = c.club.cache.data.revision;
   await c.club.leaveAsync();
   assert.equal(c.club.device.pair, null);
-  assert.match(path.basename(c.club.backupPath), /^leaving-club-\d+-[0-9a-f-]{36}\.sfpbackup$/);
+  assert.match(path.basename(c.club.backupPath!/* leaving writes one */), /^leaving-club-\d+-[0-9a-f-]{36}\.sfpbackup$/);
   const staged = path.join(root, 'restored.sqlite');
-  (require('../src/portable-backup.cjs') as import('../src/portable-backup.cjs').PortableBackupApi).stageBackup(c.club.backupPath, staged);
+  (require('../src/portable-backup.cjs') as import('../src/portable-backup.cjs').PortableBackupApi).stageBackup(c.club.backupPath!/* leaving writes one */, staged);
   assert.equal(new Store(staged).data.revision, copyRevision, 'the backup holds the copy as it was');
   assert.equal(c.store.data.cars[0].name, 'member', 'the computer’s own collection is untouched');
 });
@@ -133,7 +133,7 @@ test('a finished spreadsheet import can be removed from the list; others stay', 
     dir = tmp(t);
   const store = new Store(path.join(dir, 'cars.sqlite'));
   store.persist(store.data);
-  const service = new SpreadsheetImports({ profile: path.join(dir, 'profile'), getStore: () => store });
+  const service = new SpreadsheetImports({ profile: path.join(dir, 'profile'), getStore: () => store } as ConstructorParameters<typeof SpreadsheetImports>[0]/* no Dealership: club is unused */);
   t.after(() => service.close());
   const pick = (name: string, text: string) => {
     const file = path.join(dir, name);
@@ -142,7 +142,7 @@ test('a finished spreadsheet import can be removed from the list; others stay', 
   };
   const a = await pick('a.csv', 'Name\nFirst car\n'),
     b = await pick('b.csv', 'Name\nSecond car\n');
-  const ids = service.list ? service.list().map((j: { id: string }) => j.id) : null;
+  const ids = service.list ? service.list().map((j) => j.id) : null;
   if (ids) assert.ok(ids.includes(a.id) && ids.includes(b.id));
   assert.deepEqual(service.discard(a.id), { removed: true });
   assert.throws(() => service.get(a.id));

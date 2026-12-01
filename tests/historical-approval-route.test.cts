@@ -2,6 +2,7 @@
 require('./support/history-closed-preload.cts');
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),os: typeof import('node:os')=require('node:os');
 const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs');
+type HistoryTiming=import('../types/domain.js').Collection['timing'] & Pick<import('../types/any-src-services.js').HistoryCollection['timing'],'audit'|'imports'>; // src types/domain Collection.timing lacks audit and imports (cross-session fix)
 const {host,request,until}: typeof import('./support/local-recovery-qualification.cjs')=require('./support/local-recovery-qualification.cjs'),BASE='/v1/shared-history';
 const preload=path.join(__dirname,'support/historical-approval-preload.cjs');
 const ok=(r: Awaited<ReturnType<typeof request>>)=>{assert.equal(r.status,200,JSON.stringify(r.value));return r.value;};
@@ -36,7 +37,7 @@ test('owner Review commits approval and sender receipt atomically, survives rest
  const a=await f.review(f.input());assert.equal(a.status,'approved');assert.equal(a.accepted.contentHash,T.digest(f.batch.items[0].bundle));
  const receipt=ok(await f.lookup());assert.equal(receipt.items[0].status,'approved');assert.deepEqual(receipt.items[0].accepted,a.accepted);
  await f.restart();assert.equal((await f.review(f.input())).duplicate,true);assert.deepEqual(ok(await f.submit()),receipt);
- const after=new Store(f.file).snapshot();assert.deepEqual(after.cars,before.cars);assert.deepEqual(after.installations,before.installations);assert.deepEqual(after.tests,before.tests);assert.equal(after.timing.audit.length,1);
+ const after=new Store(f.file).snapshot();assert.deepEqual(after.cars,before.cars);assert.deepEqual(after.installations,before.installations);assert.deepEqual(after.tests,before.tests);assert.equal((after.timing as HistoryTiming).audit!.length,1);
  const s=await f.stats();assert.equal(s.historicalSessions,1);assert.equal(s.personalRecordLaps,0);assert.equal(s.trackRecordLaps,0);assert.equal(s.distanceComplete,false);
  await assert.rejects(f.review({...f.input(),note:'Changed retry'}),code('OPERATION_CONFLICT'));
  await assert.rejects(f.review({...f.input(),requestHash:'0'.repeat(64)}),code('REVISION_CONFLICT'));
@@ -58,7 +59,7 @@ test('competing cancellation and owner approval yield one durable decision',asyn
 
 test('approval crashes before and after commit recover without partial decisions or duplicate contributions',{timeout:60000},async (t)=>{
  const f=await fixture(t);ok(await f.submit());await f.crash('before-commit',()=>f.review(f.input()));assert.equal(ok(await f.lookup()).items[0].status,'pending');assert.equal((await f.stats()).acceptedSessions,0);
- await f.crash('after-commit',()=>f.review(f.input()));assert.equal(ok(await f.lookup()).items[0].status,'approved');assert.equal((await f.review(f.input())).duplicate,true);assert.equal((await f.stats()).historicalSessions,1);assert.equal(new Store(f.file).data.timing.audit.length,1);
+ await f.crash('after-commit',()=>f.review(f.input()));assert.equal(ok(await f.lookup()).items[0].status,'approved');assert.equal((await f.review(f.input())).duplicate,true);assert.equal((await f.stats()).historicalSessions,1);assert.equal((new Store(f.file).data.timing as HistoryTiming).audit!.length,1);
 });
 
 test('restore blocks old and rewritten approval guards while retaining inspectable evidence',async (t)=>{
@@ -92,7 +93,7 @@ test('historical approval receipt stays immutable after guarded withdrawal and r
 test('a rejected SQL commit leaves approval, session, audit and feed unchanged',async (t)=>{
  const f=await fixture(t);ok(await f.submit());const {DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite'),db=new DatabaseSync(f.file);db.exec("CREATE TRIGGER fail_approval BEFORE INSERT ON command_receipts BEGIN SELECT RAISE(ABORT,'injected approval failure'); END");db.close();
  const cursor=ok(await f.get('/status')).cursor;await assert.rejects(f.review(f.input()));assert.equal(ok(await f.lookup()).items[0].status,'pending');assert.equal((await f.stats()).acceptedSessions,0);assert.equal(ok(await f.get('/status')).cursor,cursor);
- const clean=new DatabaseSync(f.file);clean.exec('DROP TRIGGER fail_approval');clean.close();await f.review(f.input());assert.equal(new Store(f.file).data.timing.audit.length,1);
+ const clean=new DatabaseSync(f.file);clean.exec('DROP TRIGGER fail_approval');clean.close();await f.review(f.input());assert.equal((new Store(f.file).data.timing as HistoryTiming).audit!.length,1);
 });
 
 test('handoff receipts and hashes match production per-item decisions',async (t)=>{

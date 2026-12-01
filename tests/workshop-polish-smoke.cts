@@ -21,7 +21,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/
   assert.equal(await js(`document.querySelector('[name=jobId]').value`),jobId);
   // Choose the part in the catalogue search (the old dropdown pre-selected it).
   await wait(`!!document.querySelector('#dialog [data-pick-stock="${partId}"]')`);await js(`document.querySelector('#dialog [data-pick-stock="${partId}"]').click()`);
-  await fill({quantity:'1',supplier:'Club shop'});await submit();assert.equal(store.data.planning.shopping.find((s: {jobId?: string})=>s.jobId===jobId).partId,partId);
+  await fill({quantity:'1',supplier:'Club shop'});await submit();assert.equal(store.data.planning.shopping.find((s: {jobId?: string | null})=>s.jobId===jobId)!/* the job's shopping line */.partId,partId);
   checks.push('job purchasing button keeps the correct workshop job selected');
 
   act('planning.job.save',{jobId,priority:'High',targetDate:'2026-12-01',waiting:true,checklist:[{text:'Clean and oil the rear bearings',done:true},{text:'Fit the new motor and check gear mesh'},{text:'Run a short shakedown test'}]});

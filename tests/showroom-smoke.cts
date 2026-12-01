@@ -25,16 +25,16 @@ module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: impor
         }
       ]
     }
-  }).result;
+  }).result as string /* the new record's id */;
   const b = store.mutate('car.save', {
     data: { name: 'Showroom Mini <b>literal</b>', maker: 'Scalextric', usage: ['Home racing'] }
-  }).result;
-  const c = store.mutate('car.save', { data: { name: 'Showroom Archived', archived: true } }).result;
+  }).result as string /* the new record's id */;
+  const c = store.mutate('car.save', { data: { name: 'Showroom Archived', archived: true } }).result as string /* the new car's id */;
   const group = store.mutate('planning.shelf.save', {
     revision: store.data.revision,
     name: 'Club racers',
     carIds: [b, a, c]
-  }).result;
+  }).result as string /* the new record's id */;
   store.transact((db: import('../types/domain.js').Collection) => {
     db.cars.find((c) => c.id === a)!.realHistory = {
       team: 'AC München',

@@ -16,7 +16,7 @@ module.exports=async({win,store,js,wait,click,submit,qa}: import('../types/any-t
  assert.equal(await js(`document.querySelector('#dialog button[disabled]').textContent`),'Approve (not yet available)');
  fs.writeFileSync(path.join(qa,'historical-review-detail.png'),(await win.webContents.capturePage()).toPNG());
  await js(`document.querySelector('#history-reject-note').value='Need original race evidence';`);await submit();await wait(`db._view.historyImports.total===0`);
- assert.equal(store.data.timing.sessions.length,0);assert.equal(store.data.timing.imports[0].status,'rejected');assert.equal(store.data.timing.imports[0].decisionNote,'Need original race evidence');
+ assert.equal(store.data.timing.sessions.length,0);assert.equal((store.data.timing as Pick<import('../types/any-src-services.js').HistoryCollection['timing'], 'imports' | 'audit'>).imports!/* Collection.timing lacks imports and audit (cross-session) */[0].status,'rejected');assert.equal((store.data.timing as Pick<import('../types/any-src-services.js').HistoryCollection['timing'], 'imports' | 'audit'>).imports!/* Collection.timing lacks imports and audit (cross-session) */[0].decisionNote,'Need original race evidence');
  await click('[data-action="history-import-inspect"]');assert.equal(await js(`document.querySelector('#dialog button[type="submit"]')`),null);await click('[data-action="close-modal"]');
  return ['historical pending count and automatic Review selection','escaped historical session title','bounded lap preview','approval explicitly disabled','rejection and note persist through renderer IPC','rejected evidence remains inspectable','no accepted racing contribution'];
 };

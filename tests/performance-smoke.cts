@@ -1,6 +1,6 @@
 const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 const {initial}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
-module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/any-tests-a.js').SmokeContext & {store: any})=>{ // any: src store persist marks an optional parameter required (cross-session fix)
+module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/any-tests-a.js').SmokeContext)=>{
   const checks=[];store.data=initial();store.persist(store.data);
   const id=store.mutate('part.save',{revision:store.data.revision,data:{name:'Performance test motor',tracking:'quantity',quantity:1}}).result;
   await js(`(async()=>{const r=await api('read');db=r.data;collectionMeta=r.collection;switchCollection('local');page='Build from Scratch';buildState=null;render();})()`);
@@ -24,7 +24,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/
     await input(`[data-build-performance="${key}"]`,value);assert.equal(await js(`document.querySelectorAll('.performance-curve').length`),0);assert.match(await js(`document.querySelector('[data-performance-result="peakPowerW"]').textContent`),/—/);await input(`[data-build-performance="${key}"]`,(values as Record<string, string>)[key]);
   }
   checks.push('voltage mismatch, brushless motor and unknown torque suppress power estimates and curves');
-  await click('[data-action="build-save-draft"]');const draft=store.data.buildDrafts[0];assert.equal(draft.data.performance.motorTorque,'285');
+  await click('[data-action="build-save-draft"]');const draft=store.data.buildDrafts[0];assert.equal(draft.data.performance!/* the saved draft has figures */.motorTorque,'285');
   await win.webContents.reload();await wait('typeof db!=="undefined"&&!!db');await js(`page='Build from Scratch';render()`);
   await click('[data-action="build-drafts"]');await click(`[data-action="build-load-draft"][data-id="${draft.id}"]`);
   assert.equal(await js(`document.querySelector('[data-build-performance="motorTorque"]').value`),'285');assert.equal(await js('buildState.performanceBaseline.rearDiameter'),'20');

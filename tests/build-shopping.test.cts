@@ -9,8 +9,8 @@ test('catalogue-only plans create linked shopping without inventing inventory or
 });
 test('saving plans offers quantity changes and removals for explicit application',()=>{
  const {s,data}=fixture(),draft=act(s,'build.draft.save',{data});act(s,'build.draft.save',{id:draft,data});assert.equal(s.data.planning.shopping.length,1);
- data.parts[0].quantity=4;act(s,'build.draft.save',{id:draft,data});assert.equal(s.data.planning.shopping[0].quantity,1);act(s,'planning.shopping.applyRequirements',{kind:'build',sourceId:draft,partIds:[data.parts[0].partId]});assert.equal(s.data.planning.shopping[0].purchase.checklist.quantity,4);
- data.parts=[];act(s,'build.draft.save',{id:draft,data});assert.equal(s.data.planning.shopping.length,1);act(s,'planning.shopping.applyRequirements',{kind:'build',sourceId:draft,partIds:[s.data.parts[0].id]});assert.equal(s.data.planning.shopping[0].purchase.checklist.done,true);
+ data.parts[0].quantity=4;act(s,'build.draft.save',{id:draft,data});assert.equal(s.data.planning.shopping[0].quantity,1);act(s,'planning.shopping.applyRequirements',{kind:'build',sourceId:draft,partIds:[data.parts[0].partId]});assert.equal(s.data.planning.shopping[0].purchase!.checklist!.quantity,4); // !: applied from the build plan
+ data.parts=[];act(s,'build.draft.save',{id:draft,data});assert.equal(s.data.planning.shopping.length,1);act(s,'planning.shopping.applyRequirements',{kind:'build',sourceId:draft,partIds:[s.data.parts[0].id]});assert.equal(s.data.planning.shopping[0].purchase!.checklist!.done,true); // !: applied from the build plan
 });
 test('partially received purchases survive edits and draft deletion as history',()=>{
  const {s,id,data}=fixture();data.parts[0].quantity=4;const draft=act(s,'build.draft.save',{data}),line=s.data.planning.shopping[0];act(s,'planning.receive',{shoppingId:line.id,partId:id,quantity:2,confirmed:true});act(s,'build.draft.save',{id:draft,data});assert.equal(s.data.planning.shopping[0].quantity,4);assert.equal(s.data.planning.shopping[0].received,2);
@@ -21,5 +21,5 @@ test('separate builds keep separate shopping and owned stock reduces only the sh
 });
 
 test('cancelling a rebuild cancels its outstanding shopping and keeps received stock',()=>{
- const {s,id,data}=fixture(),car=act(s,'car.save',{data:{name:'Old racer'}}),draft=act(s,'rebuild.start',{carId:car}),plan=structuredClone(s.data.buildDrafts[0].data);plan.parts=data.parts;plan.parts[0].quantity=3;act(s,'build.draft.save',{id:draft,data:plan});const line=s.data.planning.shopping[0];act(s,'planning.receive',{shoppingId:line.id,partId:id,quantity:1,confirmed:true});act(s,'job.cancel',{id:plan.rebuild.jobId,confirmed:true});assert.equal(s.data.buildDrafts.length,0);assert.equal(s.data.planning.shopping[0].quantity,3);assert.equal(s.data.planning.shopping[0].received,1);assert.equal(s.data.parts[0].quantity,1);
+ const {s,id,data}=fixture(),car=act(s,'car.save',{data:{name:'Old racer'}}),draft=act(s,'rebuild.start',{carId:car}),plan=structuredClone(s.data.buildDrafts[0].data);plan.parts=data.parts;plan.parts[0].quantity=3;act(s,'build.draft.save',{id:draft,data:plan});const line=s.data.planning.shopping[0];act(s,'planning.receive',{shoppingId:line.id,partId:id,quantity:1,confirmed:true});act(s,'job.cancel',{id:plan.rebuild!/* a rebuild draft */.jobId,confirmed:true});assert.equal(s.data.buildDrafts.length,0);assert.equal(s.data.planning.shopping[0].quantity,3);assert.equal(s.data.planning.shopping[0].received,1);assert.equal(s.data.parts[0].quantity,1);
 });

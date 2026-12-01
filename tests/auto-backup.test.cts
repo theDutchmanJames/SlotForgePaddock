@@ -6,7 +6,7 @@ const os: typeof import('node:os') = require('node:os');
 const path: typeof import('node:path') = require('node:path');
 const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs');
 const B: import('../src/portable-backup.cjs').PortableBackupApi = require('../src/portable-backup.cjs');
-const { BackupJobs } = require('../src/backup-jobs.cjs'); // any: src backup-jobs BackupJobs constructor types notify as taking no argument (cross-session fix)
+const { BackupJobs }: import('../src/backup-jobs.cjs').BackupJobsApi = require('../src/backup-jobs.cjs');
 const A: import('../src/auto-backup.cjs').AutoBackupApi = require('../src/auto-backup.cjs');
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -18,7 +18,7 @@ type Notice = Progress | null;
 function fixture(t: import('node:test').TestContext, overrides: Record<string, unknown> = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-auto-backup-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const store = new Store(path.join(dir, 'live.sqlite'));
+  const store = new Store(path.join(dir, 'live.sqlite')) as import('../types/any-tests-a.js').Store & { file: string } /* opened from a file */;
   store.mutate('car.save', { data: { name: 'Auto backup car', picture: photo } });
   const profile = path.join(dir, 'profile');
   fs.mkdirSync(profile);
@@ -65,13 +65,13 @@ test('waits until Paddock is not in use, then makes a verified complete backup',
   f.env.busy = true;
   assert.equal(await f.auto.tick(), null, 'a request or dialog is in progress');
   f.env.busy = false;
-  const result = await f.auto.tick();
+  const result = (await f.auto.tick())!; // !: idle and not busy, so the backup runs
   assert.ok(result.file.startsWith(path.join(f.dir, 'Backups') + path.sep), 'standard folder is created');
   assert.match(path.basename(result.file), f.mine());
   assert.deepEqual(B.verify(result.file).identity, [f.store.data.id, f.store.data.revision]);
   const s = f.auto.status();
-  assert.equal(s.lastSuccess.file, result.file);
-  assert.equal(s.lastSuccess.size, fs.statSync(result.file).size);
+  assert.equal(s.lastSuccess!.file, result.file); // !: the backup succeeded
+  assert.equal(s.lastSuccess!.size, fs.statSync(result.file).size); // !: the backup succeeded
   assert.equal(s.nextDue, f.clock.now + 7 * DAY);
   assert.equal(s.lastError, null);
   f.clock.now += 6 * DAY;
@@ -129,10 +129,10 @@ test('a backup dated after the new one (wrong clock) is never removed, and the n
 
 test('a last backup dated in the future does not postpone backups for years', (t) => {
   const f = fixture(t);
-  f.auto.state.lastSuccess = { at: Date.UTC(2036, 0, 1), file: 'x', size: 1, databaseId: f.store.data.id };
+  f.auto.state.lastSuccess = { at: Date.UTC(2036, 0, 1), file: 'x', size: 1, databaseId: f.store.data.id } as typeof f.auto.state.lastSuccess /* partial saved state: manual is not read here */;
   assert.equal(f.auto.nextDue(), 0);
-  f.auto.state.lastSuccess.at = f.clock.now + 60 * 60 * 1000; // A small clock difference is believed.
-  assert.ok(f.auto.nextDue() > f.clock.now);
+  f.auto.state.lastSuccess!.at /* !: set just above */ = f.clock.now + 60 * 60 * 1000; // A small clock difference is believed.
+  assert.ok(f.auto.nextDue()! > f.clock.now); // !: a backup is due
 });
 
 test('a missing custom folder is reported, not created, and retried an hour later', async (t) => {
@@ -146,7 +146,7 @@ test('a missing custom folder is reported, not created, and retried an hour late
   await assert.rejects(f.auto.tick(), (e: NodeJS.ErrnoException) => e.code === 'FOLDER_MISSING');
   assert.equal(fs.existsSync(usb), false, 'a missing drive folder is never created');
   const s = f.auto.status();
-  assert.match(s.lastError.message, /not available/);
+  assert.match(s.lastError!.message, /not available/); // !: the backup failed
   assert.equal(s.nextDue, f.clock.now + A.RETRY_AFTER);
   assert.equal(await f.auto.tick(), null, 'no retry within the hour');
   // Changing other settings keeps the custom folder without checking it again.
@@ -170,7 +170,7 @@ test('leaves a generous amount of free space on the drive', async (t) => {
   const f = fixture(t);
   f.env.disk = { free: 2 * GIB, total: 100 * GIB };
   await assert.rejects(f.auto.tick(), (e: NodeJS.ErrnoException) => e.code === 'NO_SPACE' && /5 GB free/.test(e.message));
-  assert.match(f.auto.status().lastError.message, /free disk space/);
+  assert.match(f.auto.status().lastError!.message, /free disk space/); // !: the backup failed
   assert.deepEqual(backups(path.join(f.dir, 'Backups')).filter((n) => n.endsWith('.sfpbackup')), []);
 });
 
@@ -204,7 +204,7 @@ test('gives way to the user: yield() cancels a running backup without leaving fi
   assert.equal(s.lastError, null, 'an interruption is not shown as a problem');
   assert.equal(s.nextDue, f.clock.now + A.RETRY_AFTER, 'tries again after a quiet spell');
   const car = f.store.data.cars[0];
-  f.store.mutate('car.save', { id: car.id, revision: car.revision, data: { name: 'Edited' } });
+  f.store.mutate('car.save', { id: car.id, revision: car.revision, data: { name: 'Edited' } } as import('../types/mutate.js').MutatePayload<'car.save'> /* src type lacks revision */);
 });
 
 test('"Back up now" during an automatic run shares it and is no longer interrupted', async (t) => {
@@ -254,7 +254,7 @@ test('refuses to start while a manual Create backup is running', async (t) => {
 test('a new collection identity (reset or restore) is backed up straight away', async (t) => {
   const f = fixture(t);
   await f.auto.tick();
-  assert.ok(f.auto.status().nextDue > f.clock.now);
+  assert.ok(f.auto.status().nextDue! > f.clock.now); // !: a backup is due
   f.store.data.id = 'replaced-collection';
   assert.equal(f.auto.status().lastSuccess, null);
   assert.equal(f.auto.status().nextDue, 0);

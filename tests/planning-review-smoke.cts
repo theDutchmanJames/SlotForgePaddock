@@ -2,7 +2,7 @@ const assert: typeof import('node:assert/strict')=require('node:assert/strict');
 const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 const {initial,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 module.exports=async({win,store,js,wait,click,submit,qa,dialog}: import('../types/any-tests-a.js').SmokeContext)=>{
-  const checks=[],act=(action: import('../types/mutate.js').MutateAction,p={})=>store.mutate(action,{revision:store.data.revision,...p}).result;
+  const checks=[],act=(action: import('../types/mutate.js').MutateAction,p={})=>store.mutate(action,{revision:store.data.revision,...p}).result as string;
   store.data=initial();
   const carId=act('car.save',{data:{name:'Review car'}}),partId=act('part.save',{data:{name:'Original motor',quantity:3,tracking:'quantity'}});
   act('part.install',{carId,partId,quantity:1,position:'Motor mount'});act('setup.save',{carId,name:'Historical setup'});const setupId=store.data.setups[0].id;
@@ -27,13 +27,13 @@ module.exports=async({win,store,js,wait,click,submit,qa,dialog}: import('../type
 
   const pack=makePackage(store.data,[carId],{setups:true}),subId=act('submission.add',{package:pack});
   act('submission.review',{id:subId,carId,revision:store.data.cars[0].revision,fields:[],decision:'accept',includeSetups:true});
-  const imported=store.data.setups.find((s: import('../types/domain.js').Setup)=>s.sourceId);
+  const imported=store.data.setups.find((s: import('../types/domain.js').Setup)=>s.sourceId)!; // fixture has it
   await js(`(async()=>{db=(await api('read')).data;openSetupComparison(${JSON.stringify(imported.id)});})()`);
   assert.match(await js(`document.querySelector('#comparison-result').innerText`),/no tracked-inventory record/i);
   assert.equal(await js(`document.querySelector('#comparison-result').innerText.includes('Corrected motor × 1')`),false);
   await click('[data-action="close-modal"]');checks.push('shared setups show unknown inventory instead of false removed-part differences');
 
-  const assemblyId=act('assembly.create',{name:'Dedicated motor',components:[{partId,quantity:1,position:'Motor'}]}),dedicated=store.data.assemblies.find((a: import('../types/domain.js').Assembly)=>a.id===assemblyId).components[0].partId;
+  const assemblyId=act('assembly.create',{name:'Dedicated motor',components:[{partId,quantity:1,position:'Motor'}]}),dedicated=store.data.assemblies.find((a: import('../types/domain.js').Assembly)=>a.id===assemblyId)!.components[0].partId; // fixture has it
   const individual=act('part.save',{data:{name:'Serialised item',tracking:'individual',quantity:1}}),unowned=act('part.save',{data:{name:'Unowned individual',tracking:'individual',quantity:0}});
   await js(`(async()=>{db=(await api('read')).data;page='Parts';partsTab='Stock';stockScope='catalogue';partCategory=db.parts.find(p=>p.id===${JSON.stringify(dedicated)}).category;partId=${JSON.stringify(dedicated)};render();})()`);
   assert.equal(await js(`!!document.querySelector('[data-action="receive-stock"]')`),false);

@@ -15,7 +15,7 @@ test('real process death during chunk persistence and atomic acceptance recovers
   await crash('after-commit',false,commit);
   // Even an expired manifest cannot discard an already committed operation.
   const {DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite'),db=new DatabaseSync(file+'.history-staging.sqlite');db.prepare('UPDATE uploads SET created=?').run(Date.now()-U.TTL-1000);db.close();
-  const result=ok(await get());assert.equal(result.state,'committed');assert.equal(result.receipt.duplicate,true);assert.equal(ok(await commit()).receipt.accepted.revision,1);assert.equal(new Store(file).data.timing.audit.length,1);
+  const result=ok(await get());assert.equal(result.state,'committed');assert.equal(result.receipt.duplicate,true);assert.equal(ok(await commit()).receipt.accepted.revision,1);assert.equal((new Store(file).data.timing as import('../types/domain.js').Collection['timing']&{audit: unknown[]} /* domain type lacks audit */).audit.length,1);
   await h.command('backup');await h.command('restore');assert.equal((await get()).value.code,'RECOVERY_CHANGED');assert.equal((await commit()).value.code,'RECOVERY_CHANGED');await h.close();h=null;
  }finally{await h?.kill();assert.equal(path.dirname(root),os.tmpdir());assert.ok(path.basename(root).startsWith('sf-local-qualify-upload-'));fs.rmSync(root,{recursive:true,force:true});}
 });

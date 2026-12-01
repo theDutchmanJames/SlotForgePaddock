@@ -1,7 +1,7 @@
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 const Model=require('../renderer/build-model.js'),domain=require('../renderer/domain.js');
-const act=(s: import('../types/any-tests-a.js').Store,a: import('../types/mutate.js').MutateAction,p: Record<string, unknown>)=>s.mutate(a,{revision:s.data.revision,...p}).result;
+const act=(s: import('../types/any-tests-a.js').Store,a: import('../types/mutate.js').MutateAction,p: Record<string, unknown>)=>s.mutate(a,{revision:s.data.revision,...p}).result as string;// each command here returns an id
 const row=(id: string,slot: string)=>({key:id,partId:id,name:id,slot,position:slot,quantity:1});
 const gear=(id: string,teeth: string)=>({id,name:id,catalogue:{specifications:[{name:'Teeth',value:teeth,unit:'teeth'}]}});
 
@@ -34,7 +34,7 @@ test('manual gearing survives drafts and backups and reaches car, setup and crea
   const draftId=act(s,'build.draft.save',{data}),restored=new Store();restored.restore(s.snapshot(),0);
   assert.deepEqual(restored.data.buildDrafts[0].data.gearing,data.gearing);
   const carId=act(s,'build.create',{data:s.data.buildDrafts[0].data,draftId,confirmed:true});
-  for(const technical of [s.data.cars.find((c: import('../types/domain.js').Car)=>c.id===carId).technical,s.data.setups[0].technical,...s.data.events.filter((e: import('../types/domain.js').CarEvent)=>e.carId===carId).map((e: import('../types/domain.js').CarEvent)=>e.technical)]){
+  for(const technical of [s.data.cars.find((c: import('../types/domain.js').Car)=>c.id===carId)!.technical,s.data.setups[0].technical,...s.data.events.filter((e: import('../types/domain.js').CarEvent)=>e.carId===carId).map((e: import('../types/domain.js').CarEvent)=>e.technical)] as import('../types/domain.js').Specifications[]/* creation events carry the build */){
     assert.equal(technical.pinion,'9');assert.equal(technical.gear,'27');
   }
 });
