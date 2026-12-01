@@ -85,7 +85,7 @@ class Reader {
   declare cachedReminders: ReminderRow[] | undefined;
   /** Merge lineage, set by src/car-merge-query.cjs install() when the reader opens. */
   declare merges: import('../types/any-src-services.js').MergeIndex;
-  constructor(file: string, expected: RevisionToken | null | undefined) {
+  constructor(file: string, expected?: RevisionToken | null) {
     this.file = file;
     this.db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
     this.reads = 0;
@@ -416,7 +416,7 @@ class Reader {
       .prepare(
         `WITH ordinals AS MATERIALIZED (SELECT json_extract(a.value,'$.record') key,CAST(a.key AS INTEGER) ordinal FROM json_each((SELECT m.value FROM json_each((SELECT value FROM state WHERE key='manifest'),'$.object') m WHERE json_extract(m.value,'$[0]')='events'),'$[1].array') a), ranked AS (SELECT q.key,q.car_id,q.due,(SELECT json_extract(f.json,'$') FROM record_fields f WHERE f.record=q.key AND f.path='["nextDueLaps"]') laps,row_number() OVER(PARTITION BY q.car_id,q.task ORDER BY q.rank DESC,o.ordinal) n FROM query_records q JOIN ordinals o ON o.key=q.key WHERE q.bucket='["events"]' AND q.type='maintenance') SELECT ranked.key,ranked.due,ranked.car_id carId,ranked.laps FROM ranked JOIN query_records c ON c.key=json_array('cars','id:'||ranked.car_id) WHERE n=1 AND (ranked.due<>'' OR ranked.laps IS NOT NULL) AND c.archived=0 AND NOT EXISTS(SELECT 1 FROM record_fields f WHERE f.record=c.key AND f.path='["collectionStatus"]' AND f.json='"wishlist"') ORDER BY ranked.due,ranked.key`
       )
-      .all() as ReminderRow[];
+      .all() as import('./lap-reminders.cjs').ReminderInput[]; // laps is still the interval
     return (this.cachedReminders = (require('./lap-reminders.cjs') as import('./lap-reminders.cjs').LapRemindersApi).attach(
       this,
       rows

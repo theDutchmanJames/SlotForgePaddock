@@ -37,7 +37,7 @@ function write(db: Collection, ids: string[], options: { photos?: boolean; setup
   return {
     ...pack,
     version: 2,
-    cars: pack.cars.map((c: { id: string }) => ({ ...c, collectionStatus: wishes.has(c.id) ? 'wishlist' : 'collection' }))
+    cars: pack.cars.map((c: import('../types/domain.js').PackageCar) => ({ ...c, collectionStatus: wishes.has(c.id) ? 'wishlist' : 'collection' }))
   };
 }
 function read(input: Record<string, unknown> | null | undefined) {

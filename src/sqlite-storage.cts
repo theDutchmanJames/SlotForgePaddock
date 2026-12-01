@@ -90,6 +90,13 @@ function open(file: string, existingOnly = false) {
 // A typed tree descriptor preserves object property order exactly (replication
 // digests depend on it), including future fields not known to this storage layer.
 /** A collection prepared for writing: its records and photos, plus options the save adds. */
+/** A replica's sync position, kept with its collection (state replica_sync; src/club-sync.cjs). */
+interface ReplicaState {
+  epoch: string;
+  after: number;
+  revision: number;
+  manifest: string;
+}
 interface Packed {
   manifest: string;
   records: PackedRecord[];
@@ -100,7 +107,7 @@ interface Packed {
   partial?: boolean;
   removed?: string[];
   /** Saved with a shared-library sync. */
-  replicaState?: unknown;
+  replicaState?: ReplicaState;
   /** Starts a new save generation (a restore). */
   resetEpoch?: boolean;
   /** Rewrites photos even if already stored. */
@@ -253,7 +260,7 @@ function recordValues(before: unknown) {
   tree(before, []);
   return baseline;
 }
-function packChanges(before: unknown, after: object, cache: HashCache, manifest: string | null = null): Packed {
+function packChanges(before: unknown, after: object, cache?: HashCache, manifest: string | null = null): Packed {
   if (!manifest) return pack(after, cache, false, recordValues(before));
   // The committed descriptor already names every unchanged record. Reuse whole
   // unchanged lists instead of rebuilding their keys on each small mutation.
@@ -953,7 +960,7 @@ function syncState(file: string) {
       epoch: state(db, 'change_epoch'),
       after: Number(state(db, 'change_sequence') || 0),
       identity: JSON.parse(state(db, 'identity')!) as [string, number],
-      replica: JSON.parse(state(db, 'replica_sync') || 'null') as unknown
+      replica: JSON.parse(state(db, 'replica_sync') || 'null') as ReplicaState | null
     };
   } finally {
     db.close();
@@ -1176,5 +1183,6 @@ export type {
   HashCache,
   StoredData,
   RecordRow,
-  FieldRow
+  FieldRow,
+  ReplicaState
 };

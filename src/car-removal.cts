@@ -17,7 +17,7 @@ function plan(db: Collection, id: string) {
       k,
       (db as CarRecords)[k].filter((x) => x.carId === id).length
     ])
-  );
+  ) as Record<'setups' | 'tests' | 'jobs' | 'events' | 'documents' | 'installations', number>;
   return {
     id,
     name: car.name,

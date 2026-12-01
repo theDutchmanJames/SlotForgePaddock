@@ -56,7 +56,8 @@ export interface View {
   shopping?: unknown;
   shoppingFinder?: unknown;
   shoppingRequirements?: unknown;
-  info?: { carFigures?: CarFigures; [key: string]: unknown };
+  /** A car page's figures (src/view-query.cjs puts them on _view directly). */
+  carFigures?: CarFigures;
   /** Other page-specific parts. */
   [key: string]: unknown;
 }
