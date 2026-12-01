@@ -4,7 +4,7 @@ const {open}=require('../packages/shared-library/index.cjs'),{Store}=require('..
 const disposers=new WeakMap<any, any>();
 function fixture(t): any{const root=require('./support/temp-dir.cjs')('library-process-'),cleanup=[];disposers.set(t,cleanup);t.after(async()=>{for(const close of cleanup.reverse())await close();fs.rmSync(root,{recursive:true,force:true});});return root;}
 function processClient(t,root,name): any{
- const child=fork(path.join(__dirname,'fixtures/shared-library-process.cjs'),[],{stdio:['ignore','ignore','pipe','ipc']}),pending=new Map<any, any>();let seq=0,stderr='';child.stderr.on('data',b=>stderr+=b);child.on('message',m=>{const p=pending.get(m.id);pending.delete(m.id);if(p)m.error?p.reject(Object.assign(Error(m.error.message),m.error)):p.resolve(m.value);});
+ const child=fork(path.join(__dirname,'fixtures/shared-library-process.cts'),[],{stdio:['ignore','ignore','pipe','ipc']}),pending=new Map<any, any>();let seq=0,stderr='';child.stderr.on('data',b=>stderr+=b);child.on('message',m=>{const p=pending.get(m.id);pending.delete(m.id);if(p)m.error?p.reject(Object.assign(Error(m.error.message),m.error)):p.resolve(m.value);});
  child.on('exit',()=>{for(const p of pending.values())p.reject(Error('Child exited: '+stderr));pending.clear();});
  const exited=new Promise<any>(r=>child.once('exit',r));disposers.get(t).push(async()=>{if(child.exitCode===null)child.kill();await exited;});
  const call=(method,input?): any=>new Promise<any>((resolve,reject)=>{const id=++seq;pending.set(id,{resolve,reject});child.send({id,method,input});});

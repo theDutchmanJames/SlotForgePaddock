@@ -1,0 +1,13 @@
+{
+  // Tests (unit, smoke, stress, support) and the build, benchmark and qualification scripts: one
+  // project, as in Livery. `npm run check` runs `tsc -p tsconfig.tools.json`.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "types": ["node"],
+    // Tests and scripts also load interface scripts, which use the browser types.
+    "lib": ["es2024", "dom", "dom.iterable"]
+  },
+  "include": ["tests/**/*", "scripts/**/*", "types/renderer-globals.d.ts", "types/renderer-in-node.d.ts"]
+}

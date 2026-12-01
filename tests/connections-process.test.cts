@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path');
 const {fork}=require('node:child_process');
-function peer(t): any{const child=fork(path.join(__dirname,'support','network-peer.cjs'),[],{stdio:['ignore','ignore','inherit','ipc'],windowsHide:true});let seq=0;const pending=new Map<any, any>();
+function peer(t): any{const child=fork(path.join(__dirname,'support','network-peer.cts'),[],{stdio:['ignore','ignore','inherit','ipc'],windowsHide:true});let seq=0;const pending=new Map<any, any>();
   child.on('message',m=>{const p=pending.get(m.id);if(!p)return;pending.delete(m.id);clearTimeout(p.timer);m.error?p.reject(Error(m.error)):p.resolve(m.value);});
   child.on('exit',()=>{for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('Test peer exited'));}pending.clear();});
   t.after(()=>{if(child.connected)child.disconnect();});

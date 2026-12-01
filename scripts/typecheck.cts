@@ -20,8 +20,7 @@ const PROJECTS = [
   'renderer/tsconfig.worker.json',
   'assets/portal',
   'packages/shared-library',
-  'tests',
-  'scripts'
+  'tsconfig.tools.json'
 ];
 // Scripts a browser page loads directly (not CommonJS modules).
 const browserScript = rel => /^(renderer|assets)\//.test(rel);
