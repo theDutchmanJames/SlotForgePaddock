@@ -5,9 +5,18 @@ const { Worker } = require('node:worker_threads');
 // SQLite connections still open/close per commit so shutdown and backups never
 // depend on an idle connection. Pending work keeps the worker alive; idle does not.
 class Writer {
+  declare timeoutMs: any;
+  declare maxQueue: any;
+  declare createWorker: any;
+  declare worker: any;
+  declare queue: any;
+  declare active: any;
+  declare sequence: any;
+  declare timer: any;
+  declare stopping: any;
   constructor(
     createWorker = () => new Worker(path.join(__dirname, 'sqlite-worker.cjs')),
-    { timeoutMs = 120000, maxQueue = 32 } = {}
+    { timeoutMs = 120000, maxQueue = 32 }: Record<string, any> = {}
   ) {
     if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || !Number.isSafeInteger(maxQueue) || maxQueue < 1)
       throw Error('Invalid writer limits.');
@@ -24,7 +33,7 @@ class Writer {
       return Promise.reject(
         Object.assign(Error('Database worker queue is full. Retry shortly.'), { code: 'WORKER_BUSY' })
       );
-    return new Promise((resolve, reject) => {
+    return new Promise<any>((resolve, reject) => {
       this.queue.push({ id: ++this.sequence, file, packed, expected, resolve, reject });
       this.pump();
     });
@@ -99,4 +108,6 @@ class Writer {
   }
 }
 const writer = new Writer();
-module.exports = { Writer, write: (...args) => writer.write(...args) };
+const api = { Writer, write: (...args: [any, any, any?]) => writer.write(...args) };
+module.exports = api;
+export type SqliteWriterApi = typeof api;

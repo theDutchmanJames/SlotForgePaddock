@@ -5,21 +5,21 @@
 const { DatabaseSync } = require('node:sqlite'),
   { Reader } = require('./sqlite-query.cjs'),
   lazy = require('./lazy-assets.cjs');
-const models = new WeakMap();
+const models = new WeakMap<any, any>();
 let integrityWorker;
-const yieldTurn = () => new Promise(resolve => setImmediate(resolve));
+const yieldTurn = () => new Promise<any>(resolve => setImmediate(resolve));
 const own = (object, key, value) =>
   Object.defineProperty(object, key, { value, writable: true, enumerable: true, configurable: true });
 // Exact JSON-size accounting from shapes and SQL byte lengths. Settings does
 // not need to reconstruct lap arrays or the complete inventory just for totals.
 function measure(connection, tree) {
-  const assets = new Map(
+  const assets = new Map<any, any>(
       connection
         .prepare('SELECT hash,length(value) bytes FROM assets')
         .all()
         .map(r => [r.hash, r.bytes])
     ),
-    sizes = new Map();
+    sizes = new Map<any, any>();
   const structure = node => {
     if (Object.hasOwn(node, 'field')) return 0;
     if (!Array.isArray(node.object)) throw Error('Invalid stored field shape.');
@@ -106,13 +106,13 @@ function open(file, allowUpgrade = true) {
     token = { id, revision, epoch: values.change_epoch };
     manifest = values.manifest;
     tree = JSON.parse(manifest);
-    const keys = new Set(
+    const keys = new Set<any>(
         connection
           .prepare('SELECT key FROM records')
           .all()
           .map(r => r.key)
       ),
-      seen = new Set();
+      seen = new Set<any>();
     function directory(node, depth = 0) {
       if (!node || typeof node !== 'object' || depth > 20) throw Error('Invalid collection directory.');
       if (Object.hasOwn(node, 'record')) {
@@ -126,7 +126,7 @@ function open(file, allowUpgrade = true) {
         return;
       }
       if (Array.isArray(node.object)) {
-        const names = new Set();
+        const names = new Set<any>();
         for (const pair of node.object) {
           if (!Array.isArray(pair) || pair.length !== 2 || typeof pair[0] !== 'string' || names.has(pair[0]))
             throw Error('Invalid collection member.');
@@ -152,10 +152,10 @@ function open(file, allowUpgrade = true) {
 }
 // Build the next revision before committing it. Seed only its identity; all
 // other reads are revision-bound and happen after the atomic SQL commit.
-function create(file, manifest, token, seed = {}) {
+function create(file, manifest, token, seed: Record<string, any> = {}) {
   const tree = JSON.parse(manifest);
   const stats = { recordReads: 0, loadedSections: [] },
-    resolvers = new WeakMap();
+    resolvers = new WeakMap<any, any>();
   let reader = null,
     complete = false,
     measured;
@@ -186,7 +186,7 @@ function create(file, manifest, token, seed = {}) {
         }
         return result;
       });
-    const result = {};
+    const result: Record<string, any> = {};
     for (const [key, child] of node.object) {
       const load = () => {
         const value = build(child, [...path, key]);
@@ -299,7 +299,7 @@ function create(file, manifest, token, seed = {}) {
     },
     references() {
       return read(r => {
-        const refs = new Map();
+        const refs = new Map<any, any>();
         for (const row of r.db.prepare('SELECT record,hash FROM asset_refs').iterate()) {
           if (!refs.has(row.record)) refs.set(row.record, []);
           refs.get(row.record).push(row.hash);
@@ -317,4 +317,6 @@ function create(file, manifest, token, seed = {}) {
   models.set(data, state);
   return state;
 }
-module.exports = { open, create, measure, state: data => models.get(data) };
+const api = { open, create, measure, state: data => models.get(data) };
+module.exports = api;
+export type DeferredStoreApi = typeof api;

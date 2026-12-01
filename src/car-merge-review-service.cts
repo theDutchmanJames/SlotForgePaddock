@@ -32,4 +32,6 @@ function qualification(directory) {
     }
   };
 }
-module.exports = { dispatch, qualification };
+const api = { dispatch, qualification };
+module.exports = api;
+export type CarMergeReviewServiceApi = typeof api;

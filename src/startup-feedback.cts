@@ -18,7 +18,7 @@ function create({ BrowserWindow, quit, visible = true }) {
   let disposed = false,
     ready = false,
     settle;
-  const painted = new Promise(resolve => {
+  const painted = new Promise<any>(resolve => {
     settle = resolve;
   });
   // Do not let a missing splash asset block opening the actual collection.
@@ -64,7 +64,7 @@ function waitForPage({ ipcMain, window, trusted, timeout = 30000 }) {
   let done = false,
     resolve,
     timer;
-  const ready = new Promise(r => {
+  const ready = new Promise<any>(r => {
     resolve = r;
   });
   const finish = result => {
@@ -87,4 +87,6 @@ function waitForPage({ ipcMain, window, trusted, timeout = 30000 }) {
   timer = setTimeout(() => finish('timeout'), timeout);
   return { ready, cancel: () => finish('cancelled') };
 }
-module.exports = { create, waitForPage };
+const api = { create, waitForPage };
+module.exports = api;
+export type StartupFeedbackApi = typeof api;

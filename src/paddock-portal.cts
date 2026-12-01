@@ -25,9 +25,8 @@ function privateIP(ip) {
 }
 function addresses() {
   return [
-    ...new Set(
-      Object.values(os.networkInterfaces())
-        .flat()
+    ...new Set<any>(
+      (Object.values(os.networkInterfaces()).flat() as any[])
         .filter(i => i.family === 'IPv4' && !i.internal && privateIP(i.address))
         .map(i => i.address)
     )
@@ -46,6 +45,18 @@ const staticFiles = {
   '/icon.png': ['../icon.png', 'image/png']
 };
 class PaddockPortal {
+  declare available: any;
+  declare getStore: any;
+  declare interfaces: any;
+  declare host: any;
+  declare makeThumbnail: any;
+  declare validatePhoto: any;
+  declare onChange: any;
+  declare onStatus: any;
+  declare active: any;
+  declare starting: any;
+  declare stopping: any;
+  declare reason: any;
   constructor({
     getStore,
     available = () => true,
@@ -112,22 +123,22 @@ class PaddockPortal {
     const token = await store.withIdle(() => require('./sqlite-storage.cjs').syncState(store.file));
     if (!this.available() || this.getStore() !== store)
       throw Error('The collection changed. Enable Paddock Portal again.');
-    const s = {
+    const s: Record<string, any> = {
       store,
       databaseId: store.data.id,
       recoveryId: token.epoch,
       name: store.data.settings.name,
       code: String(crypto.randomInt(100000, 1000000)),
       join: crypto.randomBytes(24).toString('hex'),
-      sessions: new Map(),
-      attempts: new Map(),
+      sessions: new Map<any, any>(),
+      attempts: new Map<any, any>(),
       globalAttempts: [],
       work: new WorkGate(),
-      reading: new Set(),
+      reading: new Set<any>(),
       uploads: 0,
       photoUpload: false,
       thumbnails: 0,
-      thumbCache: new Map(),
+      thumbCache: new Map<any, any>(),
       addresses: this.interfaces(),
       port: 0
     };
@@ -144,7 +155,7 @@ class PaddockPortal {
     s.server.keepAliveTimeout = 3000;
     s.server.maxConnections = 32;
     try {
-      await new Promise((resolve, reject) => {
+      await new Promise<any>((resolve, reject) => {
         s.server.once('error', reject);
         s.server.listen(0, this.host, resolve);
       });
@@ -194,7 +205,7 @@ class PaddockPortal {
       s.work.stop();
       s.sessions.clear();
       for (const req of s.reading) req.destroy();
-      const closed = new Promise(resolve => s.server.close(resolve));
+      const closed = new Promise<any>(resolve => s.server.close(resolve));
       s.server.closeIdleConnections();
       await s.work.idle();
       s.server.closeAllConnections();
@@ -402,7 +413,7 @@ class PaddockPortal {
         e.httpStatus !== 413 &&
         Number(req.headers['content-length'] || 0) <= MAX_PHOTOS_BODY
       )
-        await new Promise(resolve => {
+        await new Promise<void>(resolve => {
           const timer = setTimeout(resolve, 30000);
           timer.unref?.();
           const done = () => {
@@ -428,4 +439,6 @@ class PaddockPortal {
     }
   }
 }
-module.exports = { PaddockPortal, privateIP, MAX_BODY, MAX_PHOTOS_BODY };
+const api = { PaddockPortal, privateIP, MAX_BODY, MAX_PHOTOS_BODY };
+module.exports = api;
+export type PaddockPortalApi = typeof api;

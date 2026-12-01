@@ -19,8 +19,8 @@ function adopt(store, value) {
   store.persistedFile = store.file;
   store.expectedIdentity = JSON.stringify([value.token.id, value.token.revision]);
   store.persistedManifest = value.manifest;
-  store.persistedReferences = new Map();
-  store.persistedAssets = new Set();
+  store.persistedReferences = new Map<any, any>();
+  store.persistedAssets = new Set<any>();
   store.assetHashes.clear();
   store.lastWrite = value.stats;
   store.photoPreviewWrites = value.photoPreviewWrites || null;
@@ -29,7 +29,7 @@ function adopt(store, value) {
 async function execute(store, task, guard) {
   while (store.pendingWrite) await store.whenIdle();
   let release;
-  store.pendingWrite = new Promise(resolve => {
+  store.pendingWrite = new Promise<any>(resolve => {
     release = resolve;
   });
   try {
@@ -105,4 +105,6 @@ async function run(store, task, guard = () => {}) {
     store.domainPendingBytes -= bytes;
   }
 }
-module.exports = { run, adopt };
+const api = { run, adopt };
+module.exports = api;
+export type DomainTasksApi = typeof api;

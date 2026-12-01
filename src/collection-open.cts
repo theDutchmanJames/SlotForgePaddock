@@ -5,18 +5,21 @@
 const path = require('node:path'),
   { Worker } = require('node:worker_threads');
 class CollectionOpener {
+  declare timeoutMs: any;
+  declare createWorker: any;
+  declare jobs: any;
   constructor({
     timeoutMs = 600000,
     createWorker = file => new Worker(path.join(__dirname, 'collection-open-worker.cjs'), { workerData: { file } })
   } = {}) {
     this.timeoutMs = timeoutMs;
     this.createWorker = createWorker;
-    this.jobs = new Map();
+    this.jobs = new Map<any, any>();
   }
   prepare(file) {
     file = path.resolve(file);
     if (this.jobs.has(file)) return this.jobs.get(file);
-    const job = new Promise((resolve, reject) => {
+    const job = new Promise<any>((resolve, reject) => {
       let worker, timer, result, error;
       try {
         worker = this.createWorker(file);
@@ -57,9 +60,11 @@ class CollectionOpener {
   }
 }
 const opener = new CollectionOpener();
-module.exports = {
+const api = {
   CollectionOpener,
   prepare: file => opener.prepare(file),
   pending: () => opener.pending,
   whenIdle: () => opener.whenIdle()
 };
+module.exports = api;
+export type CollectionOpenApi = typeof api;

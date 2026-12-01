@@ -2,6 +2,8 @@ const path = require('node:path'),
   { Worker } = require('node:worker_threads'),
   { randomUUID } = require('node:crypto');
 class BackupJobs {
+  declare notify: any;
+  declare active: any;
   constructor(notify = () => {}) {
     this.notify = notify;
     this.active = null;
@@ -11,7 +13,7 @@ class BackupJobs {
     Atomics.store(this.active.cancel, 0, 1);
     return true;
   }
-  run(action, source, destination, options = {}) {
+  run(action, source, destination, options: Record<string, any> = {}) {
     if (this.active) return Promise.reject(Error('A backup operation is already running.'));
     const id = randomUUID(),
       buffer = new SharedArrayBuffer(4),
@@ -27,10 +29,10 @@ class BackupJobs {
       total: 1,
       cancelable: true
     });
-    return new Promise((resolve, reject) => {
+    return new Promise<any>((resolve, reject) => {
       let worker,
         settled = false;
-      const finish = (error, value) => {
+      const finish = (error, value?) => {
         if (settled) return;
         settled = true;
         this.active = null;
@@ -58,4 +60,6 @@ class BackupJobs {
     });
   }
 }
-module.exports = { BackupJobs };
+const api = { BackupJobs };
+module.exports = api;
+export type BackupJobsApi = typeof api;

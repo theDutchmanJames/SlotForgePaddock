@@ -5,7 +5,7 @@ const { randomUUID } = require('node:crypto'),
   fs = require('node:fs'),
   path = require('node:path'),
   lazy = require('./lazy-assets.cjs');
-const childContext = (object, key, literal) => {
+const childContext = (object, key, literal): [any, boolean] => {
   const patch = key === 'value' && Array.isArray(object.path),
     field = patch ? object.path.at(-1) : key;
   return [
@@ -18,7 +18,16 @@ const childContext = (object, key, literal) => {
 };
 const photoContext = (key, literal) => !literal && (key === undefined || key === 'picture' || key === 'data');
 class RendererMedia {
-  constructor(options = {}) {
+  declare clock: any;
+  declare grace: any;
+  declare folder: any;
+  declare retired: any;
+  declare byHash: any;
+  declare byUrl: any;
+  declare lease: any;
+  declare stagedBytes: any;
+  declare reader: any;
+  constructor(options: Record<string, any> = {}) {
     this.clock = options.clock || Date.now;
     this.grace = options.grace ?? 60000;
     this.folder = options.folder;
@@ -36,9 +45,9 @@ class RendererMedia {
         try {
           fs.unlinkSync(file);
         } catch {}
-    this.retired = new Map();
-    this.byHash = new Map();
-    this.byUrl = new Map();
+    this.retired = new Map<any, any>();
+    this.byHash = new Map<any, any>();
+    this.byUrl = new Map<any, any>();
     this.lease = null;
     this.stagedBytes = 0;
   }
@@ -54,7 +63,7 @@ class RendererMedia {
     delete entry.staged;
   }
   leaseOpen(open) {
-    if (open && !this.lease) this.lease = new Set(this.byUrl.keys());
+    if (open && !this.lease) this.lease = new Set<any>(this.byUrl.keys());
     if (!open) this.lease = null;
   }
   register(value) {
@@ -94,8 +103,8 @@ class RendererMedia {
       if (asset?.meta.photo) {
         const url = this.register(asset),
           entry = this.byUrl.get(url);
-        entry.mainPhotos ??= new Map();
-        if (!entry.mainPhotos.has(asset.file)) entry.mainPhotos.set(asset.file, new Set());
+        entry.mainPhotos ??= new Map<any, any>();
+        if (!entry.mainPhotos.has(asset.file)) entry.mainPhotos.set(asset.file, new Set<any>());
         entry.mainPhotos.get(asset.file).add(value.id);
       }
     }
@@ -126,7 +135,7 @@ class RendererMedia {
     }
     if (Array.isArray(value)) return value.map(v => this.expand(v, key, literal));
     if (value && typeof value === 'object') {
-      const out = {};
+      const out: Record<string, any> = {};
       for (const k of Object.keys(value)) {
         const context = childContext(value, k, literal),
           v = value[k],
@@ -191,12 +200,12 @@ class RendererMedia {
     return { ...value, thumbnail: found.thumbnail };
   }
   retain(roots) {
-    const live = new Set();
-    const visit = (value, key, literal = false) => {
+    const live = new Set<any>();
+    const visit = (value, key?, literal = false) => {
       const deferred = require('./deferred-store.cjs').state(value);
       if (deferred) {
         const entries = [...this.byUrl].filter(([, e]) => e.source?.file === deferred.file),
-          hashes = new Set(deferred.liveHashes(entries.map(([, e]) => e.meta.hash)));
+          hashes = new Set<any>(deferred.liveHashes(entries.map(([, e]) => e.meta.hash)));
         for (const [url, e] of entries) if (hashes.has(e.meta.hash)) live.add(url);
         return;
       }
@@ -242,4 +251,6 @@ class RendererMedia {
     return { entries: this.byUrl.size, leased: this.lease?.size || 0, stagedBytes: this.stagedBytes };
   }
 }
-module.exports = { RendererMedia };
+const api = { RendererMedia };
+module.exports = api;
+export type MediaRegistryApi = typeof api;

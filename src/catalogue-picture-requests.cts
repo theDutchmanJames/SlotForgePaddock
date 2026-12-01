@@ -34,7 +34,7 @@ function identity(actual, expected) {
   if (!expected || actual.databaseId !== expected.databaseId || actual.recoveryId !== expected.recoveryId)
     throw fault('COLLECTION_CHANGED', 'The collection was replaced or changed. Open Illustrated Catalogue again.');
 }
-function filters(f = {}) {
+function filters(f: Record<string, any> = {}) {
   for (const key of ['manufacturer', 'category', 'query'])
     if (f[key] !== undefined && (typeof f[key] !== 'string' || f[key].length > 500))
       throw fault('INVALID_QUERY', 'Invalid picture-request filter.');
@@ -64,7 +64,7 @@ function filters(f = {}) {
   }
   return { sql: `WITH products AS (${projection}) SELECT * FROM products WHERE ${where.join(' AND ')}`, args };
 }
-function browse(store, p = {}) {
+function browse(store, p: Record<string, any> = {}) {
   return withReader(store, (r, active) => {
     if (p.expected) identity(active, p.expected);
     const offset = p.offset || 0;
@@ -95,7 +95,7 @@ function browse(store, p = {}) {
       total = matching.length,
       rows = matching.slice(offset, offset + 40).map(({ maker, order, ...row }) => row);
     // Per manufacturer: the name (as stored, smallest spelling first), how many products and how many have a picture.
-    const groups = new Map();
+    const groups = new Map<any, any>();
     for (const x of all) {
       const g = groups.get(x.maker) || { key: x.maker, name: x.manufacturer, total: 0, pictured: 0 };
       if (binary(x.manufacturer, g.name) < 0) g.name = x.manufacturer;
@@ -107,7 +107,9 @@ function browse(store, p = {}) {
       manufacturers = ordered.map(g => g.name),
       makerStats = ordered.map(g => ({ name: g.name, total: g.total, pictured: g.pictured })),
       chosen = normal(p.filters?.manufacturer),
-      categories = [...new Set(everything.filter(x => x.maker === chosen).map(x => x.category))].filter(Boolean).sort(binary);
+      categories = [...new Set<any>(everything.filter(x => x.maker === chosen).map(x => x.category))]
+        .filter(Boolean)
+        .sort(binary);
     return {
       ...active,
       rows,
@@ -141,7 +143,7 @@ function prepare(store, p) {
       );
     if (!Array.isArray(p.selected) || !p.selected.length || p.selected.length > 10000 || !normal(p.manufacturer))
       throw fault('INVALID_SELECTION', 'Choose a manufacturer and 1–10,000 entries.');
-    const seen = new Set(),
+    const seen = new Set<any>(),
       rows = [];
     for (const target of p.selected) {
       if (
@@ -294,10 +296,10 @@ function matchPictures(store, p) {
     identity(active, p.expected);
     const source = C.parse(Buffer.from(JSON.stringify(p.response)));
     const key = row => JSON.stringify([row.kind, normal(row.manufacturer), normal(row.reference)]),
-      counts = new Map(),
-      matches = new Map();
+      counts = new Map<any, any>(),
+      matches = new Map<any, any>();
     for (const row of source.items) counts.set(key(row), (counts.get(key(row)) || 0) + 1);
-    const refs = [...new Set(source.items.map(row => normal(row.reference)).filter(Boolean))];
+    const refs = [...new Set<any>(source.items.map(row => normal(row.reference)).filter(Boolean))];
     if (refs.length) {
       const rows = r.db
         .prepare(
@@ -367,6 +369,7 @@ function matchPictures(store, p) {
   });
 }
 class Journal {
+  declare file: any;
   constructor(profile) {
     fs.mkdirSync(profile, { recursive: true });
     this.file = path.join(profile, 'catalogue-picture-requests.sqlite');
@@ -485,16 +488,16 @@ function exportBundle(folder, journals, protectedFiles = []) {
 }
 // Catalogue queries/export preparation run outside Electron's main event loop.
 let running = 0;
-function run(file, method, p, { signal } = {}) {
+function run(file, method, p, { signal }: Record<string, any> = {}) {
   if (!['browse', 'select', 'prepare', 'inspect', 'previewSource', 'matchPictures'].includes(method))
     return Promise.reject(fault('INVALID_QUERY', 'Unknown picture query.'));
   if (running >= 2) return Promise.reject(fault('REQUEST_BUSY', 'A picture request is already being prepared.'));
   running++;
-  return new Promise((resolve, reject) => {
+  return new Promise<any>((resolve, reject) => {
     let worker,
       timer,
       done = false;
-    const finish = (error, value) => {
+    const finish = (error, value?) => {
       if (done) return;
       done = true;
       running--;
@@ -529,7 +532,7 @@ function run(file, method, p, { signal } = {}) {
     }
   });
 }
-module.exports = {
+const api = {
   browse,
   select,
   prepare,
@@ -543,6 +546,8 @@ module.exports = {
   identity,
   run
 };
+module.exports = api;
+export type CataloguePictureRequestsApi = typeof api;
 const { isMainThread, workerData, parentPort } = require('node:worker_threads');
 if (!isMainThread && workerData?.cataloguePictures === true) {
   try {
