@@ -25,9 +25,9 @@ async function open(options: OpenOptions): Promise<Handle>{
  thumbnails=(require('./thumbnail-client.cjs') as typeof import('./declarations/thumbnail-client.d.cts'))(invoke,thumbnailEncoder);
  // Built by name here and completed below; it is a Handle once bootstrapInfo is set.
  const handle: Record<string,(...args: any[])=>Promise<any>>=Object.fromEntries(['catalogueOverview','status','backup','restore','carSchema','carIdentity','mergeMappings','mergeContributions','timingSettings','timingSettingsWrite','catalogue','carWrite','customSchema','customRead','customDefinitionWrite','serviceRead','serviceWrite','historyWrite','historyRead','timingRead','originalHistory','originalHistoryWrite','changes','receipt','adoptCar','adoptSession','adoptionStatus','origin','extensionRead','extensionWrite','profile'].map(name=>[name,(input?: unknown)=>invoke(name,input)])); // any: forwarded unchanged; any: wire data
- handle.thumbnail=(input?: unknown)=>thumbnails!.get(input);
- for(const method of ['carWrite','adoptCar']){const original=handle[method]!;handle[method]=async (input?: unknown)=>{const result=await original(input);const carId=result.car?.id||result.carId;if(carId)thumbnails!.warm(carId);return result;};}
- handle.car=(id: string,options: Record<string, unknown>={})=>invoke('car',{id,...options});handle.close=()=>{if(closing)return closing;if(closed)return Promise.resolve();closing=(async()=>{await thumbnails!.close();await invoke('close');closed=true;await worker.terminate();})();return closing;};
+ handle.thumbnail=(input?: unknown)=>thumbnails.get(input);
+ for(const method of ['carWrite','adoptCar']){const original=handle[method];handle[method]=async (input?: unknown)=>{const result=await original(input);const carId=result.car?.id||result.carId;if(carId)thumbnails.warm(carId);return result;};}
+ handle.car=(id: string,options: Record<string, unknown>={})=>invoke('car',{id,...options});handle.close=()=>{if(closing)return closing;if(closed)return Promise.resolve();closing=(async()=>{await thumbnails.close();await invoke('close');closed=true;await worker.terminate();})();return closing;};
  try{const bootstrap=await invoke('open');handle.bootstrapInfo=async()=>structuredClone(bootstrap);return handle as unknown as Handle;}catch(e){await worker.terminate();throw e;}
 }
 const api={open,version:'1.1.0'};

@@ -43,7 +43,7 @@ async function main() {
     net = new Network(s);
     club = new Club(s, net, dir);
     club.enable('Benchmark', 'test-password');
-    report.databaseMiB = Math.round(fs.statSync(s.file!).size / 1024 / 1024);
+    report.databaseMiB = Math.round(fs.statSync(s.file).size / 1024 / 1024);
     function wrap<K extends string>(object: Record<K, (...args: never[]) => unknown>, key: K) {
       const fn = object[key];
       object[key] = function (this: unknown, ...args: never[]) {

@@ -1,8 +1,8 @@
 'use strict';
-import type { TestContext, FileStore, CodedError } from '../types/any-tests-b.js';
+import type { TestContext, CodedError } from '../types/any-tests-b.js';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),os: typeof import('node:os')=require('node:os');
 const {DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite'),{Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),S: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs');
-function fixture(t: TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-structure-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const store=new Store(path.join(dir,'db.sqlite')) as FileStore;const carId=store.mutate('car.save',{data:{name:'Retained car'}}).result;return {store,carId};}
+function fixture(t: TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-structure-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const store=new Store(path.join(dir,'db.sqlite'));const carId=store.mutate('car.save',{data:{name:'Retained car'}}).result;return {store,carId};}
 const tables=['state','records','assets','asset_refs','undo_records','undo_assets','record_fields','field_versions','change_log','change_assets','command_receipts'];
 for(const table of tables)test('missing authoritative '+table+' fails before opening or recreating storage',async (t)=>{
  const {store}=fixture(t),db=new DatabaseSync(store.file);db.exec('PRAGMA foreign_keys=OFF; DROP TABLE '+table);db.close();const before=fs.readFileSync(store.file);

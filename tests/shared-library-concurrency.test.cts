@@ -2,7 +2,7 @@
 import type { TestContext, TempDir, CodedError } from '../types/any-tests-b.js';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),{fork}: typeof import('node:child_process')=require('node:child_process');
 const {open}: import('../packages/shared-library/index.cjs').SharedLibraryApi=require('../packages/shared-library/index.cjs'),{Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
-type Reader=InstanceType<import('../src/sqlite-query.cjs').SqliteQueryApi['Reader']>;
+type Reader=import('../src/sqlite-query.cjs').Reader;
 type ObserverApi=import('../src/shared-library-observer.cjs').SharedLibraryObserverApi;
 const disposers=new WeakMap<TestContext, (()=>unknown)[]>();
 function fixture(t: TestContext){const root=(require('./support/temp-dir.cjs') as TempDir)('library-process-'),cleanup: (()=>unknown)[]=[];disposers.set(t,cleanup);t.after(async()=>{for(const close of cleanup.reverse())await close();fs.rmSync(root,{recursive:true,force:true});});return root;}

@@ -20,7 +20,7 @@ test('mixed workshop operations conserve physical stock and failed operations le
       case 4:if(assembly?.carId){action='assembly.remove';payload={id:assembly.id,location:'Drawer'};}break;
       case 5:if(assembly){action='assembly.dismantle';payload={id:assembly.id};}break;
       case 6:action='setup.save';payload={carId:car!.id,name:'Setup '+n};break;
-      case 7:if(setup){const options=s.plan('setup.options',{id:setup.id}) as {rows: SetupOption[]};action='setup.apply';payload={id:setup.id,confirmed:true,allowTransfers:true,selections:Object.fromEntries(options.rows.map((r: SetupOption)=>[r.key,r.selected||r.choices[0]?.value||'']))};}break;
+      case 7:if(setup){const options=s.plan('setup.options',{id:setup.id});action='setup.apply';payload={id:setup.id,confirmed:true,allowTransfers:true,selections:Object.fromEntries(options.rows.map((r: SetupOption)=>[r.key,r.selected||r.choices[0]?.value||'']))};}break;
     }
     if(!action)continue;
     try{s.mutate(action,{...payload,revision:s.data.revision});successful.add(action);count++;}catch(e){assert.match((e as Error).message,/stock|component|position|already|assembly|Choose|Insufficient|available|occupied/i);assert.deepEqual(s.snapshot(),before);}

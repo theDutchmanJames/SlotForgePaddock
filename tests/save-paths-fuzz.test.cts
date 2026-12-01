@@ -3,12 +3,9 @@
 // scoped one the app uses on a SQLite collection (it loads only what an action needs). Both must accept
 // or refuse the same actions and end with the same collection. IDs and the clock are made repeatable
 // so the two paths can be compared exactly. FUZZ_STEPS and FUZZ_SEED run longer or other sequences.
-import type { TestContext, Loose } from '../types/any-tests-b.js';
+import type { TestContext, Loose, TimingFixturesApi } from '../types/any-tests-b.js';
 import type { MutateAction } from '../types/mutate.js';
 import type { Collection } from '../types/domain.js';
-type FixturesModule=typeof import('./support/timing-fixtures.cjs');
-// the fixtures' sessions as Timing payloads (timing-fixtures.cjs infers loose string fields)
-type TimingFixtures=Omit<ReturnType<FixturesModule['fixtures']>,'normal'|'multi'|'endurance'|'correction'|'withdrawal'>&{normal: import('../types/any-src-services.js').TimingActive; multi: import('../types/any-src-services.js').TimingActive; endurance: import('../types/any-src-services.js').TimingActive; correction: import('../types/any-src-services.js').TimingActive; withdrawal: import('../types/any-src-services.js').TimingWithdrawal};
 const crypto: typeof import('node:crypto') = require('node:crypto');
 let uuidCounter = 0;
 crypto.randomUUID = (() => {
@@ -32,7 +29,7 @@ const test: typeof import('node:test') = require('node:test'),
   path: typeof import('node:path') = require('node:path');
 const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs'),
   T: import('../src/timing-integration.cjs').TimingIntegrationApi = require('../src/timing-integration.cjs'),
-  { fixtures } = require('./support/timing-fixtures.cjs') as { fixtures: (...a: Parameters<FixturesModule['fixtures']>) => TimingFixtures };
+  { fixtures }: TimingFixturesApi = require('./support/timing-fixtures.cjs');
 
 function random(seed: number) {
   let s = seed >>> 0 || 1;

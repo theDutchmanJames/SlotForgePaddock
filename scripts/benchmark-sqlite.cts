@@ -106,7 +106,7 @@ async function run(count: number) {
       report.proposalBytes = Buffer.byteLength(JSON.stringify(proposal));
       const view = club.preview(proposal.id);
       started = performance.now();
-      await club.reviewAsync({ id: proposal.id, token: view.token as string, decision: 'accept' });
+      await club.reviewAsync({ id: proposal.id, token: view.token, decision: 'accept' });
       report.approvalMs = Math.round(performance.now() - started);
     } finally {
       club.close();

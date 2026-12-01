@@ -20,3 +20,17 @@ export type FileStore = Store & { file: string };
 export type CodedError = Error & { code?: string; apiCode?: string; status?: number; statusCode?: number; details?: unknown };
 /** a loose record a test builds or reads back (fixtures, deliberately invalid input) */
 export type Loose = Record<string, unknown>;
+
+/** a Timing session as Timing sends it, and a withdrawal (from src's typed module) */
+type TimingActive = import('./any-src-services.js').TimingActive;
+type TimingWithdrawal = import('./any-src-services.js').TimingWithdrawal;
+/**
+ * tests/support/timing-fixtures.cjs's fixtures, with their sessions typed as Timing sends them. The support
+ * file is plain JavaScript that SlotForge Timing also loads, so it stays untyped; its inferred types widen
+ * `state` and the other literals to string. Cast its require once: `require('./support/timing-fixtures.cjs') as TimingFixturesApi`.
+ */
+export type TimingFixtures = Omit<
+  ReturnType<typeof import('../tests/support/timing-fixtures.cjs')['fixtures']>,
+  'normal' | 'multi' | 'endurance' | 'correction' | 'withdrawal'
+> & { normal: TimingActive; multi: TimingActive; endurance: TimingActive; correction: TimingActive; withdrawal: TimingWithdrawal };
+export type TimingFixturesApi = { fixtures(store?: Store): TimingFixtures };

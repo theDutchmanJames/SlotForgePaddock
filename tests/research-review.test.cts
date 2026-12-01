@@ -11,8 +11,8 @@ test('history text edits omit photographs and removed source links disappear fro
  assert.deepEqual(research.editedEvidence(history,{team:'Another team'},history.sources),[]);
 });
 test('reference photos need actual image data and validation failure leaves history untouched',()=>{
- const s=new Store(),id=s.mutate('car.save',{data:{name:'Car'}}).result as string,before=s.snapshot();
- assert.throws(()=>s.mutate('car.save',{id,revision:1,data:{realHistory:{photos:[{id:'photo',name:'Photo',data:''}]}}} as import('../types/mutate.js').MutatePayloads['car.save']),/image data/);assert.deepEqual(s.data,before);
+ const s=new Store(),id=s.mutate('car.save',{data:{name:'Car'}}).result,before=s.snapshot();
+ assert.throws(()=>s.mutate('car.save',{id,revision:1,data:{realHistory:{photos:[{id:'photo',name:'Photo',data:''}]}}}),/image data/);assert.deepEqual(s.data,before);
 });
 test('JSON imports accept UTF-8 BOM, enforce exact byte limits and reject invalid encoding',(t)=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-research-json-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const file=path.join(dir,'research.json');

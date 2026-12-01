@@ -1,5 +1,5 @@
 'use strict';
-import type { TestContext } from '../types/any-tests-b.js';
+import type { TestContext, TimingFixturesApi } from '../types/any-tests-b.js';
 require('./support/history-closed-preload.cts');
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),os: typeof import('node:os')=require('node:os');
 const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),{host,request,until}: typeof import('./support/local-recovery-qualification.cjs')=require('./support/local-recovery-qualification.cjs');
@@ -8,14 +8,13 @@ type Host=Awaited<ReturnType<typeof host>>;
 type Reply=Awaited<ReturnType<typeof request>>;
 type Fixture=Awaited<ReturnType<typeof fixture>>;
 type Op=Fixture['op'];
-type Fixtures=typeof import('./support/timing-fixtures.cjs');
 // Node's module loader internals (not in @types/node)
 type ModuleInternals={_nodeModulePaths(dir: string): string[]};
 type CompilingModule=InstanceType<typeof import('node:module')>&{_compile(code: string,file: string): void};
 async function put(h: Host,route: string,body: unknown){const d=h.descriptor,r=await fetch(d.address+route,{method:'PUT',headers:{Authorization:'Bearer '+d.token,'X-SlotForge-Instance':d.instanceId,'X-SlotForge-Database':d.databaseId,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});return {status:r.status,value:await r.json()};}
 const ok=(r: Reply)=>{assert.equal(r.status,200,JSON.stringify(r.value));return r.value;};
 async function fixture(t: TestContext,enabled=true){
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'sf-local-qualify-rich-route-')),file=path.join(root,'database.sqlite');new Store(file).replace((require('./support/timing-fixtures.cjs') as Fixtures).fixtures().store.snapshot());
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'sf-local-qualify-rich-route-')),file=path.join(root,'database.sqlite');new Store(file).replace((require('./support/timing-fixtures.cjs') as TimingFixturesApi).fixtures().store.snapshot());
  const cleanups: (()=>unknown)[]=[];let h=await host(root,{preloads:enabled?[preload]:[]});
  t.after(async()=>{for(const close of cleanups)await close();await h?.kill();assert.equal(path.dirname(root),os.tmpdir());assert.ok(path.basename(root).startsWith('sf-local-qualify-rich-route-'));fs.rmSync(root,{recursive:true,force:true});});
  const state=ok(await request(h,BASE+'/status')),f: typeof import('./fixtures/timing-production-mapper/race.json')=require('./fixtures/timing-production-mapper/race.json');
@@ -35,7 +34,7 @@ test('explicitly closed rich gate blocks inline/upload writes without disabling 
  process.env.SLOTFORGE_RICH_HISTORY='1';const f=await fixture(t,false);delete process.env.SLOTFORGE_RICH_HISTORY;
  assert.deepEqual(f.state.capability.formats,['timing-v1']);assert.equal(f.state.capability.features.historicalImports,false);
  assert.equal((await f.post(f.op)).value.code,'INVALID_PAYLOAD');const upload=await stage(f,f.op,'closed-upload');assert.equal((await upload.commit()).value.code,'INVALID_PAYLOAD');assert.equal((await f.stats()).acceptedSessions,0);
- const legacy=(require('./support/timing-fixtures.cjs') as Fixtures).fixtures().normal;ok(await f.post({...f.op,sourceId:legacy.source.id,sessionId:legacy.sessionId,bundle:{format:'timing-v1',payload:legacy}}));assert.equal((await f.stats()).distanceM,60);
+ const legacy=(require('./support/timing-fixtures.cjs') as TimingFixturesApi).fixtures().normal;ok(await f.post({...f.op,sourceId:legacy.source.id,sessionId:legacy.sessionId,bundle:{format:'timing-v1',payload:legacy}}));assert.equal((await f.stats()).distanceM,60);
 });
 test('actual local HTTP and domain worker preserve rich receipts, conflicts and withdrawal hashes',async (t)=>{
  const f=await fixture(t);assert.deepEqual(f.state.capability.formats,['timing-v1','history-v1']);assert.equal(f.state.capability.maxLaps,50000);assert.equal(f.state.capability.features.historicalImports,false);
@@ -65,7 +64,7 @@ test('rich HTTP upload survives interruption and lost commit acknowledgement wit
  p.laps=Array.from({length:n},(_,i)=>({...p.laps[0],id:'bulk-'+i,originLapId:'saved-'+i,number:i+1,durationMs:10000,endedAtMs:(i+1)*10000}));
  const upload=await stage(f,f.op,'rich-upload',true);await f.restart();assert.equal(ok(await upload.lookup()).state,'staging');
  await f.crash('after-commit',upload.commit);const status=ok(await upload.lookup());assert.equal(status.state,'committed');assert.equal(status.receipt.accepted.contentHash,T.digest(f.op.bundle));
- assert.equal(ok(await upload.commit()).receipt.accepted.revision,1);assert.equal((await f.stats()).distanceM,n*20);assert.equal((new Store(f.file).data.timing as import('../types/domain.js').Collection['timing']&{audit: unknown[]}).audit.length,1);
+ assert.equal(ok(await upload.commit()).receipt.accepted.revision,1);assert.equal((await f.stats()).distanceM,n*20);assert.equal(new Store(f.file).data.timing.audit!.length,1);
 });
 test('rich worker death rolls back before commit and recovers durable receipts after commit',{timeout:60000},async (t)=>{
  const f=await fixture(t);await f.crash('before-commit',()=>f.post(f.op));assert.equal((await f.lookup(f.op)).status,404);assert.equal((await f.stats()).acceptedSessions,0);
@@ -87,7 +86,7 @@ if(process.env.SLOTFORGE_TIMING_SOURCE)for(const backend of ['json','sqlite'])fo
  const initial=await find();assert.equal(initial.payload.format,'history-v1');
  // Service entry point and acknowledgement semantics are the actual Timing code.
  const row=(await client.outbox(f.op.databaseId,{limit:200}))[0];await assert.rejects(service.flush(f.op.databaseId),/Synthetic lost/);await f.restart();if(working){working.close();working=new(require(path.join(source,'sqlite-working')).WorkingStore)(path.join(f.root,'work'));}else{await db.writesIdle();db=new Database(db.file);}client=makeClient();service.client=client;await service.retry(f.op.databaseId);await service.flush(f.op.databaseId);
- assert.equal((await f.stats()).distanceM,lapCount*20);assert.equal((new Store(f.file).data.timing as import('../types/domain.js').Collection['timing']&{audit: unknown[]}).audit.length,1);if(lapCount>2)assert(routes.some(r=>r.endsWith('/commit')),'Actual Timing resumable upload used');
+ assert.equal((await f.stats()).distanceM,lapCount*20);assert.equal(new Store(f.file).data.timing.audit!.length,1);if(lapCount>2)assert(routes.some(r=>r.endsWith('/commit')),'Actual Timing resumable upload used');
  const saved=await client.deliverySnapshot(row.key);assert.equal(saved.status,'sent');
  if(working){const lap=working.lapsFor(id)[0];working.command({id:'eligibility',type:'setRecordEligibility',sessionId:id,expectedRevision:working.revision('sessions',id),edits:[{lapId:lap.id,flags:{noTrackRecord:true}}]});}else{db.update('laps',db.data.laps.find((l: {sessionId: unknown})=>l.sessionId===id).id,{noTrackRecord:true});await db.saved();}
  await service.flush(f.op.databaseId);assert.equal((await f.stats()).trackRecordLaps,lapCount-1);assert.equal((await f.stats()).bestTrackLapMs,lapCount===2?11000:10000);assert.equal((await f.stats()).bestPersonalLapMs,10000);

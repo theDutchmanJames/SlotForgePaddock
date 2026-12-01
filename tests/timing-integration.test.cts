@@ -1,16 +1,12 @@
-import type { TestContext, CodedError } from '../types/any-tests-b.js';
+import type { TestContext, CodedError, TimingFixturesApi } from '../types/any-tests-b.js';
 import type { Collection } from '../types/domain.js';
-import type { MutatePayloads } from '../types/mutate.js';
-type FixturesModule=typeof import('./support/timing-fixtures.cjs');
-// the fixtures' sessions as Timing payloads (timing-fixtures.cjs infers loose string fields)
-type TimingFixtures=Omit<ReturnType<FixturesModule['fixtures']>,'normal'|'multi'|'endurance'|'correction'|'withdrawal'>&{normal: import('../types/any-src-services.js').TimingActive; multi: import('../types/any-src-services.js').TimingActive; endurance: import('../types/any-src-services.js').TimingActive; correction: import('../types/any-src-services.js').TimingActive; withdrawal: import('../types/any-src-services.js').TimingWithdrawal};
 // Collection.timing.sessions is typed Record<string, unknown>[]; it holds TimingRecords
 type ActiveRecord=import('../types/any-src-services.js').TimingRecord&{payload: import('../types/any-src-services.js').TimingActive};
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path'),http: typeof import('node:http')=require('node:http');
 const {Store,migrate,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 const {Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs');
 const integration: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),contract: import('../src/timing-schema.cjs').TimingSchemaApi=require('../src/timing-schema.cjs'),model=require('../renderer/timing-results-model.js');
-const {fixtures}=require('./support/timing-fixtures.cjs') as {fixtures: (...a: Parameters<FixturesModule['fixtures']>)=>TimingFixtures};
+const {fixtures}: TimingFixturesApi=require('./support/timing-fixtures.cjs');
 const clone=structuredClone;
 // an HTTP reply (fetch), and one read through node:http, whose status code may be missing
 type Reply={status: number; body: any}; // any: wire data
@@ -51,9 +47,9 @@ test('changing the shared Dealership password rejects an already started Timing 
 });
 test('profile excludes private fields, preserves identity across renames, and captures historical configuration',async (t)=>{
   const h=await host(t),r=await h.request('/v1/timing/cars/car-a');assert.equal(r.status,200);contract.validate(r.body,contract.schema.$defs.profile);const serialized=JSON.stringify(r.body);assert.ok(!serialized.includes('private'));assert.equal(r.body.configuration.technical.technicalNotes,undefined);assert.equal(r.body.car.owner,undefined);
-  const before=r.body.configuration;let car=h.store.data.cars[0];h.store.mutate('car.save',{id:car.id,revision:car.revision,data:{name:'Renamed'}} as MutatePayloads['car.save']);let next=(await h.request('/v1/timing/cars/car-a')).body;assert.equal(next.configuration.configurationId,before.configurationId);assert.equal(next.car.name,'Renamed');
-  car=h.store.data.cars[0];h.store.mutate('car.save',{id:car.id,revision:car.revision,data:{technical:{gear:'30'}}} as MutatePayloads['car.save']);next=(await h.request('/v1/timing/cars/car-a')).body;assert.notEqual(next.configuration.configurationId,before.configurationId);
-  h.normal.participants[0].configuration=before;assert.equal((await send(h,h.normal)).status,200);assert.equal((h.store.data.timing.sessions as unknown as ActiveRecord[])[0].payload.participants[0].configuration!.technical.gear,'27');
+  const before=r.body.configuration;let car=h.store.data.cars[0];h.store.mutate('car.save',{id:car.id,revision:car.revision,data:{name:'Renamed'}});let next=(await h.request('/v1/timing/cars/car-a')).body;assert.equal(next.configuration.configurationId,before.configurationId);assert.equal(next.car.name,'Renamed');
+  car=h.store.data.cars[0];h.store.mutate('car.save',{id:car.id,revision:car.revision,data:{technical:{gear:'30'}}});next=(await h.request('/v1/timing/cars/car-a')).body;assert.notEqual(next.configuration.configurationId,before.configurationId);
+  h.normal.participants[0].configuration=before;assert.equal((await send(h,h.normal)).status,200);assert.equal((h.store.data.timing.sessions as ActiveRecord[])[0].payload.participants[0].configuration!.technical.gear,'27');
 });
 test('database identity, media type, units, malformed JSON, version and unknown fields are explicit errors',async (t)=>{
   const h=await host(t);assert.equal((await send(h,h.normal,{headers:{'X-SlotForge-Database':''}})).body.code,'DATABASE_REQUIRED');assert.equal((await send(h,h.normal,{headers:{'X-SlotForge-Database':'other'}})).body.code,'DATABASE_MISMATCH');
@@ -75,14 +71,14 @@ test('idempotent revisions, conflict, correction, withdrawal and stale retry can
   const ordered=Object.fromEntries(Object.entries(h.normal).reverse());r=await send(h,ordered);assert.equal(r.body.duplicate,true);assert.equal(h.store.data.revision,revision);
   const conflict=clone(h.normal);conflict.name='Conflicting';assert.equal((await send(h,conflict)).body.code,'REVISION_CONFLICT');
   r=await send(h,h.correction);assert.equal(r.status,200);assert.equal(r.body.summaries[0].statistics.validLaps,1);assert.equal(r.body.summaries[0].statistics.bestLapMs,11000);assert.equal(r.body.summaries[0].statistics.distanceM,60);assert.equal(model.aggregate(h.store.data.timing.sessions,'car-a').wins,1);
-  assert.equal((await send(h,h.normal)).body.code,'STALE_REVISION');assert.equal((await send(h,h.withdrawal)).status,200);assert.equal(model.aggregate(h.store.data.timing.sessions,'car-a').sessions,0);assert.equal((await send(h,h.correction)).body.code,'STALE_REVISION');assert.equal((await send(h,h.withdrawal)).body.duplicate,true);assert.equal(h.store.data.timing.sessions.length,1);assert.equal((h.store.data.timing.sessions as unknown as ActiveRecord[])[0].history.length,2);
+  assert.equal((await send(h,h.normal)).body.code,'STALE_REVISION');assert.equal((await send(h,h.withdrawal)).status,200);assert.equal(model.aggregate(h.store.data.timing.sessions,'car-a').sessions,0);assert.equal((await send(h,h.correction)).body.code,'STALE_REVISION');assert.equal((await send(h,h.withdrawal)).body.duplicate,true);assert.equal(h.store.data.timing.sessions.length,1);assert.equal((h.store.data.timing.sessions as ActiveRecord[])[0].history.length,2);
   assert.equal((await h.request('/v1/timing/sessions/timing-demo/session-normal')).body.state,'withdrawn');assert.equal((await h.request('/v1/timing/sessions/timing-demo/missing')).status,404);
 });
 test('withdrawal arriving first leaves a durable tombstone; explicit higher revision can reinstate',()=>{
   const f=fixtures();integration.receive(f.store,f.withdrawal);assert.throws(()=>integration.receive(f.store,f.normal),(e: CodedError)=>e.apiCode==='STALE_REVISION');const restored=clone(f.normal);restored.revision=4;integration.receive(f.store,restored);assert.equal(model.aggregate(f.store.data.timing.sessions,'car-a').sessions,1);
 });
 test('multiple heats, cars and endurance drivers remain linked to captured configurations',()=>{
-  const f=fixtures();for(const p of [f.multi,f.endurance])assert.equal(integration.receive(f.store,p).state,'active');assert.equal(model.aggregate(f.store.data.timing.sessions,'car-a').validLaps,5);assert.equal(model.aggregate(f.store.data.timing.sessions,'car-b').validLaps,3);assert.equal((f.store.data.timing.sessions as unknown as ActiveRecord[])[1].payload.participants[0].stints[1].driverId,'driver-2');
+  const f=fixtures();for(const p of [f.multi,f.endurance])assert.equal(integration.receive(f.store,p).state,'active');assert.equal(model.aggregate(f.store.data.timing.sessions,'car-a').validLaps,5);assert.equal(model.aggregate(f.store.data.timing.sessions,'car-b').validLaps,3);assert.equal((f.store.data.timing.sessions as ActiveRecord[])[1].payload.participants[0].stints[1].driverId,'driver-2');
 });
 test('invalid and pit laps never set records; virtual and unlinked participants never add mileage',()=>{
   const f=fixtures(),p=f.normal.participants[0];p.laps[0].valid=false;p.laps[0].recordEligible=false;p.laps[0].distanceM=null;
@@ -94,7 +90,7 @@ test('classification adjustments do not rewrite measured laps or record eligibil
   const f=fixtures();f.normal.standings[0].classifiedLaps=100;f.normal.standings[0].classifiedElapsedMs=99999;f.normal.adjustments.push({participantId:'entry-1',kind:'time',amount:5000,reason:'Penalty already applied'});const s=integration.receive(f.store,f.normal).summaries[0].statistics;assert.equal(s.validLaps,2);assert.equal(s.measuredTimeMs,21000);assert.equal(s.bestLapMs,10000);assert.equal(s.wins,1);
 });
 test('missing cars reject atomically, archived cars accept explicitly and signatures cannot be changed',async (t)=>{
-  const h=await host(t),car=h.store.data.cars[0];h.store.mutate('car.archive',{id:car.id,revision:car.revision} as MutatePayloads['car.archive']);let r=await send(h,h.normal);assert.deepEqual(r.body.warnings,[{code:'CAR_ARCHIVED',carId:'car-a'}]);assert.equal((await h.request('/v1/timing/cars/car-a')).body.car.archived,true);
+  const h=await host(t),car=h.store.data.cars[0];h.store.mutate('car.archive',{id:car.id,revision:car.revision});let r=await send(h,h.normal);assert.deepEqual(r.body.warnings,[{code:'CAR_ARCHIVED',carId:'car-a'}]);assert.equal((await h.request('/v1/timing/cars/car-a')).body.car.archived,true);
   const p=clone(h.multi);p.participants[1].carId='missing';assert.equal((await send(h,p)).body.code,'CAR_NOT_FOUND');assert.equal(h.store.data.timing.sessions.length,1);
   for(const change of [(p: Malformed)=>p.participants[0].configuration.technical.gear='99',(p: Malformed)=>p.participants[0].configuration.carId='car-b',(p: Malformed)=>p.participants[0].configuration.signature='0'.repeat(64)]){const p=clone(h.correction);change(p);assert.equal((await send(h,p)).status,409);}
 });
@@ -116,14 +112,14 @@ test('legacy migration, manual records, private exports, submissions and invento
   const member=new Store();member.mutate('car.save',{data:{name:'Submitted car'}});const result=await h.request('/v1/submissions',makePackage(member.data,[member.data.cars[0].id]),{code:h.network.code});assert.equal(result.status,200);assert.equal(h.store.data.submissions[0].status,'pending');assert.equal(h.store.data.tests.length,1);
 });
 test('source scopes distinguish identical session and track names; correction removes old car contribution',()=>{
-  const f=fixtures();integration.receive(f.store,f.normal);const other=clone(f.normal);other.source.id='timing-other';integration.receive(f.store,other);assert.equal(f.store.data.timing.sessions.length,2);const moved=clone(f.normal);moved.revision=2;moved.participants[0].carId='car-b';moved.participants[0].configuration=f.profiles[1].configuration;integration.receive(f.store,moved);assert.equal(model.aggregate(f.store.data.timing.sessions,'car-a').sessions,1);assert.equal(model.aggregate(f.store.data.timing.sessions,'car-b').sessions,1);assert.deepEqual((f.store.data.timing.sessions as unknown as ActiveRecord[])[0].carIds,['car-a','car-b']);
+  const f=fixtures();integration.receive(f.store,f.normal);const other=clone(f.normal);other.source.id='timing-other';integration.receive(f.store,other);assert.equal(f.store.data.timing.sessions.length,2);const moved=clone(f.normal);moved.revision=2;moved.participants[0].carId='car-b';moved.participants[0].configuration=f.profiles[1].configuration;integration.receive(f.store,moved);assert.equal(model.aggregate(f.store.data.timing.sessions,'car-a').sessions,1);assert.equal(model.aggregate(f.store.data.timing.sessions,'car-b').sessions,1);assert.deepEqual((f.store.data.timing.sessions as ActiveRecord[])[0].carIds,['car-a','car-b']);
 });
 test('optional client summary is cross-checked, never trusted as accumulated totals',()=>{
   const f=fixtures();f.normal.participants[0].summary=model.statistics(f.normal,f.normal.participants[0]);integration.receive(f.store,f.normal);const bad=clone(f.normal);bad.revision=2;bad.participants[0].summary!.distanceM=9999;assert.throws(()=>integration.receive(f.store,bad),(e: CodedError)=>e.apiCode==='SUMMARY_MISMATCH');assert.equal(model.aggregate(f.store.data.timing.sessions,'car-a').distanceM,60);
 });
 test('simultaneous identical HTTP deliveries commit once; failure returns storage error and retry succeeds',async (t)=>{
   const h=await host(t);const before=h.store.data.revision;const replies=await Promise.all([send(h,h.normal),send(h,h.normal),send(h,h.normal)]);assert.equal(replies.filter(r=>r.body.duplicate===false).length,1);assert.equal(replies.filter(r=>r.body.duplicate===true).length,2);assert.equal(h.store.data.revision,before+1);
-  const persist=h.store.persist;h.store.persist=()=>{throw Error('disk failed');};assert.equal((await send(h,h.correction)).body.code,'STORAGE_FAILED');assert.equal((h.store.data.timing.sessions as unknown as ActiveRecord[])[0].payload.revision,1);h.store.persist=persist;assert.equal((await send(h,h.correction)).status,200);
+  const persist=h.store.persist;h.store.persist=()=>{throw Error('disk failed');};assert.equal((await send(h,h.correction)).body.code,'STORAGE_FAILED');assert.equal((h.store.data.timing.sessions as ActiveRecord[])[0].payload.revision,1);h.store.persist=persist;assert.equal((await send(h,h.correction)).status,200);
 });
 test('HTTP retry after server and store restart preserves session and withdrawal identity',async (t)=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-restart-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const f=fixtures();f.store.file=path.join(dir,'db.json');let network=new Network(f.store);t.after(()=>network.stop());await network.start();

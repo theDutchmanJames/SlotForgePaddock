@@ -1,30 +1,27 @@
 'use strict';
-import type { TestContext, Store as OpenStore, FileStore, CodedError } from '../types/any-tests-b.js';
+import type { TestContext, Store as OpenStore, FileStore, CodedError, TimingFixturesApi } from '../types/any-tests-b.js';
 import type { TimingRecord, TimingActive } from '../types/any-src-services.js';
-type FixturesModule=typeof import('./support/timing-fixtures.cjs');
-// the fixtures' sessions as Timing payloads (timing-fixtures.cjs infers loose string fields)
-type TimingFixtures=Omit<ReturnType<FixturesModule['fixtures']>,'normal'|'multi'|'endurance'|'correction'|'withdrawal'>&{normal: import('../types/any-src-services.js').TimingActive; multi: import('../types/any-src-services.js').TimingActive; endurance: import('../types/any-src-services.js').TimingActive; correction: import('../types/any-src-services.js').TimingActive; withdrawal: import('../types/any-src-services.js').TimingWithdrawal};
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path'),{DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite');
-const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),Q: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs'),QT: import('../src/query-timing.cjs').QueryTimingApi=require('../src/query-timing.cjs'),R=require('../renderer/timing-results-model.js'),P=require('../renderer/pace-model.js'),{fixtures}=require('./support/timing-fixtures.cjs') as {fixtures: (...a: Parameters<FixturesModule['fixtures']>)=>TimingFixtures};
-type Reader=InstanceType<import('../src/sqlite-query.cjs').SqliteQueryApi['Reader']>;
+const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),Q: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs'),QT: import('../src/query-timing.cjs').QueryTimingApi=require('../src/query-timing.cjs'),R=require('../renderer/timing-results-model.js'),P=require('../renderer/pace-model.js'),{fixtures}: TimingFixturesApi=require('./support/timing-fixtures.cjs');
+type Reader=import('../src/sqlite-query.cjs').Reader;
 // a row of the projection_audit table the fixture's triggers fill
 type AuditRow={kind: string; id: string; position: number|null};
 type Lane={id: string};
 // Collection.timing.sessions is typed Record<string, unknown>[]; it holds TimingRecords
 type Sessions=TimingRecord[];
 type ActiveRecord=TimingRecord&{payload: TimingActive};
-function fixture(t: TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-selective-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const f=fixtures(),s=new Store(path.join(dir,'db.sqlite')) as FileStore;s.replace(f.store.snapshot());T.receive(s,f.multi);
+function fixture(t: TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-selective-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const f=fixtures(),s=new Store(path.join(dir,'db.sqlite'));s.replace(f.store.snapshot());T.receive(s,f.multi);
  const db=new DatabaseSync(s.file);db.exec('CREATE TABLE projection_audit(kind TEXT,id TEXT,position INTEGER)');
  for(const op of ['INSERT','UPDATE','DELETE']){const row=op==='DELETE'?'OLD':'NEW';db.exec(`CREATE TRIGGER audit_lap_${op} AFTER ${op} ON query_laps BEGIN INSERT INTO projection_audit VALUES('lap-${op}',${row}.participant,${row}.position); END; CREATE TRIGGER audit_car_${op} AFTER ${op} ON query_car_results BEGIN INSERT INTO projection_audit VALUES('car-${op}',${row}.car_id,NULL); END;`);}
  db.close();return {...f,s};
 }
 function audit(s: FileStore){const db=new DatabaseSync(s.file);try{const rows=db.prepare('SELECT * FROM projection_audit').all().map((r)=>({...r}) as AuditRow);db.exec('DELETE FROM projection_audit');return rows;}finally{db.close();}}
-function compare(s: OpenStore){for(const id of ['car-a','car-b']){const actual=Q.read(s,null,(r: Reader)=>QT.page(r,id)).value;assert.deepEqual(actual.aggregate,R.aggregate(s.data.timing.sessions as unknown as Sessions,id));assert.deepEqual(actual.lanes.sort((a: Lane,b: Lane)=>a.id.localeCompare(b.id)),P.laneRecords(s.data,id).sort((a: Lane,b: Lane)=>a.id.localeCompare(b.id)));}
- for(const record of s.data.timing.sessions as unknown as Sessions){assert.deepEqual(Q.read(s,null,(r: Reader)=>QT.full(r,record.payload.source.id,record.payload.sessionId)).value!.payload,record.payload);assert.deepEqual(Q.read(s,null,(r: Reader)=>QT.receipt(r,record.payload.source.id,record.payload.sessionId)).value,T.receipt(s.data,record));}}
+function compare(s: OpenStore){for(const id of ['car-a','car-b']){const actual=Q.read(s,null,(r: Reader)=>QT.page(r,id)).value;assert.deepEqual(actual.aggregate,R.aggregate(s.data.timing.sessions as Sessions,id));assert.deepEqual(actual.lanes.sort((a: Lane,b: Lane)=>a.id.localeCompare(b.id)),P.laneRecords(s.data,id).sort((a: Lane,b: Lane)=>a.id.localeCompare(b.id)));}
+ for(const record of s.data.timing.sessions as Sessions){assert.deepEqual(Q.read(s,null,(r: Reader)=>QT.full(r,record.payload.source.id,record.payload.sessionId)).value!.payload,record.payload);assert.deepEqual(Q.read(s,null,(r: Reader)=>QT.receipt(r,record.payload.source.id,record.payload.sessionId)).value,T.receipt(s.data,record));}}
 function counters(t: TestContext){const seen={overlaps:[] as string[],summaries:[] as string[],cached:[] as string[][]},overlap=R.participantRequiresCorrection,summary=R.participantSummary,runs=P.sessionRuns;
  t.mock.method(R,'participantRequiresCorrection',(p: {id: string})=>{seen.overlaps.push(p.id);return overlap(p);});t.mock.method(R,'participantSummary',(s: unknown,p: {id: string},safe: unknown)=>{seen.summaries.push(p.id);return summary(s,p,safe);});t.mock.method(P,'sessionRuns',(...args: unknown[])=>{seen.cached.push([...((args[4] as Map<string, unknown>|undefined)?.keys()||[])]);return runs(...args);});return seen;}
 test('session labels refresh while laps and numerical calculations are reused, including after restart',(t)=>{
- const f=fixture(t),s=new Store(f.s.file) as FileStore,seen=counters(t),p=structuredClone(f.multi);p.revision=2;p.name='Renamed event';p.track.name='Renamed circuit';p.heats[0].name='New heat label';p.participants[0].drivers[0].name='Corrected driver';
+ const f=fixture(t),s=new Store(f.s.file),seen=counters(t),p=structuredClone(f.multi);p.revision=2;p.name='Renamed event';p.track.name='Renamed circuit';p.heats[0].name='New heat label';p.participants[0].drivers[0].name='Corrected driver';
  T.receive(s,p);assert.deepEqual(seen.overlaps,[]);assert.deepEqual(seen.summaries,[]);assert.deepEqual(seen.cached,[['entry-1','entry-2']]);assert.equal(audit(s).filter((r)=>r.kind.startsWith('lap-')).length,0);compare(s);
  const runs=Q.read(s,null,(r: Reader)=>QT.page(r,'car-a')).value.records[0]._query!.runs;assert.equal(runs[0].session,p.name);assert.equal(runs[0].track,p.track.name);assert.equal(runs[0].driver,'Corrected driver');
 });
@@ -46,7 +43,7 @@ test('tail removal, reordered laps, changed participant identities and withdrawa
  p.revision=6;T.receive(f.s,p);assert.equal(audit(f.s).filter((r)=>r.kind==='lap-INSERT').length,7);compare(f.s);
 });
 test('global quarantine transitions invalidate all contributions even if one participant changed',(t)=>{
- const f=fixture(t);f.s.transact((db: import('../types/domain.js').Collection)=>{const r=(db.timing.sessions as unknown as ActiveRecord[])[0];r.payload.heats[1].startedAtMs=0;r.payload.participants[0].laps.at(-1)!.durationMs=50000;r.contentHash=T.digest(r.payload);});
+ const f=fixture(t);f.s.transact((db: import('../types/domain.js').Collection)=>{const r=(db.timing.sessions as ActiveRecord[])[0];r.payload.heats[1].startedAtMs=0;r.payload.participants[0].laps.at(-1)!.durationMs=50000;r.contentHash=T.digest(r.payload);});
  const changes=audit(f.s);assert.equal(changes.filter((r)=>r.kind.startsWith('lap-')).length,1);assert.equal(changes.filter((r)=>r.kind==='car-UPDATE').length,2);compare(f.s);assert.equal(Q.read(f.s,null,(r: Reader)=>QT.page(r,'car-b')).value.aggregate.sessions,0);
  const p=structuredClone(f.multi);p.revision=2;T.receive(f.s,p);const restored=audit(f.s);assert.equal(restored.filter((r)=>r.kind.startsWith('lap-')).length,1);assert.equal(restored.filter((r)=>r.kind==='car-UPDATE').length,2);compare(f.s);
 });

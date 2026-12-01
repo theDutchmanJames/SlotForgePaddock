@@ -66,7 +66,7 @@ for (const scoped of [false, true])
       const file = path.join(dir, 'db.sqlite');
       let s = new Store(file);
       const carId = s.mutate('car.save', { data: { name: 'Old racer' } }).result;
-      const motor = s.mutate('part.save', { data: { name: 'Motor', quantity: 0, tracking: 'quantity' } }).result as string;
+      const motor = s.mutate('part.save', { data: { name: 'Motor', quantity: 0, tracking: 'quantity' } }).result;
       const run = async (action: MutateAction, p: Loose): Promise<unknown> => {
         if (!scoped) return s.mutate(action, { revision: s.data.revision, ...p }).result;
         s = new Store(file, { deferred: true });
@@ -106,10 +106,10 @@ for (const scoped of [false, true])
         return ((v as typeof v & { data?: typeof v }).data || v).planning.shoppingLists!.filter((l: ShoppingList) => l.source.kind === 'job').map((l: ShoppingList) => l.name);
       };
       assert.deepEqual(shown(), ['Bravo · Rebuild Bravo']);
-      const car = (new Store(file).snapshot() as Collection).cars.find((c) => c.id === carId);
+      const car = (new Store(file).snapshot()).cars.find((c) => c.id === carId);
       await run('car.save', { id: carId, revision: car!.revision, data: { name: 'Delta' } });
       assert.deepEqual(shown(), ['Delta · Rebuild Bravo'], 'the car rename shows at once');
-      const job = (new Store(file).snapshot() as Collection).jobs.find((j) => j.carId === carId);
+      const job = (new Store(file).snapshot()).jobs.find((j) => j.carId === carId);
       await run('job.edit', { id: job!.id, name: 'Fresh racer', notes: '', category: 'rebuild' });
       assert.deepEqual(shown(), ['Delta · Fresh racer'], 'the job rename shows too');
     }

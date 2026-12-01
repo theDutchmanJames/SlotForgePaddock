@@ -1,8 +1,6 @@
 'use strict';
-import type { TestContext, Store as StoreInstance, FileStore, Loose } from '../types/any-tests-b.js';
-import type { Collection } from '../types/domain.js';
+import type { TestContext, Store as StoreInstance, Loose } from '../types/any-tests-b.js';
 import type { MutateAction } from '../types/mutate.js';
-type Line={id: string; buildId?: string; received?: number; supplier?: string};
 type Correction=import('../types/domain.js').ReceiptCorrection;
 /** a purchase after corrections: its order log, corrections and price are known to be there */
 type Purchase=import('../types/domain.js').Purchase & Required<Pick<import('../types/domain.js').Purchase,'receiptCorrections'|'orderLog'|'price'>>;
@@ -10,10 +8,10 @@ const test: typeof import('node:test')=require('node:test'),assert: typeof impor
 const {Store,validateDatabase}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),O: import('../src/purchase-orders.cjs').PurchaseOrdersApi=require('../src/purchase-orders.cjs'),Model=require('../renderer/build-model.js');
 const act=<R = string,>(s: StoreInstance,a: MutateAction,p: Loose={})=>s.mutate(a,{revision:s.data.revision,...p},{snapshot:false}).result as R;
 function fixture(){const s=new Store(),part=act(s,'part.save',{data:{name:'Tyres',tracking:'quantity',quantity:0}}),a=act(s,'planning.shopping.add',{partId:part,quantity:6,supplier:'Shop A',unitPrice:'1.25',currency:'eur'}),b=act(s,'planning.shopping.add',{partId:part,quantity:4,supplier:'Shop B'});return {s,part,a,b};}
-const row=(s: StoreInstance,id: string)=>s.data.planning.shopping.find((l: Line)=>l.id===id)!;
+const row=(s: StoreInstance,id: string)=>s.data.planning.shopping.find((l)=>l.id===id)!;
 const batch=(s: StoreInstance,action: string,entries: unknown[][])=>act(s,('planning.'+action) as MutateAction,{entries:entries.map(([id,quantity])=>({id,quantity})),confirmed:true});
 const correct=(s: StoreInstance,id: string,receiptId: string,quantity: number,restoreOrdered=true)=>act(s,'planning.receipt.correct',{id,receiptId,quantity,restoreOrdered,reason:'Wrong intake quantity',confirmed:true});
-function disk(t: TestContext,s: StoreInstance){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-orders-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const file=path.join(dir,'db.sqlite');new Store(file).replace(s.snapshot());return new Store(file,{deferred:true}) as FileStore;}
+function disk(t: TestContext,s: StoreInstance){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-orders-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const file=path.join(dir,'db.sqlite');new Store(file).replace(s.snapshot());return new Store(file,{deferred:true});}
 
 test('bulk partial deliveries retain each source, capture prices and never reserve stock',()=>{
  const {s,part,a,b}=fixture();batch(s,'order.place',[[a,5],[b,4]]);assert.equal(s.data.parts[0].quantity,0);batch(s,'delivery.receive',[[a,2],[b,3]]);
@@ -28,8 +26,8 @@ test('whole delivery rolls back when a later line fails, including duplicated an
 test('split delivery reconciles only after all build allocations, retaining both build IDs',()=>{
  const s=new Store(),part=act(s,'part.save',{data:{name:'Axle',quantity:0,tracking:'quantity'}});
  const draft=(name: string)=>act(s,'build.draft.save',{data:{...Model.blank(),name,parts:[{key:'axle',partId:part,name:'Axle',quantity:2,slot:'',position:'Rear'}]}});
- const first=draft('Build one'),second=draft('Build two'),[a,b]=s.data.planning.shopping.map((l: Line)=>l.id);batch(s,'delivery.receive',[[a,2],[b,2]]);
- assert.equal(s.data.parts[0].quantity,4);assert.deepEqual(s.data.planning.shopping.map((l: Line)=>l.buildId),[first,second]);assert.deepEqual(s.data.planning.shopping.map((l: Line)=>l.received),[2,2]);assert.equal(s.data.buildDrafts.length,2);assert.equal(s.data.cars.length,0);
+ const first=draft('Build one'),second=draft('Build two'),[a,b]=s.data.planning.shopping.map((l)=>l.id);batch(s,'delivery.receive',[[a,2],[b,2]]);
+ assert.equal(s.data.parts[0].quantity,4);assert.deepEqual(s.data.planning.shopping.map((l)=>l.buildId),[first,second]);assert.deepEqual(s.data.planning.shopping.map((l)=>l.received),[2,2]);assert.equal(s.data.buildDrafts.length,2);assert.equal(s.data.cars.length,0);
 });
 test('cancelling outstanding orders returns active needs to buy, without touching received stock',()=>{
  const {s,a}=fixture();batch(s,'order.place',[[a,6]]);batch(s,'delivery.receive',[[a,2]]);batch(s,'order.cancel',[[a,3]]);assert.equal(row(s,a).purchase!.ordered,1);assert.equal(row(s,a).received,2);assert.equal((require('../src/purchasing.cjs') as import('../src/purchasing.cjs').PurchasingApi).counts(row(s,a)).toBuy,3);assert.equal(s.data.parts[0].quantity,2);assert.equal(row(s,a).purchase!.orderLog![1].quantity,3);assert.throws(()=>batch(s,'order.cancel',[[a,2]]),/exceeds/);
@@ -57,27 +55,27 @@ test('prices are exact hundredths, currencies separate and unknown prices are no
  for(const value of ['NaN','Infinity','-1','1.001','1e2','1,25','10000001'])assert.throws(()=>O.price(value,'EUR'));assert.throws(()=>O.price('','EUR'));assert.throws(()=>O.price('1','EU'));assert.equal(O.price('',''),null);assert.deepEqual(O.price('0','eur'),{minor:0,currency:'EUR'});act(s,'planning.shopping.edit',{id:a,unitPrice:'',currency:''});assert.equal(row(s,a).purchase!.price,undefined);
 });
 test('legacy aggregate receipts remain intact and old ordered balances seed a truthful audit baseline',()=>{
- const {s,a}=fixture();s.transact((db: Collection)=>{const l=db.planning.shopping.find((l: Line)=>l.id===a);l!.received=2;l!.purchase!.legacyReceived=2;l!.purchase!.ordered=2;});batch(s,'delivery.receive',[[a,1]]);batch(s,'order.cancel',[[a,1]]);assert.equal(row(s,a).purchase!.orderBaseline,2);assert.equal(row(s,a).purchase!.legacyReceived,2);assert.throws(()=>correct(s,a,'legacy',1),/Legacy/);validateDatabase(s.snapshot());
+ const {s,a}=fixture();s.transact((db)=>{const l=db.planning.shopping.find((l)=>l.id===a);l!.received=2;l!.purchase!.legacyReceived=2;l!.purchase!.ordered=2;});batch(s,'delivery.receive',[[a,1]]);batch(s,'order.cancel',[[a,1]]);assert.equal(row(s,a).purchase!.orderBaseline,2);assert.equal(row(s,a).purchase!.legacyReceived,2);assert.throws(()=>correct(s,a,'legacy',1),/Legacy/);validateDatabase(s.snapshot());
 });
 test('SQLite deferred writes and receipt retries survive restart without double receiving',(t)=>{
  const f=fixture(),s=disk(t,f.s),R: import('../src/command-receipts.cjs').CommandReceiptsApi=require('../src/command-receipts.cjs'),sql: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs');batch(s,'order.place',[[f.a,4],[f.b,3]]);
- const input={id:'delivery',databaseId:s.data.id,epoch:sql.syncState(s.file).epoch!,action:'planning.delivery.receive',payload:{revision:s.data.revision,confirmed:true,entries:[{id:f.a,quantity:2},{id:f.b,quantity:1}]}};
- R.execute(s,input);const reopened=new Store(s.file,{deferred:true});assert.equal(R.execute(reopened,input).duplicate,true);const saved=new Store(s.file);assert.equal(saved.data.parts[0].quantity,3);assert.equal(row(saved,f.a)!.purchase!.receipts.length,1);
- correct(reopened,f.a,row(saved,f.a)!.purchase!.receipts[0].id,1);assert.equal(new Store(s.file).data.parts[0].quantity,2);assert.ok(!reopened.deferredState!.stats.loadedSections.includes('timing.sessions'));
+ const input={id:'delivery',databaseId:s.data.id,epoch:sql.syncState(s.file).epoch,action:'planning.delivery.receive',payload:{revision:s.data.revision,confirmed:true,entries:[{id:f.a,quantity:2},{id:f.b,quantity:1}]}};
+ R.execute(s,input);const reopened=new Store(s.file,{deferred:true});assert.equal(R.execute(reopened,input).duplicate,true);const saved=new Store(s.file);assert.equal(saved.data.parts[0].quantity,3);assert.equal(row(saved,f.a).purchase!.receipts.length,1);
+ correct(reopened,f.a,row(saved,f.a).purchase!.receipts[0].id,1);assert.equal(new Store(s.file).data.parts[0].quantity,2);assert.ok(!reopened.deferredState!.stats.loadedSections.includes('timing.sessions'));
 });
 test('receipt storage failure rolls back the entire allocated delivery and sync cursor',(t)=>{
  const f=fixture(),s=disk(t,f.s),R: import('../src/command-receipts.cjs').CommandReceiptsApi=require('../src/command-receipts.cjs'),sql: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs'),cursor=sql.syncState(s.file),before=new Store(s.file).snapshot(),db=new(require('node:sqlite').DatabaseSync)(s.file);
  try{R.ensure(db);db.exec("CREATE TRIGGER fail_order_receipt BEFORE INSERT ON command_receipts BEGIN SELECT RAISE(ABORT,'receipt failed'); END;");}finally{db.close();}
- const command={id:'failing-delivery',databaseId:s.data.id,epoch:cursor.epoch!,action:'planning.delivery.receive',payload:{revision:s.data.revision,confirmed:true,entries:[{id:f.a,quantity:2},{id:f.b,quantity:2}]}};
+ const command={id:'failing-delivery',databaseId:s.data.id,epoch:cursor.epoch,action:'planning.delivery.receive',payload:{revision:s.data.revision,confirmed:true,entries:[{id:f.a,quantity:2},{id:f.b,quantity:2}]}};
  assert.throws(()=>R.execute(s,command),/receipt failed/);assert.deepEqual(new Store(s.file).snapshot(),before);assert.deepEqual(sql.syncState(s.file),cursor);
 });
 test('grouped query totals span pages and bulk editor loads only selected purchase context',(t)=>{
- const {s,a}=fixture();s.transact((db: Collection)=>{const first=db.planning.shopping.find((l: Line)=>l.id===a);db.planning.shopping=Array.from({length:65},(_,i)=>({...JSON.parse(JSON.stringify(first)),id:'line-'+i,supplier:i%2?'B':'A'}));});const d=disk(t,s),{view}: import('../src/view-query.cjs').ViewQueryApi=require('../src/view-query.cjs');let v=view(d,{page:'Shopping List',shopping:{groupBySupplier:true}});assert.equal(v.planning.shopping.length,30);assert.equal((v._view.shopping!.totals.currencies[0] as {currency: string; toBuy: string}).toBuy,'48750');assert.ok(v.planning.shopping.every((l: Line)=>l.supplier==='A'));
- v=view(d,{page:'Shopping List',editor:{action:'shop-bulk-receive',selected:['line-0','line-64']}});assert.deepEqual(v.planning.shopping.map((l: Line)=>l.id),['line-0','line-64']);assert.equal(v.parts[0].name,'Tyres');assert.equal(v.timing.sessions.length,0);assert.throws(()=>view(d,{page:'Shopping List',shopping:{groupBySupplier:'yes'}}),/grouping/);
+ const {s,a}=fixture();s.transact((db)=>{const first=db.planning.shopping.find((l)=>l.id===a);db.planning.shopping=Array.from({length:65},(_,i)=>({...JSON.parse(JSON.stringify(first)),id:'line-'+i,supplier:i%2?'B':'A'}));});const d=disk(t,s),{view}: import('../src/view-query.cjs').ViewQueryApi=require('../src/view-query.cjs');let v=view(d,{page:'Shopping List',shopping:{groupBySupplier:true}});assert.equal(v.planning.shopping.length,30);assert.equal((v._view.shopping!.totals.currencies[0] as {currency: string; toBuy: string}).toBuy,'48750');assert.ok(v.planning.shopping.every((l)=>l.supplier==='A'));
+ v=view(d,{page:'Shopping List',editor:{action:'shop-bulk-receive',selected:['line-0','line-64']}});assert.deepEqual(v.planning.shopping.map((l)=>l.id),['line-0','line-64']);assert.equal(v.parts[0].name,'Tyres');assert.equal(v.timing.sessions.length,0);assert.throws(()=>view(d,{page:'Shopping List',shopping:{groupBySupplier:'yes'}}),/grouping/);
 });
 test('tampered audit quantities, IDs, prices and corrections fail database validation',()=>{
  const {s,a}=fixture();batch(s,'order.place',[[a,4]]);batch(s,'delivery.receive',[[a,3]]);correct(s,a,row(s,a).purchase!.receipts[0].id,1);
- for(const change of [(p: Purchase)=>p.receiptCorrections=null as unknown as Correction[],(p: Purchase)=>p.receiptCorrections=false as unknown as Correction[],(p: Purchase)=>p.orderLog[0].id='prototype',(p: Purchase)=>p.orderLog[0].quantity=5,(p: Purchase)=>p.receiptCorrections[0].fromOrdered=0,(p: Purchase)=>p.receiptCorrections[0].quantity=4,(p: Purchase)=>p.receiptCorrections[0]=null as unknown as Correction,(p: Purchase)=>p.price.minor=1.5,(p: Purchase)=>p.orderLog[0].id=p.receipts[0].id]){const db=s.snapshot();change(db.planning.shopping.find((l: Line)=>l.id===a)!.purchase as Purchase);assert.throws(()=>validateDatabase(db));} // deliberately invalid input (null and false corrections)
+ for(const change of [(p: Purchase)=>p.receiptCorrections=null as unknown as Correction[],(p: Purchase)=>p.receiptCorrections=false as unknown as Correction[],(p: Purchase)=>p.orderLog[0].id='prototype',(p: Purchase)=>p.orderLog[0].quantity=5,(p: Purchase)=>p.receiptCorrections[0].fromOrdered=0,(p: Purchase)=>p.receiptCorrections[0].quantity=4,(p: Purchase)=>p.receiptCorrections[0]=null as unknown as Correction,(p: Purchase)=>p.price.minor=1.5,(p: Purchase)=>p.orderLog[0].id=p.receipts[0].id]){const db=s.snapshot();change(db.planning.shopping.find((l)=>l.id===a)!.purchase as Purchase);assert.throws(()=>validateDatabase(db));} // deliberately invalid input (null and false corrections)
 });
 
 test('correction protects stored assembly components and invalid individual bulk intake is atomic',()=>{
@@ -89,8 +87,8 @@ test('correction protects stored assembly components and invalid individual bulk
 
 test('correction recovery fences and competing orders reject uncertain writes without changing receipts',async (t)=>{
  const f=fixture(),s=disk(t,f.s),sql: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs'),R: import('../src/command-receipts.cjs').CommandReceiptsApi=require('../src/command-receipts.cjs');batch(s,'delivery.receive',[[f.a,2]]);
- const input={id:'correction',databaseId:s.data.id,epoch:sql.syncState(s.file).epoch!,action:'planning.receipt.correct',payload:{revision:s.data.revision,id:f.a,receiptId:row(s,f.a).purchase!.receipts[0].id,quantity:1,restoreOrdered:false,reason:'Count corrected',confirmed:true}};
+ const input={id:'correction',databaseId:s.data.id,epoch:sql.syncState(s.file).epoch,action:'planning.receipt.correct',payload:{revision:s.data.revision,id:f.a,receiptId:row(s,f.a).purchase!.receipts[0].id,quantity:1,restoreOrdered:false,reason:'Count corrected',confirmed:true}};
  R.execute(s,input);assert.equal(R.execute(new Store(s.file,{deferred:true}),input).duplicate,true);assert.throws(()=>R.execute(new Store(s.file,{deferred:true}),{...input,payload:{...input.payload,quantity:2}}),/different content/);
  assert.throws(()=>R.execute(new Store(s.file,{deferred:true}),{...input,id:'old-epoch',epoch:'old-generation'}),/replaced/);
- const current=new Store(s.file),payload={revision:current.data.revision,confirmed:true,entries:[{id:f.b,quantity:4}]};const results=await Promise.allSettled(['a','b'].map(commandId=>new Store(s.file,{deferred:true}).mutateAsync('planning.order.place',payload,{snapshot:false,commandId})));assert.equal(results.filter(r=>r.status==='fulfilled').length,1);assert.equal(new Store(s.file).data.parts[0].quantity,1);assert.equal(row(new Store(s.file),f.b)!.purchase!.ordered,4);
+ const current=new Store(s.file),payload={revision:current.data.revision,confirmed:true,entries:[{id:f.b,quantity:4}]};const results=await Promise.allSettled(['a','b'].map(commandId=>new Store(s.file,{deferred:true}).mutateAsync('planning.order.place',payload,{snapshot:false,commandId})));assert.equal(results.filter(r=>r.status==='fulfilled').length,1);assert.equal(new Store(s.file).data.parts[0].quantity,1);assert.equal(row(new Store(s.file),f.b).purchase!.ordered,4);
 });

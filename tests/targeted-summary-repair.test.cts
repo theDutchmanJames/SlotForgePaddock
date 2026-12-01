@@ -2,10 +2,7 @@
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path'),{DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite');
 const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),S: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs');
 const totals: import('../src/query-totals.cjs').QueryTotals=require('../src/query-totals.cjs'),performance: import('../src/query-performance.cjs').QueryPerformance=require('../src/query-performance.cjs');
-import type { TestContext, Store as OpenStore, FileStore } from '../types/any-tests-b.js';
-import type { TimingActive, TimingWithdrawal } from '../types/any-src-services.js';
-/** the timing fixtures with their sessions typed as Timing sends them (the support file widens `state` to string) */
-type Sessions = Omit<ReturnType<typeof import('./support/timing-fixtures.cjs').fixtures>, 'normal' | 'multi' | 'endurance' | 'correction' | 'withdrawal'> & { normal: TimingActive; multi: TimingActive; endurance: TimingActive; correction: TimingActive; withdrawal: TimingWithdrawal };
+import type { TestContext, Store as OpenStore, TimingFixturesApi } from '../types/any-tests-b.js';
 type Db = import('node:sqlite').DatabaseSync;
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 function sql<T>(file: string,fn: (db: Db) => T): T{const db=new DatabaseSync(file);try{return fn(db);}finally{db.close();}}
@@ -13,7 +10,7 @@ function dump(db: Db){return db.prepare("SELECT name FROM sqlite_master WHERE ty
 function objects(db: Db){return db.prepare("SELECT type,name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name").all();}
 async function fixture(t: TestContext){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-targeted-repair-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
- const f=(require('./support/timing-fixtures.cjs') as typeof import('./support/timing-fixtures.cjs')).fixtures() as Sessions,store=new Store(path.join(dir,'db.sqlite')) as FileStore;store.replace(f.store.snapshot());T.receive(store,f.multi);
+ const f=(require('./support/timing-fixtures.cjs') as TimingFixturesApi).fixtures(),store=new Store(path.join(dir,'db.sqlite'));store.replace(f.store.snapshot());T.receive(store,f.multi);
  await store.mutateAsync('work.add',{carId:'car-a',title:'Keep receipt',type:'maintenance'},{commandId:'kept-receipt',snapshot:false});
  return {...f,store};
 }

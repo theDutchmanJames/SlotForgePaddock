@@ -1,18 +1,11 @@
-import type { TestContext, CodedError } from '../types/any-tests-b.js';
-import type { Car, Collection } from '../types/domain.js';
-import type { TimingActive, TimingWithdrawal, TimingPayload } from '../types/any-src-services.js';
-type FixturesModule=typeof import('./support/timing-fixtures.cjs');
-/** the support fixtures with their Timing payloads typed as the integration reads them */
-type TimingFixtures=Omit<ReturnType<FixturesModule['fixtures']>,'normal'|'multi'|'endurance'|'correction'|'withdrawal'>&{normal: TimingActive; multi: TimingActive; endurance: TimingActive; correction: TimingActive; withdrawal: TimingWithdrawal};
-type FixturesApi={fixtures: (...a: Parameters<FixturesModule['fixtures']>)=>TimingFixtures};
-/** the collection as the telemetry export reads it (its timing sessions are typed there) */
-type TelemetrySource=Parameters<import('../src/telemetry-export.cjs').TelemetryExportApi['handle']>[0];
+import type { TestContext, CodedError, TimingFixturesApi } from '../types/any-tests-b.js';
+import type { TimingPayload } from '../types/any-src-services.js';
 /** what a request in these tests may change: password, database header, method and extra headers */
 type RequestOptions={code?: string; database?: string; method?: string; headers?: Record<string, string>};
-type ResultsPage=Extract<ReturnType<import('../src/telemetry-export.cjs').TelemetryExportApi['handle']>,{entries: unknown}>;
+type ResultsPage=import('../src/telemetry-export.cjs').TelemetryReplies['index'];
 const nodeTest: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 const test=(name: string,fn: (t: TestContext)=>void|Promise<void>)=>nodeTest(name,{timeout:10000},fn);
-const {fixtures}: FixturesApi=require('./support/timing-fixtures.cjs');
+const {fixtures}: TimingFixturesApi=require('./support/timing-fixtures.cjs');
 const timing: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),{Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs');
 test('Telemetry reads complete results without private database fields and follows corrections/withdrawals',async (t)=>{
  const f=fixtures(),host=new Network(f.store);timing.receive(f.store,f.normal);await host.start();t.after(()=>host.stop());
@@ -71,7 +64,7 @@ test('Dealership shared password reads Telemetry; all endpoints enforce identity
 test('stable snapshot survives unrelated edits, detects corrections and preserves captured configurations',async (t)=>{
  const h=await setup(t);timing.receive(h.store,h.normal);const first=(await h.get(route)).body;
  contract.validate(first,contract.schema.$defs.telemetryIndex);assert.equal(first.entries[0].track.sourceId,'timing-demo');assert.deepEqual(first.entries[0].carIds,['car-a']);
- h.store.mutate('car.save',{id:'car-a',revision:h.store.data.cars[0].revision,data:{name:'Renamed',technical:{gear:'30'},privateNotes:'Do not disclose'}} as import('../types/mutate.js').MutatePayloads['car.save']);
+ h.store.mutate('car.save',{id:'car-a',revision:h.store.data.cars[0].revision,data:{name:'Renamed',technical:{gear:'30'},privateNotes:'Do not disclose'}});
  assert.equal((await h.get('/v1/telemetry/status')).body.snapshot,first.snapshot);
  assert.equal((await h.get(itemRoute+'?revision='+first.databaseRevision)).body.code,'SNAPSHOT_CHANGED');
  const fetched=(await h.get(itemRoute+'?snapshot='+first.snapshot)).body;contract.validate(fetched,contract.schema.$defs.telemetryResult);assert.equal(fetched.payload.participants[0].configuration.technical.gear,'27');assert.equal(JSON.stringify(fetched).includes('Do not disclose'),false);
@@ -111,14 +104,14 @@ test('large withdrawal metadata also respects response byte budget',()=>{
  const f=fixtures();timing.receive(f.store,f.withdrawal);
  const record=f.store.data.timing.sessions[0];record.carIds=Array.from({length:10000},(_,i)=>'car-'+String(i).padStart(95,'x'));
  f.store.data.timing.sessions=Array.from({length:3},(_,i)=>({...record,payload:{...record.payload as TimingPayload,sessionId:'withdrawal-'+i}}));
- const page=(telemetry.handle(f.store.data as unknown as TelemetrySource,'GET',new URL('http://localhost'+route),{timingResults:true},f.store.data.id) as ResultsPage);
+ const page=(telemetry.handle(f.store.data,'GET',new URL('http://localhost'+route),{timingResults:true},f.store.data.id) as ResultsPage);
  assert.equal(page.entries.length,1);assert.equal(page.nextOffset,1);assert.ok(Buffer.byteLength(JSON.stringify(page))<2*1024*1024);
 });
 
 test('HTTP notifications are quiet on private edits and include only tokens on result changes',async (t)=>{
  const h=await setup(t),s=await stream(h,t);const initial=await s.next();
  let delivered=false;const pending=s.next().then((value)=>{delivered=true;return value;});
- h.store.transact((db: Collection)=>{db.cars[0].privateNotes='Quiet private edit';});await tick();await tick();assert.equal(delivered,false);
+ h.store.transact((db)=>{db.cars[0].privateNotes='Quiet private edit';});await tick();await tick();assert.equal(delivered,false);
  timing.receive(h.store,h.normal);const changed=await pending;assert.notEqual(changed.snapshot,initial.snapshot);assert.deepEqual(Object.keys(changed).sort(),['databaseId','snapshot','version']);
  const before=changed.snapshot;timing.receive(h.store,h.correction);assert.notEqual((await s.next()).snapshot,before);
  h.network.controls({access:'timing',password:'new password'});assert.equal(await s.next(),null);
@@ -141,16 +134,16 @@ test('stream limits and backpressure do not allow unbounded buffering',async (t)
 test('restart, older/same-revision restores and removed sessions reconcile using content tokens',async (t)=>{
  const h=await setup(t);timing.receive(h.store,h.normal);const saved=h.store.snapshot(),before=(await h.get(route)).body;
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-telemetry-restart-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
- const file=path.join(dir,'db.json');fs.writeFileSync(file,JSON.stringify(saved));const reloaded=new Store(file);assert.equal(telemetry.manifest(reloaded.data as unknown as TelemetrySource).snapshot,before.snapshot);
+ const file=path.join(dir,'db.json');fs.writeFileSync(file,JSON.stringify(saved));const reloaded=new Store(file);assert.equal(telemetry.manifest(reloaded.data).snapshot,before.snapshot);
  timing.receive(h.store,h.correction);const corrected=(await h.get(route)).body;
  saved.revision=h.store.data.revision;h.store.replace(saved);const restored=(await h.get(route)).body;assert.equal(restored.databaseRevision,corrected.databaseRevision);assert.equal(restored.snapshot,before.snapshot);assert.notEqual(restored.snapshot,corrected.snapshot);
  assert.equal((await h.get(itemRoute+'?snapshot='+corrected.snapshot)).status,409);
- h.store.transact((db: Collection)=>{db.timing.sessions=[];});const removed=(await h.get(route)).body;assert.equal(removed.entries.length,0);assert.notEqual(removed.snapshot,restored.snapshot);
+ h.store.transact((db)=>{db.timing.sessions=[];});const removed=(await h.get(route)).body;assert.equal(removed.entries.length,0);assert.notEqual(removed.snapshot,restored.snapshot);
 });
 
 test('multi-heat, endurance, invalid/pit laps and virtual entries retain exact measured data',async (t)=>{
  const h=await setup(t);for(const payload of [h.multi,h.endurance])timing.receive(h.store,payload);
- const virtual=structuredClone(h.normal);virtual.sessionId='virtual';const p=structuredClone(virtual.participants[0]);p.id='rival';p.kind='virtual';p.carId=null;p.configuration=null as unknown as typeof p.configuration;p.laps.forEach((l: {id: string})=>l.id='rival-'+l.id);virtual.participants.push(p);timing.receive(h.store,virtual);
+ const virtual=structuredClone(h.normal);virtual.sessionId='virtual';const p=structuredClone(virtual.participants[0]);p.id='rival';p.kind='virtual';p.carId=null;p.configuration=null;p.laps.forEach((l)=>l.id='rival-'+l.id);virtual.participants.push(p);timing.receive(h.store,virtual);
  const index=(await h.get(route)).body;
  for(const payload of [h.multi,h.endurance,virtual]){
   const response=(await h.get(route+'/'+payload.source.id+'/'+payload.sessionId+'?snapshot='+index.snapshot)).body;
@@ -158,7 +151,7 @@ test('multi-heat, endurance, invalid/pit laps and virtual entries retain exact m
   assert.equal(JSON.stringify(response).includes(h.store.data.timing.key!),false);
   if(payload===virtual){assert.equal(response.receipt.summaries[1].included,false);assert.equal(response.receipt.summaries[0].statistics.recordEligibleLaps,2);}
  }
- const before=h.store.snapshot();h.store.mutate('car.archive',{id:'car-a',revision:h.store.data.cars[0].revision} as import('../types/mutate.js').MutatePayloads['car.archive']);assert.equal((await h.get(route)).body.snapshot,index.snapshot);
+ const before=h.store.snapshot();h.store.mutate('car.archive',{id:'car-a',revision:h.store.data.cars[0].revision});assert.equal((await h.get(route)).body.snapshot,index.snapshot);
  const result=(await h.get(route+'/timing-demo/session-multi?snapshot='+index.snapshot)).body;assert.deepEqual(result.payload,before.timing.sessions[0].payload);
 });
 
@@ -171,11 +164,11 @@ test('published Telemetry fixtures and standalone schema match executable respon
   contract.validate(data,contract.schema.$defs[definition]);
   if(data.payload){assert.equal(timing.digest(data.payload),data.receipt.contentHash);timing.validatePayload(data.payload,{stored:true});}
  }
- const f=fixtures();assert.equal(telemetry.handle(f.store.data as unknown as TelemetrySource,'GET',new URL('http://localhost/v1/telemetry/status'),{timingResults:true},f.store.data.id).version,1);
+ const f=fixtures();assert.equal(telemetry.handle(f.store.data,'GET',new URL('http://localhost/v1/telemetry/status'),{timingResults:true},f.store.data.id).version,1);
 });
 
 test('historical results remain attached to their ID when a restored collection lacks the car',async (t)=>{
- const h=await setup(t);timing.receive(h.store,h.normal);h.store.transact((db: Collection)=>{db.cars=db.cars.filter((c: Car)=>c.id!=='car-a');});
+ const h=await setup(t);timing.receive(h.store,h.normal);h.store.transact((db)=>{db.cars=db.cars.filter((c)=>c.id!=='car-a');});
  const index=(await h.get(route+'?carId=car-a')).body;assert.deepEqual(index.entries[0].carIds,['car-a']);
  const result=(await h.get(itemRoute+'?snapshot='+index.snapshot)).body;assert.equal(result.payload.participants[0].carId,'car-a');assert.equal(result.payload.participants[0].configuration.carId,'car-a');
 });
@@ -189,7 +182,7 @@ test('completed Telemetry contract has summaries, token aliases and bounded long
  assert.equal(status.capabilities.telemetry.changes,'/v1/telemetry/changes');assert.ok(status.capabilities.telemetry.filters.includes('trackId'));
  const initial=(await h.get(route)).body;assert.equal(initial.changeToken,initial.snapshot);
  const pending=await beginWait(h,'since='+initial.changeToken+'&wait=25');assert.equal(h.network.telemetryEvents!.waiters.size,1);
- h.store.transact((db: Collection)=>{db.cars[0].privateNotes='Does not wake result wait';});await tick();assert.equal(h.network.telemetryEvents!.waiters.size,1);
+ h.store.transact((db)=>{db.cars[0].privateNotes='Does not wake result wait';});await tick();assert.equal(h.network.telemetryEvents!.waiters.size,1);
  timing.receive(h.store,h.normal);const changed=await pending.response;assert.equal(changed.status,200);assert.equal(changed.body.changed,true);contract.validate(changed.body,contract.schema.$defs.telemetryChanges);assert.equal(h.network.telemetryEvents!.waiters.size,0);
  const index=(await h.get(route)).body;assert.equal(index.changeToken,changed.body.changeToken);assert.equal(index.entries[0].summary.name,h.normal.name);assert.deepEqual(index.entries[0].summary.carIds,['car-a']);
  const unchanged=await h.get('/v1/telemetry/changes?since='+index.changeToken+'&wait=0');assert.equal(unchanged.body.changed,false);

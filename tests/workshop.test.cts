@@ -9,15 +9,13 @@ type Setup=import('../types/domain.js').Setup;
 type Installation=import('../types/domain.js').Installation;
 type CarEvent=import('../types/domain.js').CarEvent;
 /** a row of the setup.options plan: a position, its current choice and the other choices */
-/** what Store.plan('setup.preview') returns, as read here (Store.plan is typed as unknown) */
-type SetupPreview={changes: string[]; transfers: unknown[]};
 type SetupOption={key: string; selected: string};
-const car=(s: OpenStore,name='Corvette')=>s.mutate('car.save',{data:{name,technical:{weight:'80'}}}).result as string;
-const part=(s: OpenStore,name='Tyres',quantity=4,tracking='quantity')=>s.mutate('part.save',{data:{name,quantity,tracking,category:'Tyres',condition:'New'}}).result as string;
-const act=<R = string,>(s: OpenStore,action: import('../types/mutate.js').MutateAction,p: Loose={})=>s.mutate(action,{...p,revision:s.data.revision}).result as R;
+const car=(s: OpenStore,name='Corvette')=>s.mutate('car.save',{data:{name,technical:{weight:'80'}}}).result;
+const part=(s: OpenStore,name='Tyres',quantity=4,tracking='quantity')=>s.mutate('part.save',{data:{name,quantity,tracking,category:'Tyres',condition:'New'}}).result;
+const act=(s: OpenStore,action: import('../types/mutate.js').MutateAction,p: Loose={})=>s.mutate(action,{...p,revision:s.data.revision}).result;
 const assembly=(s: OpenStore,p: string)=>act(s,'assembly.create',{name:'Rear axle',components:[{partId:p,quantity:2,field:'rearTyres',position:'Rear'}]});
 const saved=(s: OpenStore,c: string): string=>{s.mutate('setup.save',{carId:c,name:'Club setup'});return s.data.setups[0].id;};
-function plan(s: OpenStore,id: string,selections?: Record<string, string>){const options=s.plan('setup.options',{id}) as {revision: number; rows: SetupOption[]};return {id,revision:options.revision,selections:selections||Object.fromEntries(options.rows.map((r: SetupOption)=>[r.key,r.selected]))};}
+function plan(s: OpenStore,id: string,selections?: Record<string, string>){const options=s.plan('setup.options',{id});return {id,revision:options.revision,selections:selections||Object.fromEntries(options.rows.map((r: SetupOption)=>[r.key,r.selected]))};}
 
 test('assemblies reserve dedicated stock without increasing owned quantities',()=>{
   const s=new Store(),p=part(s),a=assembly(s,p),c=car(s);
@@ -47,11 +45,11 @@ test('assembly transfers require confirmation and occupied destinations roll bac
 test('dismantling an installed assembly leaves components installed separately',()=>{
   const s=new Store(),p=part(s),a=assembly(s,p),c=car(s);act(s,'assembly.install',{id:a,carId:c});const id=saved(s,c);act(s,'assembly.dismantle',{id:a});
   assert.equal(s.data.installations[0].assemblyId,undefined);assert.equal(s.data.installations[0].removed,null);
-  assert.equal(s.data.setups.find((x: Setup)=>x.id===id)!.installations[0].assemblyId,a);assert.equal((s.plan('setup.options',{id}) as {rows: SetupOption[]}).rows[0].selected,'');
+  assert.equal(s.data.setups.find((x: Setup)=>x.id===id)!.installations[0].assemblyId,a);assert.equal((s.plan('setup.options',{id})).rows[0].selected,'');
 });
 test('setup preview is read only and apply returns removed quantity stock to used spares',()=>{
   const s=new Store(),c=car(s),id=saved(s,c),p=part(s);s.mutate('part.install',{carId:c,partId:p,quantity:2,field:'rearTyres'});
-  const payload=plan(s,id),before=s.snapshot(),preview=s.plan('setup.preview',payload) as SetupPreview;assert.deepEqual(s.snapshot(),before);assert.match(preview.changes[0],/Return 2/);
+  const payload=plan(s,id),before=s.snapshot(),preview=s.plan('setup.preview',payload);assert.deepEqual(s.snapshot(),before);assert.match(preview.changes[0],/Return 2/);
   assert.throws(()=>s.mutate('setup.apply',payload),/physical/);assert.deepEqual(s.snapshot(),before);
   s.mutate('setup.apply',{...payload,confirmed:true});assert.equal(s.data.installations.filter((i: Installation)=>!i.removed).length,0);
   assert.equal(s.data.parts.find((x: Part)=>x.id===p)!.quantity,2);assert.equal(s.data.parts.find((x: Part)=>x.id!==p)!.condition,'Used');
@@ -66,12 +64,12 @@ test('loose components can transfer from another car only with explicit confirma
   const s=new Store(),c=car(s,'A'),d=car(s,'B'),p=part(s,'Motor',1,'individual');s.mutate('part.install',{carId:c,partId:p,quantity:1,field:'motor'});const id=saved(s,c);
   s.mutate('part.remove',{id:s.data.installations[0].id,destination:'spares'});s.mutate('part.install',{carId:d,partId:p,quantity:1,field:'motor'});
   const donor=s.data.installations.find((i: Installation)=>!i.removed)!,payload=plan(s,id,{'0':'i:'+donor.id}),before=s.snapshot();
-  assert.equal((s.plan('setup.preview',payload) as SetupPreview).transfers.length,1);assert.throws(()=>s.mutate('setup.apply',{...payload,confirmed:true}),/listed transfers/);assert.deepEqual(s.snapshot(),before);
+  assert.equal((s.plan('setup.preview',payload)).transfers.length,1);assert.throws(()=>s.mutate('setup.apply',{...payload,confirmed:true}),/listed transfers/);assert.deepEqual(s.snapshot(),before);
   s.mutate('setup.apply',{...payload,confirmed:true,allowTransfers:true});assert.equal(s.data.cars.find((x: Car)=>x.id===d)!.technical.motor,'');assert.equal(s.data.installations.filter((i: Installation)=>!i.removed).length,1);
 });
 test('saved assembly can be applied intact from another car with both histories updated',()=>{
   const s=new Store(),c=car(s,'A'),d=car(s,'B'),p=part(s),a=assembly(s,p);act(s,'assembly.install',{id:a,carId:c});const id=saved(s,c);
-  act(s,'assembly.install',{id:a,carId:d,allowTransfer:true});const payload=plan(s,id);assert.equal((s.plan('setup.preview',payload) as SetupPreview).transfers.length,1);
+  act(s,'assembly.install',{id:a,carId:d,allowTransfer:true});const payload=plan(s,id);assert.equal((s.plan('setup.preview',payload)).transfers.length,1);
   s.mutate('setup.apply',{...payload,confirmed:true,allowTransfers:true});assert.equal(s.data.assemblies[0].carId,c);assert.equal(s.data.cars.find((x: Car)=>x.id===d)!.technical.rearTyres,'');
   assert.equal(s.data.parts.reduce((n: number,p: Part)=>n+p.quantity,0),4);validateDatabase(s.snapshot());
 });

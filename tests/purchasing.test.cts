@@ -1,17 +1,16 @@
 'use strict';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
 const {Store,validateDatabase,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),P: import('../src/purchasing.cjs').PurchasingApi=require('../src/purchasing.cjs'),Model=require('../renderer/build-model.js');
-import type { TestContext, Store as OpenStore, Loose, FileStore } from '../types/any-tests-b.js';
+import type { TestContext, Store as OpenStore, Loose } from '../types/any-tests-b.js';
 import type { Collection, PurchaseItem } from '../types/domain.js';
 import type { MutateAction } from '../types/mutate.js';
 type Fixture = ReturnType<typeof fixture>;
 /** a planning field written with a deliberately invalid value */
 type Invalid = { purchasingVersion?: unknown; ordered?: unknown };
-type Receipt = { quantity: number; fromOrdered: number };
 const act=(s: OpenStore,a: MutateAction,p: Loose={}): string=>s.mutate(a,{revision:s.data.revision,...p}).result as string;
 function fixture(){const s=new Store(),carId=act(s,'car.save',{data:{name:'Project car',privateNotes:'Keep private'}}),partId=act(s,'part.save',{data:{name:'Motor',tracking:'quantity',quantity:0}}),jobId=act(s,'job.start',{kind:'general',carId,name:'Motor service'});return {s,carId,partId,jobId};}
 function legacy(x: Fixture): Fixture{const row=(id: string,extra: Loose={})=>({id,partId:x.partId,jobId:'',quantity:5,received:2,notes:'Original note',supplier:'Shop',date:'2026-12-01',created:'legacy-created',updated:'legacy-updated',...extra});x.s.transact((db: Collection)=>{db.parts[0].quantity=6;db.planning.shopping=[row('general-line'),row('job-line',{jobId:x.jobId}),row('build-line',{buildId:'old-build',buildName:'Old build',buildCarId:x.carId})];delete db.planning.purchasingVersion;delete db.planning.shoppingLists;});return x;}
-function disk(t: TestContext,s: OpenStore){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-purchasing-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const store=new Store(path.join(dir,'db.sqlite')) as FileStore;store.replace(s.snapshot());return {dir,store};}
+function disk(t: TestContext,s: OpenStore){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-purchasing-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const store=new Store(path.join(dir,'db.sqlite'));store.replace(s.snapshot());return {dir,store};}
 
 test('transactional legacy upgrade preserves identities, source links and unknown historic dates',()=>{
  const x=legacy(fixture()),before=x.s.snapshot();act(x.s,'planning.shopping.migrate');const after=x.s.snapshot();
@@ -34,11 +33,11 @@ test('ordered quantities are separate from stock and partial receipts consume or
  const x=fixture(),id=act(x.s,'planning.shopping.add',{partId:x.partId,quantity:6});x.s.transact((db: Collection)=>{db.planning.shopping[0].purchase!.ordered=4;});
  assert.equal(x.s.data.parts[0].quantity,0);assert.deepEqual(P.counts(x.s.data.planning.shopping[0]),{toBuy:2,ordered:4,received:0});
  act(x.s,'planning.receive',{partId:x.partId,shoppingId:id,quantity:2,confirmed:true});assert.deepEqual(P.counts(x.s.data.planning.shopping[0]),{toBuy:2,ordered:2,received:2});
- act(x.s,'planning.receive',{partId:x.partId,shoppingId:id,quantity:3,confirmed:true});const line=x.s.data.planning.shopping[0];assert.deepEqual(P.counts(line),{toBuy:1,ordered:0,received:5});assert.deepEqual(line.purchase!.receipts.map((r: Receipt)=>[r.quantity,r.fromOrdered]),[[2,2],[3,2]]);assert.equal(x.s.data.installations.length,0);
+ act(x.s,'planning.receive',{partId:x.partId,shoppingId:id,quantity:3,confirmed:true});const line=x.s.data.planning.shopping[0];assert.deepEqual(P.counts(line),{toBuy:1,ordered:0,received:5});assert.deepEqual(line.purchase!.receipts.map((r)=>[r.quantity,r.fromOrdered]),[[2,2],[3,2]]);assert.equal(x.s.data.installations.length,0);
 });
 test('future item descriptors distinguish catalogue parts, supplies and free text without fake stock IDs',()=>{
  for(const item of [{kind:'part',id:'part'},{kind:'supply',id:'supply'},{kind:'free',name:'Tyre gauge',maker:'',reference:''}] as const)assert.doesNotThrow(()=>P.validateItem(item));
- for(const item of [null,{},[],{kind:'free',name:'',maker:'',reference:''},{kind:'free',name:'Gauge',maker:'',reference:'',id:'invented'},{kind:'part',id:'constructor'},{kind:'supply',id:'../stock'},{kind:'unknown',id:'stock'}])assert.throws(()=>P.validateItem(item as unknown as PurchaseItem)); // deliberately invalid input
+ for(const item of [null,{},[],{kind:'free',name:'',maker:'',reference:''},{kind:'free',name:'Gauge',maker:'',reference:'',id:'invented'},{kind:'part',id:'constructor'},{kind:'supply',id:'../stock'},{kind:'unknown',id:'stock'}])assert.throws(()=>P.validateItem(item as PurchaseItem)); // deliberately invalid input
  const x=fixture();act(x.s,'planning.shopping.add',{partId:x.partId,quantity:1});const bad=x.s.snapshot();bad.planning.shopping[0].purchase!.item={kind:'supply',id:x.partId};assert.throws(()=>validateDatabase(bad),/identity does not match/);
 });
 test('malformed metadata, totals, lists, receipts and future versions fail without mutation',()=>{
@@ -58,14 +57,14 @@ test('purchase migration and new receipt roll back together on persistence failu
 });
 test('durable receipt retries survive restart and conflicting retries cannot add stock twice',(t)=>{
  const x=fixture(),line=act(x.s,'planning.shopping.add',{partId:x.partId,quantity:4}),{store}=disk(t,x.s),R: import('../src/command-receipts.cjs').CommandReceiptsApi=require('../src/command-receipts.cjs'),sql: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs');
- const command={id:'receipt-command',databaseId:store.data.id,epoch:sql.syncState(store.file).epoch!,action:'planning.receive',payload:{revision:store.data.revision,partId:x.partId,shoppingId:line,quantity:2,confirmed:true}};
+ const command={id:'receipt-command',databaseId:store.data.id,epoch:sql.syncState(store.file).epoch,action:'planning.receive',payload:{revision:store.data.revision,partId:x.partId,shoppingId:line,quantity:2,confirmed:true}};
  const first=R.execute(new Store(store.file,{deferred:true}),command),second=R.execute(new Store(store.file,{deferred:true}),command);assert.equal(first.duplicate,false);assert.equal(second.duplicate,true);
  const saved=new Store(store.file);assert.equal(saved.data.parts[0].quantity,2);assert.equal(saved.data.planning.shopping[0].purchase!.receipts.length,1);
  assert.throws(()=>R.execute(new Store(store.file,{deferred:true}),{...command,payload:{...command.payload,quantity:1}}),{code:'COMMAND_CONFLICT'});assert.equal(new Store(store.file).data.parts[0].quantity,2);
 });
 test('portable backup preserves purchasing and restore rejects an uncertain old receipt',(t)=>{
  const x=fixture(),line=act(x.s,'planning.shopping.add',{partId:x.partId,jobId:x.jobId,quantity:3});act(x.s,'planning.receive',{partId:x.partId,shoppingId:line,quantity:1,confirmed:true});
- const {store,dir}=disk(t,x.s),B: import('../src/portable-backup.cjs').PortableBackupApi=require('../src/portable-backup.cjs'),R: import('../src/command-receipts.cjs').CommandReceiptsApi=require('../src/command-receipts.cjs'),cmd={id:'uncertain-receipt',databaseId:store.data.id,epoch:(require('../src/sqlite-storage.cjs') as import('../src/sqlite-storage.cjs').SqliteStorageApi).syncState(store.file).epoch!,action:'planning.receive',payload:{revision:store.data.revision,partId:x.partId,shoppingId:line,quantity:1,confirmed:true}};
+ const {store,dir}=disk(t,x.s),B: import('../src/portable-backup.cjs').PortableBackupApi=require('../src/portable-backup.cjs'),R: import('../src/command-receipts.cjs').CommandReceiptsApi=require('../src/command-receipts.cjs'),cmd={id:'uncertain-receipt',databaseId:store.data.id,epoch:(require('../src/sqlite-storage.cjs') as import('../src/sqlite-storage.cjs').SqliteStorageApi).syncState(store.file).epoch,action:'planning.receive',payload:{revision:store.data.revision,partId:x.partId,shoppingId:line,quantity:1,confirmed:true}};
  B.exportBackup(store.file,path.join(dir,'purchase.sfpbackup'));const target=path.join(dir,'restored.sqlite');B.stageBackup(path.join(dir,'purchase.sfpbackup'),target);assert.deepEqual(new Store(target).data.planning,store.data.planning);assert.throws(()=>R.execute(new Store(target,{deferred:true}),cmd),{code:'COMMAND_EPOCH_CHANGED'});
 });
 test('build edits and deletion retain placed orders and keep one linked purchase identity',()=>{

@@ -82,7 +82,7 @@ async function measure(file: string) {
     const p = store.data.club!.proposals[0],
       preview = club.preview(p.id),
       start = performance.now();
-    await club.reviewAsync({ id: p.id, token: preview.token as string, decision: 'accept' });
+    await club.reviewAsync({ id: p.id, token: preview.token, decision: 'accept' });
     const approvalMs = ms(start),
       settings = view(store, { page: 'Settings' })._view.storage;
     console.log(
@@ -116,7 +116,7 @@ async function measure(file: string) {
   }
 }
 function generate(file: string, count: number) {
-  const { fixtures }: typeof import('../tests/support/timing-fixtures.cjs') = require('../tests/support/timing-fixtures.cjs'),
+  const { fixtures }: import('../types/any-tests-b.js').TimingFixturesApi = require('../tests/support/timing-fixtures.cjs'),
     timing: import('../src/timing-integration.cjs').TimingIntegrationApi = require('../src/timing-integration.cjs'),
     f = fixtures(),
     seed = f.store;
@@ -132,7 +132,7 @@ function generate(file: string, count: number) {
   }));
   payload.standings[0].classifiedLaps = 205;
   payload.standings[0].classifiedElapsedMs = 2050000;
-  for (let i = 0; i < 50; i++) timing.receive(seed, { ...payload, sessionId: 'bench-session-' + i } as Parameters<typeof timing.receive>[1]);
+  for (let i = 0; i < 50; i++) timing.receive(seed, { ...payload, sessionId: 'bench-session-' + i });
   seed.mutate('part.save', {
     data: {
       name: 'Inventory motor',

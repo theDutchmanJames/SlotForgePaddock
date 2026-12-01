@@ -1,7 +1,6 @@
 'use strict';
 import type { Car } from '../types/domain.js';
-// What Timing sends; the fixtures' inferred types are wider (state: string), so they are cast to it.
-type Payload = Parameters<import('../src/timing-integration.cjs').TimingIntegrationApi['receive']>[1];
+import type { TimingFixturesApi } from '../types/any-tests-b.js';
 require('../src/typescript-dev.cjs'); // Development: load converted .cts files.
 // Opt-in active collection qualification. Synthetic QA files only.
 const fs: typeof import('node:fs') = require('node:fs'),
@@ -19,7 +18,7 @@ async function active(file: string) {
     V: import('../src/view-query.cjs').ViewQueryApi = require('../src/view-query.cjs'),
     { Network }: import('../src/network.cjs').NetworkApi = require('../src/network.cjs'),
     { Club }: import('../src/club.cjs').ClubApi = require('../src/club.cjs'),
-    f = (require('../tests/support/timing-fixtures.cjs') as typeof import('../tests/support/timing-fixtures.cjs')).fixtures();
+    f = (require('../tests/support/timing-fixtures.cjs') as TimingFixturesApi).fixtures();
   const started = performance.now(),
     s = new Store(file),
     openMs = performance.now() - started;
@@ -40,17 +39,17 @@ async function active(file: string) {
     { id: car.id, revision: car.revision, data: { name: 'Edited above old cap' } },
     { snapshot: false }
   );
-  assert.ok(s.lastWrite!.submittedRecords! < 10);
+  assert.ok(s.lastWrite!.submittedRecords < 10);
   const part = s.mutate('part.save', {
     data: { name: 'Large collection motor', quantity: 3, tracking: 'quantity' }
   }).result;
   s.mutate('part.install', { carId: 'car-a', partId: part, quantity: 1, field: 'motor' });
   s.mutate('work.add', { carId: 'car-a', type: 'maintenance', title: 'Large collection service' });
-  assert.ok(s.lastWrite!.submittedRecords! < 10);
-  T.receive(s, f.normal as Payload);
-  assert.equal(T.receive(s, f.normal as Payload).duplicate, true);
-  T.receive(s, f.correction as Payload);
-  T.receive(s, f.withdrawal as Payload);
+  assert.ok(s.lastWrite!.submittedRecords < 10);
+  T.receive(s, f.normal);
+  assert.equal(T.receive(s, f.normal).duplicate, true);
+  T.receive(s, f.correction);
+  T.receive(s, f.withdrawal);
   assert.equal(V.view(s, { page: 'Cars', carId: 'car-a', section: 'Performance' }).cars[0].id, 'car-a');
   assert.equal(lazy.stats().reads, 0);
   const net = new Network(s),
@@ -69,12 +68,12 @@ async function active(file: string) {
       { carId: 'car-a', type: 'modification', title: 'Reviewed above old cap' },
       { snapshot: false }
     );
-    assert.equal((general as { queued?: boolean }).queued, true);
+    assert.equal((general).queued, true);
     const p = s.data.club!.proposals[0];
     assert.equal(p.baselineVersion, 1);
     const preview = club.preview(p.id);
     assert.equal(preview.conflict, false);
-    await club.reviewAsync({ id: p.id, token: preview.token as string, decision: 'accept' });
+    await club.reviewAsync({ id: p.id, token: preview.token, decision: 'accept' });
     assert.equal(lazy.stats().reads, 0);
     await cc.connect({ address, code: '1234', name: 'Large client' });
     assert.equal(cc.cache.data.cars.length, s.data.cars.length);
@@ -96,11 +95,11 @@ async function active(file: string) {
     await cc.connect({ address, code: '1234', name: 'Large client' });
     assert.equal(cc.cache.data.cars.find((c: Car) => c.id === selected.id)!.livery, 'After sync');
     assert.ok(bytes < 100000);
-    assert.ok(cc.cache.lastWrite!.submittedRecords! < 12);
+    assert.ok(cc.cache.lastWrite!.submittedRecords < 12);
     assert.equal(lazy.stats().reads, 0);
     const reopened = new Store(file);
     assert.equal(reopened.data.cars.find((c: Car) => c.id === selected.id)!.livery, 'After sync');
-    assert.equal(T.receive(reopened, f.withdrawal as Payload).duplicate, true);
+    assert.equal(T.receive(reopened, f.withdrawal).duplicate, true);
     const asset = lazy.property(
       reopened.data.cars.find((c: Car) => c.id === 'large-0'),
       'picture'
@@ -166,7 +165,7 @@ async function active(file: string) {
     output = path.join(dir, 'roundtrip.sfpbackup');
   const seed = new Store(path.join(dir, 'seed.sqlite'));
   seed.replace((require('../tests/support/timing-fixtures.cjs') as typeof import('../tests/support/timing-fixtures.cjs')).fixtures().store.snapshot());
-  B.exportBackup(seed.file!, archive);
+  B.exportBackup(seed.file, archive);
   const db = new DatabaseSync(archive);
   db.exec('BEGIN');
   const meta: Record<string, string> = Object.fromEntries(

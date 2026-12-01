@@ -41,7 +41,7 @@ test('photo collections larger than one response limit can be read in bounded pa
   // Synthetic image payloads exercise protocol byte limits without shipping fixture photos.
   for(let n=0;n<12;n++)store.mutate('car.save',{data:{name:'Photo car '+n,picture}});
   const host=new Network(store),client=new Network(new Store());try{
-    const status=await host.start(),read=await client.connect('127.0.0.1:'+status.port,status.code);assert.equal(read.data.cars.length,12);assert.equal((read.data.cars[11] as import('../types/domain.js').Car).picture,picture);
+    const status=await host.start(),read=await client.connect('127.0.0.1:'+status.port,status.code);assert.equal(read.data.cars.length,12);assert.equal((read.data.cars[11]).picture,picture);
   }finally{await host.stop();}
 });
 test('oversized outgoing submissions fail before making a network request',async()=>{

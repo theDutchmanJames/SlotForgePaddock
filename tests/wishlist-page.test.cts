@@ -1,5 +1,5 @@
 'use strict';
-import type { TestContext, Store as OpenStore, FileStore } from '../types/any-tests-b.js';
+import type { TestContext, Store as OpenStore } from '../types/any-tests-b.js';
 import type { CarData } from '../types/mutate.js';
 import type { Collection } from '../types/domain.js';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
@@ -7,8 +7,8 @@ const {Store,migrate}: import('../src/store.cjs').StoreApi=require('../src/store
 // view() as these tests read it: only the _view parts the requested page fills in are read
 type PageView=Omit<import('../src/view-query.cjs').ViewCollection,'_view'>&{_view: Required<import('../src/view-query.cjs').ViewInfo>};
 type PageViewFn=(...a: Parameters<import('../src/view-query.cjs').ViewQueryApi['view']>)=>PageView;
-function fixture(t: TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-wishlist-page-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const s=new Store(path.join(dir,'db.json')) as FileStore;s.persist(s.data);return s;}
-const add=(s: OpenStore,data: CarData)=>s.mutate('car.save',{data:{name:'Car',...data}}).result as string;
+function fixture(t: TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-wishlist-page-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const s=new Store(path.join(dir,'db.json'));s.persist(s.data);return s;}
+const add=(s: OpenStore,data: CarData)=>s.mutate('car.save',{data:{name:'Car',...data}}).result;
 test('Wishlist pages, usage filters and select-all stay scoped beyond one page',(t)=>{
  const s=fixture(t);add(s,{});s.transact((db: Collection)=>{const seed=db.cars[0];db.events=[];db.cars=Array.from({length:520},(_,i)=>({...seed,id:'car-'+i,name:String(i).padStart(3,'0'),collectionStatus:i%2?'wishlist':'collection',archived:i>=500,usage:[i%2?'Wish only':'Owned only']}));});
  for(const collectionStatus of ['collection','wishlist'] as const){
@@ -22,10 +22,10 @@ test('Wishlist pages, usage filters and select-all stay scoped beyond one page',
 });
 test('Wishlist saved views survive scoped writes and restart; legacy views remain normal',async (t)=>{
  let s=fixture(t);s.mutate('view.save',{name:'Original',query:'',usage:[],matchAll:false,mode:'gallery',sort:'name',archived:false});
- s.transact((db: Collection)=>{delete db.views[0].collectionStatus;});s=await Store.open(s.file) as FileStore;
+ s.transact((db: Collection)=>{delete db.views[0].collectionStatus;});s=await Store.open(s.file);
  s.mutate('view.save',{name:'Desired models',collectionStatus:'wishlist',query:'GT',usage:['Vintage'],matchAll:true,mode:'table',sort:'maker',sortDirection:'desc',archived:true},{snapshot:false});
  assert.ok(s.deferredState);const after=s.snapshot();assert.equal(after.views[0].collectionStatus,undefined);assert.equal(after.views[1].collectionStatus,'wishlist');
- assert.deepEqual(migrate(after).views,after.views);s=await Store.open(s.file) as FileStore;assert.deepEqual(V.view(s,{page:'Cars'}).views,after.views);
+ assert.deepEqual(migrate(after).views,after.views);s=await Store.open(s.file);assert.deepEqual(V.view(s,{page:'Cars'}).views,after.views);
  for(const value of ['invalid',{},true]){const before=s.snapshot();assert.throws(()=>s.mutate('view.save',{name:'Bad',collectionStatus:value}),/collection status/);assert.deepEqual(s.snapshot(),before);}
  const bad=structuredClone(after);bad.views[0].collectionStatus='invalid';assert.throws(()=>migrate(bad),/collection status/);
 });

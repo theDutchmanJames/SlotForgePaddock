@@ -1,15 +1,9 @@
 'use strict';
 import type { CodedError, Loose, TestContext } from '../types/any-tests-b.js';
-/** a car save with the stale-check revision the store reads (not in MutatePayloads['car.save'] yet) */
-type CarSave=import('../types/mutate.js').MutatePayloads['car.save']&{revision?: number};
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),zlib: typeof import('node:zlib')=require('node:zlib');
 const {DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite'),engine: import('../packages/shared-library/index.cjs').SharedLibraryApi=require('../packages/shared-library/index.cjs'),{Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),cache: import('../src/shared-thumbnails.cjs').SharedThumbnailsApi=require('../src/shared-thumbnails.cjs');
 type OpenOptions=import('../packages/shared-library/declarations/index.d.cts').OpenOptions;
 /** a car of a catalogueOverview page, as the tests read it */
-/** what the shared thumbnail cache's read() answers, as these tests read it (a union in src) */
-/** a stored evidence row; encode() returns only its encoded part, which is all summary() and decode() read */
-type EvidenceRow=Parameters<import('../src/shared-library-evidence.cjs').SharedLibraryEvidenceApi['summary']>[0];
-type CacheRead={key?: string; data?: string|null; lease?: string; pending?: boolean; source?: string};
 type OverviewCar={id: string; original: Loose; binding: {localCarId: string; effective: Loose}; custom: Record<string, string>; hasPicture: boolean; service: unknown};
 function png(width: number,height: number,colour=37): string{
  const chunk=(type: string,body: Buffer): Buffer=>{const name=Buffer.from(type),b=Buffer.alloc(body.length+12);b.writeUInt32BE(body.length);name.copy(b,4);body.copy(b,8);b.writeUInt32BE(zlib.crc32(Buffer.concat([name,body])),b.length-4);return b;};
@@ -26,7 +20,7 @@ async function fixture(t: TestContext){
  const handle=await open(),status=await handle.status(),identity={databaseId:status.databaseId,recoveryId:status.recoveryId};
  const adopted=await handle.adoptCar({...identity,operationId:'seed',sourceId:'Timing',originalId:'old-car',data:{name:'Original car',picture:original},rawOriginal:{id:'old-car',picture:original,extraPictures:[other],damageFactor:1.2,tyreCompound:'H'}});
  const carId=adopted.carId,store=()=>new Store(status.file,{deferred:true});
- const photo=(value: string)=>{const s=store(),car=s.data.cars.find((c: import('../types/domain.js').Car)=>c.id===carId)!;s.mutate('car.save',{id:carId,revision:car.revision,data:{picture:value}} as CarSave,{snapshot:false});};
+ const photo=(value: string)=>{const s=store(),car=s.data.cars.find((c: import('../types/domain.js').Car)=>c.id===carId)!;s.mutate('car.save',{id:carId,revision:car.revision,data:{picture:value}},{snapshot:false});};
  const cacheFile=path.join(root,'thumbnails/png-512-v1/cache.sqlite');
  const sql=<T,>(fn: (db: import('node:sqlite').DatabaseSync)=>T)=>{const db=new DatabaseSync(cacheFile);try{return fn(db);}finally{db.close();}};
  return {root,open,handle,status,identity,carId,store,photo,sql,cacheFile};
@@ -69,13 +63,13 @@ test('invalid, unavailable and failed encoders release leases, while damaged cac
  await assert.rejects(h.thumbnail({carId:f.carId}),/column/);assert.deepEqual(await h.status(),before);assert.equal((await h.car(f.carId,{includeMedia:true})).picture,original);
 });
 test('abandoned leases expire and an old encoder cannot overwrite a newer owner',async (t)=>{
- const f=await fixture(t),read=()=>cache.read(f.store(),f.root,{carId:f.carId}) as CacheRead,first=read();assert.equal(first.source,original);assert.equal(read().pending,true);
+ const f=await fixture(t),read=()=>cache.read(f.store(),f.root,{carId:f.carId}),first=read();assert.equal(first.source,original);assert.equal(read().pending,true);
  f.sql((db)=>db.exec('UPDATE thumbnails SET expires=0'));const second=read();assert.notEqual(second.lease,first.lease);
  assert.equal(cache.storeResult(f.root,{...first,data:preview}).stored,false);assert.equal(cache.storeResult(f.root,{...second,data:preview}).stored,true);
  const hit=read();assert.equal(hit.data,preview);assert.equal(hit.source,undefined);
 });
 test('shutdown releases an in-flight generation lease even if the host encoder never returns',async (t)=>{
- const f=await fixture(t);let ready!: ()=>void;const started=new Promise<void>(r=>{ready=r;});
+ const f=await fixture(t);let ready: ()=>void;const started=new Promise<void>(r=>{ready=r;});
  const a=await f.open({thumbnailEncoder:()=>{ready();return new Promise<unknown>(()=>{});}}),pending=a.thumbnail({carId:f.carId});
  const rejected=assert.rejects(pending,(e: CodedError)=>e.code==='LIBRARY_CLOSED');await started;await a.close();await rejected;
  assert.equal(f.sql((db)=>(db.prepare('SELECT lease FROM thumbnails').get() as {lease: string|null}).lease),null);
@@ -83,7 +77,7 @@ test('shutdown releases an in-flight generation lease even if the host encoder n
 });
 test('compact pages preserve Timing settings and custom definitions without main photos or gallery bodies',async (t)=>{
  const f=await fixture(t),s=f.store();s.mutate('custom.add',{label:'Wheel width',type:'number'});const def=s.data.customFields[0];
- s.mutate('car.save',{id:f.carId,revision:s.data.cars[0].revision,data:{custom:{[def.id]:'22'}}} as CarSave,{snapshot:false});
+ s.mutate('car.save',{id:f.carId,revision:s.data.cars[0].revision,data:{custom:{[def.id]:'22'}}},{snapshot:false});
  for(let i=0;i<49;i++)s.mutate('car.save',{data:{name:'Additional '+String(i).padStart(2,'0')}},{snapshot:false});
  const page=await f.handle.catalogueOverview({limit:48}),next=await f.handle.catalogueOverview({limit:48,offset:page.nextOffset,token:page.token});assert.equal(page.total,50);assert.equal(page.cars.length,48);assert.equal(next.cars.length,2);
  const car: OverviewCar=[...page.cars,...next.cars].find(c=>c.id===f.carId);assert.equal(car.original.damageFactor,1.2);assert.equal(car.binding.localCarId,'old-car');assert.equal(car.binding.effective.damageFactor,1.2);assert.equal(car.custom[def.id],'22');assert.equal(car.hasPicture,true);assert.equal(page.definitions[0].label,'Wheel width');assert(!JSON.stringify([page,next]).includes('data:image'));
@@ -97,7 +91,7 @@ test('bounded scheduling accepts bursts and rejects overflow without losing subs
  const results=await Promise.allSettled(Array.from({length:150},()=>f.handle.status()));assert(results.some(r=>r.status==='rejected'&&r.reason.code==='WORKER_BUSY'));assert(results.filter(r=>r.status==='fulfilled').length<=136);assert.equal((await f.handle.status()).databaseId,f.status.databaseId);
 });
 test('compact evidence cache preserves integrity checks and returns independent non-media values',()=>{
- const E: import('../src/shared-library-evidence.cjs').SharedLibraryEvidenceApi=require('../src/shared-library-evidence.cjs'),row=E.encode({picture:original,extraPictures:[other],damageFactor:1.2,custom:{value:'keep'}}) as EvidenceRow,first=E.summary(row);
+ const E: import('../src/shared-library-evidence.cjs').SharedLibraryEvidenceApi=require('../src/shared-library-evidence.cjs'),row=E.encode({picture:original,extraPictures:[other],damageFactor:1.2,custom:{value:'keep'}}),first=E.summary(row);
  (first.custom as Loose).value='mutated';assert.equal((E.summary(row).custom as Loose).value,'keep');assert.equal(first.picture,undefined);assert.equal(first.extraPictures,undefined);
  assert.equal(E.decode(row).picture,original);assert.throws(()=>E.summary({...row,hash:'0'.repeat(64)}),(e: CodedError)=>e.code==='ORIGINAL_INTEGRITY');
  const overridden={...row,baseHash:row.hash,overrides:{damageFactor:2},hash:(require('../src/timing-integration.cjs') as import('../src/timing-integration.cjs').TimingIntegrationApi).digest({...E.decode(row),damageFactor:2})};assert.equal(E.summary(overridden).damageFactor,2);
@@ -108,10 +102,10 @@ test('shared preview validation enforces PNG, 512px maximum and valid cache keys
  assert.throws(()=>cache.storeResult('unused',{key:'../outside',lease:'x',data:preview}));
 });
 test('thumbnail client bounds explicit requests, times out encoders and discards late results',async()=>{
- const make: typeof import('../packages/shared-library/declarations/thumbnail-client.d.cts')=require('../packages/shared-library/thumbnail-client.cjs');let late!: (value: unknown)=>void,stores: Loose[]=[];
+ const make: typeof import('../packages/shared-library/declarations/thumbnail-client.d.cts')=require('../packages/shared-library/thumbnail-client.cjs');let late: (value: unknown)=>void,stores: Loose[]=[];
  const client=make(async(method: string,input?: unknown)=>method==='thumbnailRead'?{key:'key',lease:'lease',source:original}:(stores.push(input as Loose),{stored:true}),()=>new Promise<unknown>(r=>{late=r;}),{timeout:15});
  await assert.rejects(client.get({carId:'x'}),(e: CodedError)=>e.code==='THUMBNAIL_TIMEOUT');assert.equal(stores.length,1);assert.equal(stores[0].data,null);late!(preview);await new Promise<void>(r=>setImmediate(r));assert.equal(stores.length,1);await client.close();
- let ready!: ()=>void;const started=new Promise<void>(r=>{ready=r;});const blocked=make(async (method: string)=>method==='thumbnailRead'?{key:'key',lease:'lease',source:original}:{stored:true},()=>{ready();return new Promise<unknown>(()=>{});});
+ let ready: ()=>void;const started=new Promise<void>(r=>{ready=r;});const blocked=make(async (method: string)=>method==='thumbnailRead'?{key:'key',lease:'lease',source:original}:{stored:true},()=>{ready();return new Promise<unknown>(()=>{});});
  const pending=Array.from({length:128},(_,i)=>blocked.get({carId:String(i)}));const settled=Promise.allSettled(pending);await started;await assert.rejects(blocked.get({carId:'overflow'}),(e: CodedError)=>e.code==='WORKER_BUSY');await blocked.close();assert.equal((await settled).length,128);
 });
 test('queued writes retain their call-time operation and fields; accepted writes drain on close',async (t)=>{
@@ -123,7 +117,7 @@ test('queued writes retain their call-time operation and fields; accepted writes
 });
 for(const extension of ['json','sqlite'])test('existing '+extension+' collection supports previews without changing the opened canonical file',async (t)=>{
  const root=fs.mkdtempSync(path.join(__dirname,'../.qa/thumb-legacy-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
- const file=path.join(root,'legacy.'+extension),s=new Store(extension==='json'?path.join(root,'seed.sqlite'):file),carId=s.mutate('car.save',{data:{name:'Existing car',picture:original}}).result as string;
+ const file=path.join(root,'legacy.'+extension),s=new Store(extension==='json'?path.join(root,'seed.sqlite'):file),carId=s.mutate('car.save',{data:{name:'Existing car',picture:original}}).result;
  if(extension==='json')fs.writeFileSync(file,JSON.stringify(s.snapshot()));
  const h=await engine.open({application:'Paddock QA',installationId:'legacy-test',sharedRoot:path.join(root,'shared'),legacyProfiles:[],legacyPaddockPath:file,thumbnailEncoder:async()=>preview} as OpenOptions);
  try{const opened=await h.status(),before=fs.readFileSync(opened.file);assert.equal(await h.thumbnail({carId}),preview);assert.equal((await h.car(carId,{includeMedia:true})).picture,original);assert.deepEqual(fs.readFileSync(opened.file),before);}finally{await h.close();}

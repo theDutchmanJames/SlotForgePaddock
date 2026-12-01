@@ -1,11 +1,9 @@
 'use strict';
-import type { CodedError, Store as OpenStore, TestContext } from '../types/any-tests-b.js';
-/** tests/support/timing-fixtures.cjs, with its payloads typed as the Timing payloads they are */
-type TimingFixtures={fixtures(store?: OpenStore): {store: OpenStore; profiles: ReturnType<import('../src/timing-integration.cjs').TimingIntegrationApi['profile']>[]; normal: TimingActive; multi: TimingActive; endurance: TimingActive; correction: TimingActive; withdrawal: TimingWithdrawal}};
-/** the collection's timing, with the history parts that src/domain types do not list yet */
+/** the Telemetry export's reply for each route */
+type Replies = import('../src/telemetry-export.cjs').TelemetryReplies;
+import type { CodedError, Store as OpenStore, TestContext, TimingFixturesApi } from '../types/any-tests-b.js';
+/** the collection's timing, with its audit and import rows typed (Collection types them as object[]) */
 type HistoryTiming=import('../types/domain.js').Collection['timing']&{audit?: import('../types/any-src-services.js').HistoryAuditRow[]; imports?: import('../types/any-src-services.js').HistoryImportRow[]};
-type TimingActive=import('../types/any-src-services.js').TimingActive;
-type TimingWithdrawal=import('../types/any-src-services.js').TimingWithdrawal;
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
 const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),Q: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs');
 const engine=require(process.env.SLOTFORGE_WISHLIST_ENGINE||'../packages/shared-library/index.cjs') as import('../packages/shared-library/index.cjs').SharedLibraryApi;
@@ -37,7 +35,7 @@ test('shared worker pages exclude wishes; purchase invalidates snapshots and res
 });
 
 test('historical intake remains pending; approval and direct adoption reject Wishlist until purchased',async (t)=>{
- const root=temp(t);let s=new Store(path.join(root,'db.sqlite'));s.persist(s.data);s=await Store.open(s.file!);
+ const root=temp(t);let s=new Store(path.join(root,'db.sqlite'));s.persist(s.data);s=await Store.open(s.file);
  const wish=s.mutate('car.save',{data:{name:'Wish',collectionStatus:'wishlist'}},{snapshot:false}).result;
  const H: import('../src/shared-history.cjs').SharedHistoryApi=require('../src/shared-history.cjs'),I: import('../src/history-imports.cjs').HistoryImportsApi=require('../src/history-imports.cjs'),R: import('../src/rich-history.cjs').RichHistoryApi=require('../src/rich-history.cjs');
  const state=H.status(s),batch=fixture('historical-import');batch.databaseId=s.data.id;batch.recoveryId=state.recoveryId;
@@ -50,13 +48,13 @@ test('historical intake remains pending; approval and direct adoption reject Wis
 });
 
 test('Wishlist edits and purchases preserve existing Telemetry payloads and snapshot tokens',async (_t)=>{
- const f=(require('./support/timing-fixtures.cjs') as TimingFixtures).fixtures(),s=f.store,E: import('../src/telemetry-export.cjs').TelemetryExportApi=require('../src/telemetry-export.cjs');T.receive(s,f.normal);
- const read=(route: string)=>E.handleStore(s,'GET',new URL('http://localhost/v1/telemetry/'+route),{timingResults:true},s.data.id);
- const before=read('results'),detail=read('results/timing-demo/session-normal?snapshot='+before.snapshot),id=s.mutate('car.save',{data:{name:'Private wishlist name',collectionStatus:'wishlist',price:'100'}}).result;
+ const f=(require('./support/timing-fixtures.cjs') as TimingFixturesApi).fixtures(),s=f.store,E: import('../src/telemetry-export.cjs').TelemetryExportApi=require('../src/telemetry-export.cjs');T.receive(s,f.normal);
+ const read=<R = Replies[keyof Replies],>(route: string)=>E.handleStore(s,'GET',new URL('http://localhost/v1/telemetry/'+route),{timingResults:true},s.data.id) as R;
+ const before=read('results'),detail=read<Replies['session']>('results/timing-demo/session-normal?snapshot='+before.snapshot),id=s.mutate('car.save',{data:{name:'Private wishlist name',collectionStatus:'wishlist',price:'100'}}).result;
  s.mutate('car.purchase',{id,revision:1,confirmed:true});
- assert.equal(read('results').snapshot,before.snapshot);assert.deepEqual(read('results/timing-demo/session-normal?snapshot='+before.snapshot).payload,detail.payload);
+ assert.equal(read('results').snapshot,before.snapshot);assert.deepEqual(read<Replies['session']>('results/timing-demo/session-normal?snapshot='+before.snapshot).payload,detail.payload);
  assert.equal(JSON.stringify(read('results')).includes('Private wishlist name'),false);
- T.receive(s,f.correction);assert.equal(read('results').entries[0].revision,2);T.receive(s,f.withdrawal);assert.equal(read('results').entries[0].state,'withdrawn');
+ T.receive(s,f.correction);assert.equal(read<Replies['index']>('results').entries[0].revision,2);T.receive(s,f.withdrawal);assert.equal(read<Replies['index']>('results').entries[0].state,'withdrawn');
 });
 
 const timingRoot=process.env.SLOTFORGE_TIMING_SOURCE,telemetryRoot=process.env.SLOTFORGE_TELEMETRY_SOURCE;
@@ -76,9 +74,9 @@ test('local Timing client reads and prepares purchased cars with the candidate b
 });
 
 test('local Telemetry client syncs unchanged history, corrections and withdrawals beside Wishlist',{skip:!telemetryRoot},async (t)=>{
- const root=temp(t),f=(require('./support/timing-fixtures.cjs') as TimingFixtures).fixtures(),host=new((require('../src/network.cjs') as import('../src/network.cjs').NetworkApi).Network)(f.store),Client=require(path.join(telemetryRoot!,'src/paddock-client.cjs')).PaddockClient;
+ const root=temp(t),f=(require('./support/timing-fixtures.cjs') as TimingFixturesApi).fixtures(),host=new((require('../src/network.cjs') as import('../src/network.cjs').NetworkApi).Network)(f.store),Client=require(path.join(telemetryRoot!,'src/paddock-client.cjs')).PaddockClient;
  const client=new Client(path.join(root,'telemetry-cache.json'));t.after(async()=>{client.disconnect();await host.stop();});
- T.receive(f.store,f.normal);await (host.start as (token?: unknown)=>ReturnType<typeof host.start>)();await client.connect({address:'http://127.0.0.1:'+host.port,password:host.timingCode});await client.sync();
+ T.receive(f.store,f.normal);await (host.start)();await client.connect({address:'http://127.0.0.1:'+host.port,password:host.timingCode});await client.sync();
  const before=structuredClone(client.data.hosts[0].results),wish=f.store.mutate('car.save',{data:{name:'Not a race car yet',collectionStatus:'wishlist'}}).result;
  f.store.mutate('car.purchase',{id:wish,revision:1,confirmed:true});await client.sync();assert.deepEqual(client.data.hosts[0].results,before);
  T.receive(f.store,f.correction);await client.sync();assert.equal(client.data.hosts[0].results[0].payload.revision,2);

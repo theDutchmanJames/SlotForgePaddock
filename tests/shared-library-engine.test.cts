@@ -1,9 +1,5 @@
 'use strict';
-import type { CodedError, Loose, Store as OpenStore, TestContext } from '../types/any-tests-b.js';
-/** tests/support/timing-fixtures.cjs, with its payloads typed as the Timing payloads they are */
-type TimingFixtures={fixtures(store?: OpenStore): {store: OpenStore; profiles: ReturnType<import('../src/timing-integration.cjs').TimingIntegrationApi['profile']>[]; normal: TimingActive; multi: TimingActive; endurance: TimingActive; correction: TimingActive; withdrawal: TimingWithdrawal}};
-type TimingActive=import('../types/any-src-services.js').TimingActive;
-type TimingWithdrawal=import('../types/any-src-services.js').TimingWithdrawal;
+import type { CodedError, Loose, TestContext, TimingFixturesApi } from '../types/any-tests-b.js';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');const crypto: typeof import('node:crypto')=require('node:crypto');
 const {open}: import('../packages/shared-library/index.cjs').SharedLibraryApi=require('../packages/shared-library/index.cjs');
 type StoreApi=import('../src/store.cjs').StoreApi;
@@ -126,7 +122,7 @@ test('an earlier keyless historical-only adoption can capture future races and s
 });
 
 test('missing keys in signed measured history are never replaced during automatic shared startup',async (t)=>{
- const {start}=await setup(t),a=await start('Timing'),s=await a.status();await a.close();const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),store=new Store(s.file),fixtures=(require('./support/timing-fixtures.cjs') as TimingFixtures).fixtures(),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs');store.replace(fixtures.store.snapshot());T.receive(store,fixtures.normal);
+ const {start}=await setup(t),a=await start('Timing'),s=await a.status();await a.close();const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),store=new Store(s.file),fixtures=(require('./support/timing-fixtures.cjs') as TimingFixturesApi).fixtures(),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs');store.replace(fixtures.store.snapshot());T.receive(store,fixtures.normal);
  // Deliberately corrupt only this disposable database, bypassing normal validation.
  const data=store.snapshot();data.timing.key=null;(require('../src/sqlite-storage.cjs') as import('../src/sqlite-storage.cjs').SqliteStorageApi).write(s.file,(require('../src/sqlite-storage.cjs') as import('../src/sqlite-storage.cjs').SqliteStorageApi).pack(data),store.expectedIdentity);
  assert.throws(()=>(require('../src/shared-library-key.cjs') as import('../src/shared-library-key.cjs').SharedLibraryKey).ensure(s.file),(e: CodedError)=>['CAPTURE_KEY_MISSING','CONFIGURATION_INVALID'].includes((e.code||e.apiCode)!));

@@ -1,26 +1,22 @@
-import type { Store } from '../types/any-tests-b.js';
+import type { Store, TimingFixturesApi } from '../types/any-tests-b.js';
 import type { Car, Test } from '../types/domain.js';
-import type { MutatePayloads } from '../types/mutate.js';
-type FixturesModule=typeof import('./support/timing-fixtures.cjs');
-// the fixtures' sessions as Timing payloads (timing-fixtures.cjs infers loose string fields)
-type TimingFixtures=Omit<ReturnType<FixturesModule['fixtures']>,'normal'|'multi'|'endurance'|'correction'|'withdrawal'>&{normal: import('../types/any-src-services.js').TimingActive; multi: import('../types/any-src-services.js').TimingActive; endurance: import('../types/any-src-services.js').TimingActive; correction: import('../types/any-src-services.js').TimingActive; withdrawal: import('../types/any-src-services.js').TimingWithdrawal};
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 const {Store,migrate,makePackage,validatePackage,publicCar}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 const history: import('../src/real-history.cjs').RealHistoryApi=require('../src/real-history.cjs'),pace=require('../renderer/pace-model.js');
-const timing: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),{fixtures}=require('./support/timing-fixtures.cjs') as {fixtures: (...a: Parameters<FixturesModule['fixtures']>)=>TimingFixtures};
+const timing: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),{fixtures}: TimingFixturesApi=require('./support/timing-fixtures.cjs');
 // what the pace model (renderer/pace-model.js, untyped) returns for a run and a comparison row
 type Run={driver: string; lane: string; direction: string; voltage: string; magnetStatus: string; technical: Record<string, string>};
 type Row={car: {id: string}};
 const pixel='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aJ1kAAAAASUVORK5CYII=';
-function setup(){const s=new Store(),id=s.mutate('car.save',{data:{name:'Example',privateNotes:'Private'}}).result as string;return {s,id};}
-function save(s: Store,id: string,realHistory: Record<string, unknown>){return s.mutate('car.save',{id,revision:s.data.cars.find((c: Car)=>c.id===id)!.revision,data:{realHistory}} as MutatePayloads['car.save']);}
+function setup(){const s=new Store(),id=s.mutate('car.save',{data:{name:'Example',privateNotes:'Private'}}).result;return {s,id};}
+function save(s: Store,id: string,realHistory: Record<string, unknown>){return s.mutate('car.save',{id,revision:s.data.cars.find((c: Car)=>c.id===id)!.revision,data:{realHistory}});}
 const photo={id:'photo-1',name:'Original car',data:pixel,caption:'Example credit',sourceUrl:'https://example.org/photo'};
 test('real history is optional, validated, persistent and separate from racing and private data',()=>{
  const {s,id}=setup();assert.equal(s.data.cars[0].realHistory,undefined);
  save(s,id,{team:'Example team',finish:'DNF',sources:[{title:'Results',url:'https://example.org/results'}],photos:[photo]});
  const h=s.data.cars[0].realHistory!;assert.equal(h.classification,'Unverified');assert.equal(h.finish,'DNF');assert.deepEqual(migrate(s.snapshot()).cars[0].realHistory,h);
  assert.equal(publicCar(s.data.cars[0]).realHistory,undefined);assert.equal((timing.profile(s,id).car as {realHistory?: unknown}).realHistory,undefined);
- const before=s.snapshot();assert.throws(()=>s.mutate('car.save',{id,revision:1,data:{realHistory:{history:'Stale'}}} as MutatePayloads['car.save']),/changed/);assert.deepEqual(s.snapshot(),before);
+ const before=s.snapshot();assert.throws(()=>s.mutate('car.save',{id,revision:1,data:{realHistory:{history:'Stale'}}}),/changed/);assert.deepEqual(s.snapshot(),before);
 });
 test('history rejects bad sources, photos and classifications atomically',()=>{
  const {s,id}=setup(),before=s.snapshot();
@@ -29,7 +25,7 @@ test('history rejects bad sources, photos and classifications atomically',()=>{
 });
 test('duplicating a model copies its research, without copying its slotcar performance history',()=>{
  const {s,id}=setup();save(s,id,{team:'Example team',photos:[photo]});s.mutate('test.add',{carId:id,track:'Circuit',best:'10'});
- const copy=s.mutate('car.duplicate',{id}).result as string;
+ const copy=s.mutate('car.duplicate',{id}).result;
  assert.deepEqual(s.data.cars.find((c: Car)=>c.id===copy)!.realHistory,s.data.cars.find((c: Car)=>c.id===id)!.realHistory);
  assert.equal(s.data.tests.filter((t: Test)=>t.carId===copy).length,0);assert.equal(s.data.cars.find((c: Car)=>c.id===copy)!.privateNotes,undefined);
 });
@@ -44,7 +40,7 @@ test('car packages retain sources, optionally photos, and text-only imports pres
 });
 test('manual conditions are historical and legacy tests retain unknown conditions',()=>{
  const {s,id}=setup();s.mutate('test.add',{carId:id,track:'Circuit',lane:'1',driver:'Alex',voltage:'12',direction:'Clockwise',magnetStatus:'Without magnets',laps:'5',best:'8.2',average:'8.4'});
- s.mutate('car.save',{id,revision:s.data.cars[0].revision,data:{technical:{magnets:'Now fitted'}}} as MutatePayloads['car.save']);
+ s.mutate('car.save',{id,revision:s.data.cars[0].revision,data:{technical:{magnets:'Now fitted'}}});
  let r=pace.runs(s.data)[0];assert.equal(r.direction,'Clockwise');assert.equal(r.magnetStatus,'Without magnets');assert.equal(r.best,8200);assert.equal(r.median,null);assert.equal(r.sustained5,null);
  assert.throws(()=>s.mutate('test.add',{carId:id,direction:'sideways'}),/direction/);
  const legacy=s.snapshot();delete legacy.tests[0].direction;delete legacy.tests[0].magnetStatus;assert.equal(pace.runs(migrate(legacy))[0].direction,'Unknown');
@@ -62,7 +58,7 @@ test('pace distinguishes eligible best, median and uninterrupted runs without br
 test('Timing runs preserve captured configurations and split lanes, heats and endurance drivers',()=>{
  const f=fixtures();timing.receive(f.store,f.multi);timing.receive(f.store,f.endurance);
  let runs=pace.runs(f.store.data);assert.equal(runs.length,6);assert.ok(runs.some((r: Run)=>r.driver==='Sam Example'));assert.equal(new Set<string>(runs.map((r: Run)=>r.lane)).size,2);
- f.store.mutate('car.save',{id:'car-a',revision:f.store.data.cars[0].revision,data:{technical:{motor:'New motor'}}} as MutatePayloads['car.save']);
+ f.store.mutate('car.save',{id:'car-a',revision:f.store.data.cars[0].revision,data:{technical:{motor:'New motor'}}});
  assert.ok(pace.runs(f.store.data,'car-a').every((r: Run)=>r.technical.motor==='21.5k'&&r.direction==='Unknown'&&r.voltage==='Unknown'&&r.magnetStatus==='Unknown'));
 });
 test('corrections replace pace contributions and withdrawals and virtual participants disappear',()=>{

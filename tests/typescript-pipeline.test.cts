@@ -71,7 +71,7 @@ test('app/ gets JavaScript and other files unchanged and TypeScript with only it
     'every line keeps its place, so stack traces point at the source lines'
   );
   assert.doesNotMatch(stripped, /number|interface|export type/);
-  assert.equal((require(path.join(out, 'src/typed.cjs')) as { twice(n: number): number }).twice(21), 42);
+  assert.equal((require(path.join(out, 'src/typed.cjs'))).twice(21), 42);
 });
 
 test('a rebuild writes only what changed and removes what lost its source', (t) => {

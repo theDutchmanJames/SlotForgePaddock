@@ -1,23 +1,16 @@
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path'),{DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite');
 const {Store,migrate}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),storage: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs'),query: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs'),encoding: import('../src/json-encoding.cjs').JsonEncodingApi=require('../src/json-encoding.cjs');
-import type { TestContext, CodedError, Loose, FileStore } from '../types/any-tests-b.js';
-import type { TimingActive, TimingWithdrawal } from '../types/any-src-services.js';
-/** the timing fixtures with their sessions typed as Timing sends them (the support file widens `state` to string) */
-type Sessions = Omit<ReturnType<typeof import('./support/timing-fixtures.cjs').fixtures>, 'normal' | 'multi' | 'endurance' | 'correction' | 'withdrawal'> & { normal: TimingActive; multi: TimingActive; endurance: TimingActive; correction: TimingActive; withdrawal: TimingWithdrawal };
-import type { MutatePayload } from '../types/mutate.js';
-/** a save with its revision guard (MutatePayloads does not list `revision` for this action yet) */
-type CarSave = MutatePayload<'car.save'>;
-import type { Collection } from '../types/domain.js';
+import type { TestContext, CodedError, Loose, TimingFixturesApi } from '../types/any-tests-b.js';
 /** a query reader (src/sqlite-query.cts) */
 type Reader = InstanceType<import('../src/sqlite-query.cjs').SqliteQueryApi['Reader']>;
 /** a storage error with the HTTP status the local API sends */
 type HttpError = CodedError & { httpStatus?: number };
-function fixture(t: TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-startup-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const store=new Store(path.join(dir,'db.sqlite')) as FileStore;store.mutate('car.save',{data:{name:'A',picture:'data:image/png;base64,AAAA'}});return {dir,store};}
+function fixture(t: TestContext){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-startup-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const store=new Store(path.join(dir,'db.sqlite'));store.mutate('car.save',{data:{name:'A',picture:'data:image/png;base64,AAAA'}});return {dir,store};}
 test('verified startup reuses persisted descriptors without repacking or hydrating media',(t)=>{
  const {store}=fixture(t),lazy: import('../src/lazy-assets.cjs').LazyAssetsApi=require('../src/lazy-assets.cjs');lazy.clearCache();
  const repack=t.mock.method(storage,'pack',()=>{throw Error('Startup repacked the collection');});const opened=new Store(store.file);repack.mock.restore();
  assert.equal(lazy.stats().reads,0);assert.equal(opened.persistedReferences.size,1);assert.equal(opened.data.cars[0].name,'A');
- opened.mutate('car.save',{id:opened.data.cars[0].id,revision:opened.data.cars[0].revision,data:{name:'B',picture:''}} as CarSave);
+ opened.mutate('car.save',{id:opened.data.cars[0].id,revision:opened.data.cars[0].revision,data:{name:'B',picture:''}});
  assert.equal(opened.persistedReferences.size,0);assert.equal(new Store(store.file).data.cars[0].name,'B');assert.equal(storage.read(store.file,true).cars[0].picture,'data:image/png;base64,AAAA');
 });
 test('default migration still isolates caller data and owned migration validates corrupted records',(t)=>{
@@ -31,7 +24,7 @@ test('duplicate and orphaned manifest records fail rather than returning a parti
 test('summary counters agree with full indexed rows through updates, deletes, rollback and rebuild',(t)=>{
  const {store}=fixture(t),file=store.file,expected=()=>{const db=new DatabaseSync(file);try{return db.prepare(`SELECT bucket,status,archived,count(*) n,sum(coalesce(json_extract(aux,'$.quantity'),0)) quantity,sum(CASE WHEN json_extract(aux,'$.quantity')>0 THEN 1 ELSE 0 END) owned,sum(coalesce(json_extract(aux,'$.reserved'),0)) reserved,sum(coalesce(json_extract(aux,'$.incoming'),0)) incoming,sum(CASE WHEN bucket='["installations"]' AND json_extract(aux,'$.removed')=0 THEN coalesce(json_extract(aux,'$.quantity'),0) ELSE 0 END) fitted FROM query_records GROUP BY bucket,status,archived ORDER BY bucket,status,archived`).all().map((r)=>({...r}));}finally{db.close();}},check=()=>{const db=new DatabaseSync(file);try{assert.deepEqual(db.prepare('SELECT * FROM query_totals ORDER BY bucket,status,archived').all().map((r)=>({...r})),expected());}finally{db.close();}};
  check();const part=store.mutate('part.save',{data:{name:'Motor',category:'Motor',quantity:4,tracking:'quantity'}}).result;check();store.mutate('part.install',{carId:store.data.cars[0].id,partId:part,quantity:1,field:'motor'});check();
- store.transact((db: Collection)=>{db.cars[0].archived=true;db.parts[0].quantity=5;db.events=[];});check();const db=new DatabaseSync(file);db.exec('BEGIN; DELETE FROM records; ROLLBACK;');db.close();check();
+ store.transact((db)=>{db.cars[0].archived=true;db.parts[0].quantity=5;db.events=[];});check();const db=new DatabaseSync(file);db.exec('BEGIN; DELETE FROM records; ROLLBACK;');db.close();check();
  const before=query.read(store,null,(r: Reader)=>r.summary()).value,old=new DatabaseSync(file);old.exec("DROP TABLE query_totals; UPDATE state SET value='6' WHERE key='query_index_version'");old.close();const reopened=new Store(file);check();assert.deepEqual(query.read(reopened,null,(r: Reader)=>r.summary()).value,before);
 });
 test('connection status does not load an inactive remembered Dealership replica',(t)=>{
@@ -47,7 +40,7 @@ test('direct JSON measurement matches native encoding for escapes, Unicode, hole
  const cycle: Loose={};cycle.self=cycle;assert.throws(()=>encoding.byteLength(cycle),/circular/);assert.throws(()=>encoding.byteLength(1n),/BigInt/);assert.throws(()=>encoding.byteLength(undefined),/no JSON/);
 });
 test('Timing reports collection capacity separately from ordinary storage failures',()=>{
- const {fixtures}: typeof import('./support/timing-fixtures.cjs')=require('./support/timing-fixtures.cjs'),timing: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),f=fixtures() as Sessions;
+ const {fixtures}: TimingFixturesApi=require('./support/timing-fixtures.cjs'),timing: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),f=fixtures();
  f.store.transact=()=>{const R: import('../src/storage-resources.cjs').StorageResources=require('../src/storage-resources.cjs');R.checkCollectionSize(R.METADATA_LIMIT+1);};assert.throws(()=>timing.receive(f.store,f.normal),(e: HttpError)=>e.apiCode==='CAPACITY_EXCEEDED'&&e.httpStatus===507);
  f.store.transact=()=>{throw Error('disk failure');};assert.throws(()=>timing.receive(f.store,f.normal),(e: HttpError)=>e.apiCode==='STORAGE_FAILED'&&e.httpStatus===500);
 });

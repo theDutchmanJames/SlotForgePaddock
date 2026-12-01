@@ -1,5 +1,5 @@
 'use strict';
-import type { FileStore, RendererSource, TestContext } from '../types/any-tests-b.js';
+import type { RendererSource, TestContext } from '../types/any-tests-b.js';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 const {PaddockThumbnails,photoWrites}: import('../src/paddock-thumbnails.cjs').PaddockThumbnailsApi=require('../src/paddock-thumbnails.cjs'),{SharedThumbnailEncoder}: import('../src/shared-thumbnail-encoder.cjs').SharedThumbnailEncoderApi=require('../src/shared-thumbnail-encoder.cjs');
 type Thumb={carId: string; expectedHash: string};
@@ -10,8 +10,6 @@ type Projected={cars: {picture: string}[]; custom: {cars: {picture: string}[]}};
 type Options=ConstructorParameters<import('../src/paddock-thumbnails.cjs').PaddockThumbnailsApi['PaddockThumbnails']>[0];
 /** the controller as these tests drive it: its library handle is the fake Handle above */
 type TestThumbnails=Omit<InstanceType<import('../src/paddock-thumbnails.cjs').PaddockThumbnailsApi['PaddockThumbnails']>,'open'|'handle'>&{open: ()=>Promise<Handle>; handle: Handle|null};
-/** a car save with the stale-check revision the store reads (not in MutatePayloads['car.save'] yet) */
-type CarSave=import('../types/mutate.js').MutatePayloads['car.save']&{revision?: number};
 const tick=()=>new Promise<void>(r=>setImmediate(r)),png='data:image/png;base64,YWJj';
 function controller(t: TestContext,overrides={}){
  const store={data:{id:'db'},file:'canonical.sqlite'},calls: Thumb[]=[],encoder={ready:true,reset(){this.ready=false;}},handle: Handle={status:async()=>({databaseId:'db',file:'canonical.sqlite'}),thumbnail:async (input)=>{calls.push(input);return png;},close:async()=>{}};
@@ -32,12 +30,12 @@ test('background work is bounded, defers to foreground work and cannot fail a sa
  handle.thumbnail=async (input)=>{calls.push(input);throw Error('Encoder failed');};c.foreground=0;c.pump();for(let i=0;i<80&&c.queue.size;i++)await tick();assert.equal(calls.length,32);assert.equal(c.queue.size,0);
 });
 test('opening is coalesced; collection changes close the old handle and invalidate in-flight replies',async (t)=>{
- let opened=0,closed=0,finish!: (value: string)=>void;const {c,store,entry,handle}=controller(t);c.open=async()=>{opened++;return {...handle,status:async()=>({databaseId:store.data.id,file:store.file}),close:async()=>{closed++;}};};
+ let opened=0,closed=0,finish: (value: string)=>void;const {c,store,entry,handle}=controller(t);c.open=async()=>{opened++;return {...handle,status:async()=>({databaseId:store.data.id,file:store.file}),close:async()=>{closed++;}};};
  await Promise.all([c.get(entry),c.get(entry)]);assert.equal(opened,1);store.data.id='other';await c.get(entry);assert.equal(opened,2);assert.equal(closed,1);
  c.handle!.thumbnail=()=>new Promise<string>(r=>{finish=r;});const request=c.get(entry);await tick();await c.reset();finish!(png);assert.equal(await request,undefined);assert.equal(c.handle,null);
 });
 test('closing while opening never retains a worker or accepts a wrong database',async (t)=>{
- let release!: (value: Handle)=>void,closed=0;const {c,handle}=controller(t);c.open=()=>new Promise<Handle>(r=>{release=r;});const pending=c.library();await tick();const ending=c.close();release!({...handle,close:async()=>closed++});await pending;await ending;assert.equal(closed,1);assert.equal(c.handle,null);
+ let release: (value: Handle)=>void,closed=0;const {c,handle}=controller(t);c.open=()=>new Promise<Handle>(r=>{release=r;});const pending=c.library();await tick();const ending=c.close();release!({...handle,close:async()=>closed++});await pending;await ending;assert.equal(closed,1);assert.equal(c.handle,null);
  const other=controller(t);other.handle.status=async()=>({databaseId:'wrong',file:'canonical.sqlite'});assert.equal(await other.c.get(other.entry),undefined);
 });
 test('a dead shared worker is discarded so the next preview can reopen it',async (t)=>{
@@ -65,10 +63,10 @@ test('renderer worker recovers once from a crash and ignores stale failure event
 });
 test('committed photo write hints and lazy renderer bindings do not load or change originals',async (t)=>{
  const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),{RendererMedia}: import('../src/renderer-media.cjs').RendererMediaApi=require('../src/renderer-media.cjs'),lazy: import('../src/lazy-assets.cjs').LazyAssetsApi=require('../src/lazy-assets.cjs');
- const dir=fs.mkdtempSync(path.join(__dirname,'../.qa/photo-writes-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const s=new Store(path.join(dir,'db.sqlite')) as FileStore;
+ const dir=fs.mkdtempSync(path.join(__dirname,'../.qa/photo-writes-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const s=new Store(path.join(dir,'db.sqlite'));
  const original='data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'../assets/icon.png')).toString('base64');
- const id=s.mutate('car.save',{data:{name:'Photo car',picture:original}}).result as string;assert.deepEqual(s.photoPreviewWrites,{revision:s.data.revision,ids:[id]});
- const saved=s.photoPreviewWrites;assert.throws(()=>s.mutate('car.save',{id,revision:-1,data:{picture:''}} as CarSave));assert.equal(s.photoPreviewWrites,saved);
+ const id=s.mutate('car.save',{data:{name:'Photo car',picture:original}}).result;assert.deepEqual(s.photoPreviewWrites,{revision:s.data.revision,ids:[id]});
+ const saved=s.photoPreviewWrites;assert.throws(()=>s.mutate('car.save',{id,revision:-1,data:{picture:''}}));assert.equal(s.photoPreviewWrites,saved);
  const reopened=new Store(s.file,{deferred:true}),media=new RendererMedia();lazy.clearCache();const car=(require('../src/sqlite-query.cjs') as import('../src/sqlite-query.cjs').SqliteQueryApi).read(reopened,undefined,(r: InstanceType<import('../src/sqlite-query.cjs').SqliteQueryApi['Reader']>)=>r.one('cars',id)).value;
  const projected=media.project({cars:[car]}) as Projected;const entry=media.lookup(projected.cars[0].picture)!.entry;assert(entry.mainPhotos!.get(s.file)!.has(id));assert.equal(lazy.stats().reads,0);
  const custom=media.project({custom:{cars:[{id:'fake',picture:original}]}}) as Projected;assert.equal(custom.custom.cars[0].picture,original);assert(!entry.mainPhotos!.get(s.file)!.has('fake'));

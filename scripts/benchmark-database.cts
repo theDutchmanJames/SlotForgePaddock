@@ -59,7 +59,7 @@ const measure = <T,>(name: string, fn: () => T) => {
     });
     report.propose = Math.round(performance.now() - start);
     const p = measure('reviewPreview', () => club!.preview(s.data.club!.proposals[0].id));
-    measure('reviewApproval', () => club!.review({ id: p.id as string, token: p.token as string, decision: 'accept' }));
+    measure('reviewApproval', () => club!.review({ id: p.id, token: p.token, decision: 'accept' }));
     console.log(JSON.stringify(report, null, 2));
   } finally {
     club?.close();
