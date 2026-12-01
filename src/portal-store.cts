@@ -1,18 +1,19 @@
 'use strict';
-const { DatabaseSync } = require('node:sqlite');
-const fault = (code: any, message: any, httpStatus = 400) => Object.assign(Error(message), { code, httpStatus });
-function identity(store: any, expected: any) {
+import type { LibraryReader, PortalExpected, RebuiltCar, StoreInstance } from '../types/any-src-services.js';
+const { DatabaseSync }: typeof import('node:sqlite') = require('node:sqlite');
+const fault = (code: string, message: string, httpStatus = 400) => Object.assign(Error(message), { code, httpStatus });
+function identity(store: StoreInstance, expected: PortalExpected) {
   const token = store.deferredState?.token || require('./sqlite-storage.cjs').syncState(store.file);
   if (store.data.id !== expected.databaseId || token.epoch !== expected.recoveryId)
     throw fault('PORTAL_COLLECTION_CHANGED', 'The collection changed. Reopen Paddock Portal on the computer.', 409);
   if (store.data.club?.replica)
     throw fault('PORTAL_UNAVAILABLE', 'Open the original local collection to use Paddock Portal.', 409);
 }
-function operation(id: any) {
+function operation(id: unknown) {
   if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id)) throw fault('INVALID_UPLOAD', 'Invalid upload identity.');
   return 'portal_' + id;
 }
-function fields(input: any) {
+function fields(input: any) { // any: wire data, checked here
   if (
     !input ||
     typeof input !== 'object' ||
@@ -20,7 +21,7 @@ function fields(input: any) {
     Object.keys(input).some(k => !['operationId', 'manufacturer', 'model', 'reference', 'picture'].includes(k))
   )
     throw fault('INVALID_UPLOAD', 'Send only the Portal car fields.');
-  const data: Record<string, any> = {};
+  const data: Record<string, string> = {};
   for (const key of ['manufacturer', 'model', 'reference']) {
     const value = input[key] ?? '';
     if (typeof value !== 'string' || value.length > 200 || /[\x00-\x1f\x7f]/.test(value))
@@ -36,7 +37,7 @@ function fields(input: any) {
     bytes
   };
 }
-function photo(picture: any) {
+function photo(picture: unknown) {
   if (typeof picture !== 'string' || picture.length > 12 * 1024 * 1024)
     throw fault('PHOTO_TOO_LARGE', 'The original photo exceeds approximately 9 MiB. Choose a smaller copy.', 413);
   const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(picture || '');
@@ -49,7 +50,7 @@ function photo(picture: any) {
   require('./portal-photo.cjs').check(bytes);
   return bytes;
 }
-function create(store: any, input: any, expected: any) {
+function create(store: StoreInstance, input: unknown, expected: PortalExpected) {
   identity(store, expected);
   const p = fields(input);
   const command = {
@@ -62,7 +63,7 @@ function create(store: any, input: any, expected: any) {
   const saved = require('./command-receipts.cjs').execute(store, command);
   return { carId: saved.result, duplicate: saved.duplicate };
 }
-function receipt(store: any, id: any, expected: any) {
+function receipt(store: StoreInstance, id: unknown, expected: PortalExpected) {
   identity(store, expected);
   const db = new DatabaseSync(store.file, { readOnly: true, timeout: 5000 });
   try {
@@ -71,7 +72,7 @@ function receipt(store: any, id: any, expected: any) {
       db
         .prepare("SELECT key,value FROM state WHERE key IN ('identity','change_epoch')")
         .all()
-        .map((r: any) => [r.key, r.value])
+        .map(r => [r.key as string, r.value as string])
     );
     if (JSON.parse(state.identity)[0] !== expected.databaseId || state.change_epoch !== expected.recoveryId)
       throw fault('PORTAL_COLLECTION_CHANGED', 'The collection was replaced. Check Paddock before sending again.', 409);
@@ -88,7 +89,7 @@ function receipt(store: any, id: any, expected: any) {
     db.close();
   }
 }
-function batch(input: any) {
+function batch(input: any) { // any: wire data, checked here
   if (
     !input ||
     typeof input !== 'object' ||
@@ -117,7 +118,7 @@ function batch(input: any) {
   }
   return input;
 }
-function carIdentity(input: any) {
+function carIdentity(input: any) { // any: wire data, checked here
   if (
     typeof input?.carId !== 'string' ||
     !/^[a-zA-Z0-9_-]{1,100}$/.test(input.carId) ||
@@ -126,7 +127,7 @@ function carIdentity(input: any) {
   )
     throw fault('INVALID_CAR', 'Select a car again.');
 }
-function selected(reader: any, input: any) {
+function selected(reader: LibraryReader, input: { carId: string; revision: number }) {
   carIdentity(input);
   const c = reader.one('cars', input.carId);
   if (!c) throw fault('CAR_NOT_FOUND', 'This car was deleted. Select a car again.', 409);
@@ -144,11 +145,11 @@ function selected(reader: any, input: any) {
     throw fault('CAR_CHANGED', 'This car changed. Select it again before uploading.', 409);
   return c;
 }
-function append(store: any, input: any, expected: any) {
+function append(store: StoreInstance, input: any, expected: PortalExpected) { // any: wire data, checked by batch()
   identity(store, expected);
   batch(input);
-  const C = require('./command-receipts.cjs'),
-    S = require('./scoped-write.cjs');
+  const C: import('./command-receipts.cjs').CommandReceiptsApi = require('./command-receipts.cjs'),
+    S: import('./scoped-write.cjs').ScopedWriteApi = require('./scoped-write.cjs');
   const command = {
     id: operation(input.operationId),
     action: 'portal.photos',
@@ -157,7 +158,7 @@ function append(store: any, input: any, expected: any) {
     epoch: expected.recoveryId
   };
   const saved = C.execute(store, command, () => {
-    store.deferredState.read((r: any) => selected(r, input));
+    store.deferredState.read((r: LibraryReader) => selected(r, input));
     const scope = S.context(store, 'car.favourite', { id: input.carId }),
       before = scope.data,
       c = before.cars[0];
@@ -169,16 +170,20 @@ function append(store: any, input: any, expected: any) {
       );
     const photos = [
       ...c.photos,
-      ...input.photos.map((p: any) => ({ id: require('node:crypto').randomUUID(), name: p.name, data: p.data }))
+      ...input.photos.map((p: { name: string; data: string }) => ({
+        id: require('node:crypto').randomUUID(),
+        name: p.name,
+        data: p.data
+      }))
     ];
     scope.mutate('car.save', { id: c.id, revision: c.revision, data: { photos } }, { snapshot: false });
     return S.prepare(store, before, scope.data, { carId: c.id, count: input.photos.length });
   });
   return { ...saved.result, duplicate: saved.duplicate };
 }
-function read(store: any, input: any, expected: any) {
+function read(store: StoreInstance, input: any, expected: PortalExpected) { // any: wire data, checked here
   identity(store, expected);
-  return store.deferredState.read((r: any) => {
+  return store.deferredState.read((r: LibraryReader) => {
     if (input.kind === 'thumbnail') {
       const c = selected(r, input);
       return { picture: c.picture || '' };
@@ -202,9 +207,9 @@ function read(store: any, input: any, expected: any) {
       .prepare('SELECT q.key FROM query_records q WHERE ' + where + ' ORDER BY q.name,q.key LIMIT 20 OFFSET ?')
       .all(...params, offset);
     const cars = keys
-      .map((row: any) => r.record(row.key))
-      .filter((c: any) => !c.rebuild?.to && r.merges.identity(c.id).state === 'current')
-      .map((c: any) => ({
+      .map((row: { key: string }) => r.record(row.key))
+      .filter((c: RebuiltCar) => !c.rebuild?.to && r.merges.identity(c.id).state === 'current')
+      .map((c: RebuiltCar) => ({
         id: c.id,
         revision: c.revision,
         name: c.name,

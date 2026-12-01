@@ -1,7 +1,7 @@
 'use strict';
 import type { DatabaseSync } from 'node:sqlite';
-const fs = require('node:fs'),
-  path = require('node:path');
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path');
 // (Timing 2.4.0) 1 GiB, was 200 MiB: the race history copied from Timing is metadata, about 500 bytes a lap, so 200 MiB was reached
 // near 400,000 laps (a club with a few years of racing). The collection is read lazily, record by record, and backups go record by
 // record too, so nothing here holds the whole collection as one string (Electron's limit for one string is 512 MiB).
@@ -21,9 +21,10 @@ function requireSpace(folder: string, bytes: number): void {
 // consume space afterwards. SQLite's transaction still handles write failures.
 // Budget submitted metadata (including broad compatibility drafts) and only
 // assets that actually need writing. Existing originals are not charged again.
-function prepareWrite(file: string, db: DatabaseSync, packed: any) {
+function prepareWrite(file: string, db: DatabaseSync, packed: import('./sqlite-storage.cjs').Packed) {
   let bytes =
-    Buffer.byteLength(packed.manifest) * 4 + packed.records.reduce((n: any, r: any) => n + Buffer.byteLength(r.json) * 8, 0);
+    Buffer.byteLength(packed.manifest) * 4 +
+    packed.records.reduce((n: number, r: { json: string }) => n + Buffer.byteLength(r.json) * 8, 0);
   const exists = db.prepare('SELECT 1 FROM assets WHERE hash=?');
   for (const [hash, value] of packed.assets)
     if (packed.refreshAssets || !exists.get(hash)) bytes += Buffer.byteLength(value) * 2;

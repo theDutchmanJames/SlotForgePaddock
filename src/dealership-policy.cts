@@ -12,7 +12,7 @@ const reviewed = new Set([
   'catalogue.picture',
   'part.deleteMany'
 ]);
-function requiresReview(action: string, payload: Record<string, any> = {}): boolean {
+function requiresReview(action: string, payload: Record<string, unknown> = {}): boolean {
   return action === 'car.save'
     ? !payload.id && !require('./car-membership.cjs').isWishlist(payload.data)
     : reviewed.has(action);

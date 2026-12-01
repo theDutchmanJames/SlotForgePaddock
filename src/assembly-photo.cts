@@ -1,9 +1,13 @@
 'use strict';
-const lazy = require('./lazy-assets.cjs'),
-  sqlite = require('./sqlite-storage.cjs');
-const limits = require('./catalogue-pictures-contract.cjs').limits;
-const fault = (code: any, message: any) => Object.assign(Error(message), { code });
-function admission(picture: any) {
+import type { StoreInstance } from '../types/any-src-services.js';
+import type { Assembly } from '../types/domain.js';
+type Reader = InstanceType<import('./sqlite-query.cjs').SqliteQueryApi['Reader']>;
+const lazy: import('./lazy-assets.cjs').LazyAssetsApi = require('./lazy-assets.cjs'),
+  sqlite: import('./sqlite-storage.cjs').SqliteStorageApi = require('./sqlite-storage.cjs');
+const limits: import('./catalogue-pictures-contract.cjs').CataloguePicturesContractApi['limits'] =
+  require('./catalogue-pictures-contract.cjs').limits;
+const fault = (code: string, message: string) => Object.assign(Error(message), { code });
+function admission(picture: unknown) {
   if (
     typeof picture !== 'string' ||
     !picture ||
@@ -12,7 +16,8 @@ function admission(picture: any) {
   )
     throw fault('INVALID_PHOTO', 'Choose a PNG, JPEG or WebP photograph within the 12 MiB encoded limit.');
   const bytes = Buffer.from(picture.slice(picture.indexOf(',') + 1), 'base64'),
-    [width, height] = require('./portal-photo.cjs').dimensions(bytes);
+    [width, height]: ReturnType<import('./portal-photo.cjs').PortalPhoto['dimensions']> =
+      require('./portal-photo.cjs').dimensions(bytes);
   if (
     !width ||
     !height ||
@@ -60,19 +65,21 @@ function admission(picture: any) {
   }
   return { width, height, mime: picture.slice(5, picture.indexOf(';')) };
 }
-function record(store: any, id: any) {
+function record(store: StoreInstance, id: unknown): Assembly {
   if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(id))
     throw fault('ASSEMBLY_NOT_FOUND', 'Assembly not found.');
   const a = store.deferredState
-    ? store.deferredState.read((r: any) => r.record(JSON.stringify(['assemblies', 'id:' + id]), { assetHandle: true }))
-    : store.data.assemblies.find((a: any) => a.id === id);
+    ? store.deferredState.read((r: Reader) =>
+        r.record(JSON.stringify(['assemblies', 'id:' + id]), { assetHandle: true })
+      )
+    : store.data.assemblies.find((a: Assembly) => a.id === id);
   if (!a) throw fault('ASSEMBLY_NOT_FOUND', 'Assembly not found.');
   return a;
 }
-function hash(a: any) {
+function hash(a: Assembly) {
   return lazy.property(a, 'picture')?.meta.hash || (a.picture ? lazy.digest(a.picture) : null);
 }
-function plan(store: any, id: any) {
+function plan(store: StoreInstance, id: unknown) {
   const a = record(store, id),
     state =
       store.file && store.expectedIdentity
@@ -98,7 +105,7 @@ function plan(store: any, id: any) {
   lazy.copyProperty(result, 'picture', a);
   return result;
 }
-function updated(store: any, p: any) {
+function updated(store: StoreInstance, p: any) { // any: untrusted IPC payload, checked here
   if (!p || Object.keys(p).some(k => !['id', 'expected', 'picture', 'replaceExisting', 'removeConfirmed'].includes(k)))
     throw fault('INVALID_PHOTO_EDIT', 'Invalid photograph-only edit.');
   const current = plan(store, p.id),
@@ -128,7 +135,7 @@ function updated(store: any, p: any) {
   }
   return { before: a, after: { ...a, picture: p.picture, updated: new Date().toISOString() } };
 }
-function prepare(store: any, p: any) {
+function prepare(store: StoreInstance, p: unknown) {
   const { before: a, after: b } = updated(store, p);
   if (a === b) return { noop: true, result: a.id };
   const before = {

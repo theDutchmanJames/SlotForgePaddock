@@ -1,8 +1,21 @@
 'use strict';
-const fs = require('node:fs'),
-  path = require('node:path'),
-  crypto = require('node:crypto');
-const { Network } = require('./network.cjs');
+import type { StoreInstance } from '../types/any-src-services.js';
+/** What status() reports to the interface. */
+interface Status {
+  version: number;
+  enabled: boolean;
+  available: boolean;
+  state: string;
+  databaseId: string;
+  name: string;
+  startupRegistered: boolean;
+  error: string;
+  reason: string;
+}
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  crypto: typeof import('node:crypto') = require('node:crypto');
+const { Network }: import('./network.cjs').NetworkApi = require('./network.cjs');
 // This directory is per operating-system user, never in a shared collection,
 // backup, install folder or LAN advertisement. The location is independent
 // of either application name or installation path.
@@ -18,27 +31,27 @@ function directory({ platform = process.platform, env = process.env, home = requ
     : path.join(env.XDG_STATE_HOME || path.join(home, '.local', 'state'), 'slotforge', 'local-libraries', 'v1');
 }
 class LocalLibrary {
-  declare launcher: any;
-  declare onStatus: any;
-  declare unavailableReason: any;
-  declare store: any;
-  declare folder: any;
-  declare onChange: any;
-  declare available: any;
-  declare settingsFile: any;
-  declare enabled: any;
-  declare instanceId: any;
-  declare token: any;
-  declare closed: any;
-  declare error: any;
-  declare file: any;
-  declare network: any;
-  declare sleeping: any;
-  declare recovering: any;
-  declare changing: any;
-  declare starting: any;
-  declare unsubscribe: any;
-  declare terminating: any;
+  declare launcher: any; // any: Launcher or null; tests/support/shared-launch-desktop.cts reads launcher.file with no null check
+  declare onStatus: (status: Status) => void;
+  declare unavailableReason: () => string;
+  declare store: StoreInstance;
+  declare folder: string;
+  declare onChange: (change?: { kind: string }) => void;
+  declare available: () => boolean;
+  declare settingsFile: string;
+  declare enabled: boolean;
+  declare instanceId: string;
+  declare token: string;
+  declare closed: boolean;
+  declare error: string;
+  declare file: string;
+  declare network: InstanceType<import('./network.cjs').NetworkApi['Network']>;
+  declare sleeping: boolean | undefined;
+  declare recovering: Promise<Status> | null | undefined;
+  declare changing: boolean | undefined;
+  declare starting: Promise<Status> | null | undefined;
+  declare unsubscribe: (() => void) | null | undefined;
+  declare terminating: boolean | undefined;
   constructor({
     store,
     folder,
@@ -48,7 +61,16 @@ class LocalLibrary {
     unavailableReason = () => 'The local library is temporarily unavailable.',
     onStatus = () => {},
     onChange = () => {}
-  }: any) {
+  }: {
+    store: StoreInstance;
+    folder: string;
+    profile: string;
+    launcher?: ReturnType<import('./local-library-launcher.cjs').LocalLibraryLauncherApi['command']> | null;
+    available?: () => boolean;
+    unavailableReason?: () => string;
+    onStatus?: (status: Status) => void;
+    onChange?: (change?: { kind: string }) => void;
+  }) {
     this.launcher = launcher
       ? new (require('./local-library-launcher.cjs').Launcher)({ folder, profile, command: launcher })
       : null;
@@ -89,13 +111,13 @@ class LocalLibrary {
       handle: require('./local-library-api.cjs').handle
     });
   }
-  status() {
+  status(): Status {
     const available =
       !this.closed &&
       !this.sleeping &&
       !this.error &&
       !!this.network.server?.listening &&
-      this.network.local.available();
+      this.network.local!.available();
     return {
       version: 1,
       enabled: this.enabled,
@@ -237,13 +259,13 @@ class LocalLibrary {
         }
       });
     } catch (error) {
-      this.error = 'Local connection unavailable: ' + (error as any).message;
+      this.error = 'Local connection unavailable: ' + (error as Error).message;
       await this.network.stop();
       this.remove();
     }
     return this.status();
   }
-  async setEnabled(enabled: any) {
+  async setEnabled(enabled: unknown) {
     if (typeof enabled !== 'boolean') throw Error('Choose whether local access is enabled.');
     if (this.terminating) throw Error('Paddock is closing.');
     if (this.changing) throw Error('Wait for the local connection to finish changing.');

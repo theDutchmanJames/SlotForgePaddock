@@ -1,14 +1,16 @@
-const { createHash } = require('node:crypto');
-const { makePackage } = require('./store.cjs');
-const { gearRatio } = require('../renderer/domain.js');
-const identity = (...parts: any[]) => 'paddock-' + createHash('sha256').update(JSON.stringify(parts)).digest('hex');
+import type { Car, Photo } from '../types/domain.js';
+const { createHash }: typeof import('node:crypto') = require('node:crypto');
+const { makePackage }: import('./store.cjs').StoreApi = require('./store.cjs');
+// renderer/domain.js is an interface script without exported types.
+const { gearRatio }: { gearRatio(pinion: unknown, gear: unknown): number | null } = require('../renderer/domain.js');
+const identity = (...parts: unknown[]) => 'paddock-' + createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 
 // Timing's version-1 file importer creates new copies and remaps class IDs.
 // Only explicitly supported public fields cross this boundary; no live-link data.
 function timingExport(db: import('../types/domain.js').Collection, ids: string[], options: { photos?: boolean } = {}) {
   const pack = makePackage(db, ids, { photos: options.photos === true }),
-    classes = new Map();
-  const slotcars = pack.cars.map((car: any) => {
+    classes = new Map<string, { id: string; name: string; color: string; icon: string }>();
+  const slotcars = pack.cars.map((car: Car) => {
     const t = car.technical || {},
       label = (car.raceClass || '').trim();
     if (label && !classes.has(label))
@@ -20,13 +22,13 @@ function timingExport(db: import('../types/domain.js').Collection, ids: string[]
       manufacturer: car.marque || '',
       model: car.model || car.name,
       scale: car.scale || '',
-      raceClass: label ? classes.get(label).id : '',
+      raceClass: label ? classes.get(label)!.id : '',
       motor: t.motor || '',
       tyres: t.rearTyres || '',
       gearing: gearRatio(t.pinion, t.gear) !== null ? `${Number(t.pinion)}/${Number(t.gear)}` : '',
       weight: t.weight || '',
       picture: car.picture || '',
-      extraPictures: (car.photos || []).map((p: any) => p.data),
+      extraPictures: (car.photos || []).map((p: Photo) => p.data),
       custom: {}
     };
     return row;

@@ -1,6 +1,10 @@
 'use strict';
-const path = require('node:path'),
-  { DatabaseSync } = require('node:sqlite');
+/** A collection reader (src/sqlite-query.cjs) that may have the acknowledgements attached. */
+type InboxReader = InstanceType<import('./sqlite-query.cjs').SqliteQueryApi['Reader']> & {
+  resultInboxAttached?: boolean;
+};
+const path: typeof import('node:path') = require('node:path'),
+  { DatabaseSync }: typeof import('node:sqlite') = require('node:sqlite');
 // Read acknowledgements belong to this installation. Results themselves remain
 // in the collection, committed by the existing Timing transaction. The inbox is
 // derived from those durable results, so a crash between delivery and notice
@@ -23,13 +27,13 @@ class ResultInbox {
     }
     this.generation = 0;
   }
-  attach(reader: any) {
+  attach(reader: InboxReader) {
     if (!reader.resultInboxAttached) {
       reader.db.prepare('ATTACH DATABASE ? AS result_review').run(this.file);
       reader.resultInboxAttached = true;
     }
   }
-  read(reader: any, offset: unknown = null) {
+  read(reader: InboxReader, offset: unknown = null) {
     try {
       return this.readPage(reader, offset);
     } catch {
@@ -40,7 +44,7 @@ class ResultInbox {
       };
     }
   }
-  readPage(reader: any, offset: unknown = null) {
+  readPage(reader: InboxReader, offset: unknown = null) {
     const cacheKey = JSON.stringify([reader.token, this.generation]);
     if (offset === null && this.cache?.key === cacheKey) return { total: this.cache.total };
     this.attach(reader);
@@ -56,9 +60,15 @@ class ResultInbox {
    json_array_length(s.json,'$.history') corrections ${from} ORDER BY s.received DESC,s.key LIMIT 20 OFFSET ?`
       )
       .all(reader.id, offset);
-    return { total, rows: rows.map((row: any) => ({ ...row, cars: JSON.parse(row.cars || '[]') })) };
+    return {
+      total,
+      rows: rows.map((row: { cars: string | null; [column: string]: unknown }) => ({
+        ...row,
+        cars: JSON.parse(row.cars || '[]')
+      }))
+    };
   }
-  seen(databaseId: string, p: any) {
+  seen(databaseId: string, p: any) { // any: untrusted IPC payload, checked here
     for (const key of ['source', 'session', 'hash'])
       if (typeof p?.[key] !== 'string' || !p[key] || p[key].length > 256)
         throw Error('Invalid result acknowledgement.');

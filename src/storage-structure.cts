@@ -18,7 +18,7 @@ const fields = {
   change_assets: ['sequence', 'hash']
 };
 const receiptColumns = ['id', 'epoch', 'fingerprint', 'result'];
-const fault = (detail: any) =>
+const fault = (detail: string) =>
   Object.assign(
     Error(
       'Required database storage is missing or incompatible: ' +

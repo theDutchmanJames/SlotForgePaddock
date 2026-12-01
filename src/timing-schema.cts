@@ -1,19 +1,28 @@
 // JSON Schema and the wire validator share this definition. No coercion or unknown fields.
+import type { JsonSchema, ObjectSchema } from '../types/any-src-services.js';
+type TimingJsonSchema = JsonSchema & {
+  $defs: Record<string, any>; // any: other modules and the contract fixtures copy and reshape these definitions freely
+};
 const str = (maxLength = 200) => ({ type: 'string', minLength: 1, maxLength });
 const id = { ...str(100), pattern: '^[a-zA-Z0-9_-]+$' };
 const text = (maxLength = 2000) => ({ type: 'string', maxLength });
 const number = (maximum = 1e9) => ({ type: 'number', minimum: 0, maximum });
 const integer = (maximum = Number.MAX_SAFE_INTEGER, minimum = 0) => ({ type: 'integer', minimum, maximum });
-const nullable = (s: any) => ({ anyOf: [s, { type: 'null' }] });
+const nullable = (s: JsonSchema) => ({ anyOf: [s, { type: 'null' }] });
 const date = { ...str(24), format: 'date-time', pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$' };
-const array = (items: any, maxItems: any, minItems = 0) => ({ type: 'array', items, maxItems, minItems });
-const object = (properties: any) => ({
+const array = <I extends JsonSchema>(items: I, maxItems: number, minItems = 0) => ({
+  type: 'array',
+  items,
+  maxItems,
+  minItems
+});
+const object = <P extends Record<string, JsonSchema>>(properties: P): ObjectSchema<P> => ({
   type: 'object',
   properties,
   required: Object.keys(properties),
   additionalProperties: false
 });
-const ref = (name: any) => ({ $ref: '#/$defs/' + name });
+const ref = (name: string) => ({ $ref: '#/$defs/' + name });
 const hash = { type: 'string', pattern: '^[a-f0-9]{64}$' };
 // Explicit public specification fields. Free-form technical notes are deliberately absent.
 const fields = [
@@ -242,13 +251,13 @@ status.properties.capabilities.properties.telemetry = object({
   index: { const: '/v1/telemetry/results' },
   permission: { const: 'timingResults' }
 });
-Object.assign(status.properties.capabilities.properties.telemetry.properties, {
+Object.assign(status.properties.capabilities.properties.telemetry.properties!, {
   events: { const: '/v1/telemetry/events' },
   status: { const: '/v1/telemetry/status' },
   snapshot: { const: true },
   pageSize: { const: 100 }
 });
-Object.assign(status.properties.capabilities.properties.telemetry.properties, {
+Object.assign(status.properties.capabilities.properties.telemetry.properties!, {
   changes: { const: '/v1/telemetry/changes' },
   filters: array({ enum: ['carId', 'sourceId', 'trackId', 'from', 'to'] }, 5)
 });
@@ -300,7 +309,7 @@ const collection = object({
 });
 collection.properties.catalogueRevision = integer();
 collection.properties.nextOffset = nullable(integer());
-const schema: Record<string, any> = {
+const schema: TimingJsonSchema = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   $id: 'https://slotforge.invalid/contracts/timing-v1.schema.json',
   title: 'SlotForge Paddock Timing integration v1',
@@ -361,16 +370,16 @@ schema.$defs.telemetryChanges = object({
 // (Timing 2.4.0, speed) Trying the shapes of anyOf throws a cheap marker, not an Error: an Error records a stack trace, and the first start
 // tried several shapes for every field of every lap (17 s for 150 races). Patterns are compiled once. What is valid has not changed.
 const MISMATCH = { mismatch: true },
-  patterns = new Map<any, any>();
-function validate(value: any, definition: any = schema, path = '$', quiet = false) {
-  const fail = (message: any) => {
+  patterns = new Map<string, RegExp>();
+function validate(value: any, definition: JsonSchema = schema, path = '$', quiet = false) { // any: wire data, checked here
+  const fail = (message: string) => {
     if (quiet) throw MISMATCH;
-    const e: any = Error((path + ': ' + message).slice(0, 1800));
+    const e: Error & { apiCode?: string; httpStatus?: number } = Error((path + ': ' + message).slice(0, 1800));
     e.apiCode = 'INVALID_PAYLOAD';
     e.httpStatus = 400;
     throw e;
   };
-  if (definition.$ref) return validate(value, schema.$defs[definition.$ref.split('/').pop()], path, quiet);
+  if (definition.$ref) return validate(value, schema.$defs[definition.$ref.split('/').pop()!], path, quiet);
   if (definition.anyOf) {
     for (const option of definition.anyOf)
       try {
@@ -395,14 +404,14 @@ function validate(value: any, definition: any = schema, path = '$', quiet = fals
   if (t === 'object') {
     for (const k of definition.required || []) if (!Object.hasOwn(value, k)) fail('missing ' + k);
     for (const k of Object.keys(value)) {
-      if (!Object.hasOwn(definition.properties, k)) fail('unknown field ' + k);
-      validate(value[k], definition.properties[k], quiet ? path : path + '.' + k, quiet);
+      if (!Object.hasOwn(definition.properties!, k)) fail('unknown field ' + k);
+      validate(value[k], definition.properties![k], quiet ? path : path + '.' + k, quiet);
     }
   }
   if (t === 'array') {
     if (value.length > (definition.maxItems ?? Infinity) || value.length < (definition.minItems ?? 0))
       fail('invalid item count');
-    value.forEach((v: any, i: any) => validate(v, definition.items, quiet ? path : path + '[' + i + ']', quiet));
+    value.forEach((v: unknown, i: number) => validate(v, definition.items, quiet ? path : path + '[' + i + ']', quiet));
   }
   if (t === 'string') {
     // UTF-16 length bounds Unicode code-point length. Most strings (especially

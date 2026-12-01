@@ -1,21 +1,32 @@
 'use strict';
-const path = require('node:path'),
-  fs = require('node:fs'),
-  crypto = require('node:crypto');
-const M = require('./club-model.cjs'),
-  recovery = require('./submission-recovery.cjs');
-const check = (ok: any, message: any) => {
+/** sharing-migration.json: the guidance shown after moving a shared collection to a Dealership. */
+interface SharingMigration {
+  version: number;
+  id: string;
+  databaseId: string;
+  acknowledged: boolean;
+  backup: string;
+  error: string;
+}
+type Network = InstanceType<import('./network.cjs').NetworkApi['Network']>;
+type Club = InstanceType<import('./club.cjs').ClubApi['Club']>;
+const path: typeof import('node:path') = require('node:path'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  crypto: typeof import('node:crypto') = require('node:crypto');
+const M: import('./club-model.cjs').ClubModelApi = require('./club-model.cjs'),
+  recovery: import('./submission-recovery.cjs').SubmissionRecoveryApi = require('./submission-recovery.cjs');
+const check: (ok: unknown, message: string | undefined) => asserts ok = (ok, message) => {
   if (!ok) throw Error(message);
 };
 class SharingRetirement {
-  declare network: any;
-  declare club: any;
-  declare file: any;
-  declare busy: any;
-  declare token: any;
-  declare record: any;
-  declare loadError: any;
-  constructor(network: any, club: any, folder: any) {
+  declare network: Network;
+  declare club: Club;
+  declare file: string;
+  declare busy: boolean;
+  declare token: symbol;
+  declare record: SharingMigration | null;
+  declare loadError: string | undefined;
+  constructor(network: Network, club: Club, folder: string) {
     this.network = network;
     this.club = club;
     this.file = path.join(folder, 'sharing-migration.json');
@@ -39,10 +50,10 @@ class SharingRetirement {
         'The saved migration guidance could not be read. Existing connections remain available. Keep sharing-migration.json for recovery before starting another migration.';
     }
   }
-  assertIdle(token?: any) {
+  assertIdle(token?: symbol) {
     check(!this.busy || token === this.token, 'Sharing migration is in progress. Wait for it to finish.');
   }
-  save(record: any) {
+  save(record: SharingMigration) {
     M.write(this.file, record);
     this.record = record;
   }
@@ -59,7 +70,7 @@ class SharingRetirement {
       error: r.error || ''
     };
   }
-  async host(p: any) {
+  async host(p: any) { // any: untrusted IPC payload, checked here
     this.assertIdle();
     check(!this.loadError, this.loadError);
     check(p?.confirmed === true, 'Confirm full Dealership access before migrating.');
@@ -86,7 +97,7 @@ class SharingRetirement {
         error: ''
       });
       await this.club.enableAsync(p.name, p.password);
-      this.save({ ...this.record, backup: this.club.backupPath || '' });
+      this.save({ ...this.record!, backup: this.club.backupPath || '' });
       await n.stop(this.token);
       await n.start(this.token);
       return { ...this.status(), state: 'check-clients' };
@@ -110,7 +121,7 @@ class SharingRetirement {
       n.notify();
     }
   }
-  async browser(p: any) {
+  async browser(p: Record<string, unknown>) {
     this.assertIdle();
     const n = this.network,
       remote = n.remote;
@@ -127,7 +138,7 @@ class SharingRetirement {
       n.notify();
     }
   }
-  acknowledge(p: any) {
+  acknowledge(p: Record<string, unknown>) {
     this.assertIdle();
     const s = this.status();
     check(

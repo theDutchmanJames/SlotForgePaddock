@@ -1,9 +1,11 @@
 'use strict';
 // Owner-only grouping of the existing durable transfer/import decisions.
 // Lists contain metadata only; photos and lap evidence are read on inspection.
-const Q = require('./sqlite-query.cjs'),
-  H = require('./history-imports.cjs');
-const fault = (code: any, message: any) => {
+import type { ApiFault, LocalTransferItem, StoreInstance } from '../types/any-src-services.js';
+type Reader = InstanceType<import('./sqlite-query.cjs').SqliteQueryApi['Reader']>;
+const Q: import('./sqlite-query.cjs').SqliteQueryApi = require('./sqlite-query.cjs'),
+  H: import('./history-imports.cjs').HistoryImportsApi = require('./history-imports.cjs');
+const fault: (code: string, message: string) => never = (code, message) => {
   throw Q.fault(code, message);
 };
 const pending = `
@@ -35,7 +37,7 @@ const pending = `
  JOIN record_fields received ON received.record=r.key AND received.path='["receivedAt"]'
  JOIN record_fields status ON status.record=r.key AND status.path='["status"]' AND status.json='"pending"'
  WHERE r.bucket='["timing","imports"]'`;
-function inbox(r: any, expanded = false) {
+function inbox(r: Reader, expanded = false) {
   const total = r.db.prepare('SELECT count(*) n FROM (' + pending + ')').get().n;
   return {
     total,
@@ -47,19 +49,22 @@ function inbox(r: any, expanded = false) {
           rows: r.db
             .prepare('SELECT * FROM (' + pending + ') ORDER BY sourceId,kind,receivedAt,id LIMIT 1000')
             .all()
-            .map(({ record, ...row }: any) => ({ ...row, recoveryChanged: !!row.recoveryId && row.recoveryId !== r.epoch }))
+            .map(({ record, ...row }: Record<string, unknown>) => ({
+              ...row,
+              recoveryChanged: !!row.recoveryId && row.recoveryId !== r.epoch
+            }))
         }
       : {})
   };
 }
-function guard(r: any, input: any) {
+function guard(r: Reader, input: { databaseId?: unknown; recoveryId?: unknown }) {
   if (input.databaseId !== r.id) fault('DATABASE_MISMATCH', 'Open the original library to review this collection.');
   if (input.recoveryId !== r.epoch)
     fault('RECOVERY_CHANGED', 'The library was restored. Reconcile this import with Timing before continuing.');
 }
-function decide(store: any, input: any) {
+function decide(store: StoreInstance, input: any) { // any: untrusted IPC payload, checked here
   if (input?.action === 'inspect')
-    return Q.read(store, null, (r: any) => {
+    return Q.read(store, null, (r: Reader) => {
       guard(r, input);
       const row = r.one('submissions', input.id);
       if (
@@ -68,8 +73,10 @@ function decide(store: any, input: any) {
         row.localTransfer.hash !== input.requestHash
       )
         fault('REVISION_CONFLICT', 'The selected transfer changed.');
-      const car = row.package.cars.find((c: any) => c.id === input.carId),
-        item = row.localTransfer.items.find((i: any) => i.itemId === input.itemId && i.paddockCarId === input.carId);
+      const car = row.package.cars.find((c: { id: string }) => c.id === input.carId),
+        item = row.localTransfer.items.find(
+          (i: LocalTransferItem) => i.itemId === input.itemId && i.paddockCarId === input.carId
+        );
       if (!car || !item) fault('OPERATION_NOT_FOUND', 'Unknown transfer item.');
       return {
         action: item.action,
@@ -89,7 +96,7 @@ function decide(store: any, input: any) {
     input.note.length > 2000
   )
     fault('INVALID_QUERY', 'Choose 1–25 displayed items and a review decision.');
-  const keys = new Set<any>();
+  const keys = new Set<string>();
   for (const item of input.items) {
     if (
       !item ||
@@ -104,11 +111,11 @@ function decide(store: any, input: any) {
     if (keys.has(key)) fault('INVALID_QUERY', 'Duplicate collection review item.');
     keys.add(key);
   }
-  Q.read(store, null, (r: any) => guard(r, input));
+  Q.read(store, null, (r: Reader) => guard(r, input));
   const results = [];
   for (const item of input.items) {
     try {
-      const row = Q.read(store, null, (r: any) => {
+      const row = Q.read(store, null, (r: Reader) => {
         guard(r, input);
         const row = item.kind === 'car' ? r.one('submissions', item.id) : r.record(H.recordKey(item.id));
         if (!row) fault('OPERATION_NOT_FOUND', 'The import no longer exists.');
@@ -129,7 +136,9 @@ function decide(store: any, input: any) {
           note: input.note
         });
       else {
-        const transfer = row.localTransfer.items.find((v: any) => v.itemId === item.itemId && v.paddockCarId === item.carId);
+        const transfer = row.localTransfer.items.find(
+          (v: LocalTransferItem) => v.itemId === item.itemId && v.paddockCarId === item.carId
+        );
         if (!transfer) fault('REVISION_CONFLICT', 'The selected car does not belong to this transfer.');
         const decision = input.action === 'approve' ? 'accept' : 'reject',
           outcome = row.outcomes[item.carId];
@@ -152,11 +161,17 @@ function decide(store: any, input: any) {
       results.push({ id: item.id, carId: item.carId, status: input.action === 'approve' ? 'approved' : 'rejected' });
     } catch (e) {
       // Unknown commit outcomes must refresh the worker owner before any retry.
-      if ((e as any).code === 'WRITE_UNCERTAIN' || (!(e as any).code && !(e as any).apiCode)) {
-        (e as any).code = 'WRITE_UNCERTAIN';
+      if ((e as ApiFault).code === 'WRITE_UNCERTAIN' || (!(e as ApiFault).code && !(e as ApiFault).apiCode)) {
+        (e as ApiFault).code = 'WRITE_UNCERTAIN';
         throw e;
       }
-      results.push({ id: item.id, carId: item.carId, status: 'error', code: (e as any).apiCode || (e as any).code, message: (e as any).message });
+      results.push({
+        id: item.id,
+        carId: item.carId,
+        status: 'error',
+        code: (e as ApiFault).apiCode || (e as ApiFault).code,
+        message: (e as ApiFault).message
+      });
       break;
     }
   }
