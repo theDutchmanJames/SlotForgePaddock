@@ -181,11 +181,14 @@ test('the main process and every worker load the TypeScript hook before anything
   const src = path.join(ROOT, 'src');
   const sources = fs.readdirSync(src).filter((f) => /\.c[jt]s$/.test(f));
   const entries = new Set<string>(['main.cjs']);
-  // Every worker start: a named file ('x.cjs') or the file starting itself (__filename).
+  // Every worker start: a named file ('x.cjs') or the file starting itself (__filename). The require
+  // may carry its type: new ((require('node:worker_threads') as typeof import('node:worker_threads')).Worker)(
   for (const file of sources)
     for (const m of fs
       .readFileSync(path.join(src, file), 'utf8')
-      .matchAll(/new \(?(?:require\('node:worker_threads'\)\.)?Worker\)?\(([^;]{0,240})/g)) {
+      .matchAll(
+        /new \(?(?:\(?require\('node:worker_threads'\)(?: as typeof import\('node:worker_threads'\)\))?\.)?Worker\)?\(([^;]{0,240})/g
+      )) {
       const named = m[1].match(/'([a-z-]+\.cjs)'/);
       if (named) entries.add(named[1]);
       else if (/^\s*__filename/.test(m[1])) entries.add(file);
