@@ -1,7 +1,7 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {Store,validatePackage,migrate,makePackage}=require('../src/store.cjs'),F=require('../src/car-file.cjs'),{timingExport}=require('../src/timing-export.cjs');
-const V=require('../src/view-query.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
+const {Store,validatePackage,migrate,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),F: import('../src/car-file.cjs').CarFileApi=require('../src/car-file.cjs'),{timingExport}: import('../src/timing-export.cjs').TimingExport=require('../src/timing-export.cjs');
+const V: import('../src/view-query.cjs').ViewQueryApi=require('../src/view-query.cjs');
 const add=(s: any,data: any): any=>s.mutate('car.save',{data:{name:'Car',...data}}).result;
 const photo='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aV1sAAAAASUVORK5CYII=';
 function seed(): any{const s=new Store(),owned=add(s,{name:'Owned'}),wish=add(s,{name:'Wanted',collectionStatus:'wishlist',maker:'NSR',reference:'W1',owner:'Private',price:'100',privateNotes:'Secret',picture:photo,photos:[{id:'extra',name:'Extra',data:photo}],technical:{motor:'King'}});s.mutate('setup.save',{carId:wish,name:'Plan'});return {s,owned,wish};}

@@ -1,12 +1,12 @@
-const assert=require('node:assert/strict');
-const fs=require('node:fs'),path=require('node:path');
-const {fixtures}=require('./support/timing-fixtures.cjs');
-const {migrate}=require('../src/store.cjs');
-const timing=require('../src/timing-integration.cjs');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
+const {fixtures}: typeof import('./support/timing-fixtures.cjs')=require('./support/timing-fixtures.cjs');
+const {migrate}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
+const timing: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs');
 module.exports=async({win,qa,store,network,js,wait,click}: any)=>{
   await network.stop();let f=fixtures();store.replace(f.store.snapshot());store.data.timing.key=null;store.persist(store.data);
   await network.start();
-  const reload=(): any=>js(`(async()=>{const r=await api('read');db=r.data;net=r.network;collectionMeta=r.collection;switchCollection('local');page='Cars';carId='car-a';section='Performance';render();})()`);
+  const reload=()=>js(`(async()=>{const r=await api('read');db=r.data;net=r.network;collectionMeta=r.collection;switchCollection('local');page='Cars';carId='car-a';section='Performance';render();})()`);
   await reload();await js(`document.querySelector('#toast').textContent='';document.querySelector('#toast').hidden=true`);
   const r=await fetch('http://127.0.0.1:'+network.port+'/v1/timing/cars/car-a',{headers:{Authorization:'Bearer '+network.browseCode,'X-SlotForge-Database':store.data.id}});assert.equal(r.status,200);await r.json();
   await wait('db.revision==='+store.data.revision);assert.equal(await js(`document.querySelector('#toast').textContent`),'');

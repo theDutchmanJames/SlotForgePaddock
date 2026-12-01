@@ -1,5 +1,5 @@
 'use strict';
-const {open}=require('../../packages/shared-library/index.cjs');
+const {open}: import('../../packages/shared-library/index.cjs').SharedLibraryApi=require('../../packages/shared-library/index.cjs');
 let library: any,queue=Promise.resolve();
 process.on('message',message=>{queue=queue.then(async()=>{try{
  let value;if((message as any).method==='open'){library=await open((message as any).input);value={pid:process.pid,...await library.status()};}

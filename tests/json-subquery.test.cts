@@ -4,10 +4,10 @@
 // it on as plain text: json_object('lanes',(SELECT json_group_array(...))) then stores "[2]"
 // instead of [2]. That happened on macOS only (v1.7.1 release build), so it cannot be caught by
 // running the queries on Windows or Linux. This test reads the source instead.
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
+const test: typeof import('node:test') = require('node:test');
+const assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const fs: typeof import('node:fs') = require('node:fs');
+const path: typeof import('node:path') = require('node:path');
 
 const root = path.join(__dirname, '..', 'src');
 function sources(folder: any): any {
@@ -37,7 +37,7 @@ test('every nested query that builds a JSON list or object is wrapped in json(..
 });
 
 test('json(...) around a nested list keeps it a list', () => {
-  const db = new (require('node:sqlite').DatabaseSync)(':memory:');
+  const db = new ((require('node:sqlite') as typeof import('node:sqlite')).DatabaseSync)(':memory:');
   try {
     const row = db
       .prepare(

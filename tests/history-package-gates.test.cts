@@ -1,5 +1,5 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{spawnSync}=require('node:child_process'),asar=require('@electron/asar');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),os: typeof import('node:os')=require('node:os'),{spawnSync}: typeof import('node:child_process')=require('node:child_process'),asar: typeof import('@electron/asar')=require('@electron/asar');
 const project=path.resolve(__dirname,'..');
 for(const release of [false,true])for(const enabled of [false,true])test(`QA archive gate verification: release=${release}, prepared=${enabled}`,async (t: any)=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'sf-package-gates-')),qa=path.join(root,'.qa/installed-history');

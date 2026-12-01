@@ -1,13 +1,13 @@
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const {initial}=require('../src/store.cjs');
-const product=(extra: Record<string, any>={}): any=>({kind:'part',name:'Review motor',manufacturer:'Review Racing',reference:'R1',category:'Motors & motor parts',partType:'Motor',supplyKind:'',packSize:1,packUnit:'piece',packDescription:'',sourceUrl:'https://example.com/motor',checkedDate:'2026-10-31',reviewNotes:'',specifications:[],...extra});
+const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {initial}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
+const product=(extra={})=>({kind:'part',name:'Review motor',manufacturer:'Review Racing',reference:'R1',category:'Motors & motor parts',partType:'Motor',supplyKind:'',packSize:1,packUnit:'piece',packDescription:'',sourceUrl:'https://example.com/motor',checkedDate:'2026-10-31',reviewNotes:'',specifications:[],...extra});
 module.exports=async({store,js,wait,click,fill,submit,qa}: any)=>{
   const checks: any[]=[],failures: any[]=[];store.data=initial();store.persist(store.data);
-  const act=(a: any,p: any): any=>store.mutate(a,{revision:store.data.revision,...p}).result;
+  const act=(a: any,p: any)=>store.mutate(a,{revision:store.data.revision,...p}).result;
   const review=async (products: any)=>{
     await js(`(async()=>{document.querySelector('#dialog').close();const r=await api('read');db=r.data;collectionMeta=r.collection;switchCollection('local');const input=${JSON.stringify({format:'slotforge-catalogue',version:1,products})};catalogueReview={input,name:'review-regressions.json',databaseId:db.id,active:true,preview:await api('plan','catalogue.preview',{input})};catalogueSelected=new Set();catalogueDecisions=new Map();catalogueOpen=new Set(catalogueReview.preview.rows.map(catalogueGroup));catalogueQuery='';catalogueStatus='';page='Import & Export';render();})()`);
   };
-  const run=async(name: any,fn: any): Promise<any>=>{try{await fn();checks.push(name);}catch(e){failures.push({name,error:(e as any).message});}};
+  const run=async(name: any,fn: any)=>{try{await fn();checks.push(name);}catch(e){failures.push({name,error:(e as any).message});}};
   await run('malformed catalogue categories remain reviewable and can be corrected',async()=>{
     await review([product({category:'__proto__'})]);await js('catalogueProductDialog(0)');assert.equal(await js(`document.querySelector('#dialog').open`),true);
     await js(`document.querySelector('#catalogue-category').value='Motors & motor parts';document.querySelector('#catalogue-category').dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('#catalogue-type').value='Motor'`);await submit();assert.equal(await js('catalogueReview.preview.rows[0].status'),'new');

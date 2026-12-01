@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
   const checks=[];
   await click('[data-action="nav"][data-id="Settings"]');await click('[data-action="settings-section"][data-id="Appearance"]');

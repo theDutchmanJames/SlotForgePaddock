@@ -1,21 +1,21 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const vm = require('node:vm');
+const test: typeof import('node:test') = require('node:test');
+const assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const fs: typeof import('node:fs') = require('node:fs');
+const os: typeof import('node:os') = require('node:os');
+const path: typeof import('node:path') = require('node:path');
+const vm: typeof import('node:vm') = require('node:vm');
 // The builder script is TypeScript; the sandbox runs its JavaScript (types removed, as the build does).
 const source = require('../scripts/build-app.cts').strip(
   fs.readFileSync(path.join(__dirname, '../scripts/build-desktop.cts'), 'utf8'),
   'build-desktop.cts'
 );
 
-function fixture(t: any): any {
+function fixture(t: any) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-builder-'));
   t.after(() => fs.rmSync(root, {recursive: true, force: true}));
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({version: '1.2.3'}));
   fs.writeFileSync(path.join(root, 'package-lock.json'), '{}');
-  function execute(args: any[] = [], {host = 'linux', node = '24.0.0', fail, missing = false, stale = false}: Record<string, any> = {}): any {
+  function execute(args: any[] = [], {host = 'linux', node = '24.0.0', fail, missing = false, stale = false}: Record<string, any> = {}) {
     const calls: any[] = [], messages: any[] = [];
     const fakeProcess: Record<string, any> = {platform: host, arch: 'x64', versions: {node}, getuid: () => 1000, execPath: '/node', env: {}, argv: ['node', 'builder', host === 'darwin' ? 'mac' : 'linux', '--no-pause', ...args], stdin: {isTTY: false}, stdout: {isTTY: false}};
     const module = {exports: {}};
@@ -48,7 +48,7 @@ function fixture(t: any): any {
   return {root, execute};
 }
 
-test('normal native build checks before packaging and writes usable checksums', (t: any) => {
+test('normal native build checks before packaging and writes usable checksums', (t) => {
   const {root, execute} = fixture(t), result = execute();
   assert.equal(result.code, 0);
   assert.deepEqual(result.calls, ['ci', 'run check', 'test', 'run dist:linux -- --x64 --publish never']);
@@ -57,30 +57,30 @@ test('normal native build checks before packaging and writes usable checksums', 
   assert.match(sums, /linux-amd64\.deb\n$/);
 });
 
-test('builders reject pre-SQLite-supported Node versions before installing dependencies',(t: any)=>{
+test('builders reject pre-SQLite-supported Node versions before installing dependencies',(t)=>{
  const {execute}=fixture(t);for(const node of ['20.19.0','22.12.0','23.0.0']){const result=execute([],{node});assert.equal(result.code,1);assert.deepEqual(result.calls,[]);assert.ok(result.messages.some((s: any)=>s.includes('Node.js 24')));}
 });
-test('failed checks stop packaging and never claim success', (t: any) => {
+test('failed checks stop packaging and never claim success', (t) => {
   const {execute} = fixture(t), result = execute([], {fail: 'run check'});
   assert.equal(result.code, 1);
   assert.deepEqual(result.calls, ['ci', 'run check']);
   assert.ok(!result.messages.some((s: any) => s.includes('Ready in')));
 });
-test('quick builds reinstall on lockfile changes and otherwise reuse matching dependencies', (t: any) => {
+test('quick builds reinstall on lockfile changes and otherwise reuse matching dependencies', (t) => {
   const {root, execute} = fixture(t);
   assert.equal(execute().code, 0);
   assert.deepEqual(execute(['--quick']).calls, ['run dist:linux -- --x64 --publish never']);
   fs.writeFileSync(path.join(root, 'package-lock.json'), '{"changed":true}');
   assert.deepEqual(execute(['--quick']).calls, ['ci', 'run dist:linux -- --x64 --publish never']);
 });
-test('macOS defaults to universal installers and accepts Apple Silicon-only builds', (t: any) => {
+test('macOS defaults to universal installers and accepts Apple Silicon-only builds', (t) => {
   const {execute} = fixture(t);
   const universal = execute([], {host: 'darwin'});
   assert.equal(universal.code, 0);
   assert.equal(universal.calls.at(-1), 'run dist:mac -- --universal --publish never');
   assert.equal(execute(['--quick', '--arch', 'arm64'], {host: 'darwin'}).calls.at(-1), 'run dist:mac -- --arm64 --publish never');
 });
-test('missing or stale installers cannot be reported as a successful build', (t: any) => {
+test('missing or stale installers cannot be reported as a successful build', (t) => {
   const {execute} = fixture(t);
   for (const state of [{missing: true}, {stale: true}, {fail: 'dist:linux'}]) {
     const result = execute([], state);
@@ -89,14 +89,14 @@ test('missing or stale installers cannot be reported as a successful build', (t:
   }
 });
 
-test('a quick rebuild cannot reuse recent untouched installers as if it produced them', (t: any) => {
+test('a quick rebuild cannot reuse recent untouched installers as if it produced them', (t) => {
   const {execute}=fixture(t);
   assert.equal(execute().code,0);
   const result=execute(['--quick'],{missing:true});
   assert.equal(result.code,1);
   assert.ok(!result.messages.some((s: any)=>s.includes('Ready in')));
 });
-test('wrong operating systems and unsupported architectures stop before modifying dependencies', (t: any) => {
+test('wrong operating systems and unsupported architectures stop before modifying dependencies', (t) => {
   const {execute} = fixture(t);
   for (const result of [execute([], {host: 'win32'}), execute(['--arch', 'universal']), execute(['--arch']), execute(['--unknown'])]) {
     assert.equal(result.code, 1); assert.deepEqual(result.calls, []);

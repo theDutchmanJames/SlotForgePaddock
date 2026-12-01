@@ -1,10 +1,10 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 module.exports=async({store,js,wait,click,fill,submit,qa,dialog}: any)=>{
- const checks=[],act=(a: any,p: Record<string, any>={})=>store.mutate(a,{revision:store.data.revision,...p},{snapshot:false}).result;
+ const checks=[],act=(a: any,p={})=>store.mutate(a,{revision:store.data.revision,...p},{snapshot:false}).result;
  const car=act('car.save',{data:{name:'Detail target',technical:{motor:'Original',weight:'80'}}});
  const other=act('car.save',{data:{name:'Other car'}});act('setup.save',{carId:car,name:'Target setup'});act('setup.save',{carId:other,name:'Other setup'});
- const idle=(): any=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
+ const idle=()=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
  await js(`(async()=>{source='local';page='Cars';carId=${JSON.stringify(car)};section='Overview';await loadView()})()`);
  await click('[data-action="edit-car"]');assert.equal(await js('db.cars.length'),1);await fill({name:'Edited target','technical.weight':'81'});await submit();await idle();await wait("document.querySelector('#main').textContent.includes('Edited target')");assert.equal(store.data.cars.find((c: any)=>c.id===car).technical.weight,'81');
  await click('[data-action="section"][data-id="Performance"]');await click('[data-action="add-test"]');assert.deepEqual(await js("Array.from(document.querySelector('[name=setupId]').options).map(o=>o.text)"),['Actual current car (including unfinished work)','Saved historical snapshot: Target setup · '+await js(`date(${JSON.stringify(store.data.setups.find((s: any)=>s.name==='Target setup').date)})`)]);await fill({track:'Test circuit',lane:'2',best:'6.5',laps:'10'});await submit();await idle();assert.equal(store.data.tests[0].technical.weight,'81');await wait("document.querySelector('#main').textContent.includes('Test circuit')");

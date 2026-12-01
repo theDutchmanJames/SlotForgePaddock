@@ -1,6 +1,6 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict');
-const {googleUrl}=require('../src/car-search.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {googleUrl}: import('../src/car-search.cjs').CarSearch=require('../src/car-search.cjs');
 
 test('Google search uses manufacturer, marque, model and reference in that order',()=>{
  assert.equal(googleUrl({maker:'Sideways',marque:'BMW',model:'M1',reference:'SW85',name:'My favourite'}),'https://www.google.com/search?q=Sideways+BMW+M1+SW85');

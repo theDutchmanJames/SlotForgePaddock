@@ -1,4 +1,4 @@
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 module.exports=async({store,js,wait,click,fill,submit,qa,dialog}: any)=>{
   const input={format:'slotforge-timing-export',fileVersion:1,exported:'2026-10-30T00:00:00Z',items:{slotcars:[{id:'desktop-timing-test',brand:'NSR',manufacturer:'Timing',model:'QA car',gearing:'13/31',weight:'63gr',motor:'Imported motor'}]}};
   const file=path.join(qa,'timing-import-fixture.json');fs.writeFileSync(file,JSON.stringify(input));const old=dialog.showOpenDialog,count=store.data.cars.length;let imported;

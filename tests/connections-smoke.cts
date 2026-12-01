@@ -1,6 +1,6 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {Store,makePackage}=require('../src/store.cjs');
-const {Network}=require('../src/network.cjs');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
+const {Store,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
+const {Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs');
 module.exports=async({win,store,network,js,wait,click,fill,submit,qa}: any)=>{
   const hs=new Store();hs.mutate('settings.save',{name:'QA Club Database'});hs.mutate('car.save',{data:{name:'Club Porsche',privateNotes:'Never visible to members',technical:{motor:'Club motor'}}});const host=new Network(hs),status=await host.start();
   try{

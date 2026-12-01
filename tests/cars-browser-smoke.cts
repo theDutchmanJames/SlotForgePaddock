@@ -1,11 +1,11 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
  const originalSize=win.getSize(),checks=[];
  store.mutate('car.save',{data:{name:'Seed',maker:'NSR'}});
  store.transact((db: any)=>{const seed=db.cars[0];db.events=[];db.cars=Array.from({length:99},(_,i)=>({...seed,id:'browser-'+i,name:'Car '+String(i+1).padStart(3,'0'),reference:'REF-'+i,usage:[i%2?'Home racing':'Collection / Display']}));db.cars.push({...seed,id:'wish-1',name:'Wishlist car',collectionStatus:'wishlist',ownership:'Wanted'},{...seed,id:'archived-1',name:'Archived car',archived:true});});
- const idle=(): any=>wait('!viewPendingKey&&!actionBusy&&!modalSaving');
- const change=async(selector: any,value: any): Promise<any>=>{await js(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('change',{bubbles:true}));})()`);await idle();};
+ const idle=()=>wait('!viewPendingKey&&!actionBusy&&!modalSaving');
+ const change=async(selector: any,value: any)=>{await js(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('change',{bubbles:true}));})()`);await idle();};
  await js("UiScale.apply(100);sort='name';sortDirection='asc';switchCarScope('collection')");
  await click('[data-action="nav"][data-id="Cars"]');await wait('db._view?.list?.total===99&&!viewPendingKey');
  assert.equal(await js('document.querySelectorAll(".cars-pagination").length'),2);

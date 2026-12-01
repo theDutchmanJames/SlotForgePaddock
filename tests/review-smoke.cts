@@ -1,7 +1,7 @@
-const fs=require('node:fs');
-const path=require('node:path');
-const assert=require('node:assert/strict');
-const {Store,makePackage}=require('../src/store.cjs');
+const fs: typeof import('node:fs')=require('node:fs');
+const path: typeof import('node:path')=require('node:path');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {Store,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 module.exports=async({win,store,js,wait,click,fill,submit,qa,dialog}: any)=>{
   const checks=[];
   await click('[data-action="nav"][data-id="Cars"]');await click('[data-action="open-car"]');await click('[data-action="edit-car"]');

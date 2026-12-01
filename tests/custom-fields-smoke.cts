@@ -1,7 +1,7 @@
 'use strict';
-const fs = require('node:fs'),
-  path = require('node:path'),
-  assert = require('node:assert/strict');
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict');
 // Library > Custom fields: add (same small window as Add option) with a car section, edit, move,
 // show in that car section and edit-form tab, sort the Cars page by it, and delete with a count.
 module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: any) => {

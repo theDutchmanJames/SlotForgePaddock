@@ -1,8 +1,8 @@
 'use strict';
 // Run with Electron, optionally --app-root=<packaged resources/app.asar>.
 // Every library/profile path is isolated; no personal collections are opened.
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {app,dialog}=require('electron');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
+const {app,dialog}: typeof import('electron')=require('electron');
 process.on('uncaughtException',error=>{console.error(error.stack);app.exit(1);});
 process.on('unhandledRejection',error=>{console.error(error);app.exit(1);});
 const root=path.resolve(process.argv.find(a=>a.startsWith('--app-root='))?.slice(11)||path.join(__dirname,'..'));
@@ -11,7 +11,7 @@ const isolated=fs.mkdtempSync(path.resolve(__dirname,'../.qa/startup-window-'));
 for(const name of ['appData','userData']){const folder=path.join(isolated,name);fs.mkdirSync(folder);app.setPath(name,folder);}
 process.env.LOCALAPPDATA=path.join(isolated,'local');process.env.APPDATA=app.getPath('appData');process.env.XDG_DATA_HOME=path.join(isolated,'xdg');
 // Also isolate macOS's home-derived library location.
-require('node:os').homedir=()=>isolated;
+(require('node:os') as typeof import('node:os')).homedir=()=>isolated;
 app.setAppPath(root);
 if(mode==='large'){
  const {Store}=require(root+'/src/store.cjs'),store=new Store(path.join(app.getPath('userData'),'database.sqlite'));

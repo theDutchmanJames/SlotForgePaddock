@@ -1,17 +1,17 @@
 'use strict';
-require('../../src/typescript-dev.cjs'); // Development: load converted .cts files.
+(require('../../src/typescript-dev.cjs') as typeof import('../../src/typescript-dev.cjs')); // Development: load converted .cts files.
 // Pulls the plug on a saving Paddock process at random moments, then checks the collection:
 // it opens with its integrity checks, every confirmed save is still there, and backups that
 // finished can be restored. Run: npm run stress:crash (or stress:crash-backups). ROUNDS and SEED adjust it.
-const fs = require('node:fs'),
-  os = require('node:os'),
-  path = require('node:path'),
-  { spawn } = require('node:child_process'),
-  { DatabaseSync } = require('node:sqlite');
+const fs: typeof import('node:fs') = require('node:fs'),
+  os: typeof import('node:os') = require('node:os'),
+  path: typeof import('node:path') = require('node:path'),
+  { spawn }: typeof import('node:child_process') = require('node:child_process'),
+  { DatabaseSync }: typeof import('node:sqlite') = require('node:sqlite');
 const SRC = path.join(__dirname, '../../src');
 const { Store } = require(SRC + '/store.cjs'),
   T = require(SRC + '/timing-integration.cjs'),
-  { fixtures } = require('../support/timing-fixtures.cjs');
+  { fixtures }: typeof import('../support/timing-fixtures.cjs') = require('../support/timing-fixtures.cjs');
 const ROUNDS = Number(process.env.ROUNDS) || 30,
   MODE = process.env.MODE || (process.argv.includes('--backups') ? 'backup' : 'saves');
 let seed = Number(process.env.SEED) || 7;

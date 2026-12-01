@@ -1,7 +1,7 @@
 'use strict';
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const S = require('../src/global-search.cjs');
+const test: typeof import('node:test') = require('node:test');
+const assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const S: import('../src/global-search.cjs').GlobalSearchApi = require('../src/global-search.cjs');
 
 const db = {
   cars: [
@@ -90,8 +90,8 @@ test('results carry only labels and ids, never photos or document contents', () 
 });
 
 // ---- The same search on a real SQLite collection, through the index ----
-const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const { Store } = require('../src/store.cjs');
+const fs: typeof import('node:fs') = require('node:fs'), os: typeof import('node:os') = require('node:os'), path: typeof import('node:path') = require('node:path');
+const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs');
 const act = (s: any, a: any, p: Record<string, any> = {}): any => s.mutate(a, { revision: s.data.revision, ...p }, { snapshot: false }).result;
 
 function stored(t: any): any {

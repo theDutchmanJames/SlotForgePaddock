@@ -1,9 +1,9 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
- const checks=[],act=(a: any,p: Record<string, any>={})=>store.mutate(a,{revision:store.data.revision,...p}).result;
+ const checks=[],act=(a: any,p={})=>store.mutate(a,{revision:store.data.revision,...p}).result;
  const car=act('car.save',{data:{name:'Workshop Corvette'}}),other=act('car.save',{data:{name:'Another racer'}}),wish=act('car.save',{data:{name:'Wanted racer',collectionStatus:'wishlist'}});
- const idle=(): any=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
+ const idle=()=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
  const open=(id: any)=>js(`(async()=>{source='local';page='Cars';carId=${JSON.stringify(id)};section='Overview';await loadView()})()`);
  await open(car);await idle();
  assert.equal(await js(`document.querySelector('[data-action="add-work"]').nextElementSibling.dataset.action`),'rebuild-start');
@@ -11,7 +11,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
  await fill({category:'motor',title:'Cleaned motor',performedDate:'2026-11-13',notes:'Brushes inspected',task:'Motor service',nextDue:'2026-12-01'});
  win.setSize(1280,950);await new Promise(r=>setTimeout(r,250));fs.writeFileSync(path.join(qa,'record-work-phase2.png'),(await win.webContents.capturePage()).toPNG());
  await submit();await idle();let e=store.data.events.find((e: any)=>e.title==='Cleaned motor');assert.equal(e.workCategory,'motor');assert.equal(e.nextDue,'2026-12-01');assert.equal(store.data.jobs.length,0);
- assert.equal(e.type,'maintenance');assert.equal(require('../src/view-query.cjs').view(store,{page:'Workshop'}).events.some((x: any)=>x.task==='Motor service'&&x.nextDue==='2026-12-01'),true);
+ assert.equal(e.type,'maintenance');assert.equal((require('../src/view-query.cjs') as import('../src/view-query.cjs').ViewQueryApi).view(store,{page:'Workshop'}).events.some((x: any)=>x.task==='Motor service'&&x.nextDue==='2026-12-01'),true);
  await click('[data-action="section"][data-id="Maintenance"]');await idle();assert.match(await js(`document.querySelector('#main').innerText`),/Motor/i);
  await click('[data-action="add-work"]');await fill({category:'rebuild'});await js(`document.querySelector('#record-work-category').dispatchEvent(new Event('change',{bubbles:true}))`);
  assert.equal(await js(`document.querySelector('#dialog button[type=submit]').textContent`),'Start rebuild');assert.equal(await js(`document.querySelector('[name=title]').disabled`),true);

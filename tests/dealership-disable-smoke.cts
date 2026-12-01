@@ -1,5 +1,5 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 module.exports=async(win: any,store: any,root: any)=>{
  win.webContents.setBackgroundThrottling(false);const errors: any[]=[];
  win.webContents.on('console-message',(_e: any,...args: any[])=>{for(const a of args)if(typeof a==='string'&&/Uncaught|ReferenceError|TypeError/.test(a))errors.push(a);});
@@ -8,7 +8,7 @@ module.exports=async(win: any,store: any,root: any)=>{
  await wait("document.body.textContent.includes('On the workbench')");
  await click('[data-action="nav"][data-id="Connections"]');
  await wait("document.body.textContent.includes('Dealership offline')");
- const timing=await require('../packages/shared-library/index.cjs').open({application:'SlotForge Timing',installationId:'disable-test',sharedRoot:path.join(root,'shared')});
+ const timing=await (require('../packages/shared-library/index.cjs') as import('../packages/shared-library/index.cjs').SharedLibraryApi).open({application:'SlotForge Timing',installationId:'disable-test',sharedRoot:path.join(root,'shared')});
  try{
   const before=await timing.status();await click('[data-action="club-disable"]');
   await wait("document.querySelector('#dialog').open");await js("document.querySelector('#modal-form').requestSubmit()");
@@ -16,7 +16,7 @@ module.exports=async(win: any,store: any,root: any)=>{
   assert.equal(store.data.club,null);assert.equal(await js("!!document.querySelector('[data-action=\"club-disable\"]')"),false);
   assert.equal(await js("!!document.querySelector('.club-banner')"),false);
   const after=await timing.status();assert.equal(after.databaseId,before.databaseId);assert.equal(after.recoveryId,before.recoveryId);assert.equal((await timing.catalogue()).total,1);
-  assert(fs.readdirSync(path.join(root,'paddock-profile','club-backups')).some((v: any)=>v.startsWith('before-disabling-dealership-')));
+  assert(fs.readdirSync(path.join(root,'paddock-profile','club-backups')).some((v)=>v.startsWith('before-disabling-dealership-')));
   assert.deepEqual(errors,[]);await js('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');const image=await win.webContents.capturePage();fs.writeFileSync(path.join(root,'native-paddock.png'),image.toPNG());
   fs.writeFileSync(path.join(root,'native-result.json'),JSON.stringify({passed:true,checks:['Offline host without password exposes exit','Confirmation saves and closes','Dealership banner removed','Cars preserved','Shared library identity and recovery unchanged','Recovery backup saved'],rendererErrors:errors},null,2));
  }finally{await timing.close();}

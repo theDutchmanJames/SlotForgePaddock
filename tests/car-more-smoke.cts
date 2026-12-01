@@ -1,12 +1,12 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 // The car's More menu after docs/ui-reference/more-menu-2026-11 option A: a drop-down under the button with
 // grouped actions and Permanently delete set apart; it closes on a pick, a click elsewhere or Escape.
 module.exports=async({win,store,js,wait,click,qa}: any)=>{
  const capture=async (name: any)=>{win.webContents.invalidate();await new Promise(r=>setTimeout(r,400));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
  const id=store.mutate('car.save',{data:{name:'More QA car',maker:'NSR',scale:'1:32'}}).result;
  await js('loadView()');await js(`page='Cars';carId=${JSON.stringify(id)};section='Overview';render()`);await wait('!!document.querySelector(\'[data-action="car-more"]\')');
- const open=(): any=>js('!!document.querySelector("#car-more-menu")');
+ const open=()=>js('!!document.querySelector("#car-more-menu")');
  await click('[data-action="car-more"]');assert.equal(await open(),true);assert.equal(await js('document.querySelector(\'[data-action="car-more"]\').getAttribute("aria-expanded")'),'true');
  // Groups, explanations and the delete item set apart at the end.
  const groups=await js('[...document.querySelectorAll(".car-more-group")].map(g=>g.textContent)');assert.deepEqual(groups.slice(0,2),['Rebuild & life','Copies']);assert.ok(groups.includes('Share & print')&&groups.includes('Photos & research'));

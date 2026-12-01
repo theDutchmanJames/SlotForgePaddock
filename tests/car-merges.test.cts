@@ -1,7 +1,7 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const Storage=require('../src/car-merge-storage.cjs'),M=require('../src/car-merge-model.cjs'),A=require('../src/car-merge-archive.cjs'),S=require('../src/sqlite-storage.cjs');
-const {Store}=require('../src/store.cjs'),T=require('../src/timing-integration.cjs'),{fixtures}=require('./support/timing-fixtures.cjs'),w=require('../src/workshop.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
+const Storage: import('../src/car-merge-storage.cjs').CarMergeStorageApi=require('../src/car-merge-storage.cjs'),M: import('../src/car-merge-model.cjs').CarMergeModelApi=require('../src/car-merge-model.cjs'),A: import('../src/car-merge-archive.cjs').CarMergeArchiveApi=require('../src/car-merge-archive.cjs'),S: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs');
+const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),{fixtures}: typeof import('./support/timing-fixtures.cjs')=require('./support/timing-fixtures.cjs'),w: import('../src/workshop.cjs').WorkshopApi=require('../src/workshop.cjs');
 const act=(s: any,a: any,p: Record<string, any>={}): any=>s.mutate(a,{revision:s.data.revision,...p},{snapshot:false}).result;
 function fixture(t: any,edit: any=()=>{}){
  const f=fixtures();edit(f);const dir=fs.mkdtempSync(path.join(os.tmpdir(),'slotforge-merge-qualification-')),repo=Storage.openQualification(dir);repo.initialize(f.store.data);
@@ -18,7 +18,7 @@ const archive=(db: any,side: any): any=>{const a=db.mergeArchives.find((a: any)=
 function settingsOriginal(db: any,carId: any,sourceId: any,originalId: any,values: any): any{
  db.libraryOrigins??=[];db.libraryExtras??=[];
  db.libraryOrigins.push({id:'origin-'+T.digest([sourceId,'car',originalId]),entity:'car',carId,sourceId,originalId,sourceHash:T.digest(values)});
- db.libraryExtras.push({id:'extra-'+T.digest(['timing.carExtras',sourceId,originalId]),namespace:'timing.carExtras',sourceId,originalId,revision:1,...require('../src/shared-library-evidence.cjs').encode(values)});
+ db.libraryExtras.push({id:'extra-'+T.digest(['timing.carExtras',sourceId,originalId]),namespace:'timing.carExtras',sourceId,originalId,revision:1,...(require('../src/shared-library-evidence.cjs') as import('../src/shared-library-evidence.cjs').SharedLibraryEvidenceApi).encode(values)});
 }
 
 test('Timing settings merge per field and installation, preserving originals, explicit clears and zero',(t: any)=>{
@@ -31,7 +31,7 @@ test('Timing settings merge per field and installation, preserving originals, ex
   c.settings['["laptop","damageFactor"]']='["incoming","origin:old"]';c.settings['["laptop","failureFactor"]']='["incoming","origin:old"]';
  });f.approve(p);const db=f.repo.read(),values=db.mergeCompanions.find((r: any)=>r.sourceId==='laptop');
  assert.deepEqual(values.fields,{tyreCompound:'M',damageFactor:0,failureFactor:null,serviceInterval:1000});assert.equal(values.localCarId,'main');
- assert.equal(require('../src/car-merge-settings.cjs').effective(values.fields).failureFactor,1);
+ assert.equal((require('../src/car-merge-settings.cjs') as import('../src/car-merge-settings.cjs').CarMergeSettingsApi).effective(values.fields).failureFactor,1);
  assert.equal(db.mergeCompanions.find((r: any)=>r.sourceId==='club').fields.damageFactor,4);
  assert.deepEqual(db.libraryExtras,before.libraryExtras);assert.deepEqual(db.libraryOrigins,before.libraryOrigins);
  assert.deepEqual(archive(db,'retired').extras,before.libraryExtras.filter((e: any)=>['old','old-club'].includes(e.originalId)));
@@ -39,7 +39,7 @@ test('Timing settings merge per field and installation, preserving originals, ex
 
 test('missing incoming settings never clear main values; a missing main binding is deterministic',(t: any)=>{
  const f=fixture(t,(f: any)=>{settingsOriginal(f.store.data,'car-b','laptop','main',{damageFactor:2});settingsOriginal(f.store.data,'car-a','laptop','old',{tyreCompound:'SS'});settingsOriginal(f.store.data,'car-a','new-source','old-only',{failureFactor:0});});
- const rows=require('../src/car-merge-settings.cjs').rows(f.repo.read(),'car-b','car-a');
+ const rows=(require('../src/car-merge-settings.cjs') as import('../src/car-merge-settings.cjs').CarMergeSettingsApi).rows(f.repo.read(),'car-b','car-a');
  assert.equal(rows.find((r: any)=>r.key==='["laptop","damageFactor"]').candidates.some((c: any)=>c.side==='incoming'),false);
  const p=f.create();f.approve(p);const db=f.repo.read(),newSource=db.mergeCompanions.find((c: any)=>c.sourceId==='new-source');
  assert.equal(newSource.localCarId,'car-b');assert.deepEqual(newSource.fields,{});assert.equal(db.mergeCompanions.find((c: any)=>c.sourceId==='laptop').fields.damageFactor,2);
@@ -84,8 +84,8 @@ test('each incoming photo can be excluded; archived originals remain owned and b
  const p=f.save(f.create(),(c: any)=>{c.photos.picture=false;c.photos['photo:image']=true;});f.approve(p);let db=f.repo.read();assert.equal(db.cars[1].picture,second);assert.equal(db.cars[1].photos.length,1);assert.equal(archive(db,'retired').car.picture,picture);
  f.repo.change((d: any)=>{d.cars[1].picture='';d.cars[1].photos=[];});f.repo.change((d: any)=>{d.settings.name='Force later save';});
  db=f.repo.read();assert.equal(archive(db,'retired').car.picture,picture);
- const backup=path.join(f.dir,'after.sfpbackup'),restored=path.join(f.dir,'restored.sqlite'),B=require('../src/portable-backup.cjs');B.exportBackup(f.repo.file,backup);B.stageBackup(backup,restored,{validate:false});const roundtrip=S.read(restored);assert.deepEqual(archive(roundtrip,'retired'),archive(db,'retired'));
- const {DatabaseSync}=require('node:sqlite'),connection=new DatabaseSync(f.repo.file);try{assert.ok(connection.prepare("SELECT count(*) n FROM asset_refs WHERE record LIKE '%mergeChunks%'").get().n>=2);}finally{connection.close();}
+ const backup=path.join(f.dir,'after.sfpbackup'),restored=path.join(f.dir,'restored.sqlite'),B: import('../src/portable-backup.cjs').PortableBackupApi=require('../src/portable-backup.cjs');B.exportBackup(f.repo.file,backup);B.stageBackup(backup,restored,{validate:false});const roundtrip=S.read(restored);assert.deepEqual(archive(roundtrip,'retired'),archive(db,'retired'));
+ const {DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite'),connection=new DatabaseSync(f.repo.file);try{assert.ok(connection.prepare("SELECT count(*) n FROM asset_refs WHERE record LIKE '%mergeChunks%'").get().n>=2);}finally{connection.close();}
 });
 test('changing cover preserves existing main cover and photo identity collisions are remapped',(t: any)=>{
  const f=fixture(t,(f: any)=>{for(const id of ['car-a','car-b'])act(f.store,'car.save',{id,revision:f.store.data.cars.find((c: any)=>c.id===id).revision,data:{picture:id==='car-a'?'data:image/png;base64,AAAA':'data:image/png;base64,AQAB',photos:[{id:'same',name:'Extra',data:'data:image/png;base64,AQAB'}]}});});
@@ -152,7 +152,7 @@ test('archives and retired identities cannot be mutated; missing and cyclic reso
  const db=f.repo.read();db.mergeMappings.push({id:'cycle',retiredCarId:'car-b',mainCarId:'car-a'});assert.throws(()=>M.resolve(db,'car-a','epoch'),{code:'MERGE_LINEAGE_CONFLICT'});
 });
 test('large archives split at JSON boundaries and preserve scalar and array types',()=>{
- const value={rows:Array.from({length:3500},(_,id)=>({id,text:'x'.repeat(400)})),config:{empty:null,zero:0,no:false}},frozen=A.freeze(value,'archive-fixture'),meta={id:'archive-fixture',tree:frozen.tree,digest:frozen.digest};assert.ok(frozen.chunks.length>1);assert.deepEqual(A.thaw(meta,frozen.chunks),value);assert.notEqual(A.digest('data:image/png;base64,AAAA'),A.digest({asset:require('../src/lazy-assets.cjs').digest('data:image/png;base64,AAAA')}));
+ const value={rows:Array.from({length:3500},(_,id)=>({id,text:'x'.repeat(400)})),config:{empty:null,zero:0,no:false}},frozen=A.freeze(value,'archive-fixture'),meta={id:'archive-fixture',tree:frozen.tree,digest:frozen.digest};assert.ok(frozen.chunks.length>1);assert.deepEqual(A.thaw(meta,frozen.chunks),value);assert.notEqual(A.digest('data:image/png;base64,AAAA'),A.digest({asset:(require('../src/lazy-assets.cjs') as import('../src/lazy-assets.cjs').LazyAssetsApi).digest('data:image/png;base64,AAAA')}));
 });
 
 test('pending proposal can be refreshed after recovery, but cannot approve under its old generation',(t: any)=>{
@@ -163,7 +163,7 @@ test('recovery occurring during backup leaves every merge change unapplied',(t: 
  const f=fixture(t),p=f.create();assert.throws(()=>f.approve(p,{afterBackup:()=>f.repo.change(()=>{},{restore:true})}),{code:'RECOVERY_CHANGED'});assert.equal(f.repo.read().mergeArchives.length,0);assert.equal(f.repo.read().mergeProposals[0].status,'pending');
 });
 test('verified-backup failure blocks approval, preserves pending choices and both cars',(t: any)=>{
- const f=fixture(t),p=f.create(),before=f.repo.read(),B=require('../src/portable-backup.cjs'),original=B.exportBackup;
+ const f=fixture(t),p=f.create(),before=f.repo.read(),B: import('../src/portable-backup.cjs').PortableBackupApi=require('../src/portable-backup.cjs'),original=B.exportBackup;
  try{B.exportBackup=()=>{throw Error('Test disk full');};assert.throws(()=>f.approve(p),{code:'MERGE_BACKUP_FAILED'});}finally{B.exportBackup=original;}
  assert.deepEqual(f.repo.read(),before);f.approve(p);
 });
@@ -188,7 +188,7 @@ test('service counters retain main baseline while observations rebase to include
  const f=fixture(t,(f: any)=>{T.receive(f.store,f.normal);f.store.data.cars[1].service={revision:1,lifetimeBaseline:100,observedLifetime:0,sinceBaseline:20,observedSince:0,lastServicedAt:null,servicesDone:3};});f.approve(f.create());const db=f.repo.read(),s=db.cars[1].service;assert.equal(s.lifetimeBaseline,100);assert.equal(s.observedLifetime,3);assert.equal(s.sinceBaseline,20);assert.equal(s.observedSince,3);assert.equal(s.servicesDone,3);assert.equal(M.serviceCounts(db,'car-b'),3);
 });
 test('original-only history is archived and selectable without becoming measured performance',(t: any)=>{
- const codec=require('../src/shared-library-evidence.cjs');
+ const codec: import('../src/shared-library-evidence.cjs').SharedLibraryEvidenceApi=require('../src/shared-library-evidence.cjs');
  const f=fixture(t,(f: any)=>{f.store.data.libraryOrigins=[{id:'raw-origin',entity:'session',projectionStatus:'raw-only',sourceId:'timing-demo',originalId:'old-race',sessionId:'raw-session',carIds:['car-a'],state:'active'}];f.store.data.libraryExtras=[{id:'raw-extra',namespace:'timing.historyOriginals',sourceId:'timing-demo',originalId:'old-race',revision:1,...codec.encode({session:{startedAt:'2026-01-01'},laps:[{carId:'car-a',duration:10},{carId:'car-a',duration:11},{carId:'car-a',virtual:true}]})}];});
  const p=f.create();assert.equal(Object.keys(p.choices.history).length,1);f.approve(p);const db=f.repo.read(),row=M.contributions(db)[0];assert.equal(row.rawOnly,true);assert.equal(row.lapCount,2);assert.equal(M.serviceCounts(db,'car-b'),2);assert.equal(archive(db,'retired').extras.length,1);assert.equal(db.timing.sessions.length,0);
 });
@@ -199,7 +199,7 @@ test('active jobs must transfer with their plans; completed records may remain a
 });
 test('rebuild ancestry blocks merging, independent pending incoming changes also block',(t: any)=>{
  const f=fixture(t,(f: any)=>act(f.store,'rebuild.start',{carId:'car-a',revision:f.store.data.revision}));assert.throws(()=>f.create(),{code:'MERGE_LINEAGE_CONFLICT'});
- const g=fixture(t),p=g.create();g.repo.change((d: any)=>{const pack=require('../src/store.cjs').makePackage(d,['car-a']);d.submissions.push({id:'pending-car',package:pack,status:'pending',received:new Date().toISOString(),outcomes:{}});});const refreshed=g.send('refresh',{id:p.id,expectedRevision:p.revision});assert.throws(()=>g.approve(refreshed),/Resolve pending incoming changes/);
+ const g=fixture(t),p=g.create();g.repo.change((d: any)=>{const pack=(require('../src/store.cjs') as import('../src/store.cjs').StoreApi).makePackage(d,['car-a']);d.submissions.push({id:'pending-car',package:pack,status:'pending',received:new Date().toISOString(),outcomes:{}});});const refreshed=g.send('refresh',{id:p.id,expectedRevision:p.revision});assert.throws(()=>g.approve(refreshed),/Resolve pending incoming changes/);
 });
 test('malformed selection paths, missing checkboxes and invented command fields are refused',(t: any)=>{
  const f=fixture(t),p=f.create();assert.throws(()=>f.save(p,(c: any)=>{c.fields['["__proto__","polluted"]']='take';}),/Refresh the fields/);assert.throws(()=>f.save(p,(c: any)=>{delete c.fields['["name"]'];}),/Refresh the fields/);assert.equal(({} as any).polluted,undefined);
@@ -225,14 +225,14 @@ test('an unrelated writer racing the final commit causes atomic failure and can 
  const f=fixture(t),p=f.create(),cmd=f.command('approve',{id:p.id,expectedRevision:p.revision},'concurrent');assert.throws(()=>f.repo.command(cmd,{beforeCommit:()=>f.repo.change((d: any)=>{d.settings.name='Other writer';})}),{code:'QUERY_CHANGED'});assert.equal(f.repo.read().mergeMappings.length,0);assert.equal(f.repo.read().mergeArchives.length,0);f.repo.command(cmd);assert.equal(f.repo.read().settings.name,'Other writer');
 });
 test('large mixed evidence chunks keep media lazy and independently owned',(t: any)=>{
- const f=fixture(t),lazy=require('../src/lazy-assets.cjs'),file=path.join(f.dir,'mixed.sqlite'),picture='data:image/png;base64,'+'AAAA'.repeat(10000),pdf=Buffer.from('%PDF-1.4\n'+'0'.repeat(1200)).toString('base64');
+ const f=fixture(t),lazy: import('../src/lazy-assets.cjs').LazyAssetsApi=require('../src/lazy-assets.cjs'),file=path.join(f.dir,'mixed.sqlite'),picture='data:image/png;base64,'+'AAAA'.repeat(10000),pdf=Buffer.from('%PDF-1.4\n'+'0'.repeat(1200)).toString('base64');
  const value={id:'item',notes:'x'.repeat(1100000),picture,document:{data:pdf}},data={...f.store.data,evidence:[value]};S.write(file,S.pack(data),null);const loaded=S.read(file,false,true),reads=lazy.stats().reads,frozen=A.freeze({evidence:loaded.evidence},'mixed-archive'),meta={id:'mixed-archive',tree:frozen.tree,digest:frozen.digest};const recovered=A.thaw(meta,frozen.chunks);assert.equal(lazy.stats().reads,reads);assert.equal(A.digest(recovered),A.digest({evidence:loaded.evidence}));assert.ok(S.pack({id:'mixed',revision:1,mergeChunks:frozen.chunks}).externalAssets.length>=2);
 });
 test('selected setups preserve their snapshots and archived Timing origins',(t: any)=>{
- const f=fixture(t,(f: any)=>{act(f.store,'setup.save',{carId:'car-a',name:'Historic setup'});f.store.data.libraryOrigins=[{id:'original-car',entity:'car',sourceId:'timing-demo',originalId:'timing-original-a',carId:'car-a'}];f.store.data.libraryExtras=[{id:'car-extra',namespace:'timing.carExtras',sourceId:'timing-demo',originalId:'timing-original-a',...require('../src/shared-library-evidence.cjs').encode({tyreCompound:'soft',damageFactor:2})}];});const before=f.repo.read();f.approve(f.create());const db=f.repo.read();assert.deepEqual(db.libraryOrigins,before.libraryOrigins);assert.deepEqual(db.libraryExtras,before.libraryExtras);assert.deepEqual(archive(db,'retired').origins,before.libraryOrigins);assert.equal(db.setups[0].carId,'car-b');assert.deepEqual(db.setups[0].technical,before.setups[0].technical);
+ const f=fixture(t,(f: any)=>{act(f.store,'setup.save',{carId:'car-a',name:'Historic setup'});f.store.data.libraryOrigins=[{id:'original-car',entity:'car',sourceId:'timing-demo',originalId:'timing-original-a',carId:'car-a'}];f.store.data.libraryExtras=[{id:'car-extra',namespace:'timing.carExtras',sourceId:'timing-demo',originalId:'timing-original-a',...(require('../src/shared-library-evidence.cjs') as import('../src/shared-library-evidence.cjs').SharedLibraryEvidenceApi).encode({tyreCompound:'soft',damageFactor:2})}];});const before=f.repo.read();f.approve(f.create());const db=f.repo.read();assert.deepEqual(db.libraryOrigins,before.libraryOrigins);assert.deepEqual(db.libraryExtras,before.libraryExtras);assert.deepEqual(archive(db,'retired').origins,before.libraryOrigins);assert.equal(db.setups[0].carId,'car-b');assert.deepEqual(db.setups[0].technical,before.setups[0].technical);
 });
 test('a separate process commits then loses its acknowledgement; restart replays without duplicate effects',(t: any)=>{
- const f=fixture(t),p=f.create(),cmd=f.command('approve',{id:p.id,expectedRevision:p.revision},'crash-ack'),{spawnSync}=require('node:child_process'),helper=path.join(__dirname,'support/car-merge-child.cts');
+ const f=fixture(t),p=f.create(),cmd=f.command('approve',{id:p.id,expectedRevision:p.revision},'crash-ack'),{spawnSync}: typeof import('node:child_process')=require('node:child_process'),helper=path.join(__dirname,'support/car-merge-child.cts');
  const args=[helper,f.dir,JSON.stringify(cmd)],options={encoding:'utf8',env:{...process.env,NODE_TEST_CONTEXT:'merge-qualification-child'}};
  const first=spawnSync(process.execPath,[...args,'lost-ack'],options);assert.equal(first.status,72,first.stderr);const second=spawnSync(process.execPath,args,options);assert.equal(second.status,0,second.stderr);const result=JSON.parse(second.stdout);assert.equal(result.duplicate,true);assert.equal(f.repo.read().mergeMappings.length,1);assert.equal(f.repo.read().mergeArchives.length,2);
 });
@@ -247,8 +247,8 @@ test('a 500-car collection preserves all unrelated records and archives only the
  const f=fixture(t,(f: any)=>{const base=f.store.data.cars[1];for(let i=2;i<500;i++)f.store.data.cars.push({...structuredClone(base),id:'fixture-car-'+i,name:'Other '+i,privateNotes:'Unrelated private information '+i});});const before=f.repo.read().cars.slice(2);f.approve(f.create());const db=f.repo.read();assert.deepEqual(db.cars.slice(2),before);assert.equal(db.cars.filter((c: any)=>!c.archived).length,499);assert.equal(archive(db,'retired').car.id,'car-a');assert.equal(JSON.stringify(archive(db,'retired')).includes('Unrelated private information'),false);
 });
 test('old successful car-write receipts remain byte-for-byte stable after merge',(t: any)=>{
- const f=fixture(t),R=require('../src/command-receipts.cjs'),cmd={id:'old-save',action:'car.save',databaseId:f.repo.read().id,epoch:f.repo.state().recoveryId,payload:{id:'car-a',name:'Original'}},result={car:{id:'car-a',revision:1,name:'Original'}};
- const {DatabaseSync}=require('node:sqlite'),connection=new DatabaseSync(f.repo.file);try{R.insert(connection,R.receipt(cmd,result));}finally{connection.close();}
+ const f=fixture(t),R: import('../src/command-receipts.cjs').CommandReceiptsApi=require('../src/command-receipts.cjs'),cmd={id:'old-save',action:'car.save',databaseId:f.repo.read().id,epoch:f.repo.state().recoveryId,payload:{id:'car-a',name:'Original'}},result={car:{id:'car-a',revision:1,name:'Original'}};
+ const {DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite'),connection=new DatabaseSync(f.repo.file);try{R.insert(connection,R.receipt(cmd,result));}finally{connection.close();}
  f.approve(f.create());assert.deepEqual(R.lookupFile(f.repo.file,cmd),{result,duplicate:true});
 });
 test('a backup corrupted after preparation prevents any archive, identity or stock commit',(t: any)=>{

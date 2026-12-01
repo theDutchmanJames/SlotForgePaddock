@@ -1,19 +1,19 @@
 'use strict';
 // The figures on a car page (Race weekend layout): Timing results, side-menu counts and the
 // next service reminder, read for one car through the same view the app uses.
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { Store } = require('../src/store.cjs');
-const V = require('../src/view-query.cjs');
-const { fixtures } = require('./support/timing-fixtures.cjs');
-const T = require('../src/timing-integration.cjs');
+const test: typeof import('node:test') = require('node:test');
+const assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const fs: typeof import('node:fs') = require('node:fs');
+const os: typeof import('node:os') = require('node:os');
+const path: typeof import('node:path') = require('node:path');
+const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs');
+const V: import('../src/view-query.cjs').ViewQueryApi = require('../src/view-query.cjs');
+const { fixtures }: typeof import('./support/timing-fixtures.cjs') = require('./support/timing-fixtures.cjs');
+const T: import('../src/timing-integration.cjs').TimingIntegrationApi = require('../src/timing-integration.cjs');
 
-const act = (s: any, action: any, p: Record<string, any> = {}): any => s.mutate(action, { revision: s.data.revision, ...p }, { snapshot: false }).result;
+const act = (s: any, action: any, p = {}) => s.mutate(action, { revision: s.data.revision, ...p }, { snapshot: false }).result;
 
-test('a car page carries its Timing results, counts and next service reminder', (t: any) => {
+test('a car page carries its Timing results, counts and next service reminder', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-car-figures-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, 'db.sqlite'),
@@ -21,7 +21,7 @@ test('a car page carries its Timing results, counts and next service reminder', 
   const f = fixtures();
   s.replace(f.store.snapshot());
   T.receive(s, f.normal); // a Timing race for car-a
-  const view = (carId: any, section: any): any =>
+  const view = (carId: any, section: any) =>
     V.view(new Store(file, { deferred: true }), { page: 'Cars', carId, section }).info?.carFigures ??
     V.view(new Store(file, { deferred: true }), { page: 'Cars', carId, section })._view.carFigures;
 

@@ -1,7 +1,7 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{dialog,app,nativeImage}=require('electron');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),{dialog,app,nativeImage}: typeof import('electron')=require('electron');
 module.exports=async({win,store,js,wait,click,qa,errors,picturePreviews:service,assemblyPhotoDecoder:decoder}: any)=>{
- const P=require('../src/catalogue-picture-requests.cjs'),png=require('./support/thumbnail-images.cjs');
+ const P: import('../src/catalogue-picture-requests.cjs').CataloguePictureRequestsApi=require('../src/catalogue-picture-requests.cjs'),png=require('./support/thumbnail-images.cjs');
  const formats=await js(`(()=>{const c=document.createElement('canvas');c.width=600;c.height=400;const g=c.getContext('2d');g.fillStyle='#409797';g.fillRect(100,80,350,240);g.fillStyle='#eee';g.fillRect(140,120,270,160);g.fillStyle='#263643';g.font='bold 48px sans-serif';g.fillText('MOTOR',180,200);return [c.toDataURL('image/png'),c.toDataURL('image/jpeg'),c.toDataURL('image/webp')];})()`);
  const memoryBefore=app.getAppMetrics().map((m: any)=>({type:m.type,workingSetSize:m.memory.workingSetSize}));
  for(const picture of formats){const thumb=await decoder.decode(picture,{thumbnail:true});assert.equal(thumb.width,512);assert.equal(thumb.height,341);assert.ok(thumb.bytes.length<=2097152);if(picture.startsWith('data:image/webp'))assert.equal(nativeImage.createFromBuffer(Buffer.from(thumb.bytes)).toBitmap()[3],0);}

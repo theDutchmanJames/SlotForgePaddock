@@ -1,7 +1,7 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),C=require('../src/shopping-checklist.cjs');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),C: import('../src/shopping-checklist.cjs').ShoppingChecklistApi=require('../src/shopping-checklist.cjs');
 module.exports=async({win,store,js,wait,click,submit,qa}: any)=>{
- const checks=[],act=(a: any,p: Record<string, any>={})=>store.mutate(a,{revision:store.data.revision,...p},{snapshot:false}).result;
+ const checks=[],act=(a: any,p={})=>store.mutate(a,{revision:store.data.revision,...p},{snapshot:false}).result;
  const carId=act('car.save',{data:{name:'Reconciliation racer'}}),partId=act('part.save',{data:{name:'Target wheels',tracking:'quantity',quantity:2}});
  act('part.install',{carId,partId,quantity:2,field:'',position:'Rear axle'});act('setup.save',{carId,name:'Rear axle setup'});const setupId=store.data.setups[0].id;act('part.remove',{id:store.data.installations[0].id,destination:'discarded'});const jobId=act('job.start',{setupId});
  await js(`(async()=>{db=(await api('read')).data;source='local';await openJob(${JSON.stringify(jobId)});await loadView()})()`);await wait(`!!document.querySelector('[data-action="shop-requirements"]')&&!viewPendingKey`);

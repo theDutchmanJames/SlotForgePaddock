@@ -1,6 +1,6 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const B=require('../src/catalogue-batch.cjs'),C=require('../src/catalogue-import.cjs'),R=require('../src/catalogue-research.cjs'),{Store}=require('../src/store.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
+const B: import('../src/catalogue-batch.cjs').CatalogueBatchApi=require('../src/catalogue-batch.cjs'),C: import('../src/catalogue-import.cjs').CatalogueImportApi=require('../src/catalogue-import.cjs'),R: import('../src/catalogue-research.cjs').CatalogueResearch=require('../src/catalogue-research.cjs'),{Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 const product=(overrides: Record<string, any>={}): any=>({kind:'part',name:'Motor',manufacturer:'Example',reference:'M1',category:'Motors & motor parts',partType:'Motor',specifications:[],...overrides});
 const file=(name: any,products: any): any=>({name,input:{format:'slotforge-catalogue',version:1,products}});
 test('focused templates partition every classification exactly once, without changing taxonomy',()=>{

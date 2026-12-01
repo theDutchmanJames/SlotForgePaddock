@@ -1,19 +1,19 @@
 'use strict';
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-const { Store } = require('../src/store.cjs');
-const Q = require('../src/sqlite-query.cjs');
-const T = require('../src/timing-integration.cjs');
-const L = require('../src/lap-reminders.cjs');
+const test: typeof import('node:test') = require('node:test');
+const assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const fs: typeof import('node:fs') = require('node:fs');
+const os: typeof import('node:os') = require('node:os');
+const path: typeof import('node:path') = require('node:path');
+const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs');
+const Q: import('../src/sqlite-query.cjs').SqliteQueryApi = require('../src/sqlite-query.cjs');
+const T: import('../src/timing-integration.cjs').TimingIntegrationApi = require('../src/timing-integration.cjs');
+const L: import('../src/lap-reminders.cjs').LapRemindersApi = require('../src/lap-reminders.cjs');
 const domain = require('../renderer/domain.js');
-const { fixtures } = require('./support/timing-fixtures.cjs');
+const { fixtures }: typeof import('./support/timing-fixtures.cjs') = require('./support/timing-fixtures.cjs');
 
-const act = (s: any, action: any, p: Record<string, any> = {}): any => s.mutate(action, { revision: s.data.revision, ...p }, { snapshot: false }).result;
+const act = (s: any, action: any, p = {}) => s.mutate(action, { revision: s.data.revision, ...p }, { snapshot: false }).result;
 
-function setup(t: any): any {
+function setup(t: any) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-laps-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const s = new Store(path.join(dir, 'db.sqlite'));
@@ -22,10 +22,10 @@ function setup(t: any): any {
   return { s, f, reminders: () => Q.read(s, null, (r: any) => r.reminders()).value };
 }
 
-const record = (s: any, extra: any): any => act(s, 'work.add', { carId: 'car-a', type: 'maintenance', title: 'New braids', task: 'Braids', ...extra });
-const timingLaps = (s: any, from: any): any => Q.read(s, null, (r: any) => require('../src/shared-library-timing-read.cjs').serviceCount(r, 'car-a', from)).value;
+const record = (s: any, extra: any) => act(s, 'work.add', { carId: 'car-a', type: 'maintenance', title: 'New braids', task: 'Braids', ...extra });
+const timingLaps = (s: any, from: any) => Q.read(s, null, (r: any) => (require('../src/shared-library-timing-read.cjs') as import('../src/shared-library-timing-read.cjs').SharedLibraryTimingReadApi).serviceCount(r, 'car-a', from)).value;
 
-test('a lap interval is validated and saved with the maintenance record', (t: any) => {
+test('a lap interval is validated and saved with the maintenance record', (t) => {
   const { s } = setup(t);
   for (const bad of [0, -5, 1.5, '12a', 1000001]) assert.throws(() => record(s, { nextDueLaps: bad }), /whole number/);
   record(s, { nextDueLaps: '500' });
@@ -41,7 +41,7 @@ test('a lap interval is validated and saved with the maintenance record', (t: an
   assert.throws(() => s.transact((d: any) => { d.events[0].nextDueLaps = 0; }), /lap/i);
 });
 
-test('laps from Timing races since the work count towards the reminder', (t: any) => {
+test('laps from Timing races since the work count towards the reminder', (t) => {
   const { s, f, reminders } = setup(t);
   record(s, { performedDate: '2026-10-30', nextDueLaps: 3 }); // The day before the club race.
   let row = reminders().find((r: any) => r.carId === 'car-a');
@@ -55,7 +55,7 @@ test('laps from Timing races since the work count towards the reminder', (t: any
   assert.equal(Q.read(s, null, (r: any) => r.summary()).value.due, 1, 'counts as due in the overview');
 });
 
-test('work done after the race starts a fresh count; a withdrawn race does not count', (t: any) => {
+test('work done after the race starts a fresh count; a withdrawn race does not count', (t) => {
   const { s, f, reminders } = setup(t);
   await_receive(s, f.normal);
   record(s, { performedDate: '2026-11-01', nextDueLaps: 3 }); // After the 31 October race.
@@ -67,7 +67,7 @@ test('work done after the race starts a fresh count; a withdrawn race does not c
   assert.equal(reminders().find((r: any) => r.carId === 'car-a').laps.driven, 0);
 });
 
-test('manual track tests add their laps when recorded after the work', (t: any) => {
+test('manual track tests add their laps when recorded after the work', (t) => {
   const { s, reminders } = setup(t);
   act(s, 'test.add', { carId: 'car-a', track: 'Home', laps: '25' }); // A day before the work: not counted.
   s.transact((d: any) => { d.tests[d.tests.length - 1].date = '2026-01-01T12:00:00.000Z'; });
@@ -78,13 +78,13 @@ test('manual track tests add their laps when recorded after the work', (t: any) 
   assert.equal(reminders().find((r: any) => r.carId === 'car-a').laps.driven, 42);
 });
 
-test('a date and a lap interval together: whichever comes first', (t: any) => {
+test('a date and a lap interval together: whichever comes first', (t) => {
   const { s, reminders } = setup(t);
   record(s, { nextDue: '2000-01-01', nextDueLaps: 1000 });
   const row = reminders().find((r: any) => r.carId === 'car-a');
   assert.equal(row.laps.reached, false);
   assert.equal(L.due(row), true, 'the date has passed');
-  const view = require('../src/view-query.cjs').view(s, { page: 'Review', reviewTab: 'Maintenance' });
+  const view = (require('../src/view-query.cjs') as import('../src/view-query.cjs').ViewQueryApi).view(s, { page: 'Review', reviewTab: 'Maintenance' });
   const e = view.events.find((x: any) => x.carId === 'car-a');
   assert.deepEqual(e.lapStatus, row.laps, 'the screen gets the lap progress');
   assert.equal(domain.reminderText(e), `${domain.displayDate('2000-01-01')} or 0 of 1,000 laps`);
@@ -101,11 +101,11 @@ test('due reminders come first, then by date, then by laps left', () => {
     { key: 'e', due: '', laps: { driven: 90, interval: 100, reached: false } },
   ];
   // attach() counts laps through a counter; give it one that returns the progress above.
-  const progress = new Map<any, any>(rows.filter(r => r.laps).map(r => [r.key, r.laps!.driven]));
+  const progress = new Map(rows.filter(r => r.laps).map(r => [r.key, r.laps!.driven]));
   const reader = { record: (key: any) => ({ key, carId: 'c', date: '2026-11-01T00:00:00Z', performedDate: '2026-11-01' }) };
   let calls = 0;
   const sorted = L.attach(reader, rows.map(r => ({ ...r, laps: r.laps ? r.laps.interval : null })), day,
-    { counter: (_r: any, wanted: any) => { calls++; return new Map<any, any>(wanted.map((w: any) => [w.key, progress.get(w.key)])); } });
+    { counter: (_r: any, wanted: any) => { calls++; return new Map(wanted.map((w: any) => [w.key, progress.get(w.key)])); } });
   // Due first (by date, then laps-only), then upcoming by date, then by fewest laps left.
   assert.deepEqual(sorted.map((r: any) => r.key), ['d', 'c', 'a', 'e', 'b']);
   assert.equal(calls, 1, 'all reminders are counted in one pass');
@@ -137,18 +137,18 @@ test('counting always starts at the beginning of the day the work was done', () 
   assert.equal(L.interval(' 250 '), 250);
 });
 
-test('serviced, raced, logged it that evening: the race counts', (t: any) => {
+test('serviced, raced, logged it that evening: the race counts', (t) => {
   const { s, f, reminders } = setup(t);
   T.receive(s, f.normal); // Raced on 31 October.
   record(s, { performedDate: '2026-10-31', nextDueLaps: 3 }); // Work done that day, entered later.
   assert.equal(reminders().find((r: any) => r.carId === 'car-a').laps.driven, timingLaps(s, null));
 });
 
-test('for dated races, the one-pass count matches the existing per-car counter', (t: any) => {
+test('for dated races, the one-pass count matches the existing per-car counter', (t) => {
   const { s, f } = setup(t);
   T.receive(s, f.normal);
   T.receive(s, f.multi);
-  const R = require('../src/shared-library-timing-read.cjs');
+  const R: import('../src/shared-library-timing-read.cjs').SharedLibraryTimingReadApi = require('../src/shared-library-timing-read.cjs');
   const froms = [null, '2026-10-31T00:00:00.000Z', '2026-10-31T10:01:30.000Z', '2030-01-01T00:00:00.000Z'];
   Q.read(s, null, (r: any) => {
     for (const carId of ['car-a', 'car-b']) {
@@ -161,7 +161,7 @@ test('for dated races, the one-pass count matches the existing per-car counter',
   // "effectiveDate IS NOT NULL" condition; Paddock's own Timing results always carry a date.
 });
 
-test('the remembered lap count is refreshed after every save', (t: any) => {
+test('the remembered lap count is refreshed after every save', (t) => {
   const { s, reminders } = setup(t);
   record(s, { nextDueLaps: 100 });
   assert.equal(reminders().find((r: any) => r.carId === 'car-a').laps.driven, 0);
@@ -179,7 +179,7 @@ test('manual test laps are read exactly as Record test accepted them', () => {
   assert.equal(L.testLaps('2.5'), 0);
 });
 
-test('tested, then serviced and logged the same day: the earlier test does not count', (t: any) => {
+test('tested, then serviced and logged the same day: the earlier test does not count', (t) => {
   const { s, reminders } = setup(t);
   const today = domain.today();
   act(s, 'test.add', { carId: 'car-a', track: 'Home', laps: '60' }); // Earlier today, before the work.
@@ -200,11 +200,11 @@ test('work logged later for an earlier day keeps the whole-day rule for manual t
   assert.equal(L.since(loggedToday), new Date('2026-11-17T00:00:00').toISOString(), 'Timing races keep the whole day');
 });
 
-test('Workshop and Review get the same lap progress from one count per read', (t: any) => {
+test('Workshop and Review get the same lap progress from one count per read', (t) => {
   const { s } = setup(t);
   record(s, { nextDueLaps: 50 });
   act(s, 'test.add', { carId: 'car-a', track: 'Home', laps: '60' });
-  const workshop = require('../src/view-query.cjs').view(s, { page: 'Workshop' });
+  const workshop = (require('../src/view-query.cjs') as import('../src/view-query.cjs').ViewQueryApi).view(s, { page: 'Workshop' });
   const e = workshop._view.maintenance.find((x: any) => x.carId === 'car-a');
   assert.deepEqual(e.lapStatus, { driven: 60, interval: 50, reached: true });
   assert.equal(domain.reminderDue(e), true);
@@ -213,6 +213,6 @@ test('Workshop and Review get the same lap progress from one count per read', (t
   assert.equal(summary.due, 1);
 });
 
-function await_receive(s: any, payload: any): any {
+function await_receive(s: any, payload: any) {
   T.receive(s, payload);
 }

@@ -1,4 +1,4 @@
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 module.exports=async({win,store,js,click,submit,qa,dialog}: any)=>{
   const id=store.mutate('car.save',{data:{name:'Export smoke car',maker:'NSR',raceClass:'GT3',technical:{rearTyres:'Rear QA',frontTyres:'Front QA',pinion:'9',gear:'27'}}}).result;
   await js(`(async()=>{const r=await api('read');db=r.data;net=r.network;source='local';carId=${JSON.stringify(id)};page='Cars';section='Overview';render();})()`);

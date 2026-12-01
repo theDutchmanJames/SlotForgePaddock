@@ -1,6 +1,6 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{dialog,app}=require('electron');
-const {Store}=require('../src/store.cjs'),{Network}=require('../src/network.cjs'),{Club}=require('../src/club.cjs'),{SharingRetirement}=require('../src/sharing-retirement.cjs');
+const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),{dialog,app}: typeof import('electron')=require('electron');
+const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),{Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs'),{Club}: import('../src/club.cjs').ClubApi=require('../src/club.cjs'),{SharingRetirement}: import('../src/sharing-retirement.cjs').SharingRetirementApi=require('../src/sharing-retirement.cjs');
 module.exports=async({store,root,network,localLibrary,js,wait,click,fill,submit,photo}: any)=>{
  const checks=[],remoteStore=new Store(path.join(root,'remote-host','database.json')),remote=new Network(remoteStore),club=new Club(remoteStore,remote,path.join(root,'remote-host')),migration=remote.retirement=new SharingRetirement(remote,club,path.join(root,'remote-host'));
  const saveDialog=dialog.showSaveDialog,openDialog=dialog.showOpenDialog,messageDialog=dialog.showMessageBox,request=network.request.bind(network),file=path.join(root,'pending-recovery.json');

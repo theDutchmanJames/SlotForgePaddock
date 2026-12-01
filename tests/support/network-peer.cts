@@ -1,5 +1,5 @@
-const {Store}=require('../../src/store.cjs');
-const {Network}=require('../../src/network.cjs');
+const {Store}: import('../../src/store.cjs').StoreApi=require('../../src/store.cjs');
+const {Network}: import('../../src/network.cjs').NetworkApi=require('../../src/network.cjs');
 const store=new Store(),network=new Network(store);let dropAck=false;
 const request=network.request.bind(network);network.request=async(...args: any[])=>{const result=await request(...args);if(dropAck&&args[2]==='/v1/submissions'){dropAck=false;throw Error('Simulated lost acknowledgement');}return result;};
 process.on('message',async message=>{try{let value;

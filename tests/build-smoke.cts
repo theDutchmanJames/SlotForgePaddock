@@ -1,10 +1,10 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {initial}=require('../src/store.cjs');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
+const {initial}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
   const debug=win.webContents.debugger;debug.attach('1.3');await debug.sendCommand('Emulation.setFocusEmulationEnabled',{enabled:true});
   const move=async (p: any)=>debug.sendCommand('Input.dispatchMouseEvent',{type:'mouseMoved',...p});
   const checks=[];store.data=initial();store.persist(store.data);
-  const act=(a: any,p: any): any=>store.mutate(a,{revision:store.data.revision,...p}).result;
+  const act=(a: any,p: any)=>store.mutate(a,{revision:store.data.revision,...p}).result;
   const motor=act('part.save',{data:{name:'King Evo 21.5k <literal>',tracking:'quantity',quantity:2,category:'Motors & motor parts',partType:'Motor',location:'Drawer A'}});
   const tyres=act('part.save',{data:{name:'Supergrip tyres',tracking:'quantity',quantity:4,category:'Wheels & tyres',partType:'Tyre'}});
   const axle=act('part.save',{data:{name:'Hollow rear axle',tracking:'individual',quantity:1,category:'Axles & bearings',partType:'Axle'}});
@@ -17,7 +17,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
   assert.equal(await js(`document.querySelectorAll('.build-hotspot > rect,.build-hotspot[style]').length`),0);
   assert.match(await js(`getComputedStyle(document.querySelector('.build-hotspot.selected .build-part-art')).filter`),/build-outline-motor/);
   win.setSize(1440,1500);await js('window.scrollTo(0,0)');await new Promise(r=>setTimeout(r,120));
-  const point=async(x: any,y: any): Promise<any>=>js(`(()=>{const p=new DOMPoint(${x},${y}).matrixTransform(document.querySelector('.build-diagram').getScreenCTM());return {x:Math.round(p.x),y:Math.round(p.y)};})()`);
+  const point=async(x: any,y: any)=>js(`(()=>{const p=new DOMPoint(${x},${y}).matrixTransform(document.querySelector('.build-diagram').getScreenCTM());return {x:Math.round(p.x),y:Math.round(p.y)};})()`);
   // Actual pointer targeting follows the artwork: cavities and surrounding whitespace are inert.
   assert.deepEqual(await js(`(()=>{const svg=document.querySelector('.build-diagram');return [[350,775],[800,800],[225,750],[220,310],[1380,310],[370,310],[800,310]].map(([x,y])=>{const p=new DOMPoint(x,y).matrixTransform(svg.getScreenCTM());return document.elementFromPoint(p.x,p.y)?.closest('.build-hotspot')?.dataset.id||null;});})()`),[null,null,null,'frontTyres','frontTyres','frontWheels','frontAxle']);
   for(const theme of ['dark','light']){

@@ -1,5 +1,5 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 // Edit selected cars after docs/ui-reference/bulk-edit-2026-11 option A: today's values per field, Keep / Set to… /
 // Clear and label actions, a live preview of the changes and one confirm and Apply in the same window.
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{

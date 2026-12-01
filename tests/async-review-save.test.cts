@@ -1,6 +1,6 @@
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const {Store}=require('../src/store.cjs'),encoding=require('../src/json-encoding.cjs');
-const {Club}=require('../src/club.cjs'),M=require('../src/club-model.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),os: typeof import('node:os')=require('node:os');
+const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),encoding: import('../src/json-encoding.cjs').JsonEncodingApi=require('../src/json-encoding.cjs');
+const {Club}: import('../src/club.cjs').ClubApi=require('../src/club.cjs'),M: import('../src/club-model.cjs').ClubModelApi=require('../src/club-model.cjs');
 function fixture(t: any): any{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-async-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return {dir,s:new Store(path.join(dir,'db.json'))};}
 function gate(): any{let release: any;return {promise:new Promise<any>(r=>release=r),release:()=>release()};}
 test('idle callbacks cannot race a second queued write and run against the committed state',async()=>{
@@ -12,7 +12,7 @@ test('idle callbacks cannot race a second queued write and run against the commi
  hold.release();await Promise.all([first,second,third]);assert.deepEqual(seen,['Second']);assert.equal(s.data.settings.name,'Third');assert.equal(s.data.revision,3);
 });
 test('Timing profile capture waits for a proposal save and rechecks identity and credentials',async (t: any)=>{
- const {Network}=require('../src/network.cjs');
+ const {Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs');
  for(const mode of ['normal','revoked','replaced'])await t.test(mode,async()=>{
   const s=new Store(),carId=s.mutate('car.save',{data:{name:'Race car'}}).result,net=new Network(s);
   const hold=gate(),entered=gate(),withIdle=s.withIdle.bind(s);s.persistAsync=async()=>hold.promise;
@@ -44,7 +44,7 @@ test('async commits serialize and publish only after durability; synchronous wri
  hold.release();assert.deepEqual(await Promise.all([first,second]),[1,2]);assert.equal(events,2);assert.equal(s.data.revision,before.revision+2);assert.equal(new Store(s.file).data.settings.name,'Second');
 });
 test('failed asynchronous SQLite commit preserves committed data and releases the queue',async (t: any)=>{
- const {DatabaseSync}=require('node:sqlite'),{s}=fixture(t);s.mutate('settings.save',{name:'Committed'});const before=s.snapshot();
+ const {DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite'),{s}=fixture(t);s.mutate('settings.save',{name:'Committed'});const before=s.snapshot();
  let connection=new DatabaseSync(s.file);connection.exec("CREATE TRIGGER fail_write BEFORE UPDATE ON records BEGIN SELECT RAISE(ABORT,'injected storage failure'); END");connection.close();
  await assert.rejects(s.transactAsync((db: any)=>db.settings.name='Lost'),/storage failure/);
  assert.deepEqual(s.data,before);assert.deepEqual(new Store(s.file).data,before);assert.equal(s.pendingWrite,null);
@@ -52,7 +52,7 @@ test('failed asynchronous SQLite commit preserves committed data and releases th
  await s.transactAsync((db: any)=>db.settings.name='Recovered');assert.equal(new Store(s.file).data.settings.name,'Recovered');
 });
 test('record, recovery and commit-marker failures roll back every SQLite change',async (t: any)=>{
- const {DatabaseSync}=require('node:sqlite'),{s}=fixture(t);s.mutate('settings.save',{name:'Committed'});
+ const {DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite'),{s}=fixture(t);s.mutate('settings.save',{name:'Committed'});
  for(const target of ['records','undo_records','state']){
   const before=s.snapshot(),previous=s.previousSnapshot();let notified=false;const unsubscribe=s.subscribe(()=>notified=true);
   let connection=new DatabaseSync(s.file);connection.exec(`CREATE TRIGGER fail_write BEFORE INSERT ON ${target} BEGIN SELECT RAISE(ABORT,'injected ${target} failure'); END`);connection.close();

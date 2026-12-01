@@ -1,9 +1,9 @@
-const test=require('node:test'),assert=require('node:assert/strict');
-const {Store}=require('../src/store.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 const Model=require('../renderer/build-model.js'),domain=require('../renderer/domain.js');
-const act=(s: any,a: any,p: any): any=>s.mutate(a,{revision:s.data.revision,...p}).result;
-const row=(id: any,slot: any): any=>({key:id,partId:id,name:id,slot,position:slot,quantity:1});
-const gear=(id: any,teeth: any): any=>({id,name:id,catalogue:{specifications:[{name:'Teeth',value:teeth,unit:'teeth'}]}});
+const act=(s: any,a: any,p: any)=>s.mutate(a,{revision:s.data.revision,...p}).result;
+const row=(id: any,slot: any)=>({key:id,partId:id,name:id,slot,position:slot,quantity:1});
+const gear=(id: any,teeth: any)=>({id,name:id,catalogue:{specifications:[{name:'Teeth',value:teeth,unit:'teeth'}]}});
 
 test('build calculator uses exact gearing before rounding the display',()=>{
   for(const [p,g,expected] of [['9','27','3.00:1'],['8','27','3.375:1'],['13','31','2.385:1']]){

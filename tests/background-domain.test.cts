@@ -1,6 +1,6 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{DatabaseSync}=require('node:sqlite');
-const {Store}=require('../src/store.cjs'),T=require('../src/timing-integration.cjs'),tasks=require('../src/domain-tasks.cjs'),sqlite=require('../src/sqlite-storage.cjs'),{fixtures}=require('./support/timing-fixtures.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path'),{DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite');
+const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),tasks: import('../src/domain-tasks.cjs').DomainTasksApi=require('../src/domain-tasks.cjs'),sqlite: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs'),{fixtures}: typeof import('./support/timing-fixtures.cjs')=require('./support/timing-fixtures.cjs');
 function fixture(t: any): any{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-background-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const f=fixtures(),s=new Store(path.join(dir,'db.sqlite'));s.replace(f.store.snapshot());return {...f,s:new Store(s.file,{deferred:true}),dir};}
 const save=(s: any,action: any,payload: any,id: any,epoch?: any): any=>s.mutateAsync(action,payload,{snapshot:false,commandId:id,epoch});
 const read=(s: any)=>new Store(s.file).snapshot();
@@ -12,17 +12,17 @@ test('backpressure bounds uploads waiting for the collection lock and rechecks a
  s.pendingWrite=null;release!();assert.ok((await settled).every(r=>r.status==='rejected'&&r.reason.apiCode==='TIMING_PERMISSION_REQUIRED'));assert.equal(s.domainPending,0);assert.equal(s.domainPendingBytes,0);assert.equal(read(s).timing.sessions.length,0);
 });
 test('a real worker exit after commit can be retried using the same durable command identity',async (t: any)=>{
- const {s}=fixture(t),{Worker}=require('node:worker_threads'),{Writer}=require('../src/sqlite-writer.cjs');
+ const {s}=fixture(t),{Worker}: typeof import('node:worker_threads')=require('node:worker_threads'),{Writer}: import('../src/sqlite-writer.cjs').SqliteWriterApi=require('../src/sqlite-writer.cjs');
  const entry=path.resolve(__dirname,'../src/domain-worker.cjs');
  const writer=new Writer(()=>new Worker(`const {parentPort}=require('node:worker_threads');const send=parentPort.postMessage.bind(parentPort);parentPort.postMessage=message=>{if(!message.error)process.exit(19);send(message);};require(${JSON.stringify(entry)});`,{eval:true}));
  const command={id:'lost-ack',databaseId:s.data.id,epoch:sqlite.syncState(s.file).epoch,action:'work.add',payload:{carId:'car-a',type:'maintenance',title:'Acknowledgement lost'}};
- await assert.rejects(writer.write(s.file,require('../src/domain-transfer.cjs').pack({kind:'command',command}),s.expectedIdentity),(e: any)=>e.code==='WRITE_UNCERTAIN');await writer.stopping;
+ await assert.rejects(writer.write(s.file,(require('../src/domain-transfer.cjs') as import('../src/domain-transfer.cjs').DomainTransfer).pack({kind:'command',command}),s.expectedIdentity),(e: any)=>e.code==='WRITE_UNCERTAIN');await writer.stopping;
  assert.equal(read(s).events.filter((e: any)=>e.title===command.payload.title).length,1);
  await assert.rejects(tasks.run(s,{kind:'command',command},()=>{throw Object.assign(Error('Acknowledgement lost'),{code:'WRITE_UNCERTAIN'});}),(e: any)=>e.code==='WRITE_UNCERTAIN');const revision=s.data.revision;assert.equal(revision,read(s).revision);
  const retry=await save(s,command.action,command.payload,command.id,command.epoch);assert.equal(retry.duplicate,true);assert.equal(s.data.revision,revision);assert.equal(read(s).events.filter((e: any)=>e.title===command.payload.title).length,1);
 });
 test('large bulk-operation receipts remain exact and bounded through lossless compression',(t: any)=>{
- const {s}=fixture(t),R=require('../src/command-receipts.cjs'),command={id:'large-result',databaseId:s.data.id,epoch:sqlite.syncState(s.file).epoch,action:'car.bulk',payload:{}};
+ const {s}=fixture(t),R: import('../src/command-receipts.cjs').CommandReceiptsApi=require('../src/command-receipts.cjs'),command={id:'large-result',databaseId:s.data.id,epoch:sqlite.syncState(s.file).epoch,action:'car.bulk',payload:{}};
  const result={rows:Array.from({length:10000},(_,i)=>({id:'car-'+i,name:'A long named car '+i,before:'a'.repeat(200),after:'b'.repeat(200)}))};assert.ok(Buffer.byteLength(JSON.stringify(result))>1024*1024);
  const db=new DatabaseSync(s.file);try{const value=R.receipt(command,result);assert.ok(value.result.startsWith('z1:'));R.insert(db,value);assert.deepEqual(R.find(db,R.receipt(command,null)).result,result);}finally{db.close();}
 });
@@ -36,7 +36,7 @@ test('background receipt, duplicate, correction and withdrawal preserve Timing a
  await T.receiveAsync(s,bytes(f.correction));await T.receiveAsync(s,bytes(f.withdrawal));assert.equal(notify.length,3);
  const reopened=new Store(s.file,{deferred:true});assert.equal((await T.receiveAsync(reopened,bytes(f.withdrawal))).duplicate,true);
  await assert.rejects(T.receiveAsync(reopened,bytes(f.normal)),(e: any)=>e.httpStatus===409);
- const A=require('../src/scalable-api.cjs'),result=A.handle(reopened,'GET',new URL('http://localhost/v1/scalable/results/timing-demo/session-normal'),{timingResults:true},s.data.id);assert.equal(result.payload.state,'withdrawn');
+ const A: import('../src/scalable-api.cjs').ScalableApiApi=require('../src/scalable-api.cjs'),result=A.handle(reopened,'GET',new URL('http://localhost/v1/scalable/results/timing-demo/session-normal'),{timingResults:true},s.data.id);assert.equal(result.payload.state,'withdrawn');
  assert.deepEqual(read(s).timing.sessions[0].payload,f.withdrawal);
 });
 test('background input errors, permissions at execution and competing saves leave committed data intact',async (t: any)=>{
@@ -58,7 +58,7 @@ test('durable command receipts replay results across restart without repeating s
  const db=new DatabaseSync(s.file);try{assert.equal(db.prepare("SELECT count(*) n FROM command_receipts WHERE id='insufficient'").get().n,0);}finally{db.close();}
 });
 test('receipt insertion failure rolls back data, undo, indexes and change cursor together',async (t: any)=>{
- const {s}=fixture(t),R=require('../src/command-receipts.cjs'),db=new DatabaseSync(s.file);try{R.ensure(db);db.exec("CREATE TRIGGER reject_receipt BEFORE INSERT ON command_receipts BEGIN SELECT RAISE(ABORT,'simulated receipt storage failure'); END;");}finally{db.close();}
+ const {s}=fixture(t),R: import('../src/command-receipts.cjs').CommandReceiptsApi=require('../src/command-receipts.cjs'),db=new DatabaseSync(s.file);try{R.ensure(db);db.exec("CREATE TRIGGER reject_receipt BEFORE INSERT ON command_receipts BEGIN SELECT RAISE(ABORT,'simulated receipt storage failure'); END;");}finally{db.close();}
  const before=read(s),cursor=sqlite.syncState(s.file);await assert.rejects(save(s,'work.add',{carId:'car-a',type:'maintenance',title:'Must roll back'},'rollback'),/simulated receipt/);
  assert.deepEqual(read(s),before);assert.deepEqual(sqlite.syncState(s.file),cursor);assert.equal(s.data.revision,before.revision);
 });
@@ -77,9 +77,9 @@ test('first invalid command leaves a new collection usable; no-op receipts survi
  assert.equal((await save(new Store(s.file,{deferred:true}),'car.save',p,'noop')).duplicate,true);
 });
 test('lazy photographs cross the worker boundary without reading originals on the calling thread',async (t: any)=>{
- const {s}=fixture(t),lazy=require('../src/lazy-assets.cjs'),photo='data:image/png;base64,'+Buffer.alloc(500000,7).toString('base64');
+ const {s}=fixture(t),lazy: import('../src/lazy-assets.cjs').LazyAssetsApi=require('../src/lazy-assets.cjs'),photo='data:image/png;base64,'+Buffer.alloc(500000,7).toString('base64');
  s.mutate('car.save',{id:'car-a',revision:s.data.cars[0].revision,data:{picture:photo}});
  const d=new Store(s.file,{deferred:true}),car=d.deferredState.read((r: any)=>r.record('["cars","id:car-a"]',{assetHandle:true})),payload={id:car.id,revision:car.revision,data:car};car.name='With photograph';lazy.clearCache();
- const packed=require('../src/domain-transfer.cjs').pack(payload);assert.equal(packed.assets.length,1);assert.equal(lazy.stats().reads,0);
+ const packed=(require('../src/domain-transfer.cjs') as import('../src/domain-transfer.cjs').DomainTransfer).pack(payload);assert.equal(packed.assets.length,1);assert.equal(lazy.stats().reads,0);
  await save(d,'car.save',payload,'photo-edit');assert.equal(lazy.stats().reads,0);assert.equal(read(d).cars[0].picture,photo);
 });

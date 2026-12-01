@@ -1,6 +1,6 @@
-const test=require('node:test'),assert=require('node:assert/strict');
-const {Store,migrate,makePackage}=require('../src/store.cjs');
-const C=require('../src/catalogue-import.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {Store,migrate,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
+const C: import('../src/catalogue-import.cjs').CatalogueImportApi=require('../src/catalogue-import.cjs');
 const taxonomy=require('../renderer/catalogue.js');
 const product=(extra: Record<string, any>={}): any=>({kind:'part',name:'King motor',manufacturer:'Example Racing',reference:'M-01',category:'Motors & motor parts',partType:'Motor',supplyKind:'',packSize:1,packUnit:'piece',packDescription:'Single motor',sourceUrl:'https://example.com/motor',checkedDate:'2026-10-31',reviewNotes:'',specifications:[{name:'RPM',value:'21500',unit:'rpm'}],...extra});
 const input=(products=[product()])=>({format:'slotforge-catalogue',version:1,products});
@@ -20,7 +20,7 @@ test('AI classification guidance uses only supported pairs and the downloadable 
   assert.match(kit.instructions,/Generate the entire product list in English/);
   assert.match(kit.instructions,/Do not refresh checkedDate unless you actually recheck/);
   assert.match(kit.instructions,/Retain genuinely unresolved rows/);
-  assert.deepEqual(JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname,'../docs/templates/slotforge-catalogue-kit.json'),'utf8')),kit);
+  assert.deepEqual(JSON.parse((require('node:fs') as typeof import('node:fs')).readFileSync((require('node:path') as typeof import('node:path')).join(__dirname,'../docs/templates/slotforge-catalogue-kit.json'),'utf8')),kit);
 });
 
 test('additional catalogue types import as zero-stock items and survive backup validation',()=>{

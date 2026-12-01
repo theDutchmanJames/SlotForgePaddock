@@ -1,8 +1,8 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const M=require('../src/car-merge-model.cjs'),A=require('../src/car-merge-archive.cjs'),S=require('../src/sqlite-storage.cjs'),Q=require('../src/sqlite-query.cjs'),T=require('../src/timing-integration.cjs'),H=require('../src/shared-history-read.cjs'),V=require('../src/history-view.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
+const M: import('../src/car-merge-model.cjs').CarMergeModelApi=require('../src/car-merge-model.cjs'),A: import('../src/car-merge-archive.cjs').CarMergeArchiveApi=require('../src/car-merge-archive.cjs'),S: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs'),Q: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs'),T: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs'),H: import('../src/shared-history-read.cjs').SharedHistoryReadApi=require('../src/shared-history-read.cjs'),V: import('../src/history-view.cjs').HistoryViewApi=require('../src/history-view.cjs');
 function setup(t: any,{include=true}: Record<string, any>={}): any{
- const f=require('./support/timing-fixtures.cjs').fixtures();T.receive(f.store,f.normal);T.receive(f.store,f.endurance);
+ const f=(require('./support/timing-fixtures.cjs') as typeof import('./support/timing-fixtures.cjs')).fixtures();T.receive(f.store,f.normal);T.receive(f.store,f.endurance);
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'sf-merge-query-')),file=path.join(root,'data.sqlite');t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  let db=f.store.data;M.init(db);let seq=0;
  function command(action: any,payload: any): any{const result=M.prepare(db,{databaseId:db.id,recoveryId:'test-recovery',sourceId:'reviewer',operationId:'op-'+ ++seq,action,payload},{recoveryId:'test-recovery',backup:{verified:true,path:'fixture',digest:'a'.repeat(64),databaseId:db.id,recoveryId:'test-recovery',dependencyToken:action==='approve'?M.token(db,'car-b','car-a'):undefined}});db=result.data;return result.result;}
@@ -11,7 +11,7 @@ function setup(t: any,{include=true}: Record<string, any>={}): any{
  const store=(): any=>({file,expectedIdentity:JSON.stringify([db.id,db.revision]),data:{id:db.id,revision:db.revision}});
  const state=(): any=>S.syncState(file);
  const read=(input: any)=>V.read(store(),{databaseId:db.id,recoveryId:state().epoch,...input});
- const change=(fn: any)=>{const before=db;db=require('../src/json-data.cjs').cloneJSON(db);fn(db);db.revision++;S.write(file,S.packChanges(before,db),JSON.stringify([before.id,before.revision]));};
+ const change=(fn: any)=>{const before=db;db=(require('../src/json-data.cjs') as import('../src/json-data.cjs').JsonData).cloneJSON(db);fn(db);db.revision++;S.write(file,S.packChanges(before,db),JSON.stringify([before.id,before.revision]));};
  return {f,file,store,read,state,change,get db(){return db;}};
 }
 test('snapshot identity resolution reads small metadata without reconstructing archives or cars',(t: any)=>{
@@ -29,7 +29,7 @@ test('selected history reaches main statistics, session cards and lane records w
  assert.equal(x.read({operation:'car',carId:'car-a'}).statistics.acceptedSessions,0);assert.equal(A.digest(S.read(x.file).timing.sessions),before);
 });
 test('late history remains absent until reviewed and rejection cannot be bypassed by a correction',(t: any)=>{
- const x=setup(t);x.change((db: any)=>{const s=require('../src/json-data.cjs').cloneJSON(db.timing.sessions[0]);s.payload.sessionId='late';s.contentHash=T.digest(s.payload);db.timing.sessions.push(s);M.reconcileHistory(db);});
+ const x=setup(t);x.change((db: any)=>{const s=(require('../src/json-data.cjs') as import('../src/json-data.cjs').JsonData).cloneJSON(db.timing.sessions[0]);s.payload.sessionId='late';s.contentHash=T.digest(s.payload);db.timing.sessions.push(s);M.reconcileHistory(db);});
  assert.equal(x.read({operation:'car',carId:'car-b'}).statistics.acceptedSessions,2);
  const late=x.db.mergeInclusions.find((i: any)=>i.key.includes('late'));assert.equal(late.status,'pending');
  x.change((db: any)=>{db.mergeInclusions.find((i: any)=>i.id===late.id).status='excluded';db.mergeMeta.revision++;});
@@ -51,7 +51,7 @@ test('mapping generation invalidates old list snapshots while original session t
  assert.notEqual(x.state().after,0);
 });
 test('Compare pace resolves selected participants while retaining their raced configuration',(t: any)=>{
- const x=setup(t,{include:false}),P=require('../src/history-pace.cjs');
+ const x=setup(t,{include:false}),P: import('../src/history-pace.cjs').HistoryPaceApi=require('../src/history-pace.cjs');
  const base={databaseId:x.db.id,recoveryId:x.state().epoch};
  const list=P.read(x.store(),{...base,operation:'pace-sessions',carId:'car-b'});
  assert.equal(list.total,1);assert.equal(list.rows[0].participantId,'entry-1');
@@ -61,13 +61,13 @@ test('Compare pace resolves selected participants while retaining their raced co
  assert.throws(()=>P.read(x.store(),{...base,operation:'pace-compare',snapshot:list.snapshot,left:{...side,sessionId:'session-endurance'},right:side}),(e: any)=>e.apiCode==='PARTICIPANT_NOT_FOUND');
 });
 test('service counts use included contributions without summing duplicate baselines',(t: any)=>{
- const x=setup(t,{include:false}),service=require('../src/shared-library-service.cjs');
+ const x=setup(t,{include:false}),service: import('../src/shared-library-service.cjs').SharedLibraryServiceApi=require('../src/shared-library-service.cjs');
  const result=service.read(x.store(),{carId:'car-b'});assert.equal(result.service.recordedLaps,3);
  assert.equal(result.service.lapsDriven,3);assert.equal(service.read(x.store(),{carId:'car-a'}).service.recordedLaps,0);
 });
 
 test('unticked history keeps global Timing records, wins and mileage but not main-car totals',(t: any)=>{
- const x=setup(t,{include:false}),read=require('../src/shared-library-timing-read.cjs').read;
+ const x=setup(t,{include:false}),read=(require('../src/shared-library-timing-read.cjs') as import('../src/shared-library-timing-read.cjs').SharedLibraryTimingReadApi).read;
  const global=read(x.store(),{kind:'home'}),main=read(x.store(),{kind:'carStatistics',carId:'car-b'});
  assert.equal(global.summary.acceptedSessions,2);assert.equal(main.summary.acceptedSessions,1);
  assert.ok(global.summary.recordedLaps>main.summary.recordedLaps);
@@ -84,7 +84,7 @@ test('unticked history keeps global Timing records, wins and mileage but not mai
 });
 
 test('Timing Results metadata retains excluded sessions and exposes subsequent withdrawal once',(t: any)=>{
- const x=setup(t,{include:false}),read=require('../src/shared-library-timing-read.cjs').read;
+ const x=setup(t,{include:false}),read=(require('../src/shared-library-timing-read.cjs') as import('../src/shared-library-timing-read.cjs').SharedLibraryTimingReadApi).read;
  const first=read(x.store(),{kind:'resultSessions',limit:1});assert.equal(first.rows.length,1);assert.equal(first.nextOffset,1);
  const second=read(x.store(),{kind:'resultSessions',offset:1,limit:1,token:first.token});assert.equal(second.rows.length,1);assert.notEqual(first.rows[0].sessionId,second.rows[0].sessionId);
  x.change((db: any)=>{const s=db.timing.sessions.find((s: any)=>s.payload.sessionId==='session-endurance');s.payload={...structuredClone(x.f.withdrawal),sessionId:'session-endurance'};s.contentHash=T.digest(s.payload);});
@@ -96,7 +96,7 @@ test('Timing Results metadata retains excluded sessions and exposes subsequent w
 });
 
 test('Timing record grouping occurs before pagination while the default retains lane records',(t: any)=>{
- const x=setup(t,{include:false}),read=require('../src/shared-library-timing-read.cjs').read;
+ const x=setup(t,{include:false}),read=(require('../src/shared-library-timing-read.cjs') as import('../src/shared-library-timing-read.cjs').SharedLibraryTimingReadApi).read;
  x.change((db: any)=>{const s=structuredClone(db.timing.sessions.find((s: any)=>s.payload.sessionId==='session-normal'));s.payload.sessionId='another-lane';s.payload.participants[0].stints.forEach((st: any)=>{st.lane=2;});s.contentHash=T.digest(s.payload);db.timing.sessions.push(s);M.reconcileHistory(db);});
  const all=read(x.store(),{kind:'records',grouping:'timing',scope:'track',limit:1});
  assert.equal(all.total,1);assert.equal(all.nextOffset,null);
@@ -112,11 +112,11 @@ test('storage rejects retired-car edits/deletion and removal of the main identit
  }
 });
 test('new car edits reject the retired identity before revision errors; successful receipts still replay',(t: any)=>{
- const x=setup(t),C=require('../src/shared-car-library.cjs'),R=require('../src/command-receipts.cjs');
+ const x=setup(t),C: import('../src/shared-car-library.cjs').SharedCarLibraryApi=require('../src/shared-car-library.cjs'),R: import('../src/command-receipts.cjs').CommandReceiptsApi=require('../src/command-receipts.cjs');
  const input={version:1,databaseId:x.db.id,recoveryId:x.state().epoch,sourceId:'test',operationId:'old-save',action:'patch',carId:'car-a',expectedRevision:1,set:{name:'new'}};
  assert.throws(()=>C.prepare(x.store(),{payload:input}),(e: any)=>e.apiCode==='CAR_MERGED'&&e.details.identity.canonicalCarId==='car-b');
  const command={id:'old-success',databaseId:x.db.id,epoch:x.state().epoch,action:'car.save',payload:input},receipt={carId:'car-a',revision:1};
- const db=new (require('node:sqlite').DatabaseSync)(x.file);try{db.exec('BEGIN IMMEDIATE');const release=require('../src/car-merge-fence.cjs').begin(db);R.insert(db,R.receipt(command,receipt));release();db.exec('COMMIT');}finally{db.close();}
+ const db=new ((require('node:sqlite') as typeof import('node:sqlite')).DatabaseSync)(x.file);try{db.exec('BEGIN IMMEDIATE');const release=(require('../src/car-merge-fence.cjs') as import('../src/car-merge-fence.cjs').CarMergeFence).begin(db);R.insert(db,R.receipt(command,receipt));release();db.exec('COMMIT');}finally{db.close();}
  const result=R.execute(x.store(),command,()=>{throw Error('A successful receipt must not execute again');});assert.equal(result.duplicate,true);assert.deepEqual(result.result,receipt);
 });
 test('mapping pagination is bounded and recovery/generation bound independently from race hashes',(t: any)=>{
@@ -128,10 +128,10 @@ test('mapping pagination is bounded and recovery/generation bound independently 
 });
 
 test('contribution metadata is separately paged and changes without rewriting session evidence',(t: any)=>{
- const x=setup(t,{include:false}),read=require('../src/car-merge-query.cjs').contributions;
+ const x=setup(t,{include:false}),read=(require('../src/car-merge-query.cjs') as import('../src/car-merge-query.cjs').CarMergeQueryApi).contributions;
  const selected=read(x.store(),{sourceId:'timing-demo',sessionId:'session-normal',limit:1});
- require('../src/timing-schema.cjs').validate(selected,require('./fixtures/contracts/car-merges-v1/contributions.schema.json').$defs.response);
- require('../src/timing-schema.cjs').validate(Q.read(x.store(),null,(r: any)=>r.merges.mappings({limit:1})).value,require('./fixtures/contracts/car-merges-v1/mappings.schema.json').$defs.response);
+ (require('../src/timing-schema.cjs') as import('../src/timing-schema.cjs').TimingSchemaApi).validate(selected,(require('./fixtures/contracts/car-merges-v1/contributions.schema.json') as typeof import('./fixtures/contracts/car-merges-v1/contributions.schema.json')).$defs.response);
+ (require('../src/timing-schema.cjs') as import('../src/timing-schema.cjs').TimingSchemaApi).validate(Q.read(x.store(),null,(r: any)=>r.merges.mappings({limit:1})).value,(require('./fixtures/contracts/car-merges-v1/mappings.schema.json') as typeof import('./fixtures/contracts/car-merges-v1/mappings.schema.json')).$defs.response);
  assert.equal(selected.rows[0].canonicalCarId,'car-b');assert.equal(selected.rows[0].originalCarId,'car-a');assert.equal(selected.rows[0].status,'included');
  const excluded=read(x.store(),{sourceId:'timing-demo',sessionId:'session-endurance'});assert.equal(excluded.rows[0].status,'excluded');
  assert.throws(()=>read(x.store(),{sourceId:'timing-demo',sessionId:'session-normal',offset:1}),{code:'SNAPSHOT_REQUIRED'});
@@ -140,7 +140,7 @@ test('contribution metadata is separately paged and changes without rewriting se
 });
 
 test('a legacy connection opened before retirement cannot mutate merged storage or receipts',(t: any)=>{
- const x=setup(t),{DatabaseSync}=require('node:sqlite'),F=require('../src/car-merge-fence.cjs');
+ const x=setup(t),{DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite'),F: import('../src/car-merge-fence.cjs').CarMergeFence=require('../src/car-merge-fence.cjs');
  const file=path.join(path.dirname(x.file),'old-open.sqlite'),initial=x.f.store.data;
  S.write(file,S.pack(initial),null);const legacy=new DatabaseSync(file);try{
  const before=S.read(x.file);S.write(file,S.pack(before),JSON.stringify([initial.id,initial.revision]));
@@ -162,16 +162,16 @@ test('a legacy connection opened before retirement cannot mutate merged storage 
 });
 
 test('a failed compatible write rolls back its permit and preserves the old-writer fence',(t: any)=>{
- const x=setup(t),{DatabaseSync}=require('node:sqlite'),db=new DatabaseSync(x.file),F=require('../src/car-merge-fence.cjs');
+ const x=setup(t),{DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite'),db=new DatabaseSync(x.file),F: import('../src/car-merge-fence.cjs').CarMergeFence=require('../src/car-merge-fence.cjs');
  try{db.exec('BEGIN IMMEDIATE');F.begin(db);assert.equal(db.prepare('SELECT count(*) n FROM merge_write_permit').get().n,1);db.exec('ROLLBACK');assert.equal(db.prepare('SELECT count(*) n FROM merge_write_permit').get().n,0);assert.throws(()=>db.exec('DELETE FROM records'),/MERGE_ENGINE_REQUIRED/);}finally{db.close();}
 });
 
 test('backup restoration reinstalls merge writer fencing and compatible asset staging still works',(t: any)=>{
- const x=setup(t),B=require('../src/portable-backup.cjs'),{DatabaseSync}=require('node:sqlite'),folder=path.dirname(x.file),backup=path.join(folder,'merged.sfpbackup'),restored=path.join(folder,'restored.sqlite');
+ const x=setup(t),B: import('../src/portable-backup.cjs').PortableBackupApi=require('../src/portable-backup.cjs'),{DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite'),folder=path.dirname(x.file),backup=path.join(folder,'merged.sfpbackup'),restored=path.join(folder,'restored.sqlite');
  B.exportBackup(x.file,backup);B.stageBackup(backup,restored,{validate:false});
  assert.deepEqual(S.read(restored),S.read(x.file));assert.notEqual(S.syncState(restored).epoch,S.syncState(x.file).epoch);
  const db=new DatabaseSync(restored);try{assert.throws(()=>db.exec('DELETE FROM records'),/MERGE_ENGINE_REQUIRED/);assert.equal(db.prepare('SELECT count(*) n FROM merge_write_permit').get().n,0);}finally{db.close();}
- const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',meta=require('../src/lazy-assets.cjs').metadata(image);
+ const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',meta=(require('../src/lazy-assets.cjs') as import('../src/lazy-assets.cjs').LazyAssetsApi).metadata(image);
  assert.equal(S.stageAsset(restored,meta.hash,image).hash,meta.hash);assert.throws(()=>S.stageAsset(restored,'a'.repeat(64),image),/verification/);
  const check=new DatabaseSync(restored);try{assert.equal(check.prepare('SELECT count(*) n FROM merge_write_permit').get().n,0);assert.throws(()=>check.exec('DELETE FROM assets'),/MERGE_ENGINE_REQUIRED/);}finally{check.close();}
 });

@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 module.exports=async({win,store,js,click,fill,submit,qa,dialog}: any)=>{
   const checks=[],c=store.data.cars.find((c: any)=>!c.archived);
   await js(`(async()=>{acceptSnapshot((await api('read')).data);switchCollection('local');page='Cars';carId=${JSON.stringify(c.id)};section='Overview';render();})()`);

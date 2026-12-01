@@ -1,6 +1,6 @@
-const test=require('node:test'),assert=require('node:assert/strict');
-const {Store,makePackage,validatePackage,publicCar}=require('../src/store.cjs');
-const {Network}=require('../src/network.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {Store,makePackage,validatePackage,publicCar}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
+const {Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs');
 const car=(s: any)=>s.mutate('car.save',{data:{name:'Review car'}}).result;
 const part=(s: any,n=2): any=>s.mutate('part.save',{data:{name:'Screws',tracking:'quantity',quantity:n,category:'Fasteners'}}).result;
 const act=(s: any,a: any,p: Record<string, any>={}): any=>s.mutate(a,{...p,revision:s.data.revision}).result;

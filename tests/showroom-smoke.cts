@@ -1,6 +1,6 @@
-const assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  path = require('node:path'),
+const assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
   { focusWindow } = require('./support/window-focus.cts');
 module.exports = async ({ win, store, js, wait, click, fill, submit, qa }: any) => {
   const checks = [],

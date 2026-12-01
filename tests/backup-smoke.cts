@@ -1,5 +1,5 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {Store}=require('../src/store.cjs'),B=require('../src/portable-backup.cjs');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
+const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),B: import('../src/portable-backup.cjs').PortableBackupApi=require('../src/portable-backup.cjs');
 module.exports=async({win,store,network,js,wait,click,qa,dialog}: any)=>{
  const original=store.snapshot(),saved={open:dialog.showOpenDialog,save:dialog.showSaveDialog,message:dialog.showMessageBox},checks=[];
  const dir=fs.mkdtempSync(path.join(qa,'portable-ui-')),archive=path.join(dir,'collection.sfpbackup'),stage=path.join(dir,'stage.sqlite');

@@ -1,7 +1,7 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),zlib=require('node:zlib');
-const {Store}=require('../src/store.cjs'),P=require('../src/catalogue-picture-requests.cjs'),C=require('../src/catalogue-pictures-contract.cjs');
-const {PicturePreviews}=require('../src/catalogue-picture-previews.cjs'),{PictureApplication}=require('../src/catalogue-picture-application.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path'),zlib: typeof import('node:zlib')=require('node:zlib');
+const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),P: import('../src/catalogue-picture-requests.cjs').CataloguePictureRequestsApi=require('../src/catalogue-picture-requests.cjs'),C: import('../src/catalogue-pictures-contract.cjs').CataloguePicturesContractApi=require('../src/catalogue-pictures-contract.cjs');
+const {PicturePreviews}: import('../src/catalogue-picture-previews.cjs').CataloguePicturePreviewsApi=require('../src/catalogue-picture-previews.cjs'),{PictureApplication}: import('../src/catalogue-picture-application.cjs').CataloguePictureApplicationApi=require('../src/catalogue-picture-application.cjs');
 const png=require('./support/thumbnail-images.cjs'),thumb=Buffer.from(png(24,16,80).split(',')[1],'base64');
 // A valid, poorly compressible 512px PNG: real staging usage, not a mocked quota.
 function largePng(seed: any): any{
@@ -14,7 +14,7 @@ function largePng(seed: any): any{
 
 test('combined large catalogues automatically advance after confirmed imports with bounded staging',{timeout:300000},async (t: any)=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-combined-large-')),store=new Store(path.join(root,'library.sqlite')),profile=path.join(root,'profile');
- const {PictureBatches}=require('../src/catalogue-picture-batches.cjs'),images=new Map<any, any>(),inputs=[];let service: any,batch,downloads=0,live=0,peak=0,peakBytes=0;
+ const {PictureBatches}: import('../src/catalogue-picture-batches.cjs').CataloguePictureBatchesApi=require('../src/catalogue-picture-batches.cjs'),images=new Map<any, any>(),inputs=[];let service: any,batch,downloads=0,live=0,peak=0,peakBytes=0;
  const opts={profile,getStore:()=>store,decode:async()=>({bytes:thumb,mime:'image/png',width:24,height:16}),download:async (url: any)=>{peak=Math.max(peak,++live);try{await new Promise<any>(r=>setTimeout(r,2));downloads++;const bytes=images.get(new URL(url).hostname);return {bytes,mime:'image/png',picture:'data:image/png;base64,'+bytes.toString('base64')};}finally{live--;}}};
  const open=(): any=>{service=new PicturePreviews(opts);new PictureApplication(service,null);batch=new PictureBatches(service);const write=service.write.bind(service);service.write=async(...a: any[])=>{const result=await write(...a);peakBytes=Math.max(peakBytes,service.used());assert.ok(service.used()<=C.limits.stagingBytes);return result;};};open();
  t.after(async()=>{await service.close();fs.rmSync(root,{recursive:true,force:true});});
@@ -29,7 +29,7 @@ test('combined large catalogues automatically advance after confirmed imports wi
   assert.equal(v.saveError,'');assert.ok(v.rows.every((r: any)=>!r.selected),'continuation must never select or apply another picture');
  }
  assert.equal(downloads,300);assert.ok(peak<=2);assert.equal(v.remainingDownloads,0);assert.equal(service!.used(),0);
- const reader=new (require('../src/sqlite-query.cjs').Reader)(store.file);try{for(const table of ['parts','supplies'])for(const item of store.data[table]){const record=reader.record(JSON.stringify([table,'id:'+item.id]));assert.equal(record.picture,'data:image/png;base64,'+images.get('brand'+item.maker.split(' ')[1]+'.example').toString('base64'));assert.equal(record.quantity,0);}}finally{reader.close();}
+ const reader=new ((require('../src/sqlite-query.cjs') as import('../src/sqlite-query.cjs').SqliteQueryApi).Reader)(store.file);try{for(const table of ['parts','supplies'])for(const item of store.data[table]){const record=reader.record(JSON.stringify([table,'id:'+item.id]));assert.equal(record.picture,'data:image/png;base64,'+images.get('brand'+item.maker.split(' ')[1]+'.example').toString('base64'));assert.equal(record.quantity,0);}}finally{reader.close();}
  t.diagnostic(JSON.stringify({combinedFiles:3,products:300,downloads,peakDownloads:peak,peakStagingMiB:peakBytes/1048576,confirmationRounds:rounds,finalStagingBytes:service!.used()}));
 });
 test('three 100-product catalogues pause, import and resume without accumulated staging or lost originals',{timeout:240000},async (t: any)=>{
@@ -65,7 +65,7 @@ test('three 100-product catalogues pause, import and resume without accumulated 
  }
  assert.equal(downloads,300);assert.ok(peakLive<=2);assert.ok(peakBytes>40*1024*1024&&peakBytes<=C.limits.stagingBytes);
  await service!.close();open();assert.equal(service!.used(),0);
- const {Reader}=require('../src/sqlite-query.cjs'),reader=new Reader(store.file);
+ const {Reader}: import('../src/sqlite-query.cjs').SqliteQueryApi=require('../src/sqlite-query.cjs'),reader=new Reader(store.file);
  try{for(const batch of batches)for(const {kind,id}of batch.selected){const record=reader.record(JSON.stringify([kind==='part'?'parts':'supplies','id:'+id]));assert.equal(record.picture,batch.image);assert.equal(record.quantity,0);assert.ok(record.pictureProvenance.sourceBytesHash);}}finally{reader.close();}
  t.diagnostic(JSON.stringify({catalogues:3,products:300,downloads,peakLive,peakStagingMiB:peakBytes/1048576,finalStagingBytes:service!.used(),rounds:batches.map(b=>b.rounds)}));
 });

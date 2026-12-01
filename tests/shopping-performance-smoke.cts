@@ -1,5 +1,5 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 module.exports=async({store,js,wait,click,qa}: any)=>{
  const id=store.mutate('part.save',{data:{name:'Benchmark motor',maker:'NSR',reference:'BENCH',quantity:0,tracking:'quantity'}}).result;
  store.mutate('planning.shopping.add',{revision:store.data.revision,partId:id,quantity:1}).result;
@@ -7,7 +7,7 @@ module.exports=async({store,js,wait,click,qa}: any)=>{
  await js(`(async()=>{page='Shopping List';source='local';await loadView()})()`);await wait('!viewPendingKey');
  await js(`document.querySelector('[name=finderQuery]').value='BENCH';document.querySelector('[name=finderQuery]').dispatchEvent(new Event('input',{bubbles:true}))`);await wait(`!!document.querySelector('[data-action="shop-quick-add"][data-id="${id}"]')`);
  await js(`window.shoppingPerformanceCalls=[];window.originalShoppingApi=api;api=async function(method,...args){const start=performance.now(),revision=db.revision,filters=args[0]?.queryView?.shoppingFinder;try{return await originalShoppingApi(method,...args);}finally{shoppingPerformanceCalls.push({method,revision,filters,action:method==='mutate'?args[0]:args[0]?.queryView?.editor?.action||'',finder:!!args[0]?.queryView?.shoppingFinder,ms:Math.round(performance.now()-start)});}};true`);
- const phases: any[]=[],originalMutate=store.mutateAsync,views=require('../src/view-query.cjs'),originalView=views.view;
+ const phases: any[]=[],originalMutate=store.mutateAsync,views: import('../src/view-query.cjs').ViewQueryApi=require('../src/view-query.cjs'),originalView=views.view;
  store.mutateAsync=async function(...args: any[]){const t=performance.now();try{return await originalMutate.apply(this,args);}finally{phases.push({phase:'database command',ms:Math.round(performance.now()-t)});}};
  views.view=function(...args: any[]){const t=performance.now();try{return originalView(...args);}finally{phases.push({phase:'screen projection',ms:Math.round(performance.now()-t)});}};
  const sample=async(selector: any): Promise<any>=>{await js('shoppingPerformanceCalls=[]');phases.length=0;const start=performance.now();await click(selector);await new Promise(r=>setTimeout(r,250));return {wallMs:Math.round(performance.now()-start-250),calls:await js('shoppingPerformanceCalls'),phases:[...phases]};};

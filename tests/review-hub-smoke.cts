@@ -1,8 +1,8 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {Store,initial,makePackage}=require('../src/store.cjs'),{focusWindow}=require('./support/window-focus.cts');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
+const {Store,initial,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),{focusWindow}=require('./support/window-focus.cts');
 module.exports=async({win,store,network,js,wait,click,fill,submit,qa}: any)=>{
   const checks=[];store.data=initial();store.persist(store.data);
-  const act=(a: any,p: Record<string, any>={}): any=>store.mutate(a,{revision:store.data.revision,...p}).result;
+  const act=(a: any,p={})=>store.mutate(a,{revision:store.data.revision,...p}).result;
   const carId=act('car.save',{data:{name:'Audi R8 GT2'}}),second=act('car.save',{data:{name:'Aston Martin Vantage'}});
   const jobId=act('job.start',{kind:'general',carId,name:'Prepare for club race',notes:'Clean motor and check braids.'});act('job.note',{id:jobId,note:'Motor cleaned.'});
   act('work.add',{carId,type:'maintenance',title:'Tyre inspection',task:'Tyres',nextDue:'2099-01-01'});

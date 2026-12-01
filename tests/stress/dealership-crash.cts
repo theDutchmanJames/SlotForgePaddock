@@ -1,14 +1,14 @@
 'use strict';
-require('../../src/typescript-dev.cjs'); // Development: load converted .cts files.
+(require('../../src/typescript-dev.cjs') as typeof import('../../src/typescript-dev.cjs')); // Development: load converted .cts files.
 // Kills a Dealership member at random moments while it copies the collection (photos, saving the copy),
 // restarts it in the same folder, and checks it opens, can join again, and ends with the host's collection.
 // Run: npm run stress:dealership (about 4 minutes for 8 rounds). ROUNDS, SEED and RESTART_MS adjust it.
-const fs = require('node:fs'),
-  os = require('node:os'),
-  path = require('node:path'),
-  zlib = require('node:zlib'),
-  crypto = require('node:crypto'),
-  { fork } = require('node:child_process');
+const fs: typeof import('node:fs') = require('node:fs'),
+  os: typeof import('node:os') = require('node:os'),
+  path: typeof import('node:path') = require('node:path'),
+  zlib: typeof import('node:zlib') = require('node:zlib'),
+  crypto: typeof import('node:crypto') = require('node:crypto'),
+  { fork }: typeof import('node:child_process') = require('node:child_process');
 const SRC = path.join(__dirname, '../../src');
 const { Store } = require(SRC + '/store.cjs'),
   { Network } = require(SRC + '/network.cjs'),

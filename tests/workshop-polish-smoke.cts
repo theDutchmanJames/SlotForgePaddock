@@ -1,7 +1,7 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {initial}=require('../src/store.cjs');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
+const {initial}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
-  const checks=[],act=(action: any,p: Record<string, any>={})=>store.mutate(action,{revision:store.data.revision,...p}).result;
+  const checks=[],act=(action: any,p={})=>store.mutate(action,{revision:store.data.revision,...p}).result;
   store.data=initial();
   const carId=act('car.save',{data:{name:'NSR Corvette C7.R'}}),partId=act('part.save',{data:{name:'King Evo 21.5k motor',tracking:'quantity',quantity:1,category:'Motors & motor parts',partType:'Motor'}}),jobId=act('job.start',{kind:'general',carId,name:'Prepare for club night',notes:'Clean the running gear and check the new motor before testing.'});
   await js(`(async()=>{db=(await api('read')).data;source='local';workshopJob=null;page='Parts';partsTab='Stock';stockScope='shopping';partCategory='';render();})()`);

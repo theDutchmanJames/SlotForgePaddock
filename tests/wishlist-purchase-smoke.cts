@@ -1,5 +1,5 @@
 'use strict';
-const assert=require('node:assert/strict');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict');
 module.exports=async({win,store,network,js,wait,click,fill,submit}: any)=>{
  const checks=[],wish=store.data.cars.find((c: any)=>c.collectionStatus==='wishlist'),id=wish.id,photo=wish.picture,history=store.data.events.filter((e: any)=>e.carId===id).length;
  assert.equal(await js('wishlistUi'),true);

@@ -1,7 +1,7 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
-const {open}=require(process.env.SLOTFORGE_MERGE_TEST_ENGINE||'../packages/shared-library/index.cjs'),S=require('../src/sqlite-storage.cjs'),M=require('../src/car-merge-model.cjs');
-const schema=require('./fixtures/contracts/car-merges-v1/timing-settings.schema.json'),validate=require('../src/timing-schema.cjs').validate;
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs');
+const {open}=require(process.env.SLOTFORGE_MERGE_TEST_ENGINE||'../packages/shared-library/index.cjs'),S: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs'),M: import('../src/car-merge-model.cjs').CarMergeModelApi=require('../src/car-merge-model.cjs');
+const schema: typeof import('./fixtures/contracts/car-merges-v1/timing-settings.schema.json')=require('./fixtures/contracts/car-merges-v1/timing-settings.schema.json'),validate=(require('../src/timing-schema.cjs') as import('../src/timing-schema.cjs').TimingSchemaApi).validate;
 async function fixture(t: any): Promise<any>{
  const root=require('./support/temp-dir.cjs')('merge-settings-'),h=await open({application:'Timing',installationId:'timing-test',sharedRoot:root});
  t.after(async()=>{await h.close();fs.rmSync(root,{recursive:true,force:true});});
@@ -46,7 +46,7 @@ test('a source without an origin receives a stable persisted binding and idempot
 });
 
 test('published settings examples preserve missing, null, zero and opaque tyre values',()=>{
- const f=require('./fixtures/contracts/car-merges-v1/fixtures/timing-settings.json'),settings=require('../src/car-merge-settings.cjs');
+ const f: typeof import('./fixtures/contracts/car-merges-v1/fixtures/timing-settings.json')=require('./fixtures/contracts/car-merges-v1/fixtures/timing-settings.json'),settings: import('../src/car-merge-settings.cjs').CarMergeSettingsApi=require('../src/car-merge-settings.cjs');
  validate(f.readRequest,schema.$defs.readRequest);validate(f.writeRequest,schema.$defs.writeRequest);
  for(const row of f.cases){validate(row.response,schema.$defs.projection);assert.deepEqual(row.response.fields,{...row.main,...row.selected});assert.deepEqual(row.response.effective,settings.effective(row.response.fields));}
  validate(f.writeReceipt,schema.$defs.writeReceipt);validate(f.retryReceipt,schema.$defs.writeReceipt);
@@ -61,7 +61,7 @@ test('storage refuses alterations to preserved Timing origins, original extras a
 });
 
 test('native optional blanks project as clears while originals and strict new writes are preserved',async (t: any)=>{
- const {h,identity,sourceId,file}=await fixture(t),settings=require('../src/car-merge-settings.cjs'),codec=require('../src/shared-library-evidence.cjs');
+ const {h,identity,sourceId,file}=await fixture(t),settings: import('../src/car-merge-settings.cjs').CarMergeSettingsApi=require('../src/car-merge-settings.cjs'),codec: import('../src/shared-library-evidence.cjs').SharedLibraryEvidenceApi=require('../src/shared-library-evidence.cjs');
  const cases=[{damageFactor:''},{failureFactor:''},{serviceInterval:''},{damageFactor:'',failureFactor:'',serviceInterval:''},{damageFactor:0,failureFactor:null,tyreCompound:'custom-opaque'},{serviceInterval:null},{}];
  for(const [n,raw]of cases.entries()){
   const car=await h.adoptCar({...identity,operationId:'legacy-'+n,sourceId,originalId:'legacy-'+n,data:{name:'Legacy '+n},rawOriginal:raw});

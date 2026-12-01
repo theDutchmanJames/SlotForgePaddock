@@ -1,6 +1,6 @@
 'use strict';
 // A disposable process running the real public engine, with a controllable encoder.
-const fs=require('node:fs'),fixture=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));
+const fs: typeof import('node:fs')=require('node:fs'),fixture=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));
 let handle: any,hold=false,serial=0;const encodings=new Map();
 process.on('message',async message=>{try{
  if((message as any).method==='open'){

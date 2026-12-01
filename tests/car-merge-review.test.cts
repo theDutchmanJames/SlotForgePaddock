@@ -1,11 +1,11 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const V=require('../src/car-merge-review.cjs'),S=require('../src/car-merge-storage.cjs'),Service=require('../src/car-merge-review-service.cjs');
-const {fixtures}=require('./support/timing-fixtures.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),os: typeof import('node:os')=require('node:os');
+const V: import('../src/car-merge-review.cjs').CarMergeReviewApi=require('../src/car-merge-review.cjs'),S: import('../src/car-merge-storage.cjs').CarMergeStorageApi=require('../src/car-merge-storage.cjs'),Service: import('../src/car-merge-review-service.cjs').CarMergeReviewServiceApi=require('../src/car-merge-review-service.cjs');
+const {fixtures}: typeof import('./support/timing-fixtures.cjs')=require('./support/timing-fixtures.cjs');
 const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==';
 function fixture(t: any,edit: any=()=>{}){const f=fixtures(),dir=fs.mkdtempSync(path.join(os.tmpdir(),'slotforge-merge-qualification-'));t.after(()=>fs.rmSync(dir,{force:true,recursive:true}));f.store.data.cars[0].picture=image;f.store.data.cars[0].photos=[{id:'extra',name:'Photo <script>unsafe</script>',data:image}];edit(f);const repo=S.openQualification(dir);repo.initialize(f.store.data);let n=0;const send=(action: any,payload: any): any=>repo.command({databaseId:repo.read().id,recoveryId:repo.state().recoveryId,sourceId:'review-test',operationId:'op-'+(++n),action,payload}).result;const p=send('create',{mainCarId:'car-b',retiredCarId:'car-a'});const read=(q: any)=>{const s=repo.state();return V.read(s.data,s.recoveryId,{databaseId:s.data.id,...q});};return {...f,dir,repo,p,send,read};}
 test('compiled gate rejects forged flags when disabled and forbids replica activation when enabled',()=>{
- const gate=require('../src/car-merge-activation.json'),previous=gate.enabled;
+ const gate: typeof import('../src/car-merge-activation.json')=require('../src/car-merge-activation.json'),previous=gate.enabled;
  try{
   gate.enabled=false;assert.deepEqual(Service.dispatch({action:'status'}),{enabled:false});for(const q of [{action:'list'},{action:'approve',enabled:true},{command:{action:'approve'},qualification:true}])assert.throws(()=>Service.dispatch(q),{code:'MERGE_COMPATIBILITY_REQUIRED'});
   gate.enabled=true;assert.deepEqual(Service.dispatch({action:'status'},{data:{}}),{enabled:true});assert.deepEqual(Service.dispatch({action:'status'},{data:{club:{replica:true}}}),{enabled:false});
@@ -35,14 +35,14 @@ test('stock contradictions are visible before approval and a saved resolution cl
  const c=structuredClone(detail.choices);c.installations[incoming.key]={action:'same',with:incoming.matches[0].id};f.send('save',{id:f.p.id,expectedRevision:1,choices:c});detail=f.read({action:'inspect',id:f.p.id});assert.equal(detail.blocker,null);
 });
 test('racing and late-history source evidence are read-only and scoped to the selected item',(t: any)=>{
- const f=fixture(t,(f: any)=>require('../src/timing-integration.cjs').receive(f.store,f.normal));const key=Object.keys(f.p.choices.history)[0];
+ const f=fixture(t,(f: any)=>(require('../src/timing-integration.cjs') as import('../src/timing-integration.cjs').TimingIntegrationApi).receive(f.store,f.normal));const key=Object.keys(f.p.choices.history)[0];
  const row=f.read({action:'rows',id:f.p.id,revision:1,group:'history'}).rows[0];assert.equal(row.label,'Club race');
  const evidence=f.read({action:'evidence',id:f.p.id,key,path:['payload','participants','0','laps'],limit:1});assert.equal(evidence.total,3);assert.equal(evidence.rows.length,1);
  assert.throws(()=>f.read({action:'evidence',id:f.p.id,key:'other'}),{code:'MERGE_NOT_FOUND'});
- f.send('approve',{id:f.p.id,expectedRevision:1});f.repo.change((d: any)=>{const store=new (require('../src/store.cjs').Store)();store.data={...d,schema:11};const late=structuredClone(f.normal);late.sessionId='late-session';require('../src/timing-integration.cjs').receive(store,late);d.timing=store.data.timing;});f.send('reconcileHistory',{});
+ f.send('approve',{id:f.p.id,expectedRevision:1});f.repo.change((d: any)=>{const store=new ((require('../src/store.cjs') as import('../src/store.cjs').StoreApi).Store)();store.data={...d,schema:11};const late=structuredClone(f.normal);late.sessionId='late-session';(require('../src/timing-integration.cjs') as import('../src/timing-integration.cjs').TimingIntegrationApi).receive(store,late);d.timing=store.data.timing;});f.send('reconcileHistory',{});
  const late=f.read({action:'late'}).rows.find((r: any)=>r.status==='pending');assert.ok(late);assert.equal(f.read({action:'evidence',id:late.id,late:true,path:['payload','participants','0','laps']}).total,3);assert.equal(f.repo.read().mergeInclusions.find((i: any)=>i.id===late.id).status,'pending');
 });
 test('state rejects a generation that changes throughout the metadata read',(t: any)=>{
- const f=fixture(t),sqlite=require('../src/sqlite-storage.cjs'),original=sqlite.syncState;let n=0;
+ const f=fixture(t),sqlite: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs'),original=sqlite.syncState;let n=0;
  sqlite.syncState=(...args: any[])=>({...original(...args),epoch:'changing-'+(++n)});try{assert.throws(()=>f.repo.state(),{code:'MERGE_REVIEW_STALE'});}finally{sqlite.syncState=original;}
 });

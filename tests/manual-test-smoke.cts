@@ -1,11 +1,11 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 // Record a manual test after docs/ui-reference/manual-test-2026-11 option A: scoreboard, chips, switches,
 // the configuration list, and the comparison with earlier tests on the same track and lane.
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
  const capture=async (name: any)=>{win.webContents.invalidate();await new Promise(r=>setTimeout(r,400));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
  const shoot=async (name: any)=>{{const [w,h]=win.getSize();win.setSize(w,h+1);await new Promise(r=>setTimeout(r,300));win.setSize(w,h);}const was=await js('db.settings.theme');await js("db.settings.theme='light';applyTheme()");await capture(name+'-light.png');await js(`db.settings.theme=${JSON.stringify(was)};applyTheme()`);await capture(name+'.png');};
- const act=(a: any,p: Record<string, any>={}): any=>store.mutate(a,{revision:store.data.revision,...p}).result,idle=()=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
+ const act=(a: any,p={})=>store.mutate(a,{revision:store.data.revision,...p}).result,idle=()=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
  const car=act('car.save',{data:{name:'Manual QA Porsche 952',maker:'Slot.it',scale:'1:32',technical:{motor:'V12/6 21.5K',pinion:'11',gear:'32',weight:'74'}}});
  act('setup.save',{carId:car,name:'Club race setup',technical:{motor:'V12/6 21.5K'}});
  act('test.add',{carId:car,track:'Manual QA circuit',lane:'2',driver:'Manual QA driver',best:'5.402',laps:'20'});

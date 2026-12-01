@@ -2,12 +2,12 @@
 // Everyday paths the rest of the suite never reached (found with a coverage map, November 2026):
 // adding a document from a file, phone and assembly photos in JPEG and WebP, leaving a club, and
 // removing a spreadsheet import.
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  os = require('node:os'),
-  path = require('node:path');
-const { Store } = require('../src/store.cjs');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  os: typeof import('node:os') = require('node:os'),
+  path: typeof import('node:path') = require('node:path');
+const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs');
 const tmp = (t: any) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-gaps-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -15,7 +15,7 @@ const tmp = (t: any) => {
 };
 
 test('a document chosen from disk is read, typed by its extension and checked against its content', (t: any) => {
-  const { readDocument } = require('../src/documents.cjs'),
+  const { readDocument }: import('../src/documents.cjs').DocumentsApi = require('../src/documents.cjs'),
     dir = tmp(t);
   const pdf = path.join(dir, 'Receipt.PDF');
   fs.writeFileSync(pdf, '%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
@@ -76,7 +76,7 @@ function webp(kind: any, width: any, height: any): any {
   return b;
 }
 test('phone and assembly photos report width and height for JPEG and every WebP kind', () => {
-  const P = require('../src/portal-photo.cjs');
+  const P: import('../src/portal-photo.cjs').PortalPhoto = require('../src/portal-photo.cjs');
   assert.deepEqual(P.dimensions(jpeg(4000, 3000)), [4000, 3000]);
   assert.deepEqual(P.dimensions(jpeg(1200, 1600, { progressive: true, padding: true })), [1200, 1600]);
   assert.deepEqual(P.dimensions(webp('VP8X', 1920, 1080)), [1920, 1080]);
@@ -91,8 +91,8 @@ test('phone and assembly photos report width and height for JPEG and every WebP 
 });
 
 test('leaving a club keeps a backup of the copy and forgets the pairing', async (t: any) => {
-  const { Network } = require('../src/network.cjs'),
-    { Club } = require('../src/club.cjs'),
+  const { Network }: import('../src/network.cjs').NetworkApi = require('../src/network.cjs'),
+    { Club }: import('../src/club.cjs').ClubApi = require('../src/club.cjs'),
     root = tmp(t),
     all: any[] = [];
   t.after(async () => {
@@ -123,13 +123,13 @@ test('leaving a club keeps a backup of the copy and forgets the pairing', async 
   assert.equal(c.club.device.pair, null);
   assert.match(path.basename(c.club.backupPath), /^leaving-club-\d+-[0-9a-f-]{36}\.sfpbackup$/);
   const staged = path.join(root, 'restored.sqlite');
-  require('../src/portable-backup.cjs').stageBackup(c.club.backupPath, staged);
+  (require('../src/portable-backup.cjs') as import('../src/portable-backup.cjs').PortableBackupApi).stageBackup(c.club.backupPath, staged);
   assert.equal(new Store(staged).data.revision, copyRevision, 'the backup holds the copy as it was');
   assert.equal(c.store.data.cars[0].name, 'member', 'the computer’s own collection is untouched');
 });
 
 test('a finished spreadsheet import can be removed from the list; others stay', async (t: any) => {
-  const SpreadsheetImports = require('../src/spreadsheet-import.cjs').SpreadsheetImports,
+  const SpreadsheetImports = (require('../src/spreadsheet-import.cjs') as import('../src/spreadsheet-import.cjs').SpreadsheetImportApi).SpreadsheetImports,
     dir = tmp(t);
   const store = new Store(path.join(dir, 'cars.sqlite'));
   store.persist(store.data);

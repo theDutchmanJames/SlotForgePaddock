@@ -1,7 +1,7 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),{Store}=require('../src/store.cjs'),Model=require('../renderer/build-model.js');
-const act=(s: any,a: any,p: Record<string, any>={}): any=>s.mutate(a,{revision:s.data.revision,...p}).result;
-function fixture(): any{const s=new Store(),id=act(s,'part.save',{data:{name:'Catalogue motor',partType:'Motor',tracking:'quantity',quantity:0}}),data={...Model.blank(),name:'Future racer',parts:[{key:'motor',partId:id,name:'Catalogue motor',quantity:1,slot:'motor',position:'Motor'}]};return {s,id,data};}
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),{Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),Model=require('../renderer/build-model.js');
+const act=(s: any,a: any,p={})=>s.mutate(a,{revision:s.data.revision,...p}).result;
+function fixture(){const s=new Store(),id=act(s,'part.save',{data:{name:'Catalogue motor',partType:'Motor',tracking:'quantity',quantity:0}}),data={...Model.blank(),name:'Future racer',parts:[{key:'motor',partId:id,name:'Catalogue motor',quantity:1,slot:'motor',position:'Motor'}]};return {s,id,data};}
 test('catalogue-only plans create linked shopping without inventing inventory or a car',()=>{
  const {s,id,data}=fixture(),draft=act(s,'build.draft.save',{data});assert.equal(s.data.cars.length,0);assert.equal(s.data.parts[0].quantity,0);assert.equal(s.data.planning.shopping[0].buildId,draft);assert.equal(s.data.planning.shopping[0].partId,id);
  assert.throws(()=>act(s,'build.create',{draftId:draft,data,confirmed:true}),/insufficient/);

@@ -1,11 +1,11 @@
-const assert=require('node:assert/strict');
-const fs=require('node:fs');
-const path=require('node:path');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const fs: typeof import('node:fs')=require('node:fs');
+const path: typeof import('node:path')=require('node:path');
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
   // Fixtures are confined to the isolated smoke profile. Every new workflow below uses the UI.
   store.mutate('settings.save',{theme:'dark'});
   const c=store.mutate('car.save',{data:{name:'Workshop Corvette',technical:{weight:'80'}}}).result;
-  const part=(name: any,quantity=1,tracking='individual'): any=>store.mutate('part.save',{data:{name,quantity,tracking,category:'Motor'}}).result;
+  const part=(name: any,quantity=1,tracking='individual')=>store.mutate('part.save',{data:{name,quantity,tracking,category:'Motor'}}).result;
   const old=part('Original club motor'),replacement=part('Race motor 25k');
   store.mutate('part.install',{carId:c,partId:old,field:'motor',position:'Motor',quantity:1});store.mutate('setup.save',{carId:c,name:'Club night target',track:'Club track'});const setup=store.data.setups[0].id;
   store.mutate('part.remove',{id:store.data.installations.find((i: any)=>i.carId===c).id,destination:'spares'});store.mutate('car.save',{id:c,revision:store.data.cars.find((x: any)=>x.id===c).revision,data:{technical:{weight:'90'}}});

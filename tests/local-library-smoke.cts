@@ -1,9 +1,9 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 module.exports=async({win,store,network,js,wait,click,qa}: any)=>{
  const size=win.getSize(),saved=store.snapshot(),local=network.localLibrary,enabled=local.enabled,checks=[];
  try{
-  store.replace(require('../src/store.cjs').initial());if(!local.enabled)await local.setEnabled(true);
+  store.replace((require('../src/store.cjs') as import('../src/store.cjs').StoreApi).initial());if(!local.enabled)await local.setEnabled(true);
   const id=store.mutate('car.save',{data:{name:'Local library UI car',maker:'Original maker',technical:{motor:'Original motor'}}}).result;
   await js("(async()=>{source='local';page='Settings';settingsSection='Database';connectionPanels.advanced=true;carId=null;await loadView();})()");await wait('!viewPendingKey&&!actionBusy');
   assert.equal(await js("document.body.textContent.includes('Local service ready')"),true);

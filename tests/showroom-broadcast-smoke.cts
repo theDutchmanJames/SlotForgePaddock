@@ -1,7 +1,7 @@
 'use strict';
-const fs = require('node:fs'),
-  path = require('node:path'),
-  assert = require('node:assert/strict'),
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
   { focusWindow } = require('./support/window-focus.cts');
 // Showroom presentation, TV broadcast look: caption, timing tower or spec sheet, controls that
 // appear on mouse movement, the progress line, the red wipe to the next car, and a correct hint.

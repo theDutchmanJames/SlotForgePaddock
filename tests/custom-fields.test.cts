@@ -1,13 +1,13 @@
 'use strict';
 // Custom car fields: a car section per field, rename, reorder and delete (in both save
 // paths), and sorting the Cars page by any custom field or the added built-in fields.
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  os = require('node:os'),
-  path = require('node:path');
-const { Store } = require('../src/store.cjs');
-const V = require('../src/view-query.cjs');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  os: typeof import('node:os') = require('node:os'),
+  path: typeof import('node:path') = require('node:path');
+const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs');
+const V: import('../src/view-query.cjs').ViewQueryApi = require('../src/view-query.cjs');
 const CarSort = require('../renderer/car-sort.js');
 const CustomFields = require('../renderer/custom-fields.js');
 

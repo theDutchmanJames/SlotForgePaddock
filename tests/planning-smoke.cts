@@ -1,7 +1,7 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {initial}=require('../src/store.cjs');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
+const {initial}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 module.exports=async({win,store,js,wait,click,fill,submit,qa,dialog,media}: any)=>{
-  const checks=[],act=(a: any,p: Record<string, any>={})=>store.mutate(a,{revision:store.data.revision,...p}).result;
+  const checks=[],act=(a: any,p={})=>store.mutate(a,{revision:store.data.revision,...p}).result;
   store.data=initial();const image='data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'../assets/icon.png')).toString('base64');
   const c=act('car.save',{data:{name:'Planning Corvette',maker:'NSR',price:'123',seller:'Private seller',picture:image,technical:{motor:'King Evo',pinion:'9',gear:'27'}}}),b=act('car.save',{data:{name:'Shelf Porsche'}}),part=act('part.save',{data:{name:'Catalogue motor',quantity:0,tracking:'quantity',category:'Motors & motor parts',partType:'Motor'}});act('part.save',{data:{name:'Owned tyres',quantity:4,tracking:'quantity',category:'Wheels & tyres',partType:'Tyre'}});
   act('setup.save',{carId:c,name:'Baseline'});const setup=store.data.setups[0].id;act('car.save',{id:c,revision:store.data.cars[0].revision,data:{technical:{gear:'30'}}});act('setup.save',{carId:c,name:'Short gearing'});

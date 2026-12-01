@@ -1,8 +1,8 @@
-const test=require('node:test');
-const assert=require('node:assert/strict');
-const {Store,makePackage}=require('../src/store.cjs');
-const {Network}=require('../src/network.cjs');
-const {advertisement,scan}=require('../src/discovery.cjs');
+const test: typeof import('node:test')=require('node:test');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {Store,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
+const {Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs');
+const {advertisement,scan}: import('../src/discovery.cjs').Discovery=require('../src/discovery.cjs');
 async function pair(t: any): Promise<any>{const hs=new Store(),cs=new Store(),host=new Network(hs),client=new Network(cs);const status=await host.start();t.after(()=>host.stop());return {hs,cs,host,client,status,address:'127.0.0.1:'+status.port};}
 test('browse-only access can read public cars but cannot submit, including direct HTTP requests',async (t: any)=>{
   const {hs,cs,client,status,address}=await pair(t);hs.mutate('car.save',{data:{name:'Club car',privateNotes:'Never share'}});const id=cs.mutate('car.save',{data:{name:'Member'}}).result;
@@ -70,7 +70,7 @@ test('simultaneous refreshes share one transfer and stopping during startup clos
   const extra=new Network(new Store()),starting=extra.start(),stopping=extra.stop();await Promise.all([starting,stopping]);assert.equal(extra.status().sharing,false);assert.equal(extra.advertiser,null);
 });
 test('host rechecks submission permission after receiving a partially uploaded package',async (t: any)=>{
-  const http=require('node:http'),{host,hs,cs,status}=await pair(t),id=cs.mutate('car.save',{data:{name:'Slow upload'}}).result,body=JSON.stringify(makePackage(cs.data,[id]));
+  const http: typeof import('node:http')=require('node:http'),{host,hs,cs,status}=await pair(t),id=cs.mutate('car.save',{data:{name:'Slow upload'}}).result,body=JSON.stringify(makePackage(cs.data,[id]));
   host.server.once('request',(req: any)=>req.once('data',()=>host.controls({allowSubmissions:false})));
   const result=await new Promise<any>((resolve,reject)=>{const req=http.request({hostname:'127.0.0.1',port:status.port,path:'/v1/submissions',method:'POST',headers:{Authorization:'Bearer '+status.code,'Content-Length':Buffer.byteLength(body)}},(res: any)=>{res.resume();res.on('end',()=>resolve(res.statusCode));});req.on('error',reject);req.write(body.slice(0,20));setTimeout(()=>req.end(body.slice(20)),30);});
   assert.equal(result,403);assert.equal(hs.data.submissions.length,0);

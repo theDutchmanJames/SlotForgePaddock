@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict');
 module.exports=async({win,store,network,js,wait,click,fill}: any)=>{
  const checks=[],settle=()=>wait('!databaseChangeReading&&!databaseChangeTimer&&!pendingDatabaseChange');
  await settle();await js(`source='local';page='Cars';carId=null;render()`);

@@ -1,5 +1,5 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 // Add to shopping list after docs/ui-reference/shopping-add-2026-11 option B: results stay open as cards, every
 // click adds one to the basket, numbers can be adjusted, one list for all, and everything is added at once.
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{

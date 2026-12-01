@@ -1,6 +1,6 @@
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),vm: typeof import('node:vm')=require('node:vm');
 const icons=require('../renderer/icon-catalogue.js'),catalogue=require('../renderer/catalogue.js');
-const {Store,migrate}=require('../src/store.cjs');
+const {Store,migrate}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 const act=(s: any,action: any,p: any): any=>s.mutate(action,{revision:s.data.revision,...p}).result;
 const part=(s: any)=>act(s,'part.save',{data:{name:'Motor',category:'Motors & motor parts',partType:'Motor',tracking:'quantity',quantity:4,iconId:'long-can-motor',iconColour:'blue'}});
 test('Every part and supply type has an automatic icon with bundled vector artwork',()=>{

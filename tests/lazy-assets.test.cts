@@ -1,5 +1,5 @@
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const {Store,makePackage}=require('../src/store.cjs'),storage=require('../src/sqlite-storage.cjs'),lazy=require('../src/lazy-assets.cjs'),{RendererMedia}=require('../src/renderer-media.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),os: typeof import('node:os')=require('node:os');
+const {Store,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),storage: import('../src/sqlite-storage.cjs').SqliteStorageApi=require('../src/sqlite-storage.cjs'),lazy: import('../src/lazy-assets.cjs').LazyAssetsApi=require('../src/lazy-assets.cjs'),{RendererMedia}=require('../src/renderer-media.cjs');
 const photo='data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'../assets/icon.png')).toString('base64');
 function fixture(t: any): any{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-lazy-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const s=new Store(path.join(dir,'db.json'));s.mutate('car.save',{data:{name:'Original',picture:photo,photos:[{id:'extra',name:'Extra',data:photo}],realHistory:{classification:'Real Racing Car',photos:[{id:'reference',name:'Reference',data:photo}]}}});s.mutate('planning.focus',{revision:s.data.revision,carId:s.data.cars[0].id,photoKey:'main',x:50,y:50});return {s,dir};}
 test('opening, validation, snapshot copying and renderer projection do not load originals',(t: any)=>{
@@ -9,10 +9,10 @@ test('opening, validation, snapshot copying and renderer projection do not load 
  assert.equal(JSON.stringify(snapshot),JSON.stringify(storage.read(s.file)));assert.equal(makePackage(reopened.data,[reopened.data.cars[0].id],{photos:true}).cars[0].picture,photo);
 });
 test('byte measurements preserve exact JSON sizes without loading photo bytes',(t: any)=>{
- const {s}=fixture(t);lazy.clearCache();const reopened=new Store(s.file),n=require('../src/json-encoding.cjs').byteLength(reopened.data);assert.equal(lazy.stats().reads,0);assert.equal(n,Buffer.byteLength(JSON.stringify(storage.read(s.file))));
+ const {s}=fixture(t);lazy.clearCache();const reopened=new Store(s.file),n=(require('../src/json-encoding.cjs') as import('../src/json-encoding.cjs').JsonEncodingApi).byteLength(reopened.data);assert.equal(lazy.stats().reads,0);assert.equal(n,Buffer.byteLength(JSON.stringify(storage.read(s.file))));
 });
 test('ordinary text saves and renderer patches leave unrelated originals cold',async (t: any)=>{
- const {s}=fixture(t),reopened=new Store(s.file),transfer=new (require('../src/snapshot-transfer.cjs').SnapshotTransfer)(),media=new RendererMedia();const before=reopened.snapshot();transfer.encode({data:before},null,reopened.file);lazy.clearCache();
+ const {s}=fixture(t),reopened=new Store(s.file),transfer=new ((require('../src/snapshot-transfer.cjs') as import('../src/snapshot-transfer.cjs').SnapshotTransferApi).SnapshotTransfer)(),media=new RendererMedia();const before=reopened.snapshot();transfer.encode({data:before},null,reopened.file);lazy.clearCache();
  const result=await reopened.mutateAsync('car.save',{id:before.cars[0].id,revision:before.cars[0].revision,data:{livery:'After'}});const out=transfer.encode(result,{databaseId:before.id,revision:before.revision,dataPath:reopened.file},reopened.file);media.project(out);assert.equal(lazy.stats().reads,0);assert.equal(reopened.lastWrite.assetWrites,0);
 });
 test('background media reader returns exact bytes without filling the main-thread original cache',async (t: any)=>{
@@ -27,20 +27,20 @@ test('temporary imported images use files and are removed after the editor lease
 });
 
 test('format 2 migration preserves both revisions and protects its recovery file',(t: any)=>{
- const {s}=fixture(t),before=JSON.stringify(s.snapshot()),previous=JSON.stringify(s.previousSnapshot()),{DatabaseSync}=require('node:sqlite');
+ const {s}=fixture(t),before=JSON.stringify(s.snapshot()),previous=JSON.stringify(s.previousSnapshot()),{DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite');
  let db=new DatabaseSync(s.file);db.exec('ALTER TABLE assets DROP COLUMN meta; ALTER TABLE assets DROP COLUMN meta_digest; PRAGMA user_version=2');db.close();
  const reopened=new Store(s.file);assert.equal(JSON.stringify(reopened.snapshot()),before);assert.equal(JSON.stringify(reopened.previousSnapshot()),previous);assert.ok(reopened.storageRecoveryFile.includes('.format2-'));assert.ok(reopened.protectedFiles().includes(reopened.storageRecoveryFile));assert.equal(JSON.stringify(storage.read(reopened.storageRecoveryFile)),before);
  lazy.clearCache();new Store(s.file).snapshot();assert.equal(lazy.stats().reads,0);
 });
 
 test('failed metadata migration leaves format 2 and both revisions intact',(t: any)=>{
- const {s}=fixture(t),before=JSON.stringify(s.snapshot()),previous=JSON.stringify(s.previousSnapshot()),{DatabaseSync}=require('node:sqlite');let db=new DatabaseSync(s.file);
+ const {s}=fixture(t),before=JSON.stringify(s.snapshot()),previous=JSON.stringify(s.previousSnapshot()),{DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite');let db=new DatabaseSync(s.file);
  db.exec("ALTER TABLE assets DROP COLUMN meta; ALTER TABLE assets DROP COLUMN meta_digest; PRAGMA user_version=2; CREATE TRIGGER fail_meta BEFORE UPDATE ON assets BEGIN SELECT RAISE(ABORT,'metadata failure'); END");db.close();assert.throws(()=>new Store(s.file),/metadata failure/);
  db=new DatabaseSync(s.file);assert.equal(db.prepare('PRAGMA user_version').get().user_version,2);assert.equal(db.prepare('PRAGMA table_info(assets)').all().some((x: any)=>x.name==='meta'),false);db.close();assert.equal(JSON.stringify(storage.read(s.file)),before);assert.equal(JSON.stringify(storage.read(s.file,true)),previous);
 });
 
 test('metadata corruption fails on opening; body corruption fails before a photo is returned',(t: any)=>{
- const {s}=fixture(t),{DatabaseSync}=require('node:sqlite');let db=new DatabaseSync(s.file);db.exec("UPDATE assets SET meta_digest='invalid'");db.close();assert.throws(()=>new Store(s.file),/metadata integrity/);
+ const {s}=fixture(t),{DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite');let db=new DatabaseSync(s.file);db.exec("UPDATE assets SET meta_digest='invalid'");db.close();assert.throws(()=>new Store(s.file),/metadata integrity/);
  db=new DatabaseSync(s.file);for(const row of db.prepare('SELECT hash,meta FROM assets').all())db.prepare('UPDATE assets SET meta_digest=? WHERE hash=?').run(lazy.digest(row.meta),row.hash);db.exec('UPDATE assets SET value=zeroblob(length(value))');db.close();lazy.clearCache();const reopened=new Store(s.file);assert.equal(lazy.stats().reads,0);assert.throws(()=>reopened.data.cars[0].picture,/attachment integrity/);assert.throws(()=>storage.read(s.file),/attachment integrity/);
 });
 
@@ -54,7 +54,7 @@ test('truncated JPEG marker sequences cannot crash metadata extraction',()=>{
 });
 
 test('Dealership saves defer legacy photo checksums but retain exact immutable wire digests',async (t: any)=>{
- const {s,dir}=fixture(t),{Network}=require('../src/network.cjs'),{Club}=require('../src/club.cjs'),M=require('../src/club-model.cjs'),network=new Network(s),club=new Club(s,network,path.join(dir,'club'));t.after(()=>{club.close();network.close();});club.enable('Media test','Media password');lazy.clearCache();
+ const {s,dir}=fixture(t),{Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs'),{Club}: import('../src/club.cjs').ClubApi=require('../src/club.cjs'),M: import('../src/club-model.cjs').ClubModelApi=require('../src/club-model.cjs'),network=new Network(s),club=new Club(s,network,path.join(dir,'club'));t.after(()=>{club.close();network.close();});club.enable('Media test','Media password');lazy.clearCache();
  club.legacyRequested=true;await club.propose('car.save',{id:s.data.cars[0].id,revision:s.data.cars[0].revision,data:{livery:'Proposed'}});assert.equal(lazy.stats().reads,0);const entry=club.journal.at(-1),expected=JSON.stringify(M.shared(s.data));const proposal=s.data.club.proposals[0],view=club.preview(proposal.id);await club.reviewAsync({id:proposal.id,token:view.token,decision:'accept'});assert.equal(lazy.stats().reads,1); // Only the explicit expected-value serialization read the photo.
  assert.equal(JSON.parse(JSON.stringify(entry)).digest,lazy.digest(expected));assert.equal(Object.keys(entry).includes('retainedBytes'),false);assert.ok(club.journalBytes<=32*1024*1024);
 });

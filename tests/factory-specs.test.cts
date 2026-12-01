@@ -1,21 +1,21 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),vm=require('node:vm');
-const M=require('../renderer/factory-specs-model.js'),{Store}=require('../src/store.cjs');
-const labels: any={motor:'Motor',gear:'Gear',rearTyres:'Rear tyres',weight:'Weight',technicalNotes:'Technical notes'};
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path'),vm: typeof import('node:vm')=require('node:vm');
+const M=require('../renderer/factory-specs-model.js'),{Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
+const labels={motor:'Motor',gear:'Gear',rearTyres:'Rear tyres',weight:'Weight',technicalNotes:'Technical notes'};
 test('Factory comparison selects empty fields, keeps modified values opt-in and ignores empty/equal values',()=>{
- const car: any={id:'c',factory:{motor:'Stock',gear:'27',rearTyres:' ',weight:'0',technicalNotes:'Source notes',unsupported:'x'},technical:{motor:'Upgrade',gear:'27'}};
+ const car={id:'c',factory:{motor:'Stock',gear:'27',rearTyres:' ',weight:'0',technicalNotes:'Source notes',unsupported:'x'},technical:{motor:'Upgrade',gear:'27'}};
  const rows=M.preview(car,labels);assert.deepEqual(rows.map((r: any)=>[r.field,r.selected]),[['motor',false],['weight',true],['technicalNotes',true]]);
  assert.deepEqual(M.patch(rows,['weight']),{data:{technical:{weight:'0'}}});
  assert.throws(()=>M.patch(rows,[]),/Select/);assert.throws(()=>M.patch(rows,['unsupported']),/Invalid/);
  assert.deepEqual(M.preview({id:'c'},labels),[]);
 });
 test('active fitted conflicts require individual selection; matching parts and removed/unrelated installations do not return',()=>{
- const car: any={id:'c',factory:{motor:'Factory motor'},technical:{}};
- const installations: any[]=[{carId:'c',field:'motor',partId:'p',quantity:2,assemblyId:'a'},{carId:'other',field:'motor',partId:'p',quantity:1},{carId:'c',field:'motor',partId:'p',quantity:1,removed:'yesterday'}];
+ const car={id:'c',factory:{motor:'Factory motor'},technical:{}};
+ const installations=[{carId:'c',field:'motor',partId:'p',quantity:2,assemblyId:'a'},{carId:'other',field:'motor',partId:'p',quantity:1},{carId:'c',field:'motor',partId:'p',quantity:1,removed:'yesterday'}];
  const rows=M.preview(car,labels,installations,[{id:'p',name:'Upgrade'}]);assert.equal(rows[0].selected,false);assert.deepEqual(rows[0].returns,[{name:'Upgrade',quantity:2,assembly:true}]);assert.deepEqual(M.patch(rows,['motor']).stockOverrides,['motor']);
  assert.deepEqual(M.preview(car,labels,installations,[{id:'p',name:'Factory motor'}])[0].returns,[]);
 });
-for(const wishlist of [false,true])test(`selective Factory save persists and preserves original Factory data and other fields; wishlist=${wishlist}`,async (t: any)=>{
+for(const wishlist of [false,true])test(`selective Factory save persists and preserves original Factory data and other fields; wishlist=${wishlist}`,async (t)=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-factory-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const s=new Store(path.join(dir,'database.sqlite'));
  const id=s.mutate('car.save',{data:{name:'Factory test',...(wishlist?{collectionStatus:'wishlist'}:{}),factory:{motor:'Original',gear:'27',weight:'80'},technical:{motor:'Modified',gear:'25'}}}).result;
  if(!wishlist){s.mutate('setup.save',{carId:id,name:'Saved configuration'});s.mutate('test.add',{carId:id,track:'Track',best:'7.1'});}
@@ -25,12 +25,12 @@ for(const wishlist of [false,true])test(`selective Factory save persists and pre
  assert.deepEqual(after.setups,before.setups);assert.deepEqual(after.tests,before.tests);assert.deepEqual(after.timing,before.timing);assert.deepEqual(after.parts,before.parts);
  await assert.rejects(deferred.mutateAsync('car.save',{id,revision:car.revision,...M.patch(rows,['motor'])},{snapshot:false}),/changed/);assert.deepEqual(new Store(s.file).snapshot(),after);
 });
-test('Factory replacement returns fitted stock while retaining Factory reference and setup snapshot',async (t: any)=>{
+test('Factory replacement returns fitted stock while retaining Factory reference and setup snapshot',async (t)=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-factory-stock-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const s=new Store(path.join(dir,'database.sqlite'));
  const id=s.mutate('car.save',{data:{name:'Car',factory:{motor:'Factory motor'}}}).result,part=s.mutate('part.save',{data:{name:'Upgrade',quantity:2,tracking:'quantity'}}).result;
  s.mutate('part.install',{carId:id,partId:part,field:'motor',quantity:1});s.mutate('setup.save',{carId:id,name:'Before'});
  const before=s.snapshot(),car=before.cars.find((c: any)=>c.id===id),rows=M.preview(car,labels,before.installations,before.parts),payload={id,revision:car.revision,...M.patch(rows,['motor'])};
- const focused=new Store(s.file,{deferred:true}),context=require('../src/view-query.cjs').view(focused,{page:'Cars',carId:id,section:'Technical & parts',editor:{action:'factory-specs',id}});
+ const focused=new Store(s.file,{deferred:true}),context=(require('../src/view-query.cjs') as import('../src/view-query.cjs').ViewQueryApi).view(focused,{page:'Cars',carId:id,section:'Technical & parts',editor:{action:'factory-specs',id}});
  assert.equal(context.cars.length,1);assert.equal(context.parts.length,1);assert.equal(context.installations.length,1);assert.equal(context.setups.length,0);
  assert.deepEqual(M.preview(context.cars[0],labels,context.installations,context.parts),rows);
  await new Store(s.file,{deferred:true}).mutateAsync('car.save',payload,{snapshot:false});const after=new Store(s.file).snapshot();

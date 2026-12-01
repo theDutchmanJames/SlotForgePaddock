@@ -1,8 +1,8 @@
-const test=require('node:test');
-const assert=require('node:assert/strict');
-const {Store,makePackage,validatePackage,migrate}=require('../src/store.cjs');
-const {validateDocument}=require('../src/documents.cjs');
-const {Network}=require('../src/network.cjs');
+const test: typeof import('node:test')=require('node:test');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {Store,makePackage,validatePackage,migrate}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
+const {validateDocument}: import('../src/documents.cjs').DocumentsApi=require('../src/documents.cjs');
+const {Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs');
 const add=(s: any,name='Car',data: Record<string, any>={}): any=>s.mutate('car.save',{data:{name,maker:'Nsr',technical:{motor:'Original'},factory:{motor:'Original'},usage:['Home racing'],tags:['Favourite'],...data}}).result;
 const action=(s: any,name: any,p: any): any=>s.mutate(name,{...p,revision:s.data.revision}).result;
 const doc=(text='Private receipt'): any=>{const b=Buffer.from(text);return {name:'receipt.txt',mime:'text/plain',size:b.length,data:b.toString('base64')};};

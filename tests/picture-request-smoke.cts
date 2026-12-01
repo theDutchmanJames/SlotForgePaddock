@@ -1,5 +1,5 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 // Picture request after docs/ui-reference/picture-request-2026-11 option A: manufacturers with counts, product
 // cards to tick (existing pictures shown through the cached thumbnails), and the request beside them.
 module.exports=async({win,store,js,wait,click,qa}: any)=>{

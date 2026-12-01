@@ -1,7 +1,7 @@
-const test=require('node:test'),assert=require('node:assert/strict');
-const {Store,initial,migrate,makePackage}=require('../src/store.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {Store,initial,migrate,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 const Model=require('../renderer/build-model.js');
-const w=require('../src/workshop.cjs');
+const w: import('../src/workshop.cjs').WorkshopApi=require('../src/workshop.cjs');
 const act=(s: any,a: any,p: Record<string, any>={}): any=>s.mutate(a,{revision:s.data.revision,...p}).result;
 const part=(s: any,name='Motor',quantity=2): any=>act(s,'part.save',{data:{name,quantity,tracking:'quantity',category:'Motors & motor parts',partType:'Motor'}});
 const row=(partId: any,slot='motor',quantity=1,key='row'): any=>({key,partId,slot,quantity,position:'Extra',name:'Cached part name'});

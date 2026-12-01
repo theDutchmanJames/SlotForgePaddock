@@ -1,10 +1,10 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {fixtures}=require('./support/timing-fixtures.cjs');
-const integration=require('../src/timing-integration.cjs');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
+const {fixtures}: typeof import('./support/timing-fixtures.cjs')=require('./support/timing-fixtures.cjs');
+const integration: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs');
 module.exports=async({win,store,network,js,wait,click,qa}: any)=>{
   await network.stop();const f=fixtures();store.data=f.store.snapshot();store.persist(store.data);
   store.mutate('test.add',{carId:'car-a',track:'Independent manual test',best:'9.5'});
-  const reload=async(): Promise<any>=>{await js(`(async()=>{const r=await api('read');db=r.data;net=r.network;collectionMeta=r.collection;switchCollection('local');page='Cars';carId='car-a';section='Performance';render();})()`);};
+  const reload=async()=>{await js(`(async()=>{const r=await api('read');db=r.data;net=r.network;collectionMeta=r.collection;switchCollection('local');page='Cars';carId='car-a';section='Performance';render();})()`);};
   await reload();assert.match(await js('document.body.innerText'),/No Timing sessions received/i);
   await js(`page='Connections';render()`);await js(`legacyRecoveryEnabled=true;openConnectionSettings();render();`);await wait('!viewPendingKey');await click('[data-action="start-sharing"]');await wait('net.sharing');assert.match(await js('document.body.innerText'),/dedicated Timing code or password/i);
   assert.equal(await js("document.querySelector('[data-action=\"toggle-timing-results\"]')===null"),true);assert.equal(network.access(network.timingCode).timingResults,true);

@@ -1,7 +1,7 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {Store,initial}=require('../src/store.cjs'),{LocalLibrary,directory}=require('../src/local-library.cjs');
-const api=require('../src/local-library-api.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
+const {Store,initial}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),{LocalLibrary,directory}: import('../src/local-library.cjs').LocalLibraryApi=require('../src/local-library.cjs');
+const api: import('../src/local-library-api.cjs').LocalLibraryApiApi=require('../src/local-library-api.cjs');
 async function fixture(t: any,data?: any): Promise<any>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'sf-local-')),file=path.join(root,'database.json');
  const store=new Store(file);if(data)store.data=data;store.persist(store.data);
@@ -32,7 +32,7 @@ test('a saturated host gives a retry hint without pretending the request was com
  assert.equal((await post(f,transfer(f.store.data))).status,200);
 });
 test('replacement during a partially uploaded import cannot retarget it',async (t: any)=>{
- const f=await fixture(t),http=require('node:http'),bytes=Buffer.from(JSON.stringify(transfer(f.store.data))),before=f.store.data.id;
+ const f=await fixture(t),http: typeof import('node:http')=require('node:http'),bytes=Buffer.from(JSON.stringify(transfer(f.store.data))),before=f.store.data.id;
  const result=new Promise<any>((resolve,reject)=>{const req=http.request({host:'127.0.0.1',port:f.service.network.port,path:'/v1/local-library/imports',method:'POST',headers:{Authorization:'Bearer '+f.service.token,'X-SlotForge-Instance':f.service.instanceId,'X-SlotForge-Database':before,'Content-Type':'application/json','Content-Length':bytes.length}},(res: any)=>{const chunks: any[]=[];res.on('data',(b: any)=>chunks.push(b));res.on('end',()=>resolve({status:res.statusCode,value:JSON.parse(Buffer.concat(chunks) as any)}));});req.on('error',reject);req.write(bytes.subarray(0,8));
  setTimeout(async()=>{try{await f.store.restoreAsync(initial(),f.store.data.revision);req.end(bytes.subarray(8));}catch(e){req.destroy();reject(e);}},50);
  });
@@ -110,7 +110,7 @@ test('identical model names never silently merge; source identities scope import
  const r=await request(f,'/v1/local-library/imports/other-installation/transfer-1');assert.equal(r.value.cars[0].decision,'reject');assert.equal(r.value.cars[0].present,false);
 });
 test('availability guards pause local access without stopping existing LAN hosting',async (t: any)=>{
- const f=await fixture(t),{Network}=require('../src/network.cjs'),lan=new Network(f.store);t.after(()=>lan.stop());await lan.start();
+ const f=await fixture(t),{Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs'),lan=new Network(f.store);t.after(()=>lan.stop());await lan.start();
  f.service.network.local.available=()=>false;assert.equal((await request(f,'/v1/status')).status,503);
  const response=await fetch('http://127.0.0.1:'+lan.port+'/v1/status',{headers:{Authorization:'Bearer '+lan.timingCode}});const status=await response.json();assert.equal(response.status,200);assert.equal(status.permissions.timingResults,true);assert.equal(status.capabilities.localLibrary,undefined);
 });
@@ -120,7 +120,7 @@ test('renames update discovery; reset invalidates old identities and transfer re
  assert.equal((await request(f,'/v1/scalable/cars',{headers:{'X-SlotForge-Database':old}})).value.code,'DATABASE_MISMATCH');assert.equal((await receipt(f)).value.code,'IMPORT_NOT_FOUND');
 });
 test('existing Timing results, corrections, withdrawals and Telemetry work through local transport',async (t: any)=>{
- const fixtureData=require('./support/timing-fixtures.cjs').fixtures(),f=await fixture(t,fixtureData.store.data);
+ const fixtureData=(require('./support/timing-fixtures.cjs') as typeof import('./support/timing-fixtures.cjs')).fixtures(),f=await fixture(t,fixtureData.store.data);
  const profile=await request(f,'/v1/timing/cars/car-a');assert.equal(profile.status,200);assert.equal(profile.value.configuration.carId,'car-a');
  for(const body of [fixtureData.normal,fixtureData.normal,fixtureData.correction,fixtureData.withdrawal]){const r=await request(f,'/v1/timing/sessions',{method:'POST',body});assert.equal(r.status,200,JSON.stringify(r.value));}
  const r=await request(f,'/v1/scalable/results/timing-demo/session-normal');assert.equal(r.value.payload.state,'withdrawn');assert.equal(r.value.payload.revision,3);assert.equal(f.store.data.timing.sessions.length,1);
@@ -194,9 +194,9 @@ test('invalid plans and failed commits leave neither origin associations nor sub
  const fresh=transfer(store.data);store.persist=()=>{throw Error('Disk full');};assert.throws(()=>api.receive(store,fresh),/Disk full/);assert.equal(store.data.submissions.length,0);assert.throws(()=>api.originReceipt(store,'timing-home','timing-car-a'),(e: any)=>e.apiCode==='ORIGIN_NOT_FOUND');
 });
 test('published local-library messages match schemas and canonical request hashes',()=>{
- const root=path.join(__dirname,'fixtures','contracts','local-library-v1'),schema=JSON.parse(fs.readFileSync(path.join(root,'schema.json'))),validate=require('../src/timing-schema.cjs').validate;
+ const root=path.join(__dirname,'fixtures','contracts','local-library-v1'),schema=JSON.parse(fs.readFileSync(path.join(root,'schema.json'))),validate=(require('../src/timing-schema.cjs') as import('../src/timing-schema.cjs').TimingSchemaApi).validate;
  const read=(name: any)=>JSON.parse(fs.readFileSync(path.join(root,'fixtures',name)));
  for(const name of fs.readdirSync(path.join(root,'fixtures'))){const type=name==='discovery.json'?'descriptor':name==='request-cancel.json'?'cancel':name.startsWith('request-')?'request':name.startsWith('receipt-')?'receipt':name.startsWith('error-')?'error':null;if(type)assert.doesNotThrow(()=>validate(read(name),schema.$defs[type]),name);}
- for(const fixture of read('hashes.json'))assert.equal(require('node:crypto').createHash('sha256').update(require('../src/timing-integration.cjs').canonical(read(fixture.request))).digest('hex'),fixture.sha256);
+ for(const fixture of read('hashes.json'))assert.equal((require('node:crypto') as typeof import('node:crypto')).createHash('sha256').update((require('../src/timing-integration.cjs') as import('../src/timing-integration.cjs').TimingIntegrationApi).canonical(read(fixture.request))).digest('hex'),fixture.sha256);
  assert.deepEqual(read('receipt-cancelled.json').cars.map((c: any)=>c.status),['approved','cancelled']);assert.equal(read('receipt-linked.json').cars[0].action,'link');
 });

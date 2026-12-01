@@ -1,8 +1,8 @@
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
-const {initial}=require('../src/store.cjs');
-const product=(extra: Record<string, any>={}): any=>({kind:'part',name:'King motor',manufacturer:'Example Racing',reference:'M-01',category:'Motors & motor parts',partType:'Motor',supplyKind:'',packSize:1,packUnit:'piece',packDescription:'Single motor',sourceUrl:'https://example.com/motor',checkedDate:'2026-10-31',reviewNotes:'',specifications:[{name:'RPM',value:'21500',unit:'rpm'}],...extra});
+const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {initial}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
+const product=(extra={})=>({kind:'part',name:'King motor',manufacturer:'Example Racing',reference:'M-01',category:'Motors & motor parts',partType:'Motor',supplyKind:'',packSize:1,packUnit:'piece',packDescription:'Single motor',sourceUrl:'https://example.com/motor',checkedDate:'2026-10-31',reviewNotes:'',specifications:[{name:'RPM',value:'21500',unit:'rpm'}],...extra});
 module.exports=async({win,store,js,wait,click,fill,submit,qa,dialog}: any)=>{
-  const checks=[];store.data=initial();store.persist(store.data);const act=(a: any,p: any): any=>store.mutate(a,{revision:store.data.revision,...p}).result;
+  const checks=[];store.data=initial();store.persist(store.data);const act=(a: any,p: any)=>store.mutate(a,{revision:store.data.revision,...p}).result;
   const existing=act('part.save',{data:{name:'My motor',maker:'Example Racing',reference:'M-01',quantity:3,tracking:'quantity',notes:'Keep this personal note'}});
   const pack={format:'slotforge-catalogue',version:1,products:[product({reviewNotes:'Verify RPM before use',price:{amount:24.5,currency:'EUR',status:'estimate',basis:'pack',explanation:'Comparable motor <not HTML>',sourceUrl:'',checkedDate:''}}),product({name:'Rear tyres <literal>',reference:'TYRE',category:'Wheels & tyres',partType:'Tyre',packSize:4}),product({kind:'supply',name:'Bearing oil',reference:'OIL',category:'Cleaning & lubrication',partType:'Bearing oil',supplyKind:'Consumable'}),product({name:'Wrong category',reference:'FIX',category:'Unknown'})]};
   const file=path.join(qa,'catalogue-input.json'),kit=path.join(qa,'catalogue-kit.json');fs.writeFileSync(file,JSON.stringify(pack));const open=dialog.showOpenDialog,save=dialog.showSaveDialog;

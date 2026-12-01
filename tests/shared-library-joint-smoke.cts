@@ -1,5 +1,5 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 module.exports=async(win: any,store: any,root: any)=>{
  const config=JSON.parse(fs.readFileSync(path.join(root,'joint.json'),'utf8'));assert.equal(store.data.id,config.databaseId);
  const revision=store.data.revision,errors: any[]=[],checks=[];win.webContents.setBackgroundThrottling(false);
@@ -40,7 +40,7 @@ module.exports=async(win: any,store: any,root: any)=>{
   publish('finish.json',{carId:car.id,name:'Paddock native joint edit'});assert.equal((await receive('result.json')).passed,true);checks.push('Paddock normal editor save refreshes Timing normal Slotcars automatically');assert.equal(store.pendingClubReviews(),0);assert.deepEqual(errors,[]);
  }
  if(config.restore){
-  const peer=await require('../packages/shared-library/index.cjs').open({application:'Timing QA',installationId:'native-joint-restore',sharedRoot:path.join(root,'shared')});
+  const peer=await (require('../packages/shared-library/index.cjs') as import('../packages/shared-library/index.cjs').SharedLibraryApi).open({application:'Timing QA',installationId:'native-joint-restore',sharedRoot:path.join(root,'shared')});
   try{
    const status=await peer.status(),car=cars[0],destination=path.join(root,'before-peer-restore.sfpbackup');
    await peer.backup({databaseId:status.databaseId,recoveryId:status.recoveryId,revision:status.revision,destination});

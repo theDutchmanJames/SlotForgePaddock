@@ -1,11 +1,11 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {initial}=require('../src/store.cjs');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
+const {initial}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
   const checks=[];store.data=initial();store.persist(store.data);
   const id=store.mutate('part.save',{revision:store.data.revision,data:{name:'Performance test motor',tracking:'quantity',quantity:1}}).result;
   await js(`(async()=>{const r=await api('read');db=r.data;collectionMeta=r.collection;switchCollection('local');page='Build from Scratch';buildState=null;render();})()`);
   assert.equal(await js(`document.querySelectorAll('.performance-curve').length`),0);
-  const input=async(selector: any,value: any): Promise<any>=>js(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.value=${JSON.stringify(value)};el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));})()`);
+  const input=async(selector: any,value: any)=>js(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.value=${JSON.stringify(value)};el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));})()`);
   await click('[data-action="build-slot"][data-id="motor"]');await js(`document.querySelector('#build-all').click()`);await click(`[data-action="build-pick"][data-id="${id}"]`);
   await fill({'build-name':'Torque test car'});
   await input('[data-build-tooth="pinion"]','9');await input('[data-build-tooth="gear"]','27');

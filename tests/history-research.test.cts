@@ -1,7 +1,7 @@
-const test=require('node:test'),assert=require('node:assert/strict');
-const {EventEmitter}=require('node:events'),{Readable}=require('node:stream');
-const model=require('../renderer/history-research-model.js'),web=require('../src/history-web.cjs');
-const {Store,makePackage,validatePackage,migrate}=require('../src/store.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {EventEmitter}: typeof import('node:events')=require('node:events'),{Readable}: typeof import('node:stream')=require('node:stream');
+const model=require('../renderer/history-research-model.js'),web: import('../src/history-web.cjs').HistoryWeb=require('../src/history-web.cjs');
+const {Store,makePackage,validatePackage,migrate}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 const target={databaseId:'db-a',carId:'car-a'};
 function kit(): any{return model.kit({id:target.databaseId},{id:target.carId,name:'Example livery',maker:'NSR',privateNotes:'SECRET',owner:'PRIVATE',picture:'large image'});}
 function filled(): any{const x=kit();x.sources=[{title:'Race result',url:'https://example.org/result'}];x.research.team={value:'Example Team',sourceUrls:[x.sources[0].url],uncertainty:'Team spelling needs checking.'};x.research.finish={value:'DNF',sourceUrls:[x.sources[0].url],uncertainty:''};return x;}

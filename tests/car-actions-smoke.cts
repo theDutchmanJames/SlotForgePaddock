@@ -1,9 +1,9 @@
 'use strict';
 // Quick archive and delete on car cards and for selected cars (including cars on another page).
-const assert=require('node:assert/strict');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict');
 module.exports=async({store,js,wait,click,submit}: any)=>{
  const checks=[];
- const idle=(): any=>wait('!viewPendingKey&&!actionBusy&&!modalSaving');
+ const idle=()=>wait('!viewPendingKey&&!actionBusy&&!modalSaving');
  const names=Array.from({length:52},(_,i)=>'Quick '+String(i+1).padStart(3,'0'));
  for(const name of names)store.mutate('car.save',{data:{name,maker:'NSR',scale:'1:32'}});
  const idOf=(name: any)=>store.data.cars.find((c: any)=>c.name===name).id;

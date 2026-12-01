@@ -1,17 +1,17 @@
 'use strict';
-const test = require('node:test'), assert = require('node:assert/strict');
-const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
+const test: typeof import('node:test') = require('node:test'), assert: typeof import('node:assert/strict') = require('node:assert/strict');
+const fs: typeof import('node:fs') = require('node:fs'), path: typeof import('node:path') = require('node:path'), crypto: typeof import('node:crypto') = require('node:crypto');
 const Ajv = require('ajv/dist/2020');
-const C = require('../src/catalogue-pictures-contract.cjs');
+const C: import('../src/catalogue-pictures-contract.cjs').CataloguePicturesContractApi = require('../src/catalogue-pictures-contract.cjs');
 const root = path.join(__dirname, 'fixtures/contracts/catalogue-pictures-v1');
 const read = (name: any) => JSON.parse(fs.readFileSync(path.join(root, name + '.json'), 'utf8'));
 const copy = structuredClone;
-const fail = (fn: any, code: any): any => assert.throws(fn, (error: any) => error.code === code);
+const fail = (fn: any, code: any) => assert.throws(fn, (error: any) => error.code === code);
 const schema = JSON.parse(fs.readFileSync(path.join(__dirname, '../docs/contracts/catalogue-pictures-v1/schema.json')));
 const ajv = new Ajv({strict: false, allErrors: true});
 ajv.addFormat('date-time', {type: 'string', validate: (s: any) => Number.isFinite(Date.parse(s)) && new Date(s).toISOString() === s});
 ajv.addSchema(schema);
-function independent(value: any, name: any): any {
+function independent(value: any, name: any) {
   const validate = ajv.compile({$ref: schema.$id + '#/$defs/' + name});
   assert.ok(validate(value), JSON.stringify(validate.errors));
 }
@@ -125,11 +125,11 @@ test('removal has no asset or provenance and cannot mutate unrelated fields', ()
 });
 test('original-byte and storage-asset digests must be distinguished', () => {
   const bytes = Buffer.from([255,216,255,224]);
-  const original = require('../src/photo-import.cjs').originalPhoto(bytes);
-  assert.notEqual(crypto.createHash('sha256').update(bytes).digest('hex'), require('../src/lazy-assets.cjs').digest(original));
+  const original = (require('../src/photo-import.cjs') as import('../src/photo-import.cjs').PhotoImport).originalPhoto(bytes);
+  assert.notEqual(crypto.createHash('sha256').update(bytes).digest('hex'), (require('../src/lazy-assets.cjs') as import('../src/lazy-assets.cjs').LazyAssetsApi).digest(original));
 });
 test('source byte budget respects existing encoded-photo limit including the MIME prefix', () => {
-  const {originalPhoto} = require('../src/photo-import.cjs');
+  const {originalPhoto}: import('../src/photo-import.cjs').PhotoImport = require('../src/photo-import.cjs');
   const bytes = Buffer.alloc(C.limits.sourcePhotoBytes); bytes.set([255,216,255]);
   assert.ok(originalPhoto(bytes).length <= C.limits.encodedPhotoBytes);
   assert.throws(() => originalPhoto(Buffer.concat([bytes, Buffer.from([0])])), (e: any) => e.code === 'PHOTO_TOO_LARGE');
@@ -160,7 +160,7 @@ test('timestamps, whitespace-only manufacturers and a mixed-brand request are re
   r.manufacturer = 'Other Brand'; fail(() => C.validateRequest(r), 'INVALID_FILE');
 });
 test('fixture receipt fingerprint is independently reproducible and binds the exact intended change', () => {
-  const canonical = (v: any): any => v === null || typeof v !== 'object' ? JSON.stringify(v) : Array.isArray(v) ? '[' + v.map(canonical).join(',') + ']' : '{' + Object.keys(v).sort().map((k): any => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}';
+  const canonical = (v: any): any => v === null || typeof v !== 'object' ? JSON.stringify(v) : Array.isArray(v) ? '[' + v.map(canonical).join(',') + ']' : '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}';
   const intent = read('intent');
   const hash = crypto.createHash('sha256').update(canonical(intent)).digest('hex');
   assert.equal(hash, read('receipt').requestHash);

@@ -1,6 +1,6 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const C=require('../src/catalogue-import.cjs'),R=require('../src/catalogue-research.cjs'),P=require('../src/catalogue-pricing.cjs'),B=require('../src/catalogue-batch.cjs'),{Store,migrate}=require('../src/store.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
+const C: import('../src/catalogue-import.cjs').CatalogueImportApi=require('../src/catalogue-import.cjs'),R: import('../src/catalogue-research.cjs').CatalogueResearch=require('../src/catalogue-research.cjs'),P: import('../src/catalogue-pricing.cjs').CataloguePricing=require('../src/catalogue-pricing.cjs'),B: import('../src/catalogue-batch.cjs').CatalogueBatchApi=require('../src/catalogue-batch.cjs'),{Store,migrate}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 const price=(extra: Record<string, any>={}): any=>({amount:24.5,currency:'EUR',status:'estimate',basis:'pack',explanation:'Estimated from similar motors; pack of one.',sourceUrl:'',checkedDate:'',...extra});
 const product=(extra: Record<string, any>={}): any=>({kind:'part',name:'Motor',manufacturer:'Example',reference:'M1',category:'Motors & motor parts',partType:'Motor',specifications:[],...extra});
 const input=(products: any)=>({format:'slotforge-catalogue',version:1,products});

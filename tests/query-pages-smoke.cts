@@ -1,5 +1,5 @@
-const assert=require('node:assert/strict');
-const {initial,makePackage}=require('../src/store.cjs'),{fixtures}=require('./support/timing-fixtures.cjs'),timing=require('../src/timing-integration.cjs');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {initial,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),{fixtures}: typeof import('./support/timing-fixtures.cjs')=require('./support/timing-fixtures.cjs'),timing: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs');
 module.exports=async({store,js,wait,click,fill}: any)=>{
  const saved=store.snapshot(),checks=[];
  try{

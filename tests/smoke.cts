@@ -1,8 +1,8 @@
-const fs=require('node:fs');
-const path=require('node:path');
-const assert=require('node:assert/strict');
-const {initial,Store,makePackage}=require('../src/store.cjs');
-const {dialog}=require('electron');
+const fs: typeof import('node:fs')=require('node:fs');
+const path: typeof import('node:path')=require('node:path');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {initial,Store,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
+const {dialog}: typeof import('electron')=require('electron');
 module.exports=async(win: any,store: any,network: any,media: any,services: Record<string, any>={})=>{
   win.webContents.setBackgroundThrottling(false);
   // The developer's real mouse never reaches the test window: once a step shows it (full screen, or
@@ -21,7 +21,7 @@ module.exports=async(win: any,store: any,network: any,media: any,services: Recor
   const wait=async (condition: any)=>{for(let i=0;i<100;i++){if(await js(condition))return;await new Promise(r=>setTimeout(r,50));}throw Error('UI wait failed: '+condition+'; '+await js("document.querySelector('#form-error')?.textContent||document.querySelector('#toast')?.textContent||''"));};
   const click=async (selector: any)=>{await wait(`!!document.querySelector(${JSON.stringify(selector)})`);await js(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});if(typeof el.click==='function')el.click();else el.dispatchEvent(new MouseEvent('click',{bubbles:true}));})()`);await new Promise(r=>setTimeout(r,90));await wait('!actionBusy&&!viewPendingKey');};
   const fill=async (values: any)=>js(`(()=>{const values=${JSON.stringify(values)};for(const [name,value]of Object.entries(values)){const el=document.querySelector('[name="'+name+'"]');if(!el)throw Error('Missing field '+name);el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));}})()`);
-  const submit=async(): Promise<any>=>{await js(`document.querySelector('#modal-form').requestSubmit()`);await wait(`!document.querySelector('#dialog').open`);};
+  const submit=async()=>{await js(`document.querySelector('#modal-form').requestSubmit()`);await wait(`!document.querySelector('#dialog').open`);};
   await wait(`document.body.textContent.includes('On the workbench')`);
   if(process.argv.includes('--car-actions-only')){const checks=await require('./car-actions-smoke.cjs')({store,js,wait,click,submit});assert.deepEqual(errors,[]);fs.writeFileSync(path.join(__dirname,'../.qa','car-actions-result.json'),JSON.stringify({passed:true,checks},null,2));console.log(checks);return;}
   if(process.argv.includes('--audit-sweep-only')){const checks=await require('./audit-sweep-smoke.cjs')({win,store,js,qa:path.join(__dirname,'../.qa')});console.log(checks);return;}

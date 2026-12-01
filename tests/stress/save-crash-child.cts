@@ -1,15 +1,15 @@
 'use strict';
-require('../../src/typescript-dev.cjs'); // Development: load converted .cts files.
+(require('../../src/typescript-dev.cjs') as typeof import('../../src/typescript-dev.cjs')); // Development: load converted .cts files.
 // Keeps saving into a collection until it is killed. After each save is confirmed it appends the
 // revision to an acknowledgement file (synced to disk), so the parent knows what must survive.
-const fs = require('node:fs'),
-  path = require('node:path');
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path');
 const SRC = path.join(__dirname, '../../src');
 const { Store } = require(SRC + '/store.cjs'),
   png = require('../support/thumbnail-images.cjs');
 const [file, ackFile, mode, seedText] = process.argv.slice(2);
 let s = Number(seedText) || 1;
-const rnd = (): any => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
 const pick = (a: any) => a[Math.floor(rnd() * a.length)];
 const ack = (text: any) => {
   const fd = fs.openSync(ackFile, 'a');

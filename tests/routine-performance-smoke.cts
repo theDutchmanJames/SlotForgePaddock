@@ -1,12 +1,12 @@
 'use strict';
-const assert=require('node:assert/strict');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict');
 module.exports=async({store,js,wait,click,fill,submit}: any)=>{
- const checks=[],act=(a: any,p: Record<string, any>={})=>store.mutate(a,{revision:store.data.revision,...p}).result;
- const picture='data:image/png;base64,'+require('node:fs').readFileSync(require('node:path').join(__dirname,'../assets/icon.png')).toString('base64');
+ const checks=[],act=(a: any,p={})=>store.mutate(a,{revision:store.data.revision,...p}).result;
+ const picture='data:image/png;base64,'+(require('node:fs') as typeof import('node:fs')).readFileSync((require('node:path') as typeof import('node:path')).join(__dirname,'../assets/icon.png')).toString('base64');
  const part=act('part.save',{data:{name:'Target motor',maker:'NSR',category:'Motors & motor parts',partType:'Motor',quantity:2,tracking:'quantity',picture}});
  act('part.save',{data:{name:'Suggestion motor',maker:'Other maker',category:'Motors & motor parts',partType:'Custom motor',material:'Other material',quantity:0,tracking:'quantity'}});
  const supply=act('supply.save',{data:{name:'Oil',kind:'Consumable',category:'Cleaning & lubrication',quantity:2,remaining:10,minimum:2,unit:'ml',picture}});
- const idle=(): any=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
+ const idle=()=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
  await js(`(async()=>{source='local';page='Parts';partsTab='Stock';stockScope='catalogue';partCategory='Motors & motor parts';partId=${JSON.stringify(part)};await loadView()})()`);
  await click('[data-action="edit-part"]');assert.equal(await js('db.parts.length'),1);
  assert.equal(await js("!!document.querySelector('datalist option[value=\"Other material\"]')"),true);

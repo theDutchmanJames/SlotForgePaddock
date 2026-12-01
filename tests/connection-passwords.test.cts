@@ -1,5 +1,5 @@
-const test=require('node:test'),assert=require('node:assert/strict');
-const {Network}=require('../src/network.cjs'),{Store}=require('../src/store.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs'),{Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 async function hostFor(t: any): Promise<any>{const host=new Network(new Store());await host.start();t.after(()=>host.stop());return {host,address:'127.0.0.1:'+host.port,client:new Network(new Store())};}
 test('custom passwords replace only their access code and retain separate permissions',async (t: any)=>{
   const {host,address,client}=await hostFor(t),old=host.status();

@@ -1,6 +1,6 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path');
-const {dialog,shell}=require('electron');
+const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
+const {dialog,shell}: typeof import('electron')=require('electron');
 // Audit sweep: on a seeded test collection, visit every page and every car section, click every button that is
 // on screen, and inside each window that opens click its buttons too. Records renderer errors, error toasts and
 // failed clicks per button, and screenshots each page. File dialogs and links to the outside are stubbed.
@@ -71,7 +71,7 @@ module.exports=async({win,store,js,qa}: any)=>{
   }
  }
  // An empty collection: every page should still render.
- store.replace(require('../src/store.cjs').initial());await js(`(async()=>{acceptSnapshot((await api('read')).data);render()})()`);await idle();
+ store.replace((require('../src/store.cjs') as import('../src/store.cjs').StoreApi).initial());await js(`(async()=>{acceptSnapshot((await api('read')).data);render()})()`);await idle();
  for(const p of pages){current='empty:'+p;try{await goto(p);await shot('empty-'+p);}catch(e){findings.push({where:current,kind:'navigate',message:(e as any).message.slice(0,300)});}}
  win.webContents.removeListener('console-message',onConsole);
  Object.assign(dialog,{showOpenDialog:restore.open,showSaveDialog:restore.save,showMessageBox:restore.box});Object.assign(shell,{openExternal:restore.ext,openPath:restore.path,showItemInFolder:restore.show});

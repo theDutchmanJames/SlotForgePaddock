@@ -1,8 +1,8 @@
-const assert=require('node:assert/strict');
-const fs=require('node:fs'),path=require('node:path');
-const {initial,makePackage}=require('../src/store.cjs');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
+const {initial,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 module.exports=async({win,store,js,wait,click,submit,qa,dialog}: any)=>{
-  const checks=[],act=(action: any,p: Record<string, any>={})=>store.mutate(action,{revision:store.data.revision,...p}).result;
+  const checks=[],act=(action: any,p={})=>store.mutate(action,{revision:store.data.revision,...p}).result;
   store.data=initial();
   const carId=act('car.save',{data:{name:'Review car'}}),partId=act('part.save',{data:{name:'Original motor',quantity:3,tracking:'quantity'}});
   act('part.install',{carId,partId,quantity:1,position:'Motor mount'});act('setup.save',{carId,name:'Historical setup'});const setupId=store.data.setups[0].id;

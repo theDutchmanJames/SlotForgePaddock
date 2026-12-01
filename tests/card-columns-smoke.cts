@@ -1,7 +1,7 @@
 'use strict';
-const fs = require('node:fs'),
-  path = require('node:path'),
-  assert = require('node:assert/strict');
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict');
 // Cars per row: Cars defaults to 4 and the Showroom to 3 on a wide window; the viewer can pick
 // 2–6; a narrow window shows fewer; card titles scale with the card width.
 module.exports = async ({ win, store, js, wait, click, qa }: any) => {

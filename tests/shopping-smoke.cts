@@ -1,6 +1,6 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 module.exports=async({win,store,js,wait,click,submit,qa}: any)=>{
- const checks=[],act=(a: any,p: Record<string, any>={})=>store.mutate(a,{revision:store.data.revision,...p}).result;
+ const checks=[],act=(a: any,p={})=>store.mutate(a,{revision:store.data.revision,...p}).result;
  const fill=(values: any)=>js(`(()=>{for(const [name,value]of Object.entries(${JSON.stringify(values)})){const el=document.querySelector('#dialog [name="'+name+'"]');if(!el)throw Error(name);el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));}})()`);
  const car=act('car.save',{data:{name:'Shopping Corvette'}}),part=act('part.save',{data:{name:'King motor',maker:'NSR',reference:'M1',category:'Motors & motor parts',partType:'Motor',quantity:0,tracking:'quantity'}}),supply=act('supply.save',{data:{name:'Bearing oil',maker:'Slot.it',category:'Cleaning & lubrication',kind:'Consumable',quantity:0,remaining:10,minimum:5,unit:'ml'}}),job=act('job.start',{kind:'general',carId:car,name:'Winter service'});
  await js(`(async()=>{db=(await api('read')).data;page='Shopping List';source='local';render()})()`);await wait(`!!document.querySelector('.shopping-page')&&!viewPendingKey`);

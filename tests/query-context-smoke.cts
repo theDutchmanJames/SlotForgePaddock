@@ -1,7 +1,7 @@
-const assert=require('node:assert/strict'),{initial}=require('../src/store.cjs');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),{initial}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 module.exports=async({store,js,wait,click,fill,submit}: any)=>{
  const saved=store.snapshot(),checks=[];
- const idle=(): any=>wait('!viewPendingKey&&!actionBusy&&!modalSaving');
+ const idle=()=>wait('!viewPendingKey&&!actionBusy&&!modalSaving');
  try{
   store.replace(initial());store.mutate('car.save',{data:{name:'Seed'}});store.mutate('part.save',{data:{name:'Motor',category:'Motors & motor parts',partType:'Motor',tracking:'quantity',quantity:5}});
   store.transact((db: any)=>{const c=db.cars[0],p=db.parts[0];db.events=[];db.cars=Array.from({length:125},(_,i)=>({...c,id:'context-car-'+i,name:'Context car '+String(i).padStart(3,'0')}));db.parts=Array.from({length:125},(_,i)=>({...p,id:'context-part-'+i,name:'Context motor '+String(i).padStart(3,'0')}));});

@@ -1,10 +1,10 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{dialog,net,nativeImage}=require('electron');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),{dialog,net,nativeImage}: typeof import('electron')=require('electron');
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
  const png=require('./support/thumbnail-images.cjs'),original=png(1000,600,150),replacement=png(400,800,80),file=path.join(qa,'assembly-original.png');fs.writeFileSync(file,Buffer.from(original.split(',')[1],'base64'));
  const part=store.mutate('part.save',{data:{name:'QA axle',quantity:2,tracking:'quantity',category:'Axles & bearings'}}).result;
  const open=dialog.showOpenDialog;dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});
- const refresh=(): any=>js(`(async()=>{acceptSnapshot((await api('read',{queryView:{page:'Parts',partsTab:'Assemblies'}})).data);page='Parts';partsTab='Assemblies';render()})()`);
+ const refresh=()=>js(`(async()=>{acceptSnapshot((await api('read',{queryView:{page:'Parts',partsTab:'Assemblies'}})).data);page='Parts';partsTab='Assemblies';render()})()`);
  try{
   await refresh();await click('[data-action="add-assembly"]');assert.ok(await js("document.querySelector('#assembly-photo-editor').textContent.includes('optional')"));await click('[data-action="assembly-photo-pick"]');await wait('!assemblyPhotoState.busy');await fill({name:'Rear axle assembly',component0:part,quantity0:'1'});await submit();
   const a=store.data.assemblies.find((a: any)=>a.name==='Rear axle assembly');assert.ok(a);assert.equal(a.picture,original);

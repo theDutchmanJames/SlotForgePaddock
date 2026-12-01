@@ -1,7 +1,7 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
- const checks=[],act=(a: any,p: Record<string, any>={})=>store.mutate(a,{revision:store.data.revision,...p}).result;
+ const checks=[],act=(a: any,p={})=>store.mutate(a,{revision:store.data.revision,...p}).result;
  const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
  const car=act('car.save',{data:{name:'British Barn 88C'}}),draft=act('rebuild.start',{carId:car});
  const build=structuredClone(store.data.buildDrafts.find((d: any)=>d.id===draft).data),job=build.rebuild.jobId;
@@ -19,8 +19,8 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
  act('planning.job.save',{jobId:job,priority:'High',targetDate:'2026-12-01',waiting:true,checklist:[{text:'Inspect chassis',done:false},{text:'Clean body',done:true}]});
  act('planning.job.photo',{jobId:job,stage:'Before',name:'Before rebuild',data:image});
  const initialPlan=structuredClone(store.data.planning.jobs.find((p: any)=>p.jobId===job));
- const reload=(): any=>js(`(async()=>{acceptSnapshot((await api('read')).data);source='local';await openJob(${JSON.stringify(job)});})()`);
- const settle=(): any=>wait('!actionBusy&&!viewPendingKey&&!pendingChecklistChanges');
+ const reload=()=>js(`(async()=>{acceptSnapshot((await api('read')).data);source='local';await openJob(${JSON.stringify(job)});})()`);
+ const settle=()=>wait('!actionBusy&&!viewPendingKey&&!pendingChecklistChanges');
  await reload();await wait(`document.querySelectorAll('.shopping-compact-row').length===15&&!viewPendingKey`);
  assert.equal(await js(`document.querySelectorAll('.shopping-compact-row img,.shopping-compact-row .shopping-assignment').length`),0);
  assert.equal(await js(`document.querySelectorAll('.shopping-category-icon svg').length`),15);

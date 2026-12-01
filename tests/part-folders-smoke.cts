@@ -1,5 +1,5 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {initial}=require('../src/store.cjs'),catalogue=require('../renderer/catalogue.js');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
+const {initial}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),catalogue=require('../renderer/catalogue.js');
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
   const checks=[];store.data=initial();store.persist(store.data);
   const groups=Object.keys(catalogue.parts),ids=[];

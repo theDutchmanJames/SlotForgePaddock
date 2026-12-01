@@ -1,6 +1,6 @@
-const assert=require('node:assert/strict');
-const {Store,makePackage}=require('../src/store.cjs');
-const {Network}=require('../src/network.cjs');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {Store,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
+const {Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs');
 module.exports=async({store,network,js,wait,click}: any)=>{
   const hostStore=new Store();hostStore.mutate('car.save',{data:{name:'Review fixture'}});const host=new Network(hostStore),status=await host.start(),failures=[];
   try{

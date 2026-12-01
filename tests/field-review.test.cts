@@ -1,5 +1,5 @@
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
-const {Store}=require('../src/store.cjs'),{Network}=require('../src/network.cjs'),{Club}=require('../src/club.cjs'),M=require('../src/club-model.cjs'),F=require('../src/field-review.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),os: typeof import('node:os')=require('node:os');
+const {Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),{Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs'),{Club}: import('../src/club.cjs').ClubApi=require('../src/club.cjs'),M: import('../src/club-model.cjs').ClubModelApi=require('../src/club-model.cjs'),F: import('../src/field-review.cjs').FieldReviewApi=require('../src/field-review.cjs');
 function fixture(t: any): any{const folder=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-field-review-')),s=new Store(path.join(folder,'db.json'));s.mutate('car.save',{data:{name:'Car',livery:'Original'}});const n=new Network(s),c=new Club(s,n,folder);c.enable('Host','Test password');t.after(async()=>{c.close();await n.stop();n.close();fs.rmSync(folder,{recursive:true,force:true});});return {s,n,c,folder,id:s.data.cars[0].id};}
 async function propose(x: any,data: any): Promise<any>{await x.c.propose('car.save',{id:x.id,revision:x.s.data.cars[0].revision,data});return x.s.data.club.proposals[0];}
 function edit(x: any,data: any): any{return x.s.mutate('car.save',{id:x.id,revision:x.s.data.cars[0].revision,data});}
@@ -14,7 +14,7 @@ test('proposal and rejection persistence submit only review metadata and preserv
  const pending=x.s.snapshot(),v=x.c.preview(p.id);await x.c.reviewAsync({id:p.id,token:v.token,decision:'reject'});assert.equal(x.s.lastWrite.submittedRecords,2);assert.deepEqual(x.s.previousSnapshot(),pending);assert.deepEqual(new Store(x.s.file).data,x.s.data);
 });
 test('failed targeted approval leaves durable field versions and review receipt pending',async (t: any)=>{
- const x=fixture(t),p=await propose(x,{livery:'Proposed'}),view=x.c.preview(p.id),before=x.s.snapshot(),{DatabaseSync}=require('node:sqlite');let db=new DatabaseSync(x.s.file);db.exec("CREATE TRIGGER fail_review BEFORE INSERT ON change_log BEGIN SELECT RAISE(ABORT,'review disk failure'); END");db.close();
+ const x=fixture(t),p=await propose(x,{livery:'Proposed'}),view=x.c.preview(p.id),before=x.s.snapshot(),{DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite');let db=new DatabaseSync(x.s.file);db.exec("CREATE TRIGGER fail_review BEFORE INSERT ON change_log BEGIN SELECT RAISE(ABORT,'review disk failure'); END");db.close();
  await assert.rejects(x.c.reviewAsync({id:p.id,token:view.token,decision:'accept'}),/review disk failure/);assert.deepEqual(x.s.data,before);assert.deepEqual(new Store(x.s.file).data,before);assert.equal(x.c.preview(p.id).token,view.token);
  db=new DatabaseSync(x.s.file);db.exec('DROP TRIGGER fail_review');db.close();await x.c.reviewAsync({id:p.id,token:view.token,decision:'accept'});assert.equal(new Store(x.s.file).data.cars[0].livery,'Proposed');
 });

@@ -1,7 +1,7 @@
-const fs=require('node:fs');
-const path=require('node:path');
-const assert=require('node:assert/strict');
-const {shell}=require('electron');
+const fs: typeof import('node:fs')=require('node:fs');
+const path: typeof import('node:path')=require('node:path');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const {shell}: typeof import('electron')=require('electron');
 module.exports=async({win,store,js,wait,click,fill,submit,qa,dialog,reviewOnly=false}: any)=>{
   const checks=[];
   for(const [name,maker]of [['Club Corvette','Nsr'],['Home Porsche','NSR']]){await click('[data-action="nav"][data-id="Cars"]');await click('[data-action="add-car"]');await fill({name,maker,usage:'Home racing',location:'Shelf A'});await submit();}
@@ -16,7 +16,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa,dialog,reviewOnly=f
   await click('[data-action="configure-columns"]');await click('[data-action="column-remove"][data-id="5"]');await submit();await js(`document.querySelector('#saved-view').value=${JSON.stringify(view.id)};document.querySelector('#saved-view').dispatchEvent(new Event('change',{bubbles:true}));`);assert.equal(await js(`Array.from(document.querySelectorAll('#cars-results th')).some(t=>t.textContent.trim()==='Motor')`),true);checks.push('saved views restore custom column order');
   await js(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))`);fs.writeFileSync(path.join(qa,'collection-table.png'),(await win.webContents.capturePage()).toPNG());
   await click(`[data-action="open-car"][data-id="${ids[0]}"]`);await click('[data-action="section"][data-id="Photos & documents"]');const fixture=path.join(qa,'receipt.txt'),bytes=Buffer.from('Private receipt fixture');fs.writeFileSync(fixture,bytes);dialog.showOpenDialog=async()=>({canceled:false,filePaths:[fixture]});await click('[data-action="attach-document"]');await fill({title:'Purchase receipt',category:'Receipt'});await submit();assert.equal(store.data.documents.length,1);
-  let opened=false;shell.openPath=async (file: any)=>{assert.ok(path.basename(path.dirname(file)).startsWith('slotforge-document-'));assert.deepEqual(fs.readFileSync(file),bytes);assert.equal(path.extname(file),'.txt');opened=true;fs.unlinkSync(file);fs.rmdirSync(path.dirname(file));return '';};await click('[data-action="open-document"]');assert.equal(opened,true);
+  let opened=false;shell.openPath=async (file)=>{assert.ok(path.basename(path.dirname(file)).startsWith('slotforge-document-'));assert.deepEqual(fs.readFileSync(file),bytes);assert.equal(path.extname(file),'.txt');opened=true;fs.unlinkSync(file);fs.rmdirSync(path.dirname(file));return '';};await click('[data-action="open-document"]');assert.equal(opened,true);
   const copy=path.join(qa,'receipt-copy.txt');dialog.showSaveDialog=async()=>({canceled:false,filePath:copy});await click('[data-action="export-document"]');assert.deepEqual(fs.readFileSync(copy),bytes);checks.push('attach, open temporary copy and export document bytes');
   const backup=path.join(qa,'documents-backup.json');dialog.showSaveDialog=async()=>({canceled:false,filePath:backup});await click('[data-action="nav"][data-id="Import & Export"]');await click('[data-action="backup"]');assert.equal(JSON.parse(fs.readFileSync(backup)).database.documents.length,1);
   const exported=path.join(qa,'private-filter-package.json');dialog.showSaveDialog=async()=>({canceled:false,filePath:exported});await click('[data-action="nav"][data-id="Cars"]');await click(`[data-action="open-car"][data-id="${ids[0]}"]`);await click('[data-action="car-more"]');await click('[data-action="export-car"]');await submit();assert.ok(!fs.readFileSync(exported,'utf8').includes(bytes.toString('base64')));checks.push('documents included in complete backup and excluded from car export');

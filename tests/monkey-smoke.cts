@@ -4,9 +4,9 @@
 // Nothing leaves the computer: dialogs are cancelled, links and folders are not opened, printing and
 // network hosting are switched off, and actions that move or wipe files are never chosen.
 // MONKEY_STEPS (default 1500) and MONKEY_SEED adjust the run; the report goes to .qa/monkey-result.json.
-const fs = require('node:fs'),
-  path = require('node:path'),
-  electron = require('electron');
+const fs: typeof import('node:fs') = require('node:fs'),
+  path: typeof import('node:path') = require('node:path'),
+  electron: typeof import('electron') = require('electron');
 const BLOCKED = [
   'club-enable',
   'club-start',
@@ -42,11 +42,11 @@ module.exports = async (win: any, store: any, network: any) => {
   const qa = path.join(__dirname, '..', '.qa'),
     steps = Number(process.env.MONKEY_STEPS) || 1500;
   let seed = Number(process.env.MONKEY_SEED) || 42;
-  const rnd = (): any => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
   const problems = new Map(),
     trail: any[] = [],
     blockedCalls: any[] = [];
-  const note = (kind: any, message: any): any => {
+  const note = (kind: any, message: any) => {
     const key = kind + ': ' + String(message).slice(0, 300);
     const p = problems.get(key) || {
       kind,
@@ -60,7 +60,7 @@ module.exports = async (win: any, store: any, network: any) => {
   // Keep everything on this computer.
   const { dialog, shell, app } = electron;
   const keep: Record<string, any> = {};
-  const stub = (obj: any, name: any, fn: any): any => {
+  const stub = (obj: any, name: any, fn: any) => {
     keep[name] = [obj, obj[name]];
     obj[name] = fn;
   };
@@ -179,7 +179,7 @@ module.exports = async (win: any, store: any, network: any) => {
   let collection = 'ok';
   try {
     await store.whenIdle?.();
-    const { Store } = require('../src/store.cjs');
+    const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs');
     const data = new Store(store.file).snapshot();
     collection = `ok: revision ${data.revision}, ${data.cars.length} cars, ${data.parts.length} parts`;
   } catch (e) {

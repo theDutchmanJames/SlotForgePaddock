@@ -1,5 +1,5 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),frame=require('../src/application-frame.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),frame: import('../src/application-frame.cjs').ApplicationFrame=require('../src/application-frame.cjs');
 test('Chromium Windows drive casing is normalized without broadening file URL equivalence',()=>{
  const lower='file:///c:/Users/Test%20User/app.asar/renderer/index.html',upper='file:///C:/Users/Test%20User/app.asar/renderer/index.html';
  assert.equal(frame.canonicalURL(lower,'win32'),upper);assert.equal(frame.canonicalURL(upper,'win32'),upper);
@@ -28,7 +28,7 @@ test('portable short paths compare equally across Node and Chromium URL encoding
   assert.notEqual(frame.canonicalURL('file:///tmp/index.html%3Fquery',platform),'file:///tmp/index.html?query');
   assert.notEqual(frame.canonicalURL('file:///tmp/index.html%23anchor',platform),'file:///tmp/index.html#anchor');
  }
- const url=frame.fileURL(require('node:path').join(__dirname,'short~1','index.html')),actual=url.replace('%7E','~'),mainFrame={url:actual},sender={mainFrame,isDestroyed:()=>false},window={webContents:sender,isDestroyed:()=>false};
+ const url=frame.fileURL((require('node:path') as typeof import('node:path')).join(__dirname,'short~1','index.html')),actual=url.replace('%7E','~'),mainFrame={url:actual},sender={mainFrame,isDestroyed:()=>false},window={webContents:sender,isDestroyed:()=>false};
  assert.equal(frame.owns(window,{sender,senderFrame:mainFrame},url),true);
  assert.equal(frame.owns(window,{sender,senderFrame:{url:actual}},url),false,'equivalent URL still cannot authorize a child frame');
 });

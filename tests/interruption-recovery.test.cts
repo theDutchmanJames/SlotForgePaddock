@@ -1,16 +1,16 @@
 'use strict';
 // What is left behind when a backup or a Dealership copy is cut off (computer switched off, app killed),
 // and that it is cleaned up without touching work that is still in progress.
-const test = require('node:test'),
-  assert = require('node:assert/strict'),
-  fs = require('node:fs'),
-  os = require('node:os'),
-  path = require('node:path');
-const { Store } = require('../src/store.cjs'),
-  { Network } = require('../src/network.cjs'),
-  { Club } = require('../src/club.cjs'),
-  Sync = require('../src/club-sync.cjs'),
-  B = require('../src/portable-backup.cjs');
+const test: typeof import('node:test') = require('node:test'),
+  assert: typeof import('node:assert/strict') = require('node:assert/strict'),
+  fs: typeof import('node:fs') = require('node:fs'),
+  os: typeof import('node:os') = require('node:os'),
+  path: typeof import('node:path') = require('node:path');
+const { Store }: import('../src/store.cjs').StoreApi = require('../src/store.cjs'),
+  { Network }: import('../src/network.cjs').NetworkApi = require('../src/network.cjs'),
+  { Club }: import('../src/club.cjs').ClubApi = require('../src/club.cjs'),
+  Sync: import('../src/club-sync.cjs').ClubSyncApi = require('../src/club-sync.cjs'),
+  B: import('../src/portable-backup.cjs').PortableBackupApi = require('../src/portable-backup.cjs');
 const tmp = (t: any) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paddock-interrupt-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

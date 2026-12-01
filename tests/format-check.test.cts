@@ -1,6 +1,6 @@
 'use strict';
-const test = require('node:test');
-const assert = require('node:assert/strict');
+const test: typeof import('node:test') = require('node:test');
+const assert: typeof import('node:assert/strict') = require('node:assert/strict');
 const { sameProgram } = require('../scripts/format-check.cts');
 
 test('the formatting guard accepts layout-only changes', async () => {

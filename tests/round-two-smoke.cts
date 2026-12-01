@@ -1,15 +1,15 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{initial}=require('../src/store.cjs'),{dialog,shell}=require('electron');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),{initial}: import('../src/store.cjs').StoreApi=require('../src/store.cjs'),{dialog,shell}: typeof import('electron')=require('electron');
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
  const saved=store.snapshot(),checks=[],size=win.getSize(),pick=dialog.showOpenDialog,open=shell.openPath,opened: any[]=[];
- const idle=(): any=>wait('!viewPendingKey&&!actionBusy&&!modalSaving');
- const select=async(id: any,value: any): Promise<any>=>{await js(`(()=>{const e=document.getElementById(${JSON.stringify(id)});e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('change',{bubbles:true}));})()`);await idle();};
+ const idle=()=>wait('!viewPendingKey&&!actionBusy&&!modalSaving');
+ const select=async(id: any,value: any)=>{await js(`(()=>{const e=document.getElementById(${JSON.stringify(id)});e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('change',{bubbles:true}));})()`);await idle();};
  try{
   store.replace(initial());const carId=store.mutate('car.save',{data:{name:'Guide car'}}).result;
   for(const [name,quantity]of [['Unused motor',0],['Owned motor',2]])store.mutate('part.save',{data:{name,quantity,maker:'NSR',tracking:'quantity'}});
   const pdf=path.join(qa,'round2-manual.pdf'),png=path.join(qa,'round2-image.png');fs.writeFileSync(pdf,'%PDF-1.4\nManual fixture\n%%EOF');
   fs.copyFileSync(path.join(__dirname,'../docs/images/slotforge-brand.png'),png);
-  let file=pdf;dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});shell.openPath=async (p: any)=>{opened.push(fs.readFileSync(p));return '';};
+  let file=pdf;dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});shell.openPath=async (p)=>{opened.push(fs.readFileSync(p));return '';};
   await js("(async()=>{page='Workshop';toolboxTab='Manuals and Part Guides';workshopJob=null;guideQuery='';guideCar='';await loadView();})()");await idle();
   await click('[data-action="guide-add"]');await wait("document.querySelector('#dialog').open");await fill({title:'Exploded view',carId});await submit();await idle();assert.equal(store.data.documents.length,1);assert.equal(await js('db.documents[0].data'),undefined);
   await click('[data-action="guide-open"]');await idle();assert.deepEqual(opened[0],fs.readFileSync(pdf));checks.push('upload named PDF linked to car; gallery excludes original; poster opens exact original');

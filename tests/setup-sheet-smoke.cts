@@ -1,10 +1,10 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 // Add setup after docs/ui-reference/add-setup-2026-11 option D: specifications you can type over, positions you
 // can add, part links from a search popover, and a setup sheet that shows exactly what will be saved.
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
  const capture=async (name: any)=>{win.webContents.invalidate();await new Promise(r=>setTimeout(r,400));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
- const act=(a: any,p: Record<string, any>={}): any=>store.mutate(a,{revision:store.data.revision,...p}).result,idle=()=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
+ const act=(a: any,p={})=>store.mutate(a,{revision:store.data.revision,...p}).result,idle=()=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
  const car=act('car.save',{data:{name:'Sheet QA racer',maker:'NSR',scale:'1:32',factory:{motor:'King Evo',rearTyres:'Supergrip',pinion:'12',weight:'78'}}});
  act('part.save',{data:{name:'King Evo',maker:'NSR',reference:'M21',partType:'Motor',quantity:0,tracking:'quantity'}});
  const guide=act('part.save',{data:{name:'Sheet QA wood guide',maker:'Slot.it',reference:'G9',partType:'Guide',quantity:1,tracking:'quantity'}});

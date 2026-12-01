@@ -1,10 +1,10 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{initial}=require('../src/store.cjs');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),{initial}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
- const saved=store.snapshot(),size=win.getSize(),checks=[];const idle=(): any=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
+ const saved=store.snapshot(),size=win.getSize(),checks=[];const idle=()=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
  const shot=async (name: any)=>{await js('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');await new Promise(r=>setTimeout(r,250));await win.webContents.capturePage();await new Promise(r=>setTimeout(r,150));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage()).toPNG());};
  try{
-  store.replace(initial());const act=(a: any,p: any): any=>store.mutate(a,{revision:store.data.revision,...p}).result;
+  store.replace(initial());const act=(a: any,p: any)=>store.mutate(a,{revision:store.data.revision,...p}).result;
   const old=act('car.save',{data:{name:'Aston Martin DBR9 · original',maker:'NSR',scale:'1:32',technical:{motor:'King Evo 21.5k',weight:'86.5'}}});
   const chassis=act('part.save',{data:{name:'Original racing chassis',quantity:1,tracking:'individual',category:'Chassis & mounting',partType:'Chassis'}});act('part.install',{carId:old,partId:chassis,field:'chassis',quantity:1});
   act('work.add',{carId:old,title:'First club race preparation',type:'modification'});

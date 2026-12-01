@@ -1,8 +1,8 @@
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
-const {Store,migrate,publicCar,PUBLIC_FIELDS,TECH_FIELDS}=require('../src/store.cjs');
-const {Network}=require('../src/network.cjs'),{Club}=require('../src/club.cjs');
-const contract=require('../src/timing-schema.cjs'),timing=require('../src/timing-integration.cjs');
-const {fixtures}=require('./support/timing-fixtures.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),os: typeof import('node:os')=require('node:os'),path: typeof import('node:path')=require('node:path');
+const {Store,migrate,publicCar,PUBLIC_FIELDS,TECH_FIELDS}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
+const {Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs'),{Club}: import('../src/club.cjs').ClubApi=require('../src/club.cjs');
+const contract: import('../src/timing-schema.cjs').TimingSchemaApi=require('../src/timing-schema.cjs'),timing: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs');
+const {fixtures}: typeof import('./support/timing-fixtures.cjs')=require('./support/timing-fixtures.cjs');
 function disk(t: any): any{const dir=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-catalogue-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));return dir;}
 function car(store: any): any{store.mutate('car.save',{data:{name:'Example'}});return store.data.cars.at(-1).id;}
 function edit(store: any,id: any,data: any): any{const c=store.data.cars.find((c: any)=>c.id===id);store.mutate('car.save',{id,revision:c.revision,data});}

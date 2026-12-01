@@ -1,5 +1,5 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{DatabaseSync}=require('node:sqlite');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),{DatabaseSync}: typeof import('node:sqlite')=require('node:sqlite');
 module.exports=async(win: any,store: any,root: any,{sharedPreviews,sharedEncoder,media}: any)=>{
  win.webContents.setBackgroundThrottling(false);const errors: any[]=[],checks=[];win.webContents.on('console-message',(event: any,...args: any[])=>{for(const a of [event.message,...args])if(typeof a==='string'&&/Uncaught|ReferenceError|TypeError/.test(a))errors.push(a);});
  const js=async (code: any)=>{try{return await win.webContents.executeJavaScript(code,true);}catch(e){throw Error((e as any).message+'\nScript: '+code.slice(0,260)+'\nRenderer: '+errors.join('\n'));}},wait=async (expression: any)=>{for(let i=0;i<250;i++){if(await js(expression))return;await new Promise(r=>setTimeout(r,40));}throw Error('Thumbnail UI wait failed: '+expression);};
@@ -22,14 +22,14 @@ module.exports=async(win: any,store: any,root: any,{sharedPreviews,sharedEncoder
  await click('[data-action="nav"][data-id="Showroom"]');await wait(`Array.from(document.images).some(i=>i.alt==='A thumbnail test car'&&i.naturalWidth===1600)&&Array.from(document.images).some(i=>i.alt==='A thumbnail test car'&&i.naturalWidth===512)`);
  const revision=store.data.revision;
  const load=(url: any)=>js(`new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve({width:i.naturalWidth,height:i.naturalHeight});i.onerror=()=>reject(Error('Image failed'));i.src=${JSON.stringify(url)};})`);
- const car=(): any=>store.data.cars.find((c: any)=>c.id===id);const gallery=media.project({cars:[car()]}).cars[0].photos[0].data;assert.equal((await load(gallery)).width,1600);assert.equal(store.data.revision,revision);assert.equal(car().picture,original);
+ const car=()=>store.data.cars.find((c: any)=>c.id===id);const gallery=media.project({cars:[car()]}).cars[0].photos[0].data;assert.equal((await load(gallery)).width,1600);assert.equal(store.data.revision,revision);assert.equal(car().picture,original);
  checks.push('detail, spotlight and gallery retain exact 1600px originals; reading thumbnails does not change collection revision');
  // Exercise the production IPC save path, then read from a separate Timing handle.
  await js(`(async()=>{await api('mutate','car.save',{id:${JSON.stringify(id)},revision:${car().revision},data:{picture:${JSON.stringify(replacement)}}});})()`);
  for(let i=0;i<200&&rows().length<2;i++)await new Promise(r=>setTimeout(r,40));assert.equal(rows().length,2);
  await click('[data-action="nav"][data-id="Cars"]');await wait('!!document.querySelector("img[alt^=A]")?.naturalWidth');const changed=await dimensions('img[alt="A thumbnail test car"]');assert.equal(changed.width,512);assert.notEqual(changed.src,small.src);
  const timing=require(process.env.SF_TIMING_THUMBNAIL_ENGINE||'../packages/shared-library/index.cjs'),reader=await timing.open({application:'SlotForge Timing',installationId:'thumbnail-ui-reader',sharedRoot:path.join(root,'shared'),legacyProfiles:[]});
- try{const read=await reader.thumbnail({carId:id});assert(rows().some((r: any)=>r.data===read),'Timing reads the Paddock-generated derivative without an encoder');assert.equal((await reader.car(id,{includeMedia:true})).picture,replacement);}finally{await reader.close();}
+ try{const read=await reader.thumbnail({carId:id});assert(rows().some((r)=>r.data===read),'Timing reads the Paddock-generated derivative without an encoder');assert.equal((await reader.car(id,{includeMedia:true})).picture,replacement);}finally{await reader.close();}
  checks.push('IPC main-photo replacement gets a fresh derivative; independent Timing handle reuses it without encoding and sees exact original');
  await js(`(async()=>{await api('mutate','car.save',{id:${JSON.stringify(id)},revision:${car().revision},data:{picture:''}});})()`);await click('[data-action="nav"][data-id="Overview"]');await click('[data-action="nav"][data-id="Cars"]');assert.equal(await js('!!document.querySelector("img[alt^=A]")'),false);
  await wait('!!document.querySelector("img[alt^=B]")?.naturalWidth');assert.equal((await dimensions('img[alt="B shared photograph"]')).width,512);assert.equal(store.data.cars.find((c: any)=>c.id===duplicate).picture,original);

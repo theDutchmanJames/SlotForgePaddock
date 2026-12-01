@@ -1,11 +1,11 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 module.exports=async(win: any,store: any,root: any,{network,localLibrary}: any)=>{
  win.webContents.setBackgroundThrottling(false);const errors: any[]=[],checks=[];win.webContents.on('console-message',(event: any,...args: any[])=>{for(const a of [event.message,...args])if(typeof a==='string'&&/Uncaught|ReferenceError|TypeError/.test(a))errors.push(a);});
  const js=(code: any)=>win.webContents.executeJavaScript(code,true),wait=async (expression: any)=>{for(let i=0;i<300;i++){if(await js(expression))return;await new Promise(r=>setTimeout(r,40));}throw Error('Settings UI wait: '+expression+'\n'+await js('document.body.innerText'));};
  const click=async (selector: any)=>{await wait(`!!document.querySelector(${JSON.stringify(selector)})`);await js(`document.querySelector(${JSON.stringify(selector)}).click()`);await wait('!actionBusy&&!viewPendingKey');};
  const fill=async (values: any)=>{for(const [key,value]of Object.entries(values))await js(`(()=>{const el=document.querySelector('#modal-form [name='+${JSON.stringify(key)}+']');el.value=${JSON.stringify(value)};el.dispatchEvent(new Event('input',{bubbles:true}));})()`);};
- const submit=async(): Promise<any>=>{await js('document.querySelector("#modal-form").requestSubmit()');await wait('!document.querySelector("#dialog").open&&!modalSaving&&!viewPendingKey');};
+ const submit=async()=>{await js('document.querySelector("#modal-form").requestSubmit()');await wait('!document.querySelector("#dialog").open&&!modalSaving&&!viewPendingKey');};
  const photo=async (name: any)=>{await js('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');fs.writeFileSync(path.join(root,name+'.png'),(await win.webContents.capturePage()).toPNG());};
  await wait('!!db&&!viewPendingKey');store.mutate('car.save',{data:{name:'Settings test car'}});
  await click('[data-action="nav"][data-id="Connections"]');assert.equal(await js('!!document.querySelector("[data-action=start-sharing]")'),false);assert.equal(await js('!!document.querySelector("[data-action=local-library-access]")'),false);

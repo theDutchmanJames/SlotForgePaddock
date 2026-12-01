@@ -1,6 +1,6 @@
-const test=require('node:test'),assert=require('node:assert/strict');
-const pace=require('../renderer/pace-model.js'),timing=require('../src/timing-integration.cjs');
-const {fixtures}=require('./support/timing-fixtures.cjs');
+const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const pace=require('../renderer/pace-model.js'),timing: import('../src/timing-integration.cjs').TimingIntegrationApi=require('../src/timing-integration.cjs');
+const {fixtures}: typeof import('./support/timing-fixtures.cjs')=require('./support/timing-fixtures.cjs');
 test('lane records follow accepted corrections and withdrawals, never pit or invalid laps',()=>{
  const f=fixtures();timing.receive(f.store,f.normal);
  let rows=pace.laneRecords(f.store.data,'car-a');assert.equal(rows.length,1);assert.equal(rows[0].best,10000);assert.equal(rows[0].bestLap.number,1);assert.equal(rows[0].recordedAt,'2026-10-31T10:01:10.000Z');

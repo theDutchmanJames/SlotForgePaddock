@@ -1,16 +1,16 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 module.exports=async({win,store,js,wait,click,fill,submit,qa,dialog}: any)=>{
  const checks=[],open=dialog.showOpenDialog;
- const p=(reference: any,extra: Record<string, any>={}): any=>({kind:'part',name:'Batch motor '+reference,manufacturer:'Batch fixture',reference,category:'Motors & motor parts',partType:'Motor',specifications:[],...extra});
- const file=(name: any,products: any): any=>{const dest=path.join(qa,name);fs.writeFileSync(dest,JSON.stringify({format:'slotforge-catalogue',version:1,products}));return dest;};
+ const p=(reference: any,extra={})=>({kind:'part',name:'Batch motor '+reference,manufacturer:'Batch fixture',reference,category:'Motors & motor parts',partType:'Motor',specifications:[],...extra});
+ const file=(name: any,products: any)=>{const dest=path.join(qa,name);fs.writeFileSync(dest,JSON.stringify({format:'slotforge-catalogue',version:1,products}));return dest;};
  const a=file('batch-a.json',[p('UNIQUE'),p('CONFLICT'),p('DUP')]),b=file('batch-b.json',[p('DUP'),p('CONFLICT',{specifications:[{name:'RPM',value:'30000',unit:'rpm'}]})]);
  const count=store.data.parts.length;
  try{
   await js(`page='Import & Export';catalogueReview=null;render()`);
   dialog.showOpenDialog=async(_w: any,options: any)=>{assert.ok(options.properties.includes('openDirectory'));return {canceled:false,filePaths:[qa]};};
   const before=new Set(fs.readdirSync(qa));await click('[data-action="catalogue-kit"]');await fill({scope:'groups',currency:'GBP'});await js(`document.querySelector('#catalogue-kit-scope').dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('[name="group-part-tyres"]').checked=true;document.querySelector('[name="group-part-motors-motor-parts"]').checked=true;`);await submit();
-  const folder=fs.readdirSync(qa).find((n: any)=>n.startsWith('SlotForge-catalogue-kits-')&&!before.has(n));assert.ok(folder);for(const name of fs.readdirSync(path.join(qa,folder)))assert.equal(JSON.parse(fs.readFileSync(path.join(qa,folder,name),'utf8')).reference.pricing.currency,'GBP');assert.equal(fs.readdirSync(path.join(qa,folder)).length,2);assert.deepEqual(JSON.parse(fs.readFileSync(path.join(qa,folder,'part-tyres.json'),'utf8')).reference.parts,{'Wheels & tyres':['Tyre']});
+  const folder=fs.readdirSync(qa).find((n)=>n.startsWith('SlotForge-catalogue-kits-')&&!before.has(n));assert.ok(folder);for(const name of fs.readdirSync(path.join(qa,folder)))assert.equal(JSON.parse(fs.readFileSync(path.join(qa,folder,name),'utf8')).reference.pricing.currency,'GBP');assert.equal(fs.readdirSync(path.join(qa,folder)).length,2);assert.deepEqual(JSON.parse(fs.readFileSync(path.join(qa,folder,'part-tyres.json'),'utf8')).reference.parts,{'Wheels & tyres':['Tyre']});
   checks.push('native folder picker exports separate scoped tyre and motor templates without overwriting existing files');
   dialog.showOpenDialog=async(_w: any,options: any)=>{assert.ok(options.properties.includes('multiSelections'));return {canceled:false,filePaths:[a,b]};};
   await click('[data-action="catalogue-pick"]');assert.equal(await js('catalogueReview.preview.rows.length'),3);assert.equal(await js('catalogueReview.collapsed'),1);assert.equal(await js('catalogueReview.preview.rows[1].status'),'conflict');assert.match(await js(`document.querySelector('#main').innerText`),/batch-b.json/i);assert.equal(store.data.parts.length,count);

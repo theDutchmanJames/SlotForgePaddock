@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 module.exports=async({win,store,js,wait,click,fill,submit,qa,dialog}: any)=>{
  const checks=[],frames=()=>js('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))');
  await js("source='local';page='Parts';partId=null;partsTab='Stock';partQuery='';partCategory='';partTypeFilter='';render();");await click('[data-action="add-part"]');

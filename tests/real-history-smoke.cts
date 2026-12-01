@@ -1,11 +1,11 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 // Real Car History editor after docs/ui-reference/real-history-2026-11 option A: classification cards, driver
 // chips, quick result buttons, source cards and the live overview card.
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
  const capture=async (name: any)=>{win.webContents.invalidate();await new Promise(r=>setTimeout(r,400));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
  const shoot=async (name: any)=>{{const [w,h]=win.getSize();win.setSize(w,h+1);await new Promise(r=>setTimeout(r,300));win.setSize(w,h);}const was=await js('db.settings.theme');await js("db.settings.theme='light';applyTheme()");await capture(name+'-light.png');await js(`db.settings.theme=${JSON.stringify(was)};applyTheme()`);await capture(name+'.png');};
- const idle=(): any=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
+ const idle=()=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
  const car=store.mutate('car.save',{revision:store.data.revision,data:{name:'History QA Porsche 962',maker:'Slot.it',scale:'1:32',realHistory:{classification:'Unverified',team:'',drivers:'A. Rossi',sources:[{title:'Old results',url:'https://example.com/results'}]}}}).result;
  await js(`(async()=>{source='local';page='Cars';carId=${JSON.stringify(car)};section='Real Car History';await loadView()})()`);await idle();
  await click('[data-action="history-edit"]');await wait('!!document.querySelector(".rh-win")');

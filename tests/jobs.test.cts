@@ -1,19 +1,19 @@
-const test=require('node:test');
-const assert=require('node:assert/strict');
-const fs=require('node:fs');
-const os=require('node:os');
-const path=require('node:path');
-const {Store,migrate,validateDatabase,makePackage}=require('../src/store.cjs');
-const {available}=require('../src/workshop.cjs');
-const act=(s: any,a: any,p: Record<string, any>={}): any=>s.mutate(a,{...p,revision:s.data.revision}).result;
-const car=(s: any,name='Car'): any=>s.mutate('car.save',{data:{name,technical:{weight:'80'}}}).result;
-const part=(s: any,name='Motor',quantity=1,tracking='individual'): any=>s.mutate('part.save',{data:{name,quantity,tracking,category:'Component',condition:'New'}}).result;
-const install=(s: any,c: any,p: any,field='motor',quantity=1): any=>s.mutate('part.install',{carId:c,partId:p,quantity,field,position:field});
-const save=(s: any,c: any): any=>{s.mutate('setup.save',{carId:c,name:'Club target'});return s.data.setups[0].id;};
-const start=(s: any,id: any): any=>act(s,'job.start',{setupId:id});
-const view=(s: any,id: any): any=>s.plan('job.view',{id});
-const step=(s: any,a: any,id: any,p: Record<string, any>={}): any=>act(s,a,{id,confirmed:true,...p});
-function fixture(): any{const s=new Store(),c=car(s),p=part(s);install(s,c,p);const setup=save(s,c),j=start(s,setup);return {s,c,p,setup,j};}
+const test: typeof import('node:test')=require('node:test');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict');
+const fs: typeof import('node:fs')=require('node:fs');
+const os: typeof import('node:os')=require('node:os');
+const path: typeof import('node:path')=require('node:path');
+const {Store,migrate,validateDatabase,makePackage}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
+const {available}: import('../src/workshop.cjs').WorkshopApi=require('../src/workshop.cjs');
+const act=(s: any,a: any,p={})=>s.mutate(a,{...p,revision:s.data.revision}).result;
+const car=(s: any,name='Car')=>s.mutate('car.save',{data:{name,technical:{weight:'80'}}}).result;
+const part=(s: any,name='Motor',quantity=1,tracking='individual')=>s.mutate('part.save',{data:{name,quantity,tracking,category:'Component',condition:'New'}}).result;
+const install=(s: any,c: any,p: any,field='motor',quantity=1)=>s.mutate('part.install',{carId:c,partId:p,quantity,field,position:field});
+const save=(s: any,c: any)=>{s.mutate('setup.save',{carId:c,name:'Club target'});return s.data.setups[0].id;};
+const start=(s: any,id: any)=>act(s,'job.start',{setupId:id});
+const view=(s: any,id: any)=>s.plan('job.view',{id});
+const step=(s: any,a: any,id: any,p={})=>act(s,a,{id,confirmed:true,...p});
+function fixture(){const s=new Store(),c=car(s),p=part(s);install(s,c,p);const setup=save(s,c),j=start(s,setup);return {s,c,p,setup,j};}
 
 test('starting a job freezes the target without moving stock or changing actual settings',()=>{
   const {s,c,setup,j}=fixture(),before=s.snapshot();assert.deepEqual(s.data.jobs[0].target,s.data.setups[0]);assert.equal(view(s,j).remaining,0);assert.deepEqual(s.snapshot(),before);
@@ -21,7 +21,7 @@ test('starting a job freezes the target without moving stock or changing actual 
   assert.equal(s.data.cars.find((x: any)=>x.id===c).technical.motor,'Motor');
   assert.equal(makePackage(s.data,[c],{setups:true}).cars[0].jobs,undefined);
 });
-test('partial jobs survive restart and preserve intended versus actual settings and used stock',(t: any)=>{
+test('partial jobs survive restart and preserve intended versus actual settings and used stock',(t)=>{
   const {s,c,j}=fixture(),dir=fs.mkdtempSync(path.join(os.tmpdir(),'sf-jobs-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));s.file=path.join(dir,'database.json');
   step(s,'job.remove',j,{installationId:s.data.installations[0].id});
   s.mutate('car.save',{id:c,revision:s.data.cars[0].revision,data:{technical:{weight:'90'}}});
@@ -64,7 +64,7 @@ test('current test records capture partial actual inventory and job identity; hi
 test('job writes and assembly replacements roll back on persistence failure',()=>{
   const {s,j}=fixture(),before=s.snapshot();s.persist=()=>{throw Error('Disk full');};assert.throws(()=>step(s,'job.remove',j,{installationId:s.data.installations[0].id}),/Disk full/);assert.deepEqual(s.snapshot(),before);
 });
-function grouped(): any{const s=new Store(),c=car(s),tyres=part(s,'Tyres',6,'quantity'),motor=part(s),a=act(s,'assembly.create',{name:'Drive unit',components:[{partId:tyres,quantity:2,field:'rearTyres',position:'Rear'},{partId:motor,quantity:1,field:'motor',position:'Motor'}]});return {s,c,a,tyres,motor};}
+function grouped(){const s=new Store(),c=car(s),tyres=part(s,'Tyres',6,'quantity'),motor=part(s),a=act(s,'assembly.create',{name:'Drive unit',components:[{partId:tyres,quantity:2,field:'rearTyres',position:'Rear'},{partId:motor,quantity:1,field:'motor',position:'Motor'}]});return {s,c,a,tyres,motor};}
 test('stored assembly replacement releases used stock, reserves a new dedicated lot and keeps identity',()=>{
   const {s,a}=grouped(),replacement=part(s,'Soft tyres',8,'quantity'),old=s.data.assemblies[0].components[0].partId,total=s.data.parts.reduce((n: any,p: any)=>n+p.quantity,0);
   act(s,'assembly.replace',{id:a,componentId:old,partId:replacement,confirmed:true});const assembly=s.data.assemblies[0],p=s.data.parts.find((p: any)=>p.id===old),newId=assembly.components[0].partId;

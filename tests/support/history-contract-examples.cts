@@ -1,8 +1,8 @@
 'use strict';
 // Synthetic contract artifacts only; no application database is opened.
-const crypto=require('node:crypto');
-const {capability}=require('../fixtures/contracts/shared-racing-history-v1/contract.cjs');
-const {fixtures}=require('./timing-fixtures.cjs'),{digest}=require('../../src/timing-integration.cjs');
+const crypto: typeof import('node:crypto')=require('node:crypto');
+const {capability}: typeof import('../fixtures/contracts/shared-racing-history-v1/contract.cjs')=require('../fixtures/contracts/shared-racing-history-v1/contract.cjs');
+const {fixtures}: typeof import('./timing-fixtures.cjs')=require('./timing-fixtures.cjs'),{digest}: import('../../src/timing-integration.cjs').TimingIntegrationApi=require('../../src/timing-integration.cjs');
 const clone=structuredClone,sha=(bytes: any)=>crypto.createHash('sha256').update(bytes).digest('hex');
 function examples(): any{
  const f=fixtures(),base={version:1,databaseId:f.normal.databaseId,recoveryId:'recovery-example-1'},editor={installationId:'timing-editor-a',application:'SlotForge Timing',name:'Example race director'};

@@ -1,5 +1,5 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {initial}=require('../src/store.cjs');
+const assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
+const {initial}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');
 module.exports=async({win,store,js,wait,click,submit,qa}: any)=>{
  const checks=[];store.data=initial();store.persist(store.data);const first=store.mutate('car.save',{data:{name:'Aston Martin DB9R',maker:'NSR',owner:'James',technical:{motor:'King Evo 21.5k',pinion:'9',gear:'27',weight:'83'}}}).result,second=store.mutate('car.save',{data:{name:'Club Corvette',maker:'Slot.it',technical:{pinion:'8',gear:'27'}}}).result;
  store.mutate('custom.add',{label:'Pit slot <b>literal</b>',type:'number'});const custom=store.data.customFields[0].id;store.mutate('car.save',{id:first,revision:store.data.cars[0].revision,data:{custom:{[custom]:'0'}}});

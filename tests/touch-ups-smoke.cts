@@ -1,13 +1,13 @@
 'use strict';
-const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path'),assert: typeof import('node:assert/strict')=require('node:assert/strict');
 // The six touch-ups after docs/ui-reference/touch-ups-2026-11: Record work, Print & PDF, Cover options,
 // AI instructions, Start a rebuild and Plan & checklist.
 module.exports=async({win,store,js,wait,click,fill,submit,qa}: any)=>{
  const capture=async (name: any)=>{{const [w,h]=win.getSize();win.setSize(w,h+1);await new Promise(r=>setTimeout(r,300));win.setSize(w,h);}win.webContents.invalidate();await new Promise(r=>setTimeout(r,400));fs.writeFileSync(path.join(qa,name),(await win.webContents.capturePage(undefined,{stayHidden:true,stayAwake:true})).toPNG());};
- const act=(a: any,p: Record<string, any>={}): any=>store.mutate(a,{revision:store.data.revision,...p}).result,idle=()=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
+ const act=(a: any,p={})=>store.mutate(a,{revision:store.data.revision,...p}).result,idle=()=>wait('!actionBusy&&!viewPendingKey&&!modalSaving');
  const image='data:image/png;base64,'+fs.readFileSync(path.join(__dirname,'../assets/icon.png')).toString('base64');
  const car=act('car.save',{data:{name:'Touch QA BMW Z4',maker:'NSR',scale:'1:32',picture:image}});act('car.save',{data:{name:'Touch QA Porsche 962',maker:'Slot.it',scale:'1:32'}});
- const open=(): any=>js(`(async()=>{source='local';page='Cars';carId=${JSON.stringify(car)};section='Overview';await loadView()})()`);
+ const open=()=>js(`(async()=>{source='local';page='Cars';carId=${JSON.stringify(car)};section='Overview';await loadView()})()`);
  await open();await idle();
  // Record work: tiles set the category; quick dates and intervals; the reminder only saves when switched on.
  await click('[data-action="add-work"]');await wait('!!document.querySelector(".tu-work")');
