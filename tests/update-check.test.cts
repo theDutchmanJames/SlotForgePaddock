@@ -175,6 +175,26 @@ test('the page to open is built from this repository and the version only', asyn
   assert.equal(U.pageUrl(REPO, '1.7.0'), `${HOME}/releases/tag/1.7.0`);
 });
 
+test('a remembered release gives no links when the homepage is no usable repository', async (t) => {
+  const f = fixture(t);
+  await f.u.check();
+  // The same profile, opened by a copy whose package.json homepage is not a GitHub repository.
+  const other = new U.UpdateCheck({
+    profile: f.profile,
+    current: '1.6.0',
+    homepage: 'https://example.com/x/y',
+    now: () => f.clock.now,
+    fetch: async () => {
+      throw Error('no request expected');
+    },
+  });
+  assert.equal(other.status().latest?.version, '1.7.0', 'the remembered release is still shown');
+  assert.throws(
+    () => other.releaseUrl(),
+    (e: Error & { code?: string }) => e.code === 'NO_REPOSITORY'
+  );
+});
+
 test('a just-published release waits an hour before the notice, so every download is attached', async (t) => {
   const f = fixture(t, { reply: () => answer(latest('v1.7.0', { published_at: new Date(Date.UTC(2026, 10, 17, 11, 30)).toISOString() })) });
   const s = await f.u.check();

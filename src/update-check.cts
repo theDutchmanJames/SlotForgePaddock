@@ -301,6 +301,8 @@ class UpdateCheck {
   /** The release page to open: built from the repository and the validated version tag only. */
   releaseUrl() {
     if (!this.status().latest) throw fault('There is no newer version to download.');
+    // A release saved earlier, with no usable repository now: no address to send anyone to.
+    if (!this.repo) throw fault(this.unavailable!, 'NO_REPOSITORY');
     return pageUrl(this.repo, this.state.latest!.tag);
   }
 
