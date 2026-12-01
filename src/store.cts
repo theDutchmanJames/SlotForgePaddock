@@ -764,7 +764,8 @@ class Store {
   declare persistedAssets: Set<string>;
   declare persistedData: Collection;
   declare storageRecoveryFile: string | null | undefined;
-  declare pendingWrite: Promise<void> | null | undefined;
+  /** The running save; its value is not used (test helpers hold it with their own promise). */
+  declare pendingWrite: Promise<unknown> | null | undefined;
   declare lastWrite: LastWrite | undefined;
   declare photoPreviewWrites: { revision: number; ids: string[] } | null | undefined;
   declare lastCommand: LastCommand | null | undefined;

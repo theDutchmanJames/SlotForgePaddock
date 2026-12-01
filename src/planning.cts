@@ -1,4 +1,19 @@
-import type { Car, Collection, Job, Part, Photo, Supply } from '../types/domain.js';
+import type {
+  Car,
+  Collection,
+  Job,
+  JobPhoto,
+  JobPlan,
+  JobStep,
+  Focus,
+  Part,
+  Photo,
+  Planning,
+  Shelf,
+  ShoppingLine,
+  ShoppingList,
+  Supply
+} from '../types/domain.js';
 const validPhoto = (f: JobPhoto) => {
   const m = (require('./lazy-assets.cjs') as import('./lazy-assets.cjs').LazyAssetsApi).property(f, 'data')?.meta;
   return m
@@ -437,127 +452,28 @@ const api = { empty, validate, mutate, pruneFocus, photoData };
 module.exports = api;
 export type PlanningApi = typeof api;
 
-/** A purchase's stock identity: a catalogue part, a workshop supply, or free text not yet linked. */
-export type PurchaseItem = {
-  kind: 'part' | 'supply' | 'free';
-  /** Set for part and supply; never for free text. */
-  id?: string;
-  /** Free text only. */
-  name?: string;
-  maker?: string;
-  reference?: string;
-};
-/** A unit price in minor units (cents) and a three-letter currency code. */
-export type Price = { minor: number; currency: string };
-export type PurchaseReceipt = {
-  id: string;
-  quantity: number;
-  /** How much of the receipt came out of the outstanding order. */
-  fromOrdered: number;
-  /** ISO time stamp. */
-  receivedAt: string;
-  supplier?: string;
-  price?: Price;
-};
-export type OrderEvent = {
-  id: string;
-  type: 'ordered' | 'cancelled';
-  quantity: number;
-  date: string;
-  supplier: string;
-  price?: Price;
-};
-export type ReceiptCorrection = {
-  id: string;
-  receiptId: string;
-  quantity: number;
-  fromOrdered: number;
-  restoredOrdered: number;
-  reason: string;
-  date: string;
-};
-export type RequirementState = 'active' | 'satisfied' | 'removed' | 'completed' | 'cancelled';
-/** The build or workshop plan that generated a purchase's quantity. */
-export type PurchaseRequirement = {
-  kind: 'build' | 'job';
-  id: string;
-  needed: number;
-  state: RequirementState;
-};
-export type ShoppingChecklistState = {
-  version: 1;
-  quantity: number;
-  done: boolean;
-  deleted: boolean;
-  manualQuantity?: boolean;
-};
-/** Purchasing v1 metadata (src/purchasing.cjs); absent on a legacy line until its next upgrade. */
-export type Purchase = {
-  version: 1;
-  item: PurchaseItem;
-  /** The free-text description a linked item replaced. */
-  originalItem?: PurchaseItem;
-  listId: string;
-  ordered: number;
-  legacyReceived: number;
-  receipts: PurchaseReceipt[];
-  price?: Price;
-  requirement?: PurchaseRequirement;
-  checklist?: ShoppingChecklistState;
-  orderBaseline?: number;
-  orderLog?: OrderEvent[];
-  receiptCorrections?: ReceiptCorrection[];
-};
-export type ShoppingLine = {
-  id: string;
-  /** Empty for supply and free-text purchases. */
-  partId: string;
-  /** Empty when not bought for a workshop job. */
-  jobId: string | null;
-  buildId?: string;
-  buildName?: string;
-  buildCarId?: string;
-  quantity: number;
-  received: number;
-  notes: string;
-  supplier: string;
-  /** YYYY-MM-DD or empty. */
-  date: string;
-  url?: string;
-  created: string;
-  updated: string;
-  purchase?: Purchase;
-};
-export type ShoppingListSource = { kind: 'general' | 'job' | 'build' | 'manual'; id?: string };
-export type ShoppingList = { id: string; name: string; source: ShoppingListSource };
-/** A build or job whose requirements have been generated into the checklist. */
-export type ChecklistSource = { kind: 'build' | 'job'; id: string };
-export type JobStep = { id: string; text: string; done: boolean };
-export type JobPhoto = { id: string; stage: 'Before' | 'After'; name: string; data: string };
-export type JobPlan = {
-  jobId: string;
-  priority: 'Low' | 'Normal' | 'High';
-  /** YYYY-MM-DD or empty. */
-  targetDate: string;
-  waiting: boolean;
-  checklist: JobStep[];
-  photos: JobPhoto[];
-};
-/** A Showroom group. */
-export type Shelf = { id: string; name: string; carIds: string[] };
-/** A photograph's focus point, in percent. */
-export type Focus = { carId: string; photoKey: string; x: number; y: number };
-/** Collection.planning. */
-export type Planning = {
-  shopping: ShoppingLine[];
-  jobs: JobPlan[];
-  shelves: Shelf[];
-  focus: Focus[];
-  /** Set by the first purchasing write (src/purchasing.cjs upgrade). */
-  purchasingVersion?: 1;
-  shoppingLists?: ShoppingList[];
-  shoppingChecklistSources?: ChecklistSource[];
-};
+// The planning records are domain types (types/domain.d.ts); exported here too for the modules that use them.
+export type {
+  PurchaseItem,
+  Price,
+  PurchaseReceipt,
+  OrderEvent,
+  ReceiptCorrection,
+  RequirementState,
+  PurchaseRequirement,
+  ShoppingChecklistState,
+  Purchase,
+  ShoppingLine,
+  ShoppingListSource,
+  ShoppingList,
+  ChecklistSource,
+  JobStep,
+  JobPhoto,
+  JobPlan,
+  Shelf,
+  Focus,
+  Planning
+} from '../types/domain.js';
 /**
  * The collection records planning writes read and change. A Collection is one once Collection.planning
  * is Planning; scoped writes (src/shopping-write.cjs) pass a workspace with only what their actions read.
