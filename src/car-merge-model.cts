@@ -46,7 +46,8 @@ type MergeBackup = {
   digest?: string;
   databaseId: string;
   recoveryId: string;
-  dependencyToken: string;
+  /** Only approve() reads it: the token the proposal was reviewed against. */
+  dependencyToken?: string;
 };
 type Linked = { id: string; carId?: string; setupId?: string; jobId?: string };
 const collections = ['documents', 'setups', 'tests', 'jobs', 'events'] as const;
@@ -72,7 +73,15 @@ const car = (db: Pick<MergeDb, 'cars'>, id: string) => {
   return c;
 };
 const historyKey = (source: string, session: string, participant: string) => JSON.stringify([source, session, participant]);
-function init(db: MergeDb) {
+/** Adds the merge collections to a collection that lacks them (a plain or stored Collection); it touches nothing else. */
+function init(
+  db: Partial<
+    Pick<
+      MergeDb,
+      'mergeMeta' | 'mergeProposals' | 'mergeMappings' | 'mergeInclusions' | 'mergeArchives' | 'mergeChunks' | 'mergeCompanions'
+    >
+  >
+) {
   if (db.mergeMeta) return;
   db.mergeMeta = { version: 1, revision: 0 };
   for (const key of [
@@ -240,7 +249,11 @@ function graph(db: MergeDb, id: string) {
   ]);
   return {
     car: original,
-    ...Object.fromEntries(collections.map(k => [k, (db[k] as Linked[]).filter(r => ids.has(r.carId!))])),
+    // Each record collection, filtered to the graph's cars (fromEntries alone would lose the keys).
+    ...(Object.fromEntries(collections.map(k => [k, (db[k] as Linked[]).filter(r => ids.has(r.carId!))])) as Pick<
+      MergeDb,
+      (typeof collections)[number]
+    >),
     installations,
     assemblies,
     parts: db.parts.filter(p => partIds.has(p.id)),
@@ -1060,7 +1073,7 @@ function validate(db: MergeDb, before?: MergeDb) {
 function mappingPage(
   db: { id: string; mergeMeta?: MergeMeta | null; mergeMappings?: MergeMapping[] },
   recoveryId: string,
-  input: { limit?: number; cursor?: string } = {}
+  input: { limit?: number; cursor?: string | null } = {}
 ) {
   check(
     input &&

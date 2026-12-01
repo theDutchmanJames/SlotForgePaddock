@@ -151,7 +151,7 @@ function install(reader: LibraryReader): MergeIndex {
     contribution,
     active: edges.size > 0,
     revision: meta?.revision || 0,
-    mappings: (input?: { limit?: number; cursor?: string }) =>
+    mappings: (input?: { limit?: number; cursor?: string | null }) =>
       require('./car-merge-model.cjs').mappingPage(
         {
           id: reader.id,

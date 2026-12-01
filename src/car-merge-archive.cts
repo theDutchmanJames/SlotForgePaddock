@@ -1,6 +1,6 @@
 'use strict';
 // Private Phase 2 storage primitive. No renderer, IPC or HTTP entry point.
-import type { ArchiveNode, MergeArchive, MergeChunk } from '../types/any-src-services.js';
+import type { ArchiveNode, MergeArchive, MergeChunk, MergeGraph } from '../types/any-src-services.js';
 const { cloneJSON: clone }: import('./json-data.cjs').JsonData = require('./json-data.cjs'),
   lazy: import('./lazy-assets.cjs').LazyAssetsApi = require('./lazy-assets.cjs');
 const crypto: typeof import('node:crypto') = require('node:crypto');
@@ -82,7 +82,11 @@ function freeze(graph: Record<string, unknown>, archiveId: string) {
   };
   return { chunks, tree, digest: digest(graph) };
 }
-function thaw(archive: MergeArchive, chunks: MergeChunk[]) {
+/** A stored archive record holds a frozen car graph (src/car-merge-model.cjs archive()). */
+function thaw(archive: MergeArchive, chunks: MergeChunk[]): MergeGraph;
+/** Any frozen value: thaw() reads only the archive's id, tree and digest. */
+function thaw(archive: Pick<MergeArchive, 'id' | 'tree' | 'digest'>, chunks: MergeChunk[]): unknown;
+function thaw(archive: Pick<MergeArchive, 'id' | 'tree' | 'digest'>, chunks: MergeChunk[]) {
   const rows = new Map<string, MergeChunk>(chunks.filter(c => c.archiveId === archive.id).map(c => [c.id, c])),
     used = new Set<string>();
   function member<K extends string | number>(out: Record<K, unknown>, key: K, n: ArchiveNode) {

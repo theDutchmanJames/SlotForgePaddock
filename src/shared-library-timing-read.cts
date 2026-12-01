@@ -293,9 +293,49 @@ function page(r: LibraryReader, q: Query, sql: string, args: SqlArg[] = []) {
     rows = r.db.prepare('SELECT * FROM temp.timing_page ORDER BY rowid LIMIT ? OFFSET ?').all(q.limit, q.offset);
   return { rows, total, offset: q.offset, nextOffset: q.offset + rows.length < total ? q.offset + rows.length : null };
 }
-function read(store: LibraryStore, input: LibraryInput) {
+/** A row as SQLite answers it. */
+type SqlRow = Record<string, import('node:sqlite').SQLOutputValue>;
+/** The snapshot every reply was read from. */
+interface TimingIdentity {
+  version: number;
+  databaseId: string;
+  recoveryId: string | undefined;
+  token: LibraryReader['token'];
+}
+/** The reply of read() for each kind. */
+export interface TimingReadReplies {
+  /** Timing's Results restoration: one page of the active sessions. */
+  resultSessions: TimingIdentity & { rows: SqlRow[]; nextOffset: number | null };
+  /** One session's state, or null when it does not exist. */
+  sessionState: TimingIdentity & { row: SqlRow | null };
+  /** The active session IDs of a source. */
+  sessionIds: TimingIdentity & { ids: string[] };
+  /** One page of the race classes of the collection's cars. */
+  classes: TimingIdentity & { rows: SqlRow[]; total: number; offset: number; nextOffset: number | null };
+  /** One page of the lap records. */
+  records: TimingIdentity & { scope: string } & ReturnType<typeof page>;
+  /** A car's summary and one page of its tracks. */
+  carStatistics: TimingIdentity & { carId: string; summary: ReturnType<typeof summary>; tracks: ReturnType<typeof page> };
+  /** The Timing home page. */
+  home: TimingIdentity & {
+    summary: ReturnType<typeof summary>;
+    weekStart: string;
+    topDistanceCars: SqlRow[];
+    topWinners: SqlRow[];
+    recentSessions: SqlRow[];
+    fastestThisWeek: SqlRow | null;
+  };
+}
+/** Whatever read() answers when the kind is not known from the input's type. */
+export type TimingReadReply = TimingReadReplies[keyof TimingReadReplies];
+function read<K extends keyof TimingReadReplies>(
+  store: LibraryStore,
+  input: LibraryInput & { kind: K }
+): TimingReadReplies[K];
+function read(store: LibraryStore, input: LibraryInput): TimingReadReply;
+function read(store: LibraryStore, input: LibraryInput): TimingReadReply {
   const q = query(input);
-  return Q.read(store, input.token, (r: LibraryReader) => {
+  return Q.read(store, input.token, (r: LibraryReader): TimingReadReply => {
     const identity = { version: 1, databaseId: r.id, recoveryId: r.epoch, token: r.token };
     if (['resultSessions', 'sessionState', 'sessionIds'].includes(input.kind)) {
       // Timing's Results restoration relies on these small metadata reads. Keep

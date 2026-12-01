@@ -6,7 +6,12 @@ type Worker = import('node:worker_threads').Worker;
 const path: typeof import('node:path') = require('node:path'),
   { Worker }: typeof import('node:worker_threads') = require('node:worker_threads');
 /** What collection-open-worker.cjs reports: whether the file is ready to open, and what Store needs to adopt it. */
-type Prepared = { ready: boolean; token?: unknown; recoveryFile?: unknown };
+type Prepared = {
+  ready: boolean;
+  token?: unknown;
+  /** Store.storageRecoveryFile of the worker's Store: the copy kept before an upgrade, if one was made. */
+  recoveryFile?: InstanceType<import('./store.cjs').StoreApi['Store']>['storageRecoveryFile'];
+};
 type Message = { error?: string; code?: string; value?: Prepared };
 class CollectionOpener {
   declare timeoutMs: number;

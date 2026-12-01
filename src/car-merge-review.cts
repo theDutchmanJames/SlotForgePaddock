@@ -5,7 +5,9 @@ import type {
   LibraryError,
   MergeContribution,
   MergeDb,
+  MergeArchive,
   MergeInclusion,
+  MergeMapping,
   MergeProposal,
   MergeRace
 } from '../types/any-src-services.js';
@@ -14,22 +16,49 @@ const M: import('./car-merge-model.cjs').CarMergeModelApi = require('./car-merge
   A: import('./car-merge-archive.cjs').CarMergeArchiveApi = require('./car-merge-archive.cjs');
 const { cloneJSON: clone }: import('./json-data.cjs').JsonData = require('./json-data.cjs'),
   lazy: import('./lazy-assets.cjs').LazyAssetsApi = require('./lazy-assets.cjs');
-/** A review query from the merge editor; each field is checked where its action uses it. */
+/** The fields of a review query that each action reads (read() checks them where it uses them). */
+type ReviewQueries = {
+  list: { completed?: boolean };
+  candidates: { main?: boolean; search?: string };
+  inspect: { id: string };
+  rows: { id: string; revision?: number; group: string };
+  /** A late inclusion's evidence (late), or a proposal's history row (key). */
+  evidence: { id: string; path?: string[] } & ({ late: true; key?: string } | { late?: false; key: string });
+  photo: { id: string; key: string };
+  document: { id: string; key: string };
+  archives: {};
+  archive: { id: string; path?: string[] };
+  archiveAsset: { id: string; path: string[] };
+  late: {};
+};
+type ReviewAction = keyof ReviewQueries;
+/** A review query from the merge editor, by action; paged actions take offset and limit. */
 type ReviewQuery = {
-  databaseId: string;
-  recoveryId?: string;
-  action: string;
-  offset?: number;
-  limit?: number;
-  completed?: boolean;
-  main?: boolean;
-  search?: string;
-  id: string;
-  revision?: number;
-  group: string;
-  late?: boolean;
-  key: string;
-  path?: string[];
+  [A in ReviewAction]: { databaseId: string; recoveryId?: string; action: A; offset?: number; limit?: number } & ReviewQueries[A];
+}[ReviewAction];
+type Base = { databaseId: string; recoveryId: string };
+type Page<T> = { rows: T[]; total: number; offset: number; limit: number };
+type Entry = ReturnType<typeof nodeEntries>[number];
+type Attachment = ReturnType<typeof attachment>;
+type CarName = ReturnType<typeof name>;
+/** One row of a review section; each section has its own row shape. */
+type ReviewRow = ReturnType<typeof rows>[number];
+/** read()'s reply to each action. */
+type ReviewReplies = {
+  list: Base & Page<ReturnType<typeof summary>> & { pending: number };
+  candidates: Base & Page<{ id: string; name: string; detail: string }>;
+  inspect: Base & ReturnType<typeof inspect>;
+  rows: Base & Page<ReviewRow>;
+  evidence: Base & Page<Entry> & { title: string };
+  photo: Attachment;
+  document: Attachment;
+  archives: Base & Page<MergeMapping & { mainName: CarName; retiredName: CarName }>;
+  archive: Base &
+    Page<Entry> &
+    Pick<MergeArchive, 'id' | 'created' | 'side'> & { carName: string; mainCarId: string; mainName: CarName; readOnly: boolean };
+  archiveAsset: Attachment;
+  late: Base &
+    Page<MergeInclusion & ReturnType<typeof history> & { canInclude: boolean; mainName: CarName; retiredName: CarName }>;
 };
 /** An object node of stored JSON (a car, an archive branch). */
 type Tree = { [key: string]: unknown };
@@ -114,7 +143,7 @@ function rows(db: MergeDb, p: MergeProposal, group: string) {
       };
     });
   if (group === 'settings')
-    return require('./car-merge-settings.cjs')
+    return (require('./car-merge-settings.cjs') as import('./car-merge-settings.cjs').CarMergeSettingsApi)
       .rows(db, p.mainCarId, p.retiredCarId)
       .map((r: SettingsRow) => ({
         ...r,
@@ -252,7 +281,7 @@ function inspect(db: MergeDb, p: MergeProposal, recoveryId: string) {
 function archive(db: MergeDb, id: string) {
   const a = db.mergeArchives?.find(a => a.id === id);
   if (!a) fail('MERGE_NOT_FOUND', 'Archive not found.');
-  return { a, graph: A.thaw(a, db.mergeChunks) as ReturnType<import('./car-merge-model.cjs').CarMergeModelApi['graph']> };
+  return { a, graph: A.thaw(a, db.mergeChunks) };
 }
 function nodeAt(root: unknown, path: unknown) {
   if (
@@ -309,7 +338,9 @@ function attachment(value: unknown, document?: Document) {
   if (!match || !allowed.has(match[1])) fail('INVALID_ATTACHMENT', 'This attachment cannot be previewed.');
   return { data: value, mime: match[1], name: document?.name || 'paddock-archive-image.png' };
 }
-function read(db: MergeDb, recoveryId: string, q: ReviewQuery) {
+/** Answers one review query; a query whose action is known gets that action's reply. */
+function read<Q extends ReviewQuery>(db: MergeDb, recoveryId: string, q: Q): ReviewReplies[Q['action']];
+function read(db: MergeDb, recoveryId: string, q: ReviewQuery): ReviewReplies[ReviewAction] {
   if (!q || q.databaseId !== db.id) fail('DATABASE_MISMATCH', 'The collection changed. Reopen Review.');
   if (q.recoveryId && q.recoveryId !== recoveryId)
     fail('RECOVERY_CHANGED', 'The database was restored. Reopen Review.');
@@ -349,7 +380,7 @@ function read(db: MergeDb, recoveryId: string, q: ReviewQuery) {
   if (q.action === 'rows') {
     const p = proposal(db, q.id);
     if (q.revision !== p.revision) fail('MERGE_REVIEW_STALE', 'Another reviewer saved this review. Reopen it.');
-    return { ...base, ...page(rows(db, p, q.group), q) };
+    return { ...base, ...page<ReviewRow>(rows(db, p, q.group), q) };
   }
   if (q.action === 'evidence') {
     const item = q.late ? db.mergeInclusions.find(i => i.id === q.id) : proposal(db, q.id);
@@ -420,8 +451,8 @@ function read(db: MergeDb, recoveryId: string, q: ReviewQuery) {
   if (q.action === 'archiveAsset') {
     const g = archive(db, q.id).graph,
       value = nodeAt(g, q.path),
-      parent = nodeAt(g, q.path!.slice(0, -1)) as Document;
-    return attachment(value, q.path!.at(-1) === 'data' && parent.mime ? parent : undefined);
+      parent = nodeAt(g, q.path.slice(0, -1)) as Document;
+    return attachment(value, q.path.at(-1) === 'data' && parent.mime ? parent : undefined);
   }
   if (q.action === 'late') {
     const evidence = new Map<string, MergeContribution>(M.contributions(db).map(r => [r.key, r]));
@@ -450,3 +481,4 @@ function read(db: MergeDb, recoveryId: string, q: ReviewQuery) {
 const api = { read, rows, inspect };
 module.exports = api;
 export type CarMergeReviewApi = typeof api;
+export type { ReviewQuery, ReviewReplies };

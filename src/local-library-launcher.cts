@@ -32,12 +32,11 @@ function command({
   execPath = process.execPath,
   appPath,
   env = process.env
-}: {
-  packaged: boolean;
-  execPath?: string;
-  appPath: string;
-  env?: NodeJS.ProcessEnv;
-}): LaunchCommand {
+}: { execPath?: string; env?: NodeJS.ProcessEnv } & (
+  | { packaged: true; appPath?: string }
+  // A development launch starts Electron with the app folder.
+  | { packaged: false; appPath: string }
+)): LaunchCommand {
   const executable = packaged ? env.PORTABLE_EXECUTABLE_FILE || env.APPIMAGE || execPath : execPath;
   if (!path.isAbsolute(executable) || !fs.statSync(executable).isFile())
     throw Error('Local launcher executable is unavailable.');

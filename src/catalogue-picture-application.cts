@@ -21,10 +21,11 @@ const unresolved = (row: Pick<PictureJobRow, 'attempt'>) => ['uncertain', 'pendi
 const terminal = (row: PictureJobRow) => ['applied', 'unchanged', 'rejected'].includes(row.attempt?.status as string);
 class PictureApplication {
   declare previews: PicturePreviews;
-  declare club: PictureClub;
+  /** null for a local library: only Dealership mode uses the club. */
+  declare club: PictureClub | null;
   declare work: SaveWork | null;
   declare error: string | undefined;
-  constructor(previews: PicturePreviews, club: PictureClub) {
+  constructor(previews: PicturePreviews, club: PictureClub | null) {
     this.previews = previews;
     this.club = club;
     this.work = null;
@@ -55,7 +56,7 @@ class PictureApplication {
   async lookup(attempt: PictureAttempt): Promise<PictureAnswer> {
     this.check(attempt);
     const i = attempt.intent;
-    if (attempt.mode === 'dealership') return this.club.lookupPicture(i);
+    if (attempt.mode === 'dealership') return this.club!.lookupPicture(i); // !: Dealership mode always has a club
     const result = await require('./domain-tasks.cjs').run(this.previews.getStore(), {
       kind: 'receipt',
       command: A.command({ intent: i })
@@ -221,7 +222,7 @@ class PictureApplication {
       dispatched = true;
       const answer =
         a.mode === 'dealership'
-          ? await this.club.submitPicture(payload)
+          ? await this.club!.submitPicture(payload) // !: Dealership mode always has a club
           : {
               status: 'accepted',
               result: (

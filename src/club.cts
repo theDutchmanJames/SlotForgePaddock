@@ -107,6 +107,41 @@ interface JournalEntry {
 }
 /** Options of a save: snapshot false skips the returned copy; commandId makes a retry safe. */
 type SaveOptions = { snapshot?: boolean; commandId?: string; [key: string]: unknown };
+/** A proposal the dealership received before: its status and, for a reviewed picture, the review's result. */
+interface DuplicateReceipt {
+  id: string;
+  status: string;
+  duplicate: true;
+  result?: Record<string, unknown> & { duplicate: true };
+}
+/** What receive() and receiveAsync() answer: a newly received (pending) proposal, or one received before. */
+type ProposalReceipt = DuplicateReceipt | { id: string; status: 'pending'; duplicate?: undefined; result?: undefined };
+type StoreSave = Awaited<ReturnType<StoreInstance['mutateAsync']>>;
+/** The copy a club save answers with: the collection (unless snapshot is false) and the club's state. */
+interface ClubSaveCopy {
+  data: ReturnType<StoreInstance['snapshot']> | undefined;
+  collection: ReturnType<StoreInstance['metadata']>;
+  club: ReturnType<Club['status']>;
+}
+/**
+ * What mutate() and propose() answer: queued for Review (queued true), saved at once or unchanged (queued false),
+ * or a save the club passed to the collection itself (no club yet, or Review on the dealership computer).
+ */
+type ClubSave =
+  | (ClubSaveCopy & { queued: true; message: string; result?: undefined })
+  | (ClubSaveCopy & { queued: false; result: unknown; message?: undefined })
+  | (StoreSave & { queued?: undefined; message?: undefined });
+/** A proposal's comparison for Review (inspect()), with a catalogue picture's current and proposed photograph. */
+type ProposalPreview = Omit<ReturnType<Club['inspect']>['view'], 'changes'> & {
+  /** The before-and-after rows (simulation() answers untyped data; its rows are ChangeRow). */
+  changes: ChangeRow[];
+  pictureComparison?: {
+    current: { picture: string };
+    proposed: { picture: string };
+    name: string;
+    imageUrl: string;
+  };
+};
 class Club {
   declare decodeCataloguePicture: (picture: unknown) => Promise<unknown>;
   declare main: StoreInstance;
@@ -556,7 +591,7 @@ class Club {
       scope: prepared?.scope || s.lastCommand?.scope
     };
   }
-  receipt(input: ClubCommand) {
+  receipt(input: ClubCommand): { existing: DuplicateReceipt; record?: undefined } | { existing?: undefined; record: ClubProposal } {
     M.check(this.coordinator, 'This computer is not in Dealership Mode.');
     M.command(input);
     M.check(typeof input.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(input.id), 'Invalid proposal ID.');
@@ -620,7 +655,7 @@ class Club {
     delete record.reviewer;
     return { record };
   }
-  receive(input: ClubCommand) {
+  receive(input: ClubCommand): ProposalReceipt {
     const receipt = this.receipt(input);
     if (receipt.existing) return receipt.existing;
     transactions.run(
@@ -633,8 +668,8 @@ class Club {
     );
     return { id: input.id, status: 'pending' };
   }
-  async receiveAsync(input: ClubCommand, authorize = () => {}) {
-    return this.main.withIdle(async () => {
+  async receiveAsync(input: ClubCommand, authorize = () => {}): Promise<ProposalReceipt> {
+    return this.main.withIdle(async (): Promise<ProposalReceipt> => {
       authorize();
       const receipt = this.receipt(input);
       if (receipt.existing) return receipt.existing;
@@ -690,8 +725,8 @@ class Club {
       }
     };
   }
-  preview(id: string) {
-    const view: Record<string, unknown> = this.inspect(id).view,
+  preview(id: string): ProposalPreview {
+    const view: ProposalPreview = this.inspect(id).view,
       q = this.main.data.club!.proposals.find(q => q.id === id) as ClubProposal | undefined;
     if (q?.action === 'catalogue.picture') {
       const i = q.payload.intent;
@@ -772,7 +807,7 @@ class Club {
     await transactions.runAsync(this.main, () => this.prepareReview(p), { scoped: !!this.main.deferredState });
     return this.status();
   }
-  async mutate(action: MutateAction, payload: Record<string, unknown> = {}, options: SaveOptions = {}) {
+  async mutate(action: MutateAction, payload: Record<string, unknown> = {}, options: SaveOptions = {}): Promise<ClubSave> {
     const store = this.store;
 
     return store.withIdle(() => {
@@ -780,7 +815,7 @@ class Club {
       return this.mutateReady(action, payload, options);
     });
   }
-  async mutateReady(action: MutateAction, payload: Record<string, unknown> = {}, options: SaveOptions = {}) {
+  async mutateReady(action: MutateAction, payload: Record<string, unknown> = {}, options: SaveOptions = {}): Promise<ClubSave> {
     if (!this.store.data.club) return this.store.mutateAsync(action, payload, options);
     if (this.active && action === 'submission.add' && payload.wishlistImport)
       M.check(
@@ -916,14 +951,14 @@ class Club {
   }
   // Retain explicit proposals for already queued work and older peers. Normal
   // application edits enter through mutate() and the shared review policy.
-  async propose(action: MutateAction, payload: Record<string, unknown> = {}, options: SaveOptions = {}) {
+  async propose(action: MutateAction, payload: Record<string, unknown> = {}, options: SaveOptions = {}): Promise<ClubSave> {
     const store = this.store;
     return store.withIdle(() => {
       M.check(this.store === store, 'The collection changed.');
       return this.proposeReady(action, payload, options);
     });
   }
-  async proposeReady(action: MutateAction, payload: Record<string, unknown> = {}, options: SaveOptions = {}) {
+  async proposeReady(action: MutateAction, payload: Record<string, unknown> = {}, options: SaveOptions = {}): Promise<ClubSave> {
     if (this.active && action === 'submission.add' && payload.wishlistImport)
       M.check(
         this.device.pair?.wishlistCarFiles === 1,

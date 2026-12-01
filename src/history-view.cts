@@ -26,7 +26,21 @@ interface HistoryViewInput {
   page?: string;
   offset?: number;
   resultToken?: string;
+  /** Compare pace (pace-* operations, forwarded to src/history-pace.cjs): the search text. */
+  query?: string;
+  /** Compare pace: the snapshot the page was read from. */
+  snapshot?: string;
+  /** Compare pace: the two sides of pace-compare. */
+  left?: PaceSelection;
+  right?: PaceSelection;
+  /** An original-only session (the original operation, forwarded to src/shared-library-originals.cjs). */
+  originId?: string;
 }
+/** One side of a pace comparison (src/history-pace.cjs). */
+type PaceSelection = Extract<
+  Parameters<import('./history-pace.cjs').HistoryPaceApi['read']>[1],
+  { operation: 'pace-compare' }
+>['left'];
 /** Which laps a consistency figure counts. */
 interface LapFilter {
   sourceId?: string;

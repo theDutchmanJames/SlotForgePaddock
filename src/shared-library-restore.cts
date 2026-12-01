@@ -68,7 +68,12 @@ function receipt(s: LibraryState, marker: RestoreMarker, duplicate: boolean) {
     reopenRequired: true
   };
 }
-async function restore(file: string, options: LibraryOptions & { sharedRoot: string }, input: LibraryInput) {
+/** A restore reads only the installation, the open collection and the shared folder of the client options. */
+async function restore(
+  file: string,
+  options: Pick<LibraryOptions, 'installationId' | 'openedDatabaseId'> & { sharedRoot: string },
+  input: LibraryInput
+) {
   if (
     !input ||
     !/^[\w-]{1,100}$/.test(input.operationId || '') ||

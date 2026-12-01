@@ -200,7 +200,37 @@ function prepare(store: LibraryStore, input: LibraryInput) {
   after.libraryExtras = [body];
   return S.prepare(store, before, after, result);
 }
-function read(store: LibraryStore, input: LibraryInput) {
+/** The snapshot a page was read from. */
+interface RawIdentity {
+  databaseId: string;
+  recoveryId: string | undefined;
+  token: LibraryReader['token'];
+}
+/** An original-only session as the listings show it. */
+type RawSummary = ReturnType<typeof summary>;
+/** An original's preserved body (src/shared-library-evidence.cjs decode()). */
+type RawOriginal = ReturnType<import('./shared-library-evidence.cjs').SharedLibraryEvidenceApi['decode']>;
+/** The reply of read() for each kind ('sessions' when no kind is given). */
+export interface RawHistoryReplies {
+  sessions: RawIdentity & { rows: RawSummary[]; total: number; offset: number; nextOffset: number | null };
+  detail: RawIdentity & RawSummary & { session: NonNullable<RawOriginal['session']> | null; lapCount: number };
+  laps: RawIdentity &
+    RawSummary & {
+      rows: NonNullable<RawOriginal['laps']>;
+      total: number;
+      offset: number;
+      nextOffset: number | null;
+    };
+}
+/** Whatever read() answers when the kind is not known from the input's type. */
+export type RawHistoryReply = RawHistoryReplies[keyof RawHistoryReplies];
+function read<K extends keyof RawHistoryReplies>(
+  store: LibraryStore,
+  input: LibraryInput & { kind: K }
+): RawHistoryReplies[K];
+function read(store: LibraryStore, input: LibraryInput & { kind?: never }): RawHistoryReplies['sessions'];
+function read(store: LibraryStore, input: LibraryInput): RawHistoryReply;
+function read(store: LibraryStore, input: LibraryInput): RawHistoryReply {
   const kind = input.kind || 'sessions',
     offset = input.offset ?? 0,
     limit = input.limit ?? (kind === 'laps' ? 200 : 50);
@@ -214,7 +244,7 @@ function read(store: LibraryStore, input: LibraryInput) {
     (offset && !input.token)
   )
     fail('INVALID_QUERY', 'Use bounded original history pages and their snapshot token.');
-  return Q.read(store, input.token, (r: LibraryReader) => {
+  return Q.read(store, input.token, (r: LibraryReader): RawHistoryReply => {
     const identity = { databaseId: r.id, recoveryId: r.epoch, token: r.token };
     if (kind === 'sessions') {
       const state = input.state || 'active';

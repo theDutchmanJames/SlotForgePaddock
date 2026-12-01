@@ -3,6 +3,26 @@
 type InboxReader = InstanceType<import('./sqlite-query.cjs').SqliteQueryApi['Reader']> & {
   resultInboxAttached?: boolean;
 };
+/** One unseen result notice (a page row of read() with an offset). */
+export interface ResultNotice {
+  source: string;
+  session: string;
+  hash: string;
+  received: string;
+  name: string | null;
+  revision: number;
+  state: string;
+  /** The first physical participant's car, if any. */
+  primaryCar: string | null;
+  track: string | null;
+  cars: string[];
+  /** The number of corrections, or null when the session has none. */
+  corrections: number | null;
+}
+/** read() without an offset: only the count of unseen notices. */
+export type ResultInboxCount = { total: number } | { total: number; error: string };
+/** read() with an offset: the count and one page of notices. */
+export type ResultInboxPage = { total: number; rows: ResultNotice[] } | { total: number; error: string };
 const path: typeof import('node:path') = require('node:path'),
   { DatabaseSync }: typeof import('node:sqlite') = require('node:sqlite');
 // Read acknowledgements belong to this installation. Results themselves remain
@@ -33,7 +53,9 @@ class ResultInbox {
       reader.resultInboxAttached = true;
     }
   }
-  read(reader: InboxReader, offset: number | null = null) {
+  read(reader: InboxReader, offset: number): ResultInboxPage;
+  read(reader: InboxReader, offset?: number | null): ResultInboxCount | ResultInboxPage;
+  read(reader: InboxReader, offset: number | null = null): ResultInboxCount | ResultInboxPage {
     try {
       return this.readPage(reader, offset);
     } catch {
@@ -44,7 +66,7 @@ class ResultInbox {
       };
     }
   }
-  readPage(reader: InboxReader, offset: number | null = null) {
+  readPage(reader: InboxReader, offset: number | null = null): { total: number } | { total: number; rows: ResultNotice[] } {
     const cacheKey = JSON.stringify([reader.token, this.generation]);
     if (offset === null && this.cache?.key === cacheKey) return { total: this.cache.total };
     this.attach(reader);
@@ -59,10 +81,10 @@ class ResultInbox {
    (SELECT json_extract(p.value,'$.carId') FROM json_each(s.json,'$.payload.participants') p WHERE json_extract(p.value,'$.kind')='physical' LIMIT 1) primaryCar,json_extract(s.json,'$.payload.track.name') track,json_extract(s.json,'$.carIds') cars,
    json_array_length(s.json,'$.history') corrections ${from} ORDER BY s.received DESC,s.key LIMIT 20 OFFSET ?`
       )
-      .all(reader.id, offset) as { cars: string | null; [column: string]: unknown }[];
+      .all(reader.id, offset) as (Omit<ResultNotice, 'cars'> & { cars: string | null })[];
     return {
       total,
-      rows: rows.map((row: { cars: string | null; [column: string]: unknown }) => ({
+      rows: rows.map((row: Omit<ResultNotice, 'cars'> & { cars: string | null }): ResultNotice => ({
         ...row,
         cars: JSON.parse(row.cars || '[]')
       }))
