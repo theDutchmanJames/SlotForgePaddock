@@ -1,0 +1,793 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Settings redesign</title>
+<style>
+/* Timing's fonts, read from the Timing folder next to Paddock. Bahnschrift, Arial Narrow, Segoe UI and Consolas stand in when it is missing. */
+@font-face{font-family:'SF Inter';src:url('../../../../Timing/renderer/fonts/inter/Inter[opsz,wght].ttf') format('truetype');font-weight:100 900}
+@font-face{font-family:'SF Mono';src:url('../../../../Timing/renderer/fonts/robotomono/RobotoMono[wght].ttf') format('truetype');font-weight:100 700}
+@font-face{font-family:'SF Cond';src:url('../../../../Timing/renderer/fonts/barlowcondensed/BarlowCondensed-BoldItalic.ttf') format('truetype');font-weight:700;font-style:italic}
+:root{--bg:#171b21;--panel:#222831;--ink:#e8e6e1;--muted:#98a0ab;--faint:#6b7380;--line:#343b47;
+  --accent:#e5484d;--accent-fill:#d6383e;--accent-text:#f06b6f;--on-accent:#fff;--ok:#3ecf8e;--warn:#f2b705;--blue:#4c9aff;
+  --sunk:color-mix(in srgb,var(--bg) 55%,var(--panel));--quiet:color-mix(in srgb,var(--ink) 4%,var(--panel));
+  --ui:"Segoe UI",'SF Inter',system-ui,sans-serif;--cond:'SF Cond','Bahnschrift','Arial Narrow',sans-serif;--mono:'SF Mono','Roboto Mono',Consolas,monospace}
+[data-theme=light]{--bg:#f1efea;--panel:#fff;--ink:#1d2229;--muted:#656c76;--faint:#8b9099;--line:#d9d6cf;
+  --accent:#d62828;--accent-fill:#d62828;--accent-text:#c42020;--ok:#1e9e64;--warn:#b98500}
+*{box-sizing:border-box}
+html,body{overflow-x:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:13.5px/1.45 var(--ui)}
+button{font:inherit;color:inherit;cursor:pointer}
+p{margin:0}
+.muted{color:var(--muted)}.mono{font-family:var(--mono);font-weight:500}
+.eb{font:700 11px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.h{margin:0;font-family:var(--cond);font-style:italic;font-weight:700;text-transform:uppercase;letter-spacing:.02em;line-height:1.05}
+svg.i{width:16px;height:16px;flex:none}
+
+/* ---------- preview switcher (not part of the design) ---------- */
+.switch{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 20px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
+.switch>b{font:700 11px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.switch>p{margin-left:auto;font-size:12px;color:var(--faint)}
+.seg{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.seg>button{height:26px;padding:0 11px;border:0;border-radius:6px;background:transparent;color:var(--muted);font-size:12.5px;white-space:nowrap}
+.seg>button.on{background:color-mix(in srgb,var(--ink) 13%,var(--panel));color:var(--ink);font-weight:600}
+
+/* ---------- app chrome, as it is today ---------- */
+.chrome{display:flex;align-items:center;gap:22px;height:56px;padding:0 20px;background:color-mix(in srgb,var(--ink) 3%,var(--panel));border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:9px;font:italic 700 24px/1 var(--cond);letter-spacing:.02em;text-transform:uppercase;white-space:nowrap}
+.logo i{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--accent);color:#fff;font-style:normal;font-size:15px}
+.nav{display:flex;gap:16px;font-size:12.5px;color:var(--muted);overflow:hidden;white-space:nowrap;min-width:0}
+.nav span.on{color:var(--ink);font-weight:600;box-shadow:0 2px 0 var(--accent);padding-bottom:3px}
+.review{margin-left:auto;height:30px;padding:0 12px;border:1px solid #b8892b;border-radius:7px;background:transparent;color:#e7b54e;font:italic 700 15px var(--cond);letter-spacing:.06em;flex:none}
+.dbstrip{display:flex;align-items:center;gap:10px;height:40px;padding:0 20px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.dbstrip .sel{height:26px;padding:3px 26px 3px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.dbstrip .saved{margin-left:auto;color:var(--ok)}.dbstrip .saved::before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;border-radius:50%;background:var(--ok)}
+
+/* ---------- button kit (Pit Buttons) ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:32px;padding:0 12px;border:1px solid transparent;border-radius:7px;background:color-mix(in srgb,var(--ink) 8%,var(--panel));color:var(--ink);font-size:13px;white-space:nowrap}
+.btn:hover{background:color-mix(in srgb,var(--ink) 13%,var(--panel))}
+.btn.primary{background:var(--accent-fill);color:var(--on-accent);font-weight:600}.btn.primary:hover{background:var(--accent)}
+.btn.outline{background:transparent;border-color:var(--line)}
+.btn.ghost{background:transparent;color:var(--muted)}.btn.ghost:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.btn.danger{background:transparent;color:var(--accent-text)}.btn.danger:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.btn.small{min-height:28px;padding:0 10px;font-size:12.5px}
+.btn.icon{width:32px;padding:0}.btn.small.icon{width:28px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+
+/* ---------- Settings Sheet kit ---------- */
+.sheet{border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 20px;min-height:52px;padding:10px 16px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row>.t>b{display:block;font-size:13.5px;font-weight:600}
+.row>.t>span{display:block;font-size:12.5px;color:var(--muted)}
+.row>.c{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
+.row.stack{grid-template-columns:minmax(0,1fr)}.row.stack>.c{justify-content:flex-start}
+.row.sub{padding-left:38px;background:color-mix(in srgb,var(--bg) 22%,var(--panel))}
+.val{font:500 12.5px var(--mono);text-align:right}.txt{font-size:13px;text-align:right}
+.sw{position:relative;display:inline-block;width:34px;height:20px;border-radius:10px;background:var(--line);flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .12s}
+.sw.on{background:var(--accent-fill)}.sw.on::after{left:17px}
+.ss{display:inline-flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.ss>span{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:6px;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.ss>span.on{background:color-mix(in srgb,var(--ink) 13%,var(--panel));color:var(--ink);font-weight:600}
+.step{display:inline-flex;align-items:center;height:30px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+.step>i{display:grid;place-items:center;width:28px;height:100%;font-style:normal;color:var(--muted)}
+.step>b{min-width:34px;text-align:center;font:500 13px var(--mono)}
+.unit{font-size:12.5px;color:var(--muted)}
+.dd{display:inline-flex;align-items:center;justify-content:space-between;gap:16px;height:30px;min-width:150px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-size:13px}
+.dd::after{content:"";width:7px;height:7px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px)}
+.path{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-width:0;padding:3px 3px 3px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+.path code{font:500 12px/1.4 var(--mono);overflow-wrap:anywhere;min-width:0}
+.path code em{font-style:normal;color:var(--muted)}
+.pill{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border:1px solid var(--line);border-radius:11px;font-size:11.5px;font-weight:600;white-space:nowrap;color:var(--muted)}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--faint)}
+.pill.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 40%,var(--line))}.pill.ok::before{background:var(--ok)}
+.pill.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,var(--line))}.pill.warn::before{background:var(--warn)}
+.pill.bad{color:var(--accent-text);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}.pill.bad::before{background:var(--accent)}
+.more{border:0;background:none;padding:0;color:var(--ink);font-size:12px;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.small-print{margin:8px 2px 0;font-size:11.5px;color:var(--muted)}
+.gh{margin:22px 2px 8px;font:700 11px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.gh:first-child{margin-top:0}
+.warnbox{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border:1px solid color-mix(in srgb,var(--warn) 40%,var(--line));border-left:3px solid var(--warn);border-radius:10px;background:color-mix(in srgb,var(--warn) 7%,var(--panel));font-size:13px}
+.warnbox svg{color:var(--warn);margin-top:2px}
+.warnbox .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+/* backup history */
+.hist{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;gap:0 14px;font-size:12.5px}
+.hist>div{display:contents}
+.hist>div>*{padding:8px 0;border-top:1px solid var(--line)}
+.hist>div:first-child>*{border-top:0}
+.hist .d{font:500 12px var(--mono)}.hist .s{font:500 12px var(--mono);color:var(--muted);text-align:right}
+.hist .k{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--muted)}
+.hist .k i{width:7px;height:7px;border-radius:50%;background:var(--ok)}.hist .k.f i{background:var(--warn)}.hist .k.f{color:var(--warn)}
+/* storage bar */
+.sbar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--bg);border:1px solid var(--line)}
+.sbar i{display:block;height:100%}
+.slegend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:12px;color:var(--muted)}
+.slegend span::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:2px;background:var(--c)}
+/* theme tiles */
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.tt{display:flex;flex-direction:column;gap:14px;padding:10px 11px;border:1px solid var(--line);border-radius:9px;background:var(--t0);color:var(--t2);font-size:12.5px;text-align:left}
+.tt.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 30%,transparent)}
+.tt>span{display:flex;gap:4px}.tt>span i{width:16px;height:16px;border-radius:4px;border:1px solid rgba(127,127,127,.35)}
+/* banner preview */
+.banner{padding:16px 18px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.banner .h{font-size:28px;margin:4px 0}
+.banner p{color:var(--muted)}
+/* list rows */
+.lrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 14px;min-height:48px;padding:8px 16px;border-top:1px solid var(--line)}
+.lrow:first-child{border-top:0}
+.lrow b{font-weight:600}.lrow .muted{font-size:12px}
+.tag{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:5px;background:color-mix(in srgb,var(--ink) 8%,var(--panel));font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.mt{margin-top:12px}
+
+/* ---------- page frame ---------- */
+.v{display:none}.v.on{display:block}
+.page{max-width:1440px;margin:0 auto;padding:20px 24px 70px}
+.idea{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;align-items:start;margin:0 0 22px;padding:14px 18px;border:1px dashed var(--line);border-radius:12px;background:var(--quiet)}
+.idea .tile{grid-row:span 2;display:grid;place-items:center;width:42px;height:42px;border-radius:10px;background:color-mix(in srgb,var(--ink) 9%,var(--panel));font:italic 700 22px var(--cond)}
+.idea p{max-width:920px;color:color-mix(in srgb,var(--ink) 82%,var(--muted))}
+.phead{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.phead .ptile{display:grid;place-items:center;width:42px;height:42px;border-radius:10px;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));background:color-mix(in srgb,var(--accent) 14%,var(--panel));color:var(--accent-text)}
+.phead .h{font-size:30px}
+.phead p{color:var(--muted)}
+.phead .right{margin-left:auto;display:flex;gap:8px;align-items:center}
+
+/* =================== OPTION A : Safety check, then the sheet =================== */
+.a-check{border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden;margin-bottom:22px}
+.a-check>header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:14px 18px 12px;border-bottom:1px solid var(--line)}
+.a-check>header .h{font-size:22px}
+.a-check>header .when{margin-left:auto;font-size:12px;color:var(--muted)}
+.a-qs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.a-q{display:flex;flex-direction:column;gap:6px;padding:16px 18px;border-left:1px solid var(--line);min-width:0}
+.a-q:first-child{border-left:0}
+.a-q .qh{display:flex;align-items:center;gap:9px;font-weight:600;font-size:14px}
+.a-q .mark{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;flex:none;background:color-mix(in srgb,var(--ok) 18%,var(--panel));color:var(--ok)}
+.a-q.warn{background:color-mix(in srgb,var(--warn) 6%,var(--panel))}
+.a-q.warn .mark{background:color-mix(in srgb,var(--warn) 20%,var(--panel));color:var(--warn)}
+.a-q p{font-size:12.5px;color:var(--muted)}
+.a-q .acts{margin-top:auto;padding-top:6px}
+.a-check>footer{display:flex;flex-wrap:wrap;gap:6px 18px;padding:9px 18px;border-top:1px solid var(--line);background:var(--sunk);font-size:12px;color:var(--muted)}
+.a-check>footer b{color:var(--ink);font-weight:600}
+.a-shell{display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:start}
+.a-rail{position:sticky;top:60px;padding:12px 8px;border:1px solid var(--line);border-radius:12px;background:var(--sunk)}
+.a-rail .lab{padding:12px 10px 4px;font:700 10.5px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.a-rail .lab:first-child{padding-top:2px}
+.a-rail button{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:6px 10px;border:0;border-radius:8px;background:transparent;color:color-mix(in srgb,var(--ink) 82%,var(--muted));text-align:left}
+.a-rail button svg{color:var(--muted)}
+.a-rail button:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.a-rail button.on{background:color-mix(in srgb,var(--ink) 10%,var(--panel));color:var(--ink);font-weight:600}
+.a-rail button.on svg{color:var(--accent)}
+.a-rail button .dot{margin-left:auto;width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.a-page{display:none}.a-page.on{display:block}
+.a-sec{margin-bottom:30px}
+.a-sec>.st{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:10px}
+.a-sec>.st .h{font-size:22px}
+.a-sec>.st p{color:var(--muted);font-size:13px}
+.a-sec>.st .tag{margin-left:auto}
+.a-two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;align-items:start}
+.a-two .sheet.pad{padding:6px 16px}
+
+/* =================== OPTION B : Pit wall =================== */
+.b-alert{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:18px;padding:10px 14px;border:1px solid color-mix(in srgb,var(--warn) 40%,var(--line));border-radius:10px;background:color-mix(in srgb,var(--warn) 7%,var(--panel));font-size:13px}
+.b-alert svg{color:var(--warn)}
+.b-alert .btn{margin-left:auto}
+.b-band{margin-bottom:22px}
+.b-band>.eb{display:flex;align-items:center;gap:10px;margin:0 2px 8px}
+.b-band>.eb::after{content:"";flex:1;height:1px;background:var(--line)}
+.b-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:row dense;gap:10px}
+.b-tile{position:relative;display:flex;flex-direction:column;gap:4px;min-height:146px;padding:14px 16px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-align:left;min-width:0;overflow:hidden}
+.b-tile:hover{border-color:color-mix(in srgb,var(--ink) 25%,var(--line))}
+.b-tile.open{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%,transparent)}
+.b-tile.open::after{content:"";position:absolute;left:50%;bottom:-1px;width:14px;height:7px;margin-left:-7px;background:var(--accent);clip-path:polygon(0 100%,50% 0,100% 100%)}
+.b-tile .top{display:flex;align-items:center;gap:8px}
+.b-tile .top svg{color:var(--muted)}
+.b-tile .top .lamp{margin-left:auto;width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 18%,transparent)}
+.b-tile .top .lamp.warn{background:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 22%,transparent)}
+.b-tile .top .lamp.off{background:var(--faint);box-shadow:none}
+.b-tile .big{margin-top:6px;font:italic 700 27px/1 var(--cond);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b-tile .big.num{font:500 24px/1.1 var(--mono);font-style:normal;text-transform:none;letter-spacing:0}
+.b-tile .sub{font-size:12px;color:var(--muted)}
+.b-tile .vis{margin-top:auto;padding-top:10px}
+.b-tile.danger .dz{margin-top:auto;padding-top:10px;color:var(--accent-text);font-size:13px}
+.b-tile.wide2{grid-column:span 2}
+.slots{display:flex;gap:4px}.slots i{flex:1;height:18px;border-radius:4px;background:color-mix(in srgb,var(--ok) 45%,var(--panel))}
+.slots i.f{background:repeating-linear-gradient(135deg,var(--warn) 0 4px,color-mix(in srgb,var(--warn) 35%,var(--panel)) 4px 8px)}
+.slots i.e{background:transparent;border:1px dashed var(--line)}
+.mini-sw{display:flex;gap:3px}.mini-sw i{width:20px;height:20px;border-radius:5px;border:1px solid rgba(127,127,127,.3)}
+.b-drawer{grid-column:1/-1;border:1px solid var(--accent);border-radius:12px;background:var(--panel);overflow:hidden;animation:drop .16s ease-out}
+@keyframes drop{from{opacity:0;transform:translateY(-6px)}}
+.b-drawer>header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:12px 14px 12px 18px;border-bottom:1px solid var(--line);background:var(--sunk)}
+.b-drawer>header .h{font-size:22px}
+.b-drawer>header .where{font-size:12px;color:var(--muted)}
+.b-drawer>header .x{margin-left:auto}
+.b-cols{display:grid;grid-template-columns:repeat(var(--n,2),minmax(0,1fr));gap:16px;padding:16px 18px 18px}
+.b-cols>div{min-width:0}
+
+/* =================== OPTION C : The data map =================== */
+.c-shell{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:20px;align-items:start}
+.c-mapbox{border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
+.c-mapbox>header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:12px 18px;border-bottom:1px solid var(--line)}
+.c-mapbox>header .h{font-size:20px}
+.c-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-left:auto;font-size:12px;color:var(--muted)}
+.c-legend span{display:inline-flex;align-items:center;gap:7px}
+.c-legend .chipdemo{width:18px;height:12px;border-radius:4px;border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 10%,var(--panel))}
+.c-legend .chipdemo.pc{background:transparent;border:1px dashed var(--muted)}
+.c-map{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.85fr);grid-template-rows:34px auto auto auto;gap:44px 54px;padding:26px 40px 40px;
+  background-image:radial-gradient(color-mix(in srgb,var(--ink) 9%,transparent) 1px,transparent 1px);background-size:18px 18px}
+.c-wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.c-wires path{fill:none;stroke:color-mix(in srgb,var(--ink) 30%,var(--panel));stroke-width:1.6}
+.c-wires path.dash{stroke-dasharray:5 5}
+.c-wires path.warn{stroke:var(--warn)}
+.c-wires path.hot{stroke:var(--accent);stroke-width:2.2}
+.c-wires text{font:600 10.5px var(--ui);fill:var(--muted);letter-spacing:.04em}
+.c-zone{grid-row:1/5;margin:0 -22px -22px;border:1.5px solid color-mix(in srgb,var(--ink) 16%,var(--line));border-radius:16px;background:color-mix(in srgb,var(--bg) 35%,var(--panel));z-index:0}
+.c-zone.pc{grid-column:1/3}
+.c-zone.out{grid-column:3;border-style:dashed;background:transparent}
+.c-zl{grid-row:1;z-index:2;display:flex;align-items:center;gap:10px;min-width:0}
+.c-zl.pc{grid-column:1/3}.c-zl.out{grid-column:3}
+.c-drive{display:flex;align-items:center;gap:10px;margin-left:auto;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:12px;min-width:0}
+.c-drive .db{width:120px;height:8px;border-radius:4px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+.c-drive .db i{display:block;height:100%;width:96%;background:var(--warn)}
+.c-node{position:relative;z-index:2;display:flex;flex-direction:column;gap:5px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-align:left;min-width:0;box-shadow:0 1px 0 rgba(0,0,0,.15)}
+.c-node:hover{border-color:color-mix(in srgb,var(--ink) 28%,var(--line))}
+.c-node.sel{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.c-node .nh{display:flex;align-items:center;gap:9px}
+.c-node .ico{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:color-mix(in srgb,var(--ink) 8%,var(--panel));color:var(--muted);flex:none}
+.c-node .nt{font:italic 700 17px/1.05 var(--cond);text-transform:uppercase;letter-spacing:.02em}
+.c-node .ns{font-size:12px;color:var(--muted)}
+.c-node .nstate{margin-left:auto}
+.c-node.lib{grid-column:1/3;padding:16px 18px;border-width:1.5px}
+.c-node.lib .ico{width:40px;height:40px;background:color-mix(in srgb,var(--accent) 14%,var(--panel));color:var(--accent-text)}
+.c-node.lib .nt{font-size:24px}
+.c-node.ghost{border-style:dashed;background:transparent;box-shadow:none}
+.c-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.c-chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border:1px solid var(--line);border-radius:7px;background:color-mix(in srgb,var(--ink) 9%,var(--panel));font-size:12px;white-space:nowrap}
+.c-chip b{font-weight:600}
+.c-chip.pc{background:transparent;border-style:dashed;border-color:color-mix(in srgb,var(--muted) 70%,var(--line))}
+.c-chip.sel{border-color:var(--accent);border-style:solid;color:var(--ink);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%,transparent)}
+.c-chip .sws{display:flex;gap:2px}.c-chip .sws i{width:9px;height:9px;border-radius:2px}
+.c-stack{display:flex;gap:4px;margin-top:4px}
+.c-stack i{flex:1;height:26px;border-radius:5px;border:1px solid color-mix(in srgb,var(--ok) 45%,var(--line));background:color-mix(in srgb,var(--ok) 14%,var(--panel))}
+.c-stack i.f{border-color:var(--warn);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--warn) 30%,var(--panel)) 0 4px,var(--panel) 4px 8px)}
+.c-log{display:flex;gap:0;overflow-x:auto;border-top:1px solid var(--line);background:var(--sunk)}
+.c-log>.eb{flex:none;align-self:center;padding:0 16px}
+.c-log>div{flex:1 0 160px;padding:10px 14px;border-left:1px solid var(--line);font-size:12px}
+.c-log>div b{display:block;font:500 11.5px var(--mono);color:var(--muted)}
+.c-log>div.w{color:var(--warn)}
+.c-insp{position:sticky;top:60px;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
+.c-insp>header{padding:14px 18px 12px;border-bottom:1px solid var(--line)}
+.c-insp>header .h{font-size:24px;margin:3px 0 6px}
+.c-insp>header .kept{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+.c-insp .body{padding:14px 16px 16px;max-height:calc(100vh - 210px);overflow:auto}
+.c-insp .row{padding:9px 12px;gap:6px 12px}
+.c-insp .row:not(.keep)>.t{grid-column:1/-1}
+.c-insp .row:not(.keep){grid-template-columns:minmax(0,1fr)}
+.c-insp .row:not(.keep)>.c{justify-content:flex-start}
+.c-insp .themes{grid-template-columns:repeat(3,minmax(0,1fr))}
+.c-insp .hist{grid-template-columns:auto minmax(0,1fr) auto}
+.c-insp .hist .k+span{display:none}
+.c-insp>footer{display:flex;gap:8px;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--line);background:var(--sunk);font-size:12px;color:var(--muted)}
+
+/* =================== TODAY =================== */
+.today{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.today figure{margin:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.today figure.tall{grid-row:span 4}
+.today img{display:block;width:100%;height:auto}
+.today figcaption{padding:8px 12px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+
+/* =================== narrow windows =================== */
+@media (max-width:1180px){
+  .a-qs{grid-template-columns:repeat(2,minmax(0,1fr))}.a-q:nth-child(3){border-left:0}.a-q:nth-child(n+3){border-top:1px solid var(--line)}
+  .b-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .c-shell{grid-template-columns:minmax(0,1fr)}
+  .c-insp{position:static}.c-insp .body{max-height:none}
+}
+@media (max-width:900px){
+  .a-shell{grid-template-columns:minmax(0,1fr)}
+  .a-rail{position:static;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px;padding:6px}
+  .a-rail .lab{display:none}.a-rail button{width:auto;white-space:nowrap;flex:none}
+  .a-two{grid-template-columns:minmax(0,1fr)}
+  .b-cols{grid-template-columns:minmax(0,1fr)}
+  .c-map{display:flex;flex-direction:column;gap:12px;padding:16px;background-image:none}
+  .c-wires,.c-zone{display:none}
+  .c-zl{flex-wrap:wrap;margin-top:6px}
+  .c-node{margin-left:16px}
+  .c-node::before{content:"";position:absolute;left:-17px;top:-13px;bottom:-13px;border-left:1.5px solid color-mix(in srgb,var(--ink) 25%,var(--panel))}
+  .c-node::after{content:"";position:absolute;left:-17px;top:22px;width:12px;border-top:1.5px solid color-mix(in srgb,var(--ink) 25%,var(--panel))}
+  .c-drive{margin-left:0}
+  .c-zl.pc{order:0}#n-app{order:1}#n-tim{order:2}#n-lib{order:3}#n-bak{order:4}#n-svc{order:5}.c-zl.out{order:6;margin-top:16px}#n-gh{order:7}#n-usb{order:8}
+  .c-node .nh{flex-wrap:wrap}
+  .c-log{flex-direction:column;overflow:visible}.c-log>.eb{align-self:flex-start;padding:10px 14px 8px}.c-log>div{flex:none;border-left:0;border-top:1px solid var(--line)}
+  .today{grid-template-columns:minmax(0,1fr)}.today figure.tall{grid-row:auto}
+}
+@media (max-width:600px){
+  .page{padding:14px 12px 50px}
+  .nav,.dbstrip .loc{display:none}
+  .chrome{padding:0 12px;gap:10px}.dbstrip{padding:0 12px}
+  .switch{padding:8px 12px}.switch>p{display:none}
+  .phead .h{font-size:26px}.phead .right{display:none}
+  .idea{grid-template-columns:minmax(0,1fr)}.idea .tile{display:none}
+  .row{grid-template-columns:minmax(0,1fr)}.row>.c{justify-content:flex-start}.val{text-align:left}
+  .row.sub{padding-left:16px}
+  .a-qs{grid-template-columns:minmax(0,1fr)}.a-q{border-left:0;border-top:1px solid var(--line)}.a-q:first-child{border-top:0}
+  .a-sec>.st .tag{margin-left:0}
+  .b-grid{grid-template-columns:minmax(0,1fr)}.b-tile.wide2{grid-column:auto}
+  .b-tile{min-height:0}
+  .b-alert .btn{margin-left:0}
+  .lrow{grid-template-columns:minmax(0,1fr) auto}.lrow .tag{display:none}
+  .hist{grid-template-columns:auto minmax(0,1fr) auto}.hist .k+span{display:none}
+  .c-legend{margin-left:0}
+  .c-mapbox>header{padding:12px 14px}
+  .c-node.lib .nt{font-size:20px}
+  .themes{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .c-insp .themes{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .c-drive .db{width:70px}
+}
+</style>
+</head>
+<body>
+
+<div class="switch">
+  <b>Settings redesign</b>
+  <div class="seg" id="pick"><button data-v="A" class="on">Option A</button><button data-v="B">Option B</button><button data-v="C">Option C</button><button data-v="T">Today</button></div>
+  <div class="seg" id="theme"><button data-t="dark" class="on">Dark</button><button data-t="light">Light</button></div>
+  <p>Preview only. Sample data; nothing here is wired to Paddock.</p>
+</div>
+
+<div class="chrome">
+  <div class="logo"><i>&#9889;</i>Paddock</div>
+  <div class="nav"><span>Overview</span><span>Showroom</span><span>Cars</span><span>Parts</span><span>Shopping List</span><span>Build from Scratch</span><span>Workshop</span><span>Library</span><span>Connections</span><span>Import &amp; Export</span><span class="on">Settings</span></div>
+  <button class="review">Review</button>
+</div>
+<div class="dbstrip"><span>Database</span><span class="sel">My collection</span><span class="loc">Local database</span><span class="saved">Saved on this computer</span></div>
+
+<!-- ============================ OPTION A ============================ -->
+<section class="v on" id="v-A"><div class="page">
+  <div class="idea"><div class="tile">A</div><div class="eb">Option A · Safety check first</div>
+    <p>The page opens by answering the questions people come here with: is my collection saved, are my backups working, is there a copy somewhere else, am I up to date. Each answer has its fix right beside it. Below that, the familiar side list is grouped by task, and every setting is one slim row instead of a table plus a paragraph.</p></div>
+
+  <div class="phead"><div class="ptile" data-ic="gear"></div><div><h1 class="h">Settings</h1><p>Make SlotForge feel like your own workshop.</p></div></div>
+
+  <div class="a-check">
+    <header><h2 class="h">Is my data safe?</h2><span class="pill warn">2 things need you</span><span class="when">Checked just now</span></header>
+    <div class="a-qs">
+      <div class="a-q"><div class="qh"><span class="mark" data-ic="check"></span>Your collection is saved</div>
+        <p>Every change goes straight into <b class="mono">library.sqlite</b>, the file Timing shares. Last saved 2 minutes ago.</p>
+        <div class="acts"><button class="btn small outline" data-ic-l="folder">Show the file</button></div></div>
+      <div class="a-q warn"><div class="qh"><span class="mark" data-ic="alert"></span>The last backup failed</div>
+        <p>30 Nov: not enough free space on C:. Paddock keeps 20 GB free. Your newest good backup is from 23 Nov.</p>
+        <div class="acts"><button class="btn small primary">Choose another folder…</button><button class="btn small">Back up now</button></div></div>
+      <div class="a-q warn"><div class="qh"><span class="mark" data-ic="alert"></span>No copy on another drive</div>
+        <p>Your backups sit on C:, the same disk as the collection. A USB disk or second drive survives a broken disk.</p>
+        <div class="acts"><button class="btn small">Back up to a USB disk…</button></div></div>
+      <div class="a-q"><div class="qh"><span class="mark" data-ic="check"></span>Paddock is up to date</div>
+        <p>You have 1.9.2, the newest version. Checked 6 Dec 2026, 21:40.</p>
+        <div class="acts"><button class="btn small outline">Check now</button></div></div>
+    </div>
+    <footer><span>Collection <b>My collection</b></span><span>File <b class="mono">486 MiB</b></span><span>Free on C: <b class="mono">18.6 GiB</b></span><span>Backups <b class="mono">4 kept · every week</b></span></footer>
+  </div>
+
+  <div class="a-shell">
+    <nav class="a-rail" id="a-rail">
+      <div class="lab">Your data</div>
+      <button class="on" data-p="data" data-ic-l="shield">Backups<span class="dot"></span></button>
+      <button data-p="data" data-ic-l="db">Library file</button>
+      <button data-p="data" data-ic-l="drive">Storage</button>
+      <button data-p="data" data-ic-l="refresh">Updates</button>
+      <div class="lab">Look and feel</div>
+      <button data-p="look" data-ic-l="palette">Theme</button>
+      <button data-p="look" data-ic-l="size">Interface size</button>
+      <button data-p="look" data-ic-l="banner">Welcome banner</button>
+      <div class="lab">Your collection</div>
+      <button data-p="coll" data-ic-l="list">Custom fields</button>
+      <button data-p="coll" data-ic-l="bookmark">Saved views</button>
+      <div class="lab">Only if you need it</div>
+      <button data-p="more" data-ic-l="monitor">Background mode</button>
+      <button data-p="more" data-ic-l="plug">Integration services</button>
+      <button data-p="more" data-ic-l="trash">Reset and recovery</button>
+    </nav>
+    <div>
+      <div class="a-page on" id="a-data">
+        <div class="a-sec"><div class="st"><h2 class="h">Backups</h2><p>A complete copy of everything, made while you are away.</p><span class="tag">This computer only</span></div>
+          <div class="a-two"><div data-blk="backups"></div><div class="sheet pad"><div class="gh" style="margin-top:8px">Recent backups</div><div data-blk="history"></div></div></div>
+          <p class="small-print" data-blk="backupNote"></p></div>
+        <div class="a-sec"><div class="st"><h2 class="h">Library file</h2><p>The one file that is your collection.</p><span class="tag">Shared with Timing</span></div><div data-blk="library"></div></div>
+        <div class="a-sec"><div class="st"><h2 class="h">Storage</h2><p>What the file holds and how much room is left.</p></div><div class="sheet" style="padding:14px 16px 4px" data-blk="storageBar"></div><div class="mt" data-blk="storage"></div><p class="small-print" data-blk="storageNote"></p></div>
+        <div class="a-sec"><div class="st"><h2 class="h">Updates</h2><p>Only asks GitHub for the newest version number.</p></div><div data-blk="updates"></div></div>
+      </div>
+      <div class="a-page" id="a-look">
+        <div class="a-sec"><div class="st"><h2 class="h">Theme</h2><p>The same colour choices as SlotForge Timing.</p><span class="tag">Saved with this collection</span></div><div data-blk="theme"></div></div>
+        <div class="a-sec"><div class="st"><h2 class="h">Interface size</h2><p>Text, buttons and menus together.</p><span class="tag">This computer, all collections</span></div><div data-blk="size"></div></div>
+        <div class="a-sec"><div class="st"><h2 class="h">Welcome banner</h2><p>The three lines on Overview.</p></div><div data-blk="banner"></div></div>
+      </div>
+      <div class="a-page" id="a-coll">
+        <div class="a-sec"><div class="st"><h2 class="h">Custom car fields</h2><p>Private, and included in complete backups.</p></div><div data-blk="fields"></div></div>
+        <div class="a-sec"><div class="st"><h2 class="h">Saved views</h2><p>Searches, filters, columns and layout from Cars.</p></div><div data-blk="views"></div></div>
+      </div>
+      <div class="a-page" id="a-more">
+        <div class="a-sec"><div class="st"><h2 class="h">Keep Paddock available</h2><p>What happens when you close the window.</p></div><div data-blk="background"></div></div>
+        <div class="a-sec"><div class="st"><h2 class="h">Advanced integration services</h2><p>Older tools and recovering a submission.</p></div><div data-blk="integration"></div></div>
+        <div class="a-sec"><div class="st"><h2 class="h">Reset</h2><p>Start this collection again from empty.</p></div><div data-blk="reset"></div></div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<!-- ============================ OPTION B ============================ -->
+<section class="v" id="v-B"><div class="page">
+  <div class="idea"><div class="tile">B</div><div class="eb">Option B · Pit wall</div>
+    <p>Every setting is a tile that shows its state at a glance, like the screens on a pit wall: a lamp turns amber where something needs you and stays green where it is fine. Click a tile and its controls drop open right underneath it, in place. There are no sections to visit and nothing long to scroll past.</p></div>
+
+  <div class="phead"><div class="ptile" data-ic="gear"></div><div><h1 class="h">Settings</h1><p>Everything at a glance. Click a tile to change it.</p></div>
+    <div class="right"><span class="pill ok">11 fine</span><span class="pill warn">2 need you</span></div></div>
+
+  <div class="b-alert"><span data-ic="alert"></span><span><b>The last automatic backup failed</b> on 30 Nov 2026: not enough free space on C:.</span><button class="btn small" data-open="backups">Open Backups</button></div>
+
+  <div class="b-band"><div class="eb">Your data</div><div class="b-grid">
+    <button class="b-tile" data-tile="backups"><div class="top"><span data-ic="shield"></span><span class="eb">Backups</span><span class="lamp warn"></span></div>
+      <div class="big">Last one failed</div><div class="sub">Good backup 23 Nov · every week · keep 5</div>
+      <div class="vis"><div class="slots"><i></i><i></i><i></i><i></i><i class="f"></i></div></div></button>
+    <button class="b-tile" data-tile="library"><div class="top"><span data-ic="db"></span><span class="eb">Library file</span><span class="lamp"></span></div>
+      <div class="big">Shared with Timing</div><div class="sub mono" style="font-size:11.5px">…\SlotForge Library\library.sqlite</div>
+      <div class="vis sub">Saved 2 min ago · My collection</div></button>
+    <button class="b-tile" data-tile="storage"><div class="top"><span data-ic="drive"></span><span class="eb">Storage</span><span class="lamp warn"></span></div>
+      <div class="big num">486 MiB</div><div class="sub">18.6 GiB free on C: · below the 20 GB backups need</div>
+      <div class="vis"><div class="sbar"><i style="width:47%;background:var(--blue)"></i><i style="width:3%;background:var(--muted)"></i><i style="width:8%;background:var(--ok)"></i></div></div></button>
+    <button class="b-tile" data-tile="updates"><div class="top"><span data-ic="refresh"></span><span class="eb">Updates</span><span class="lamp"></span></div>
+      <div class="big num">1.9.2</div><div class="sub">The newest version · checked 6 Dec, 21:40</div>
+      <div class="vis sub">Checks only when you ask</div></button>
+  </div></div>
+
+  <div class="b-band"><div class="eb">Look and feel</div><div class="b-grid">
+    <button class="b-tile" data-tile="theme"><div class="top"><span data-ic="palette"></span><span class="eb">Theme</span></div>
+      <div class="big">Dark</div><div class="sub">Saved with this collection</div>
+      <div class="vis"><div class="mini-sw"><i style="background:#171b21"></i><i style="background:#222831"></i><i style="background:#e8e6e1"></i><i style="background:#e5484d"></i></div></div></button>
+    <button class="b-tile" data-tile="size"><div class="top"><span data-ic="size"></span><span class="eb">Interface size</span></div>
+      <div class="big num">100%</div><div class="sub">Standard · this computer, all collections</div>
+      <div class="vis"><div class="ss"><span>90</span><span class="on">100</span><span>110</span><span>125</span></div></div></button>
+    <button class="b-tile" data-tile="banner"><div class="top"><span data-ic="banner"></span><span class="eb">Welcome banner</span></div>
+      <div class="big">My collection</div><div class="sub">Your collection, your workshop</div>
+      <div class="vis sub">Keep every car organised…</div></button>
+    <button class="b-tile" data-tile="background"><div class="top"><span data-ic="monitor"></span><span class="eb">Background mode</span><span class="lamp off"></span></div>
+      <div class="big">Off</div><div class="sub">Paddock quits when you close the window</div>
+      <div class="vis"><span class="sw"></span></div></button>
+  </div></div>
+
+  <div class="b-band"><div class="eb">Your collection</div><div class="b-grid">
+    <button class="b-tile wide2" data-tile="fields"><div class="top"><span data-ic="list"></span><span class="eb">Custom car fields</span></div>
+      <div class="big num">4</div><div class="sub">Chassis number · Receipt no. · Magnet removed · Box condition</div>
+      <div class="vis"><span class="tag">Text</span> <span class="tag">Text</span> <span class="tag">Yes / no</span> <span class="tag">Choice</span></div></button>
+    <button class="b-tile wide2" data-tile="views"><div class="top"><span data-ic="bookmark"></span><span class="eb">Saved views</span></div>
+      <div class="big num">3</div><div class="sub">Scalextric F1, boxed · Needs work · 1970s Le Mans grid</div>
+      <div class="vis sub">Save a view from Cars to add one</div></button>
+  </div></div>
+
+  <div class="b-band"><div class="eb">Only if you need it</div><div class="b-grid">
+    <button class="b-tile wide2" data-tile="integration"><div class="top"><span data-ic="plug"></span><span class="eb">Integration services</span><span class="lamp"></span></div>
+      <div class="big">Local service ready</div><div class="sub">For older Timing workflows on this computer · recovery files · older connections</div></button>
+    <button class="b-tile" data-tile="collection"><div class="top"><span data-ic="edit"></span><span class="eb">This collection</span></div>
+      <div class="big">My collection</div><div class="sub">Version 1.9.2 · saves after every change · manual backup</div></button>
+    <button class="b-tile danger" data-tile="reset"><div class="top"><span data-ic="trash"></span><span class="eb">Reset</span></div>
+      <div class="big">Start over</div><div class="sub">Empty this collection. A backup is offered first.</div><div class="dz">Reset database…</div></button>
+  </div></div>
+</div></section>
+
+<!-- ============================ OPTION C ============================ -->
+<section class="v" id="v-C"><div class="page">
+  <div class="idea"><div class="tile">C</div><div class="eb">Option C · The data map</div>
+    <p>Settings draws where your collection really lives: the library file on this drive, Timing sharing it, the backup folder beside it, and the one line out to the internet. Click anything on the map to change it in the panel on the right. The map also shows which settings travel inside the collection and its backups (solid) and which belong to this computer only (dashed).</p></div>
+
+  <div class="phead"><div class="ptile" data-ic="gear"></div><div><h1 class="h">Settings</h1><p>Where your SlotForge lives, and how it is looked after.</p></div></div>
+
+  <div class="c-shell">
+    <div class="c-mapbox">
+      <header><h2 class="h">Your collection on this computer</h2>
+        <div class="c-legend"><span><i class="chipdemo"></i>Inside the collection, goes into every backup</span><span><i class="chipdemo pc"></i>This computer only</span></div></header>
+      <div class="c-map" id="c-map">
+        <svg class="c-wires" id="c-wires"></svg>
+        <div class="c-zone pc"></div><div class="c-zone out"></div>
+        <div class="c-zl pc"><span class="eb">This computer · drive C:</span>
+          <button class="c-drive c-hit" data-n="storage"><span class="mono">18.6 GiB free</span><span class="db"><i></i></span><span class="pill warn">Low</span></button></div>
+        <div class="c-zl out"><span class="eb">Outside this computer</span></div>
+
+        <button class="c-node c-hit" id="n-app" data-n="app" style="grid-column:1;grid-row:2">
+          <div class="nh"><span class="ico" data-ic="monitor"></span><div><div class="nt">Paddock 1.9.2</div><div class="ns">This window</div></div></div>
+          <div class="c-chips"><span class="c-chip pc c-hit" data-n="size">Size <b>100%</b></span><span class="c-chip pc c-hit" data-n="background">Closes fully</span></div></button>
+        <button class="c-node c-hit" id="n-tim" data-n="timing" style="grid-column:2;grid-row:2">
+          <div class="nh"><span class="ico" data-ic="timer"></span><div><div class="nt">SlotForge Timing</div><div class="ns">Opens the same file directly</div></div><span class="nstate pill ok">Shared</span></div>
+          <div class="ns">No connection code, no Dealership Mode.</div></button>
+        <button class="c-node c-hit" id="n-gh" data-n="updates" style="grid-column:3;grid-row:2">
+          <div class="nh"><span class="ico" data-ic="cloud"></span><div><div class="nt">GitHub</div><div class="ns">Newest version: 1.9.2</div></div></div>
+          <div class="ns">Asked only when you click Check now.</div></button>
+
+        <button class="c-node lib c-hit" id="n-lib" data-n="library" style="grid-row:3">
+          <div class="nh"><span class="ico" data-ic="db"></span><div style="min-width:0"><div class="nt">library.sqlite</div><div class="ns mono" style="overflow-wrap:anywhere">C:\Users\Sam\Documents\SlotForge Library</div></div><span class="nstate pill ok">Saved 2 min ago</span></div>
+          <div class="eb" style="margin-top:6px">Saved inside this file</div>
+          <div class="c-chips"><span class="c-chip c-hit" data-n="collection">Name <b>My collection</b></span><span class="c-chip c-hit" data-n="theme"><span class="sws"><i style="background:#171b21;border:1px solid #555"></i><i style="background:#e5484d"></i></span>Theme <b>Dark</b></span><span class="c-chip c-hit" data-n="banner">Welcome banner</span><span class="c-chip c-hit" data-n="fields">Custom fields <b class="mono">4</b></span><span class="c-chip c-hit" data-n="views">Saved views <b class="mono">3</b></span><span class="c-chip c-hit" data-n="storage"><b class="mono">486 MiB</b> · 1,284 photos</span></div></button>
+
+        <button class="c-node c-hit" id="n-bak" data-n="backups" style="grid-column:1;grid-row:4">
+          <div class="nh"><span class="ico" data-ic="shield"></span><div><div class="nt">Automatic backups</div><div class="ns">Every week · keep 5 · on C:</div></div><span class="nstate pill warn">Failed</span></div>
+          <div class="c-stack"><i class="f" title="30 Nov failed"></i><i title="23 Nov"></i><i title="16 Nov"></i><i title="9 Nov"></i><i title="2 Nov"></i></div>
+          <div class="ns">30 Nov: not enough space on C:</div></button>
+        <button class="c-node c-hit" id="n-svc" data-n="integration" style="grid-column:2;grid-row:4">
+          <div class="nh"><span class="ico" data-ic="plug"></span><div><div class="nt">Local service</div><div class="ns">Same-computer HTTP for older tools</div></div><span class="nstate pill ok">Ready</span></div>
+          <div class="c-chips"><span class="c-chip pc">Recovery files</span><span class="c-chip pc">Older connections</span></div></button>
+        <button class="c-node ghost c-hit" id="n-usb" data-n="usb" style="grid-column:3;grid-row:4">
+          <div class="nh"><span class="ico" data-ic="usb"></span><div><div class="nt">Another drive</div><div class="ns">USB disk or second drive</div></div></div>
+          <div class="ns" style="color:var(--warn)">No backup lives here yet.</div></button>
+      </div>
+      <div class="c-log"><span class="eb">Logbook</span>
+        <div><b>Today 21:52</b>Saved 3 changes</div>
+        <div class="w"><b>30 Nov 21:12</b>Automatic backup failed</div>
+        <div><b>6 Dec 21:40</b>Checked for updates</div>
+        <div><b>23 Nov 21:04</b>Backup made · 412 MiB</div>
+        <div><b>12 Nov 18:20</b>Library moved, Timing followed</div>
+      </div>
+    </div>
+    <aside class="c-insp" id="c-insp"></aside>
+  </div>
+</div></section>
+
+<!-- ============================ TODAY ============================ -->
+<section class="v" id="v-T"><div class="page">
+  <div class="idea"><div class="tile">&#8212;</div><div class="eb">Today</div>
+    <p>Settings as it is in Paddock 1.9.2: a side list of five sections. Database is a 2300px column of key / value tables and long paths, and the failed backup warning sits halfway down it.</p></div>
+  <div class="today">
+    <figure class="tall"><img src="today-database.png" alt="Database section today"><figcaption>Database</figcaption></figure>
+    <figure><img src="today-appearance.png" alt="Appearance section today"><figcaption>Appearance</figcaption></figure>
+    <figure><img src="today-welcome-banner.png" alt="Welcome banner section today"><figcaption>Welcome banner</figcaption></figure>
+    <figure><img src="today-custom-fields.png" alt="Custom fields section today"><figcaption>Custom fields</figcaption></figure>
+    <figure><img src="today-saved-views.png" alt="Saved views section today"><figcaption>Saved views</figcaption></figure>
+  </div>
+</div></section>
+
+<script>
+/* ---------- icons ---------- */
+const IC = {
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  alert:'<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.2v.1"/>',
+  shield:'<path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6l8-3z"/>',
+  db:'<ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8v-13M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/>',
+  drive:'<rect x="3" y="13" width="18" height="7" rx="2"/><path d="M5 13l2.5-8h9L19 13M16.5 16.5h.1"/>',
+  refresh:'<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/>',
+  palette:'<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.7 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+  size:'<path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3M9 15l3-7 3 7M10 13h4"/>',
+  banner:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h6M7 13h10M7 16h7"/>',
+  list:'<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.1M4.5 12h.1M4.5 18h.1"/>',
+  bookmark:'<path d="M6 3h12v18l-6-4-6 4V3z"/>',
+  monitor:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  plug:'<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0V8zM12 17v4"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+  folder:'<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z"/>',
+  copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  x:'<path d="M6 6l12 12M18 6L6 18"/>',
+  cloud:'<path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8H7z"/>',
+  usb:'<rect x="7" y="9" width="10" height="12" rx="2"/><path d="M9 9V3h6v6M10.5 5.5h.1M13.5 5.5h.1"/>',
+  timer:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/>',
+  library:'<path d="M5 4v16M9 4v16M13 4l5 15.5"/>',
+  download:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'
+};
+const ic = n => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[n]||''}</svg>`;
+
+/* ---------- small builders ---------- */
+const btn = (t, k = '', i = '') => `<button class="btn ${k}"${k.includes('disabled') ? ' disabled' : ''}>${i ? ic(i) : ''}${t}</button>`;
+const row = (t, d, c, cls = '') => `<div class="row ${cls}"><div class="t"><b>${t}</b>${d ? `<span>${d}</span>` : ''}</div><div class="c">${c}</div></div>`;
+const val = v => `<span class="val">${v}</span>`;
+const sw = on => `<span class="sw${on ? ' on' : ''}"></span>`;
+const ss = (opts, on) => `<span class="ss">${opts.map((o, i) => `<span class="${i === on ? 'on' : ''}">${o}</span>`).join('')}</span>`;
+const step = (v, u) => `<span class="step"><i>&minus;</i><b>${v}</b><i>+</i></span><span class="unit">${u}</span>`;
+const pill = (t, k = '') => `<span class="pill ${k}">${t}</span>`;
+const path = (dir, file = '') => `<span class="path"><code><em>${dir}</em>${file}</code><button class="btn small ghost icon" title="Copy">${ic('copy')}</button></span>`;
+const more = '<button class="more">More</button>';
+
+const LIB = 'C:\\Users\\Sam\\Documents\\SlotForge Library', BAK = 'C:\\Users\\Sam\\AppData\\Roaming\\SlotForge Paddock\\Automatic backups';
+
+const THEMES = [['Dark','#171b21','#222831','#e8e6e1','#e5484d',1],['Light','#f1efea','#ffffff','#1d2229','#d62828'],['Midnight blue','#0f1830','#18223f','#e6ecf7','#4c8dff'],
+  ['Forest green','#0f1a14','#17261d','#e3efe6','#34c77b'],['Sunset orange','#24150f','#321e15','#f5e9e1','#ff7a2f'],['Violet','#18121f','#231a2e','#ece4f6','#a46bff'],
+  ['Carbon and yellow','#141414','#1f1f1f','#ececec','#ffd21a'],['Ocean (light)','#e7f0f7','#ffffff','#13202b','#1478c8'],['Custom (your own colours)','#1a1d24','#262a33','#e8e6e1','#e5484d']];
+
+/* ---------- content blocks: every setting and action Settings has today ---------- */
+const BLK = {
+  problem: `<div class="warnbox">${ic('alert')}<div><b>The last automatic backup did not work.</b> Not enough free disk space in ${BAK}. Paddock keeps at least 20 GB free on the drive. Free up space or choose another folder.<div class="acts">${btn('Choose folder…','small')}${btn('Open folder','small outline')}</div></div></div>`,
+  backups: `<div class="sheet">` +
+    row('Automatic backups', 'A complete copy, made when you are not using Paddock. It stops at once when you start working again.', sw(true)) +
+    row('How often', '', ss(['Every day','Every week','Every month'], 1), 'sub') +
+    row('Keep the newest', 'Each backup holds every photo, so many take a lot of space.', step(5, 'backups'), 'sub') +
+    row('Backup folder', 'The standard folder, inside Paddock’s profile on C:. Another drive or a USB disk protects against a broken disk.',
+      path(BAK + '\\') + btn('Choose folder…','small') + btn('Open folder','small outline') + btn('Use standard folder','small outline disabled'), 'stack') +
+    row('Last backup', '30 Nov attempt failed: not enough free space', val('23 Nov 2026, 21:04 · 412 MiB')) +
+    row('Next backup', '', '<span class="txt">Soon, the next time Paddock is not in use</span>') +
+    row('Back up now', 'Make a complete backup into the folder straight away.', btn('Back up now','', 'shield')) + `</div>`,
+  history: `<div class="hist">
+    <div><span class="d">30 Nov 2026 21:12</span><span class="k f"><i></i>Failed</span><span class="muted">Not enough space on C:</span><span class="s">&mdash;</span></div>
+    <div><span class="d">23 Nov 2026 21:04</span><span class="k"><i></i>Automatic</span><span class="muted">Newest good backup</span><span class="s">412 MiB</span></div>
+    <div><span class="d">16 Nov 2026 22:31</span><span class="k"><i></i>Automatic</span><span class="muted"></span><span class="s">409 MiB</span></div>
+    <div><span class="d">09 Nov 2026 20:47</span><span class="k"><i></i>Automatic</span><span class="muted"></span><span class="s">401 MiB</span></div>
+    <div><span class="d">02 Nov 2026 21:55</span><span class="k"><i></i>Automatic</span><span class="muted">Oldest kept</span><span class="s">398 MiB</span></div></div>`,
+  backupNote: 'Only automatic backups of this collection are removed when there are more than you keep. Your own backups and other files in the folder are never touched. Backup settings apply to this computer only.',
+  library: `<div class="sheet">` +
+    row('Shared with Timing', 'Paddock and Timing on this computer use this same file. No connection code or Dealership Mode needed; either app works while the other is closed.', pill('Shared file in use','ok')) +
+    row('Library folder', '', path(LIB), 'stack') +
+    row('Database file', 'Paddock restarts to move it. Timing follows automatically.', path(LIB + '\\', 'library.sqlite') + btn('Move library…','small'), 'stack') +
+    row('Database identity', 'Identifies the opened library, not whether Timing is running.', val('10921dcb-438b-420c-9dbf-a64d459f75a0')) + `</div>`,
+  collection: `<div class="sheet">` +
+    row('Database name', 'Also shown in the Database list at the top.', val('My collection') + btn('Edit preferences…','small','edit')) +
+    row('Version', '', val('1.9.2')) +
+    row('Autosave', '', '<span class="txt">After every change</span>') +
+    row('Back up by hand', 'A portable .sfpbackup file, wherever you like. ' + more, btn('Back up database…','small','db') + btn('Export previous revision','small outline')) +
+    row('Data location', '', path(LIB + '\\', 'library.sqlite'), 'stack') + `</div>` +
+    `<p class="small-print">Portable .sfpbackup files stream records and original media separately. Legacy JSON backups remain supported. SQLite keeps the preceding committed revision internally. Original JSON collections stay untouched after migration; restoring a backup also creates a separate recovery backup.</p>`,
+  storageBar: `<div class="sbar"><i style="width:47%;background:var(--blue)"></i><i style="width:1.3%;background:var(--warn)"></i><i style="width:4%;background:var(--muted)"></i><i style="width:47.7%;background:var(--ok);opacity:.55"></i></div>
+    <div class="slegend"><span style="--c:var(--blue)">Photos &amp; documents 452 MiB</span><span style="--c:var(--warn)">Kept for recovery &amp; sync 12 MiB</span><span style="--c:var(--muted)">Records &amp; indexes 22 MiB</span><span style="--c:var(--ok)">Free on C: 18.6 GiB</span></div>`,
+  storage: `<div class="sheet">` +
+    row('Database file', 'Records, indexes, recovery data and reusable space', val('486 MiB')) +
+    row('Unique photos &amp; documents (encoded)', 'Shared images are stored once', val('452 MiB · 1,284 assets')) +
+    row('Media retained for recovery &amp; sync', '', val('12 MiB')) +
+    row('Logical collection', '', val('471 MiB')) +
+    row('Working metadata / limit', 'A separate memory safeguard', val('38 MiB / 1 GiB')) +
+    row('Free space on this drive', 'Automatic backups need 20 GB free', val('18.6 GiB') + pill('Low','warn')) + `</div>`,
+  storageNote: 'Photos and documents have no collection-wide size cap; individual file limits and free disk space still apply. Keep portable backups on another drive.',
+  updates: `<div class="sheet">` +
+    row('This version', '', val('1.9.2')) +
+    row('Newest version', 'When a newer one is out, Download appears here.', pill('You have the latest version','ok')) +
+    row('Last checked', '', val('6 Dec 2026, 21:40') + btn('Check now','small','refresh')) +
+    row('Check by itself', 'Only in builds that offer it.', sw(false)) + `</div>` +
+    `<p class="small-print">Paddock only asks GitHub for the newest version number; nothing about you or your collection is sent. Paddock never installs anything by itself.</p>`,
+  theme: `<div class="themes">${THEMES.map(t => `<button class="tt${t[5] ? ' on' : ''}" style="--t0:${t[1]};--t2:${t[3]}"><span><i style="background:${t[1]}"></i><i style="background:${t[2]}"></i><i style="background:${t[3]}"></i><i style="background:${t[4]}"></i></span>${t[5] ? '&#10003; ' : ''}${t[0]}</button>`).join('')}</div>
+    <div class="acts mt">${btn('Edit custom colours','small','palette')}</div><p class="small-print">Saved with this collection, so a backup brings your theme back too.</p>`,
+  size: `<div class="sheet">` + row('Interface size', 'Text, buttons and menus together. This computer, all your collections.', '<span class="dd">100% (standard)</span>' + btn('Reset to 100%','small outline')) + `</div>`,
+  sizeLevels: '<p class="small-print">Sizes: 80% · 90% · 100% · 110% · 125% · 150% · 175% · 200%</p>',
+  background: `<div class="sheet">` +
+    row('Keep running when the window closes', 'Timing and Telemetry can keep using enabled connections. This does not turn on LAN sharing. ' + more, sw(false) + pill('Background mode off')) + `</div>` +
+    `<p class="small-print">Reopen Paddock from its tray icon, or launch it again. “Quit Paddock completely” in the icon’s menu stops it. Timing can use the shared file without Paddock running; network and local HTTP clients and Paddock Portal need the service. Your computer can still sleep. Compatible service clients can also start Paddock through its local service registration.</p>`,
+  banner: `<div class="banner"><div class="eb">Your collection, your workshop</div><div class="h">My collection</div><p>Keep every car organised. Preserve the parts, work and setups that make it yours.</p></div><div class="acts mt">${btn('Edit banner text','small','edit')}</div>`,
+  fields: `<div class="sheet">
+    <div class="lrow"><div><b>Chassis number</b><div class="muted">Identity</div></div><span class="tag">Text</span><span></span></div>
+    <div class="lrow"><div><b>Purchase receipt no.</b><div class="muted">Purchase</div></div><span class="tag">Text</span><span></span></div>
+    <div class="lrow"><div><b>Magnet removed</b><div class="muted">Technical</div></div><span class="tag">Yes / no</span><span></span></div>
+    <div class="lrow"><div><b>Box condition</b><div class="muted">Condition</div></div><span class="tag">Choice</span><span></span></div></div>
+    <div class="acts mt">${btn('Add custom field','primary small','plus')}${btn('Open in Library','small','library')}</div>
+    <p class="small-print">Private, and included in complete backups. Rename, reorder, move or delete them under Library › Custom fields.</p>`,
+  views: `<div class="sheet">
+    <div class="lrow"><div><b>Scalextric F1, boxed</b><div class="muted mono">maker:Scalextric class:F1 boxed · grid</div></div>${btn('Open','small')}<button class="btn small ghost icon" title="Remove saved view">${ic('trash')}</button></div>
+    <div class="lrow"><div><b>Needs work</b><div class="muted mono">status:repair · table</div></div>${btn('Open','small')}<button class="btn small ghost icon" title="Remove saved view">${ic('trash')}</button></div>
+    <div class="lrow"><div><b>1970s Le Mans grid</b><div class="muted mono">All cars · list</div></div>${btn('Open','small')}<button class="btn small ghost icon" title="Remove saved view">${ic('trash')}</button></div></div>
+    <p class="small-print">Save a view from Cars to remember your search, usage filters, columns and layout.</p>`,
+  integration: `<div class="sheet">` +
+    row('Local integration service', 'Same-computer HTTP for compatible clients, including older Timing workflows. Separate from the shared file; no LAN sharing. ' + more,
+      pill('Local service ready','ok') + btn('Disable local service','small') + btn('Retry local service','small outline')) +
+    row('Recover a pending submission', 'Open a saved recovery file to retry its exact package to its original host. It does not import cars.', btn('Open recovery file…','small')) +
+    row('Older sharing connections', 'Only for an existing public sharing connection. Use Dealership Mode for new ones.', btn('Recover an older connection…','small outline')) + `</div>` +
+    `<p class="small-print">Turning the service off does not stop Paddock and Timing sharing the file. When a submission is waiting for acknowledgement, a card appears here first with Save recovery file…, Retry same submission and Discard retry copy…</p>`,
+  reset: `<div class="sheet">` + row('Reset database', 'Empties this collection. A backup is offered first; restoring one later is always possible.', btn('Reset database…','danger')) + `</div>`
+};
+const fill = root => root.querySelectorAll('[data-blk]').forEach(el => { el.innerHTML = BLK[el.dataset.blk]; });
+const icons = root => {
+  root.querySelectorAll('[data-ic]').forEach(el => { el.innerHTML = ic(el.dataset.ic); });
+  root.querySelectorAll('[data-ic-l]').forEach(el => { el.insertAdjacentHTML('afterbegin', ic(el.dataset.icL)); el.removeAttribute('data-ic-l'); });
+};
+
+/* ---------- Option A ---------- */
+BLK.backupsA = BLK.backups;
+document.querySelector('#a-data .a-two').insertAdjacentHTML('beforebegin', '<div style="margin-bottom:12px" data-blk="problem"></div>');
+document.querySelector('#a-data .a-sec:nth-child(2)').insertAdjacentHTML('beforeend', '<div class="gh">This collection</div><div data-blk="collection"></div>');
+document.querySelector('#a-look [data-blk=size]').insertAdjacentHTML('afterend', '<div data-blk="sizeLevels"></div>');
+fill(document.getElementById('v-A'));
+document.getElementById('a-rail').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#a-rail button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.a-page').forEach(p => p.classList.toggle('on', p.id === 'a-' + b.dataset.p));
+});
+
+/* ---------- Option B: a tile opens its detail in place, under its row ---------- */
+const BD = {
+  backups: ['Backups', 'This computer only', 2, ['problem','backups'], ['history','backupNote']],
+  library: ['Library file', 'Shared with Timing', 2, ['library'], ['collection']],
+  storage: ['Storage', 'What the file holds', 2, ['storageBar','storage'], ['storageNote']],
+  updates: ['Updates', 'GitHub, version number only', 1, ['updates']],
+  theme: ['Theme', 'Saved with this collection', 1, ['theme']],
+  size: ['Interface size', 'This computer, all collections', 1, ['size','sizeLevels']],
+  banner: ['Welcome banner', 'Shown on Overview', 1, ['banner']],
+  background: ['Keep Paddock available', 'This computer only', 1, ['background']],
+  fields: ['Custom car fields', 'Saved with this collection', 1, ['fields']],
+  views: ['Saved views', 'Saved with this collection', 1, ['views']],
+  integration: ['Advanced integration services', 'Only if you need it', 1, ['integration']],
+  collection: ['This collection', 'Name, version and manual backups', 1, ['collection']],
+  reset: ['Reset', 'Only if you need it', 1, ['reset']]
+};
+const wrap = list => list.map(k => k === 'backupNote' || k === 'storageNote' ? `<p class="small-print">${BLK[k]}</p>` : k === 'storageBar' ? `<div class="sheet" style="padding:14px 16px 6px;margin-bottom:12px">${BLK[k]}</div>` : k === 'history' ? `<div class="gh">Recent backups</div><div class="sheet" style="padding:4px 16px">${BLK[k]}</div>` : k === 'problem' ? `<div style="margin-bottom:12px">${BLK[k]}</div>` : BLK[k]).join('');
+function openTile(id) {
+  document.querySelectorAll('.b-drawer').forEach(d => d.remove());
+  const t = document.querySelector(`.b-tile[data-tile=${id}]`);
+  const was = t.classList.contains('open');
+  document.querySelectorAll('.b-tile').forEach(x => x.classList.remove('open'));
+  if (was) return;
+  t.classList.add('open');
+  const [title, where, n, a, b] = BD[id];
+  const cols = n === 2 ? `<div>${wrap(a)}</div><div>${wrap(b)}</div>` : `<div>${wrap(a)}</div>`;
+  t.insertAdjacentHTML('afterend', `<div class="b-drawer"><header><h3 class="h">${title}</h3><span class="where">${where}</span><button class="btn small ghost icon x" title="Close">${ic('x')}</button></header><div class="b-cols" style="--n:${n}">${cols}</div></div>`);
+}
+document.getElementById('v-B').addEventListener('click', e => {
+  const t = e.target.closest('.b-tile'); if (t) return openTile(t.dataset.tile);
+  const o = e.target.closest('[data-open]'); if (o) { if (!document.querySelector(`.b-tile[data-tile=${o.dataset.open}].open`)) openTile(o.dataset.open); return; }
+  if (e.target.closest('.b-drawer .x')) { document.querySelectorAll('.b-drawer').forEach(d => d.remove()); document.querySelectorAll('.b-tile').forEach(x => x.classList.remove('open')); }
+});
+openTile('backups');
+
+/* ---------- Option C: the map and its inspector ---------- */
+const CD = {
+  backups: ['The backup folder', 'Automatic backups', 'pc', ['problem','backups','history','backupNote'], 'n-bak'],
+  library: ['The library file', 'library.sqlite', 'in', ['library','collection'], 'n-lib'],
+  collection: ['Inside the file', 'This collection', 'in', ['collection'], 'n-lib'],
+  storage: ['Drive C:', 'Storage', 'in', ['storageBar','storage','storageNote'], 'n-lib'],
+  timing: ['SlotForge Timing', 'Sharing the file', 'pc', ['library'], 'n-tim'],
+  updates: ['The line to GitHub', 'Updates', 'pc', ['updates'], 'n-gh'],
+  app: ['This window', 'Paddock on this computer', 'pc', ['size','sizeLevels','background'], 'n-app'],
+  size: ['This window', 'Interface size', 'pc', ['size','sizeLevels'], 'n-app'],
+  background: ['This window', 'Keep Paddock available', 'pc', ['background'], 'n-app'],
+  theme: ['Inside the file', 'Theme', 'in', ['theme'], 'n-lib'],
+  banner: ['Inside the file', 'Welcome banner', 'in', ['banner'], 'n-lib'],
+  fields: ['Inside the file', 'Custom car fields', 'in', ['fields'], 'n-lib'],
+  views: ['Inside the file', 'Saved views', 'in', ['views'], 'n-lib'],
+  integration: ['Next to the file', 'Integration services', 'pc', ['integration','reset'], 'n-svc'],
+  usb: ['A safer place', 'Another drive', 'pc', ['usb'], 'n-usb']
+};
+BLK.usb = `<p style="margin-bottom:12px">All your backups are on C:, the same disk as the collection. If that disk breaks, both go. Point automatic backups at a USB disk or a second drive, or make one portable backup there now.</p><div class="acts">${btn('Choose folder…','primary','folder')}${btn('Back up database…','','db')}</div><p class="small-print">Paddock skips a backup when the drive has less than 20 GB free, and tells you here.</p>`;
+const cwrap = list => list.map(k => k === 'backupNote' || k === 'storageNote' ? `<p class="small-print">${BLK[k]}</p>` : k === 'storageBar' ? `<div style="margin-bottom:12px">${BLK[k]}</div>` : k === 'history' ? `<div class="gh">Recent backups</div>${BLK[k]}` : k === 'problem' ? `<div style="margin-bottom:12px">${BLK[k]}</div>` : `<div style="margin-bottom:12px">${BLK[k]}</div>`).join('');
+let cSel = 'backups';
+function inspect(id) {
+  cSel = id;
+  const [eb, title, kept, list, node] = CD[id];
+  document.querySelectorAll('#c-map .c-node, #c-map .c-chip, #c-map .c-drive').forEach(x => x.classList.remove('sel'));
+  const hit = document.querySelector(`#c-map .c-chip[data-n=${id}]`) || document.querySelector(`#c-map .c-drive[data-n=${id}]`);
+  (hit || document.getElementById(node)).classList.add('sel');
+  document.getElementById('c-insp').innerHTML = `<header><div class="eb">${eb}</div><h2 class="h">${title}</h2><div class="kept">${kept === 'in' ? '<span class="c-chip" style="height:22px">Inside the collection</span> travels with every backup and copy' : '<span class="c-chip pc" style="height:22px">This computer only</span> not inside the collection'}</div></header><div class="body">${cwrap(list)}</div><footer>Click anything on the map to change it here.</footer>`;
+  wires();
+}
+document.getElementById('c-map').addEventListener('click', e => { const h = e.target.closest('.c-hit'); if (h) { e.stopPropagation(); inspect(h.dataset.n); } });
+function wires() {
+  const map = document.getElementById('c-map'), svg = document.getElementById('c-wires');
+  if (getComputedStyle(svg).display === 'none') return;
+  const m = map.getBoundingClientRect(), r = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left - m.left, r: b.right - m.left, t: b.top - m.top, b: b.bottom - m.top, cx: (b.left + b.right) / 2 - m.left, cy: (b.top + b.bottom) / 2 - m.top }; };
+  const A = r('n-app'), T = r('n-tim'), G = r('n-gh'), L = r('n-lib'), B = r('n-bak'), S = r('n-svc'), U = r('n-usb');
+  const sel = CD[cSel][4], hot = (...ids) => ids.includes(sel) ? ' hot' : '';
+  const v = (x, y1, y2, cls, label) => `<path class="${cls}" d="M${x} ${y1} V${y2}"/>` + (label ? `<text x="${x + 8}" y="${(y1 + y2) / 2 + 4}">${label}</text>` : '');
+  const h = (y, x1, x2, cls, label) => `<path class="${cls}" d="M${x1} ${y} H${x2}"/>` + (label ? `<text x="${(x1 + x2) / 2 - 40}" y="${y - 7}">${label}</text>` : '');
+  svg.setAttribute('viewBox', `0 0 ${m.width} ${m.height}`);
+  svg.innerHTML =
+    v(A.cx, A.b, L.t, hot('n-app','n-lib').trim(), 'saves every change') +
+    v(T.cx, T.b, L.t, hot('n-tim','n-lib').trim(), 'reads and writes') +
+    `<path class="dash${hot('n-gh','n-app')}" d="M${A.cx + 40} ${A.t} V${A.t - 18} H${G.cx} V${G.t}"/><text x="${A.cx + 48}" y="${A.t - 24}">version number only</text>` +
+    v(B.cx, L.b, B.t, hot('n-bak','n-lib').trim(), 'copies, weekly') +
+    v(S.cx, L.b, S.t, 'dash' + hot('n-svc'), 'local HTTP') +
+    `<path class="dash warn${hot('n-usb','n-bak')}" d="M${B.cx + 40} ${B.b} V${B.b + 11} H${U.cx} V${U.b}"/><text x="${B.cx + 48}" y="${B.b + 7}">no copy there yet</text>`;
+}
+icons(document.body);
+inspect('backups');
+addEventListener('resize', wires);
+
+/* ---------- switcher ---------- */
+function show(v) {
+  document.querySelectorAll('#pick button').forEach(x => x.classList.toggle('on', x.dataset.v === v));
+  document.querySelectorAll('.v').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  if (v === 'C') requestAnimationFrame(wires);
+}
+function theme(t) {
+  document.querySelectorAll('#theme button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
+  document.documentElement.dataset.theme = t;
+}
+document.getElementById('pick').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); });
+document.getElementById('theme').addEventListener('click', e => { const b = e.target.closest('button'); if (b) theme(b.dataset.t); });
+const q = new URLSearchParams(location.search || location.hash.slice(1));
+const o = (q.get('opt') || q.get('v') || '').toUpperCase();
+if (['A','B','C','T','TODAY'].includes(o)) show(o === 'TODAY' ? 'T' : o);
+if (q.get('theme') || q.get('t')) theme(q.get('theme') || q.get('t'));
+document.fonts && document.fonts.ready.then(wires);
+</script>
+</body>
+</html>

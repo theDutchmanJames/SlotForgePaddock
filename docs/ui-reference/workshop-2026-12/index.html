@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workshop redesign · Jobs</title>
+<!-- Design preview only. Sample data, no app code. Cars are drawn, not photographed. -->
+<style>
+@font-face{font-family:'SF Barlow Condensed';src:url('../../../renderer/fonts/barlowcondensed/BarlowCondensed-BoldItalic.ttf') format('truetype');font-weight:700;font-style:italic}
+@font-face{font-family:'SF Roboto Mono';src:url('../../../renderer/fonts/robotomono/RobotoMono[wght].ttf') format('truetype');font-weight:100 700}
+:root{--bg:#171b21;--panel:#222831;--ink:#e8e6e1;--ink2:#c4c8ce;--muted:#98a0ab;--faint:#6b7380;--line:#343b47;--line2:#2b313b;
+  --accent:#e5484d;--accent-fill:#d6383e;--accent-text:#f06b6f;--ok:#3ecf8e;--amber:#edbd6a;--blue:#79b5ed;--violet:#a88cda;--green:#67c79b;
+  --asphalt:#12151a;--peg:#1d222a;
+  --cond:'SF Barlow Condensed','Bahnschrift','Arial Narrow',sans-serif;--mono:'SF Roboto Mono',Consolas,monospace;--ui:'Segoe UI',system-ui,sans-serif;color-scheme:dark}
+[data-theme=light]{--bg:#f1efea;--panel:#fff;--ink:#1d2229;--ink2:#3a414c;--muted:#656c76;--faint:#8a929d;--line:#d9d6cf;--line2:#e6e3dd;
+  --accent:#d62828;--accent-fill:#c92424;--accent-text:#c92424;--ok:#1f9a62;--amber:#a7741c;--blue:#236db4;--violet:#7950a6;--green:#187a50;
+  --asphalt:#d9d8d3;--peg:#ebe9e4;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:13.5px/1.45 var(--ui);overflow-x:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,h4{font-family:var(--cond);font-style:italic;font-weight:700;text-transform:uppercase;letter-spacing:.02em;margin:0;line-height:1.05}
+p{margin:0}
+.mono{font-family:var(--mono);font-weight:500}
+.muted{color:var(--muted)}.faint{color:var(--faint)}.grow{flex:1}
+.eye{font:700 11px/1.2 var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.tiny{font-size:12px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* ---------- preview switcher (not part of the design) ---------- */
+.switch{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:9px 20px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--line2)}
+.switch b{font:700 10.5px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.switch p{margin:0 0 0 auto;font-size:12px;color:var(--faint)}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--bg) 60%,var(--panel))}
+.seg button{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:0 11px;border:0;border-radius:7px;background:transparent;color:var(--muted);font-size:12.5px;white-space:nowrap}
+.seg button:hover{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
+.seg button.on{background:color-mix(in srgb,var(--ink) 12%,var(--panel));color:var(--ink);font-weight:600}
+.note{display:grid;grid-template-columns:36px minmax(0,1fr);gap:3px 14px;max-width:980px;margin:14px 20px 0;padding:12px 16px 12px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.note .nt{grid-row:1/span 2;display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:color-mix(in srgb,var(--ink) 8%,var(--panel));font:italic 700 18px var(--cond)}
+.note .nl{font-size:14px;font-weight:600}.note .nm{color:var(--muted);font-size:13px}
+
+/* ---------- app chrome, as it is today ---------- */
+.chrome{display:flex;align-items:center;gap:16px;height:58px;padding:0 20px;background:var(--panel);border-bottom:1px solid var(--line2);margin-top:14px}
+.logo{display:flex;align-items:center;gap:9px;flex:none;font:italic 700 24px/1 var(--cond);letter-spacing:.02em}
+.logo i{width:34px;height:34px;border-radius:9px;background:var(--accent-fill)}
+.nav{display:flex;gap:2px;padding:3px;border-radius:10px;background:color-mix(in srgb,var(--ink) 5%,var(--bg));font-size:12.5px;color:var(--ink2);overflow:hidden;min-width:0}
+.nav span{padding:6px 10px;border-radius:7px;white-space:nowrap}
+.nav span.on{background:color-mix(in srgb,var(--ink) 12%,var(--panel));color:var(--ink);font-weight:600}
+.find{margin-left:auto;flex:none;display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:12.5px}
+.find kbd{font:500 10.5px var(--mono);padding:1px 5px;border:1px solid var(--line);border-radius:4px}
+.dbbar{display:flex;align-items:center;gap:10px;height:40px;padding:0 20px;border-bottom:1px solid var(--line2);font-size:12px;color:var(--muted)}
+.dbbar b{color:var(--ink);font-weight:600}.dbbar .sv{margin-left:auto;color:var(--ok)}
+
+/* ---------- shared bits ---------- */
+.page{padding:22px 24px 40px}
+.phead{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.ptile{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:11px;border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 6%,var(--panel));color:var(--amber)}
+.phead h1{font-size:30px}
+.phead .sub{color:var(--muted);margin-top:3px}
+.phead .acts{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.tabs{margin:16px 0 18px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:32px;padding:0 12px;border:1px solid transparent;border-radius:7px;background:color-mix(in srgb,var(--ink) 8%,var(--panel));color:var(--ink);font-size:13px;white-space:nowrap;line-height:1.2}
+.btn:hover{background:color-mix(in srgb,var(--ink) 13%,var(--panel))}
+.btn.primary{background:var(--accent-fill);color:#fff;font-weight:600}.btn.primary:hover{background:var(--accent)}
+.btn.ghost{background:transparent;border-color:var(--line)}
+.btn.danger{background:transparent;color:var(--accent-text)}
+.btn.sm{min-height:28px;padding:0 10px;font-size:12.5px}
+.btn.icon{width:32px;padding:0}.btn.sm.icon{width:28px}
+.btn svg{flex:none}
+select.f{min-height:32px;padding:0 30px 0 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2398a0ab' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 10px center;appearance:none;font-size:12.5px;max-width:100%}
+textarea.f{width:100%;min-height:64px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);resize:none;font-size:13px}
+.bd{display:inline-flex;align-items:center;gap:5px;height:21px;padding:0 8px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 4%,var(--panel));font-size:11.5px;color:var(--ink2);white-space:nowrap}
+.bd.warn{border-color:color-mix(in srgb,var(--amber) 45%,var(--line));color:var(--amber)}
+.bd.bad{border-color:color-mix(in srgb,var(--accent) 50%,var(--line));color:var(--accent-text)}
+.bd.ok{border-color:color-mix(in srgb,var(--ok) 45%,var(--line));color:var(--ok)}
+.bd .mono{font-size:11px}
+.cat{--c:var(--amber);display:inline-flex;align-items:center;gap:6px;font:700 10.5px/1 var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.cat i{width:8px;height:8px;border-radius:2px;background:var(--c);flex:none}
+.ctile{flex:none;display:grid;place-items:center;border-radius:9px;background:color-mix(in srgb,var(--ink) 7%,var(--panel));overflow:hidden}
+.frame{border:1px solid var(--line);border-radius:12px;background:var(--panel);min-width:0}
+.fhead{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line)}
+.fhead h3{font-size:18px}
+.fbody{padding:12px 16px}
+.ffoot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 16px;border-top:1px solid var(--line);border-radius:0 0 12px 12px;background:color-mix(in srgb,var(--bg) 50%,var(--panel))}
+.count{display:inline-grid;place-items:center;min-width:24px;height:22px;padding:0 7px;border-radius:999px;border:1px solid var(--line);font:500 11.5px var(--mono);color:var(--ink2)}
+.bar{height:5px;border-radius:9px;background:color-mix(in srgb,var(--ink) 10%,var(--panel));overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:9px;background:var(--c,var(--ok))}
+.chk{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-top:1px solid var(--line2)}
+.chk:first-child{border-top:0}
+.chk .bx{flex:none;width:18px;height:18px;margin-top:1px;border:1.5px solid var(--muted);border-radius:5px;display:grid;place-items:center;font-size:12px;line-height:1}
+.chk.done .bx{background:var(--ok);border-color:var(--ok);color:#06140d}
+.chk.done span.t{color:var(--muted);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--muted) 60%,transparent)}
+.shoprow{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-top:1px solid var(--line2)}
+.shoprow:first-child{border-top:0}
+.shoprow .tk{flex:none;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--muted);display:grid;place-items:center;font-size:11px}
+.shoprow.done .tk{background:var(--ok);border-color:var(--ok);color:#06140d}
+.shoprow.done strong{color:var(--muted);text-decoration:line-through}
+.shoprow strong{font-weight:600}
+.photo{position:relative;border-radius:9px;overflow:hidden;aspect-ratio:4/3;background:linear-gradient(160deg,color-mix(in srgb,var(--ink) 14%,var(--panel)),color-mix(in srgb,var(--bg) 70%,var(--panel)));display:grid;place-items:center}
+.photo .pl{position:absolute;left:8px;bottom:8px}
+.photo.empty{background:transparent;border:1.5px dashed var(--line);color:var(--muted);font-size:12.5px;text-align:center;padding:10px}
+.log{display:flex;gap:12px;padding:8px 0;border-top:1px solid var(--line2)}
+.log:first-child{border-top:0}
+.log .d{flex:none;width:86px;font:500 11.5px var(--mono);color:var(--muted);padding-top:1px}
+.tl{position:relative;padding:8px 0 10px 18px;border-top:1px solid var(--line2)}
+.tl:first-child{border-top:0}
+.tl::before{content:'';position:absolute;left:2px;top:14px;width:7px;height:7px;border-radius:50%;background:var(--c,var(--muted))}
+.tl .m{font-size:11.5px;color:var(--muted)}
+.tl strong{display:block;font-weight:600}
+.spec{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:12.5px}
+.spec dt{color:var(--muted)}.spec dd{margin:0;font:500 12px/1.5 var(--mono)}
+details.fold{border:1px solid var(--line);border-radius:11px;background:var(--panel);overflow:clip}
+details.fold>summary{position:relative;list-style:none;padding:11px 40px 11px 14px;cursor:pointer}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::before{content:'';position:absolute;right:18px;top:50%;width:7px;height:7px;margin-top:-6px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg)}
+details.fold[open]>summary{border-bottom:1px solid var(--line);box-shadow:inset 3px 0 0 var(--accent);background:color-mix(in srgb,var(--ink) 4%,var(--panel))}
+details.fold[open]>summary::before{transform:rotate(-135deg);margin-top:-2px}
+details.fold>summary strong{font:italic 700 17px/1.1 var(--cond);text-transform:uppercase;letter-spacing:.02em}
+.pager{display:flex;align-items:center;gap:8px;padding-top:10px;font-size:12px;color:var(--muted)}
+.pager .grow{flex:1}
+.note-inline{padding:9px 12px;border-radius:9px;background:color-mix(in srgb,var(--ink) 4%,var(--panel));border:1px solid var(--line2);font-size:12.5px;color:var(--ink2)}
+.note-inline.wait{border-color:color-mix(in srgb,var(--amber) 40%,var(--line));background:color-mix(in srgb,var(--amber) 7%,var(--panel))}
+.lapm{display:grid;gap:4px;min-width:0}
+.lapm .bar{height:6px}
+.datechip{flex:none;display:grid;place-items:center;width:40px;height:42px;border-radius:8px;border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 4%,var(--panel));line-height:1}
+.datechip b{font:700 9.5px var(--ui);letter-spacing:.12em;color:var(--muted)}
+.datechip span{font:600 16px var(--mono)}
+.datechip.due{border-color:color-mix(in srgb,var(--accent) 50%,var(--line))}.datechip.due span{color:var(--accent-text)}
+.duetag{color:var(--accent-text);font-weight:700}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl th{text-align:left;font:700 10.5px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding:6px 8px;border-bottom:1px solid var(--line)}
+.tbl td{padding:7px 8px;border-bottom:1px solid var(--line2);vertical-align:middle}
+.tbl td.mono{font-size:12px}
+.step{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line2)}
+.step:first-child{border-top:0}
+.step .grow{min-width:0}
+
+/* =============== OPTION A · THE BENCH =============== */
+.a-grid{display:grid;grid-template-columns:300px minmax(0,1fr) 330px;gap:18px;align-items:start}
+.a-queue .fbody{padding:6px 10px 10px}
+.a-grp{padding:10px 6px 4px}
+.a-tk{display:grid;grid-template-columns:34px minmax(0,1fr);gap:4px 10px;padding:9px 8px;border-radius:9px;border:1px solid transparent;cursor:pointer}
+.a-tk:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.a-tk.on{border-color:var(--line);background:color-mix(in srgb,var(--ink) 9%,var(--panel));box-shadow:inset 3px 0 0 var(--accent)}
+.a-tk .nm{font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.a-tk .cr{font-size:12px;color:var(--muted)}
+.a-tk .pv{grid-column:2;font-size:12px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.a-tk .ft{grid-column:2;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.a-tk .ft .grow{flex:1}
+.a-tk .ft2{grid-column:1/-1;gap:4px}
+.a-tk .onb{font:700 10px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--accent-text)}
+.bench{border:1px solid var(--line);border-radius:14px;background:var(--panel);min-width:0}
+.bench-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;padding:18px 20px;border-bottom:1px solid var(--line)}
+.bench-top .carbig{display:grid;place-items:center;width:150px;height:92px;border-radius:12px;background:repeating-linear-gradient(90deg,transparent 0 22px,color-mix(in srgb,var(--ink) 4%,transparent) 22px 23px),color-mix(in srgb,var(--bg) 55%,var(--panel));border:1px solid var(--line2)}
+.bench-top h2{font-size:30px;margin:5px 0 3px}
+.bench-top .acts{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.bench-body{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0}
+.bench-body>section{padding:16px 20px;min-width:0}
+.bench-body>section+section{border-left:1px solid var(--line)}
+.sh{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;margin-bottom:8px}
+.sh h3{font-size:17px}
+.sh .grow{flex:1}
+.a-next{margin-left:auto;font:700 10px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--ink);padding:2px 7px;border-radius:5px;background:color-mix(in srgb,var(--ink) 10%,var(--panel))}
+.chk.next{background:color-mix(in srgb,var(--ink) 5%,transparent);margin:0 -8px;padding:9px 8px;border-radius:8px;border-top-color:transparent}
+.a-big .chk{font-size:14px;padding:10px 0}
+.a-big .chk .bx{width:20px;height:20px}
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.composer{padding:16px 20px;border-top:1px solid var(--line)}
+.composer .row{margin-top:8px}
+.bench-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:11px 20px;border-top:1px solid var(--line);border-radius:0 0 14px 14px;background:color-mix(in srgb,var(--bg) 50%,var(--panel))}
+.a-side{display:grid;gap:18px}
+.svc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line2)}
+.svc:first-child{border-top:0}
+.svc .lapm{grid-column:1/-1}
+
+/* =============== OPTION B · JOB BOARD =============== */
+.b-strip{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);margin-bottom:14px}
+.b-strip .grow{flex:1}
+.b-strip .hint{font-size:12px;color:var(--muted)}
+.b-jump{display:none;margin:-4px 0 10px;overflow-x:auto}.b-jump .seg{flex-wrap:nowrap}
+.b-wrap{position:relative;display:grid}.b-wrap>*{grid-area:1/1}
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-items:start}
+.col{border-radius:12px;background:color-mix(in srgb,var(--bg) 45%,var(--panel));border:1px solid var(--line2);min-width:0}
+.col-h{display:flex;align-items:center;gap:8px;padding:11px 12px 9px}
+.col-h h3{font-size:17px}
+.col-h .grow{flex:1}
+.col-h small{font-size:11.5px;color:var(--muted)}
+.col-b{display:grid;gap:9px;padding:0 9px 10px}
+.col.incoming{background:transparent;border-style:dashed;border-color:var(--line)}
+.bc{--c:var(--amber);position:relative;display:grid;gap:7px;padding:11px 12px 0;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:inset 0 3px 0 -1px color-mix(in srgb,var(--c) 70%,transparent);cursor:grab;min-width:0}
+.bc:hover{border-color:color-mix(in srgb,var(--c) 45%,var(--line))}
+.bc.sel{outline:2px solid var(--accent);outline-offset:1px}
+.bc .nm{font-weight:700;font-size:14px;line-height:1.25;overflow-wrap:anywhere}
+.bc .cr{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);min-width:0}
+.bc .cr span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bc .pv{font-size:12px;color:var(--ink2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bc .meta{display:flex;flex-wrap:wrap;gap:5px}
+.bc .foot{display:flex;align-items:center;gap:6px;margin:2px -12px 0;padding:6px 8px 6px 12px;border-top:1px solid var(--line2);border-radius:0 0 10px 10px;background:color-mix(in srgb,var(--bg) 40%,var(--panel))}
+.bc .foot .grow{flex:1}
+.bc .ico{display:inline-flex;align-items:center;gap:4px;font:500 11.5px var(--mono);color:var(--muted)}
+.bc.svc-card{border-style:dashed;background:transparent;box-shadow:none;cursor:default}
+.bc.done-card{opacity:.85;box-shadow:none}
+.b-drawer-back{z-index:4;background:rgba(5,7,10,.5);border-radius:12px}
+[data-theme=light] .b-drawer-back{background:rgba(30,34,40,.28)}
+.drawer{position:relative;justify-self:end;align-self:start;width:min(620px,100%);border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:0 30px 80px rgba(0,0,0,.45);z-index:5}
+.dr-h{padding:16px 20px 14px;border-bottom:1px solid var(--line)}
+.dr-h h2{font-size:26px;margin:6px 0 4px}
+.dr-h .x{position:absolute;right:14px;top:12px}
+.dr-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+.dr-facts>div{padding:9px 14px;background:var(--panel)}
+.dr-facts dt{font:700 10px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.dr-facts dd{margin:2px 0 0;font-size:13px}
+.dr-b{display:grid;gap:10px;padding:14px 16px}
+.dr-b .fold .in{padding:10px 14px 12px}
+.dr-b .ba{max-width:400px}
+.dr-f{display:flex;gap:8px;flex-wrap:wrap;padding:11px 16px;border-top:1px solid var(--line);border-radius:0 0 14px 14px;background:color-mix(in srgb,var(--bg) 50%,var(--panel))}
+.dr-f .grow{flex:1}
+
+/* =============== OPTION C · PIT LANE =============== */
+.pitwall{display:flex;align-items:stretch;gap:0;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;background:var(--panel);margin-bottom:14px;overflow:hidden}
+.pw-cell{display:grid;align-content:center;gap:2px;padding:10px 18px;border-right:1px solid var(--line2);min-width:0}
+.pw-cell b{font:600 24px/1 var(--mono)}
+.pw-cell.bad b{color:var(--accent-text)}
+.pw-cell.warn b{color:var(--amber)}
+.pw-ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;padding:10px 14px}
+.bays{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.bay{--lamp:var(--ok);display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden;min-width:0}
+.bay.waiting{--lamp:var(--amber)}.bay.idle{--lamp:var(--muted)}
+.bay-h{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line)}
+.bay-h h3{font-size:16px}
+.bay-h .lamp{width:9px;height:9px;border-radius:50%;background:var(--lamp);box-shadow:0 0 0 3px color-mix(in srgb,var(--lamp) 22%,transparent)}
+.bay-h .st{margin-left:auto;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.wall{flex:1;position:relative;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;padding:16px 12px 10px;min-height:118px;background:radial-gradient(circle,color-mix(in srgb,var(--ink) 16%,transparent) 1.2px,transparent 1.7px) 0 0/14px 14px,var(--peg)}
+.tag{--c:var(--amber);position:relative;flex:1 1 150px;max-width:100%;padding:12px 11px 9px;border:1px solid var(--line);border-left:3px solid var(--c);border-radius:4px 8px 8px 4px;background:var(--panel);box-shadow:0 6px 14px rgba(0,0,0,.25);transform:rotate(-1deg);cursor:pointer;min-width:0}
+.tag:nth-child(2){transform:rotate(1.2deg)}
+.tag::before{content:'';position:absolute;top:-7px;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--peg);border:2px solid color-mix(in srgb,var(--ink) 35%,var(--panel))}
+.tag .nm{font-weight:700;line-height:1.25;margin:4px 0 6px;overflow-wrap:anywhere}
+.tag .pv{font-size:11.5px;color:var(--ink2);margin-bottom:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tag .meta{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.tag .meta .bd{height:19px;font-size:11px;padding:0 6px}
+.floor{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px 12px 14px;background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 70%,var(--panel)),color-mix(in srgb,var(--bg) 85%,var(--panel)));border-top:3px solid color-mix(in srgb,var(--ink) 14%,var(--panel))}
+.floor .spot{display:grid;place-items:center;height:76px;border:1.5px dashed color-mix(in srgb,var(--ink) 16%,transparent);border-radius:10px}
+.floor .plate{position:absolute;left:12px;bottom:4px;font:500 10.5px var(--mono);color:var(--faint)}
+.gauge{display:grid;justify-items:center;gap:3px;width:92px;text-align:center}
+.gauge small{font-size:10.5px;color:var(--muted);line-height:1.2}
+.gauge.due small{color:var(--accent-text);font-weight:700}
+.crate{position:absolute;right:92px;top:-14px;display:flex;align-items:center;gap:6px;padding:4px 9px;border-radius:6px;background:color-mix(in srgb,var(--amber) 16%,var(--panel));border:1px solid color-mix(in srgb,var(--amber) 45%,var(--line));color:var(--amber);font-size:11.5px;font-weight:600;white-space:nowrap}
+.bay-f{display:flex;gap:6px;flex-wrap:wrap;padding:8px 10px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg) 50%,var(--panel))}
+.bay-f .grow{flex:1}
+.bay.empty{border-style:dashed;background:transparent;align-items:center;justify-content:center;gap:10px;min-height:260px;color:var(--muted);text-align:center;padding:20px}
+.lane{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:18px;margin:14px 0;padding:16px;border-radius:12px;background:var(--asphalt);border:1px solid var(--line2);overflow:hidden}
+.lane::before{content:'';position:absolute;left:0;right:0;bottom:7px;height:2px;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--ink) 22%,transparent) 0 26px,transparent 26px 46px);pointer-events:none;opacity:.6}
+.lane>div{position:relative;z-index:1;min-width:0}
+.lane-h{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.lane-h h3{font-size:18px}
+.lane-h .arrow{font:600 16px var(--mono);color:var(--muted)}
+.arrivals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.arr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.arr .acts{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+.exitlog{padding:6px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.exitlog .pager{padding:8px 0 4px;border-top:1px solid var(--line2)}
+/* inside a box */
+.inbox{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.ib-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.ib-head h2{font-size:26px}
+.ib-head .grow{flex:1}
+.ib-room{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr);grid-template-areas:"clip wall crate" "clip floor crate" "board board specs";gap:14px;padding:16px;border-radius:14px;border:1px solid var(--line);background:radial-gradient(circle,color-mix(in srgb,var(--ink) 13%,transparent) 1.2px,transparent 1.7px) 0 0/14px 14px,var(--peg)}
+.clip{grid-area:clip;position:relative;padding:26px 14px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 8px 18px rgba(0,0,0,.22)}
+.clip::before{content:'';position:absolute;top:-6px;left:50%;width:70px;height:16px;margin-left:-35px;border-radius:5px;background:color-mix(in srgb,var(--ink) 30%,var(--panel))}
+.photowall{grid-area:wall;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.polar{padding:8px 8px 10px;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 18px rgba(0,0,0,.22);transform:rotate(-1.5deg)}
+.polar+.polar{transform:rotate(1.5deg)}
+.polar .cap{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:7px;font-size:12px}
+.ib-floor{grid-area:floor;position:relative;display:grid;place-items:center;padding-right:96px;min-height:170px;border-radius:12px;background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 65%,var(--panel)),color-mix(in srgb,var(--bg) 85%,var(--panel)));border:1px solid var(--line)}
+.ib-floor .lift{position:absolute;inset:18px 118px 18px 24px;border:2px dashed color-mix(in srgb,var(--amber) 35%,transparent);border-radius:10px}
+.ib-floor .gauge{position:absolute;right:12px;top:10px}
+.ib-floor>svg{max-width:100%;height:auto}
+.cratebox{grid-area:crate;padding:12px 14px;border:1px solid color-mix(in srgb,var(--amber) 35%,var(--line));border-radius:10px;background:var(--panel);box-shadow:0 8px 18px rgba(0,0,0,.22)}
+.chalk{grid-area:board;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.specs{grid-area:specs;display:grid;gap:10px}
+.specs .frame{padding:10px 12px}
+
+/* =============== TODAY =============== */
+.today img{display:block;max-width:100%;border:1px solid var(--line);border-radius:10px}
+
+/* =============== narrow =============== */
+@media (max-width:1300px){
+  .a-grid{grid-template-columns:280px minmax(0,1fr)}
+  .a-side{grid-column:1/-1;grid-template-columns:1fr 1fr}
+  .board{grid-template-columns:repeat(5,minmax(240px,1fr));overflow-x:auto}
+  .bays{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  .switch{padding:8px 12px}.switch p{display:none}
+  .note{margin:12px 12px 0}
+  .chrome{gap:10px;padding:0 12px}.logo span{display:none}.find span{display:none}
+  .dbbar{padding:0 12px}.dbbar .lbl{display:none}
+  .page{padding:16px 12px 30px}
+  .phead h1{font-size:26px}
+  .phead .acts{margin-left:0;width:100%}
+  .a-grid{grid-template-columns:minmax(0,1fr)}
+  .a-grid>.a-bench{order:-1}
+  .a-side{grid-template-columns:minmax(0,1fr)}
+  .bench-top{grid-template-columns:minmax(0,1fr);padding:14px}
+  .bench-top .carbig{width:100%;height:84px}
+  .bench-top h2{font-size:25px}
+  .bench-top .acts{flex-direction:row;flex-wrap:wrap}
+  .bench-body{grid-template-columns:minmax(0,1fr)}
+  .bench-body>section{padding:14px}
+  .bench-body>section+section{border-left:0;border-top:1px solid var(--line)}
+  .composer,.bench-foot{padding-left:14px;padding-right:14px}
+  .board{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;padding-bottom:6px}
+  .board>.col{flex:0 0 86%;scroll-snap-align:start}
+  .b-strip .hint,.b-strip .sortl{display:none}
+  .b-jump{display:block}
+  .drawer{position:relative;width:100%;box-shadow:none}
+  .b-drawer-back{display:none}
+  .b-wrap.open .board{display:none}
+  .dr-facts{grid-template-columns:1fr 1fr}
+  .pw-cell{flex:1 1 40%;padding:9px 12px}
+  .pw-ctl{margin-left:0;width:100%;border-top:1px solid var(--line2)}
+  .bays{grid-template-columns:minmax(0,1fr)}
+  .lane{grid-template-columns:minmax(0,1fr)}
+  .lane::before{display:none}
+  .arrivals{grid-template-columns:minmax(0,1fr)}
+  .ib-room{grid-template-columns:minmax(0,1fr);grid-template-areas:"floor" "clip" "wall" "crate" "board" "specs";padding:12px}
+  .log .d{width:72px}
+  .photowall{grid-template-columns:minmax(0,1fr)}
+  .photowall .photo{aspect-ratio:16/9}
+}
+</style>
+</head>
+<body>
+<div class="switch">
+  <b>Workshop</b>
+  <span class="seg" id="oSeg"><button data-o="a">Option A</button><button data-o="b">Option B</button><button data-o="c">Option C</button><button data-o="today">Today</button></span>
+  <span class="seg" id="vSeg"><button data-v="page">Jobs page</button><button data-v="job">A job opened</button></span>
+  <span class="seg" id="tSeg"><button data-t="dark">Dark</button><button data-t="light">Light</button></span>
+  <p>Design preview · sample data · nothing here is wired up</p>
+</div>
+<div id="note"></div>
+<div class="chrome"><div class="logo"><i></i><span>PADDOCK</span></div>
+  <div class="nav"><span>Overview</span><span>Showroom</span><span>Cars</span><span>Parts</span><span>Shopping List</span><span>Build from Scratch</span><span class="on">Workshop</span><span>Library</span><span>Connections</span><span>Import &amp; Export</span><span>Settings</span></div>
+  <div class="find">⌕ <span>Search…</span> <kbd>Ctrl K</kbd></div></div>
+<div class="dbbar"><span class="lbl">Database</span><b>My collection</b><span class="lbl">· Local database</span><span class="sv">● Saved on this computer</span></div>
+<div id="view"></div>
+
+<script>
+const CAT={general:['General Work','amber'],maintenance:['Maintenance','blue'],upgrades:['Upgrades','green'],overhaul:['Overhaul','violet'],rebuild:['Rebuild','amber'],chassis:['Chassis','blue'],tyres:['Tyres','green'],motor:['Motor','amber'],braids:['Braids','blue'],balancing:['Balancing','violet'],'front-assembly':['Front Assembly','blue'],'rear-assembly':['Rear Assembly','green'],bodywork:['Bodywork','violet']};
+const CARS={
+ p917:{n:'Porsche 917K',no:'23',m:'Slot.it',a:'#ecebe6',b:'#c8323a'},
+ r8:{n:'Audi R8 LMS',no:'4',m:'Scalextric',a:'#ecebe6',b:'#2b2f36'},
+ z4:{n:'BMW Z4 GT3',no:'19',m:'Carrera',a:'#2f6fd6',b:'#f1f1f1'},
+ gt40:{n:'Ford GT40 Mk II',no:'2',m:'Fly',a:'#8fc8e8',b:'#f08a24'},
+ str:{n:'Lancia Stratos HF',no:'1',m:'Ninco',a:'#f4f4f2',b:'#2f8a48'},
+ m8d:{n:'McLaren M8D',no:'5',m:'Revell',a:'#f08a24',b:'#f3f0e8'},
+ slr:{n:'Mercedes 300 SLR',no:'722',m:'Scalextric',a:'#c9ccd1',b:'#8a929c'},
+ f312:{n:'Ferrari 312 PB',no:'3',m:'Slot.it',a:'#c8323a',b:'#f3f0e8'},
+ a33:{n:'Alfa Romeo 33/3',no:'36',m:'Policar',a:'#3a6fb0',b:'#ecebe6'}};
+const JOBS=[
+ {id:'j1',car:'p917',name:'Re-braid & guide swap',cat:'braids',st:'active',stage:'bench',prio:'High',target:'5 Dec 2026',over:true,kind:'general',
+  note:'Old braids glazed and flat. Guide post cleaned, new braids cut to length.',plan:'Swap the worn CH01 guide for a CH07 and fit fresh braids. Test on lane 2 before the club round.',
+  created:'1 Dec 2026',updated:'6 Dec 2026',
+  steps:[['Remove the old braids',1],['Clean the guide post and lead wires',1],['Fit the Slot.it CH07 guide',0],['Fit new braids, 1 mm proud of the guide',0],['Test 20 laps on lane 2',0]],
+  shop:[['Slot.it CH07 guide','Slot.it · SICH07 · Ordered from the club shop',0],['Copper braid, 10 pack','Ninco · 80150 · Bought 4 Dec',1]],
+  photos:[['Before','Guide and worn braids']],
+  log:[['6 Dec 2026','Old braids glazed and flat. Guide post cleaned, new braids cut to length.'],['3 Dec 2026','Took the body off; guide wires frayed at the solder.']],
+  before:[['Guide','Slot.it CH01'],['Braids','Original, worn'],['Motor','Slot.it V12/4 21,500 rpm'],['Gearing','11 / 28']],after:null},
+ {id:'j2',car:'r8',name:'Motor break-in',cat:'motor',st:'active',stage:'bench',prio:'Normal',target:'12 Dec 2026',kind:'general',
+  note:'First 10 minutes done at 6 V, runs smooth in both directions.',created:'4 Dec 2026',updated:'5 Dec 2026',
+  steps:[['Run 5 min each way at 6 V',1],['Run 5 min each way at 9 V',0],['Clean the commutator',0],['Check the current draw on the bench',0]],shop:[],photos:[]},
+ {id:'j3',car:'z4',name:'Club GT3 setup',cat:'upgrades',st:'active',wait:true,stage:'waiting',prio:'Normal',target:'20 Dec 2026',kind:'setup',setupName:'Club GT3 · Dec 2026',
+  note:'12T pinion fitted. Axle and tyres still to come.',created:'28 Nov 2026',updated:'3 Dec 2026',remaining:3,
+  steps:[['Order the axle and tyres',1],['True the new tyres',0],['Weigh and balance to 82 g',0]],
+  shop:[['Slot.it PA27 axle 3/32" × 50 mm','Slot.it · PA27-50 · Ordered 2 Dec',0],['Ortmann tyres 19 × 10 mm','Ortmann · 1910 · Ordered 2 Dec',0]],photos:[['Before','Underside as bought']]},
+ {id:'j4',car:'gt40',name:'Rear tyres & truing',cat:'tyres',st:'active',wait:true,stage:'waiting',prio:'Low',target:'',kind:'general',
+  note:'Old rubber cracked. Waiting for urethane tyres.',created:'26 Nov 2026',updated:'30 Nov 2026',
+  steps:[['Remove the old tyres',1],['Glue and true the new tyres',0],['Test grip on lane 1',0]],shop:[['Paul Gage urethane 20 × 10 mm','Paul Gage · PGT-20103 · Not ordered yet',0]],photos:[]},
+ {id:'j5',car:'str',name:'Body repair – broken mirror',cat:'bodywork',st:'active',stage:'planned',prio:'Low',target:'30 Nov 2026',over:true,kind:'general',
+  note:'Left mirror snapped off at the club. The mirror is in the box.',created:'22 Nov 2026',updated:'22 Nov 2026',
+  steps:[['Glue the mirror with canopy glue',0],['Touch up the paint',0],['Refit the body',0]],shop:[],photos:[]},
+ {id:'j6',car:'m8d',name:'Full rebuild',cat:'rebuild',st:'active',stage:'planned',prio:'Normal',target:'15 Jan 2027',kind:'general',
+  note:'Rebuild to the 1971 Can-Am spec. Reused parts are chosen in Build from Scratch.',created:'2 Dec 2026',updated:'2 Dec 2026',steps:[],shop:[],photos:[]},
+ {id:'j7',car:'slr',name:'Pinion swap 11T → 12T',cat:'rear-assembly',st:'active',stage:'planned',prio:'Normal',target:'10 Dec 2026',kind:'general',
+  note:'Taller gearing for the long straight at the club track.',created:'6 Dec 2026',updated:'6 Dec 2026',steps:[['Pull the 11T pinion',0],['Press on the 12T pinion',0]],shop:[],photos:[]}];
+const DONE=[['Front tyre glue','r8','Completed 3 Dec 2026','tyres'],['Magnet removal','gt40','Completed 1 Dec 2026','chassis'],['Lights kit','str','Cancelled 28 Nov 2026','general']];
+const MAINT=[
+ {task:'Braids',car:'p917',due:1,laps:[52,50]},
+ {task:'Check tyres',car:'z4',due:1,date:['DEC','03','3 Dec 2026']},
+ {task:'Clean and oil bearings',car:'r8',laps:[38,60]},
+ {task:'Service motor',car:'str',date:['DEC','14','14 Dec 2026']},
+ {task:'Clean braids',car:'f312',laps:[12,50]},
+ {task:'Check body screws',car:'a33',laps:[0,100]}];
+const RECENT=[['6 Dec 2026','maintenance','Braids replaced','slr','Next due: after 50 laps','blue'],['4 Dec 2026','installation','Slot.it CH07 guide fitted','r8','From Workshop supplies','green'],['3 Dec 2026','modification','Pinion 11T → 12T','z4','Gear ratio 2.55 → 2.33','violet']];
+const CLOSED=9,RECENT_TOTAL=24;
+
+const S={o:'a',v:'page'};
+const $=s=>document.querySelector(s);
+const C=id=>CARS[id];
+const J=id=>JOBS.find(j=>j.id===id);
+const tone=c=>`var(--${CAT[c][1]})`;
+const cat=c=>`<span class="cat" style="--c:${tone(c)}"><i></i>${CAT[c][0]}</span>`;
+const bd=(t,k='')=>`<span class="bd ${k}">${t}</span>`;
+const done=j=>j.steps.filter(s=>s[1]).length;
+const status=j=>j.wait?'Waiting for parts':'Active';
+const ic={
+ plus:'<svg width="14" height="14" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+ wrench:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.1L3.6 17.1a1.6 1.6 0 0 0 2.3 2.3l5.7-5.7a4 4 0 0 0 5.1-5.4l-2.4 2.4-2.3-.4-.4-2.3z"/></svg>',
+ cart:'<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.5 2h2l1.6 8h7.4l1.4-5.5H4.3"/><circle cx="6" cy="13" r="1"/><circle cx="12" cy="13" r="1"/></svg>',
+ cam:'<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1.5" y="4" width="13" height="9" rx="2"/><circle cx="8" cy="8.5" r="2.4"/><path d="M5.5 4l1-2h3l1 2"/></svg>',
+ list:'<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 4h8M6 8h8M6 12h8M2 4h1M2 8h1M2 12h1"/></svg>',
+ edit:'<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></svg>'};
+function carSvg(id,w=96){const c=C(id),h=Math.round(w/2),fs=c.no.length>2?5.2:6.6;
+ return `<svg width="${w}" height="${h}" viewBox="0 0 80 40" aria-hidden="true"><g fill="#0c0e12"><rect x="11" y="0.5" width="14" height="7" rx="2"/><rect x="11" y="32.5" width="14" height="7" rx="2"/><rect x="55" y="0.5" width="15" height="7" rx="2"/><rect x="55" y="32.5" width="15" height="7" rx="2"/></g>
+ <rect x="3" y="5" width="74" height="30" rx="12" fill="${c.a}" stroke="rgba(0,0,0,.35)" stroke-width=".6"/><rect x="3" y="16.5" width="74" height="7" fill="${c.b}"/><rect x="3" y="4" width="6" height="32" rx="1.6" fill="${c.b}" opacity=".9"/>
+ <ellipse cx="46" cy="20" rx="10" ry="8.4" fill="rgba(12,16,22,.82)"/><circle cx="24" cy="20" r="6.4" fill="#fff" stroke="rgba(0,0,0,.4)" stroke-width=".5"/><text x="24" y="22.3" text-anchor="middle" font-family="Consolas,monospace" font-weight="700" font-size="${fs}" fill="#111">${c.no}</text></svg>`}
+const tile=(id,s=34)=>`<span class="ctile" style="width:${s}px;height:${s}px">${carSvg(id,Math.round(s*.92))}</span>`;
+function badges(j,small){const b=[];
+ b.push(bd(j.prio+' priority',j.prio==='High'?'warn':''));
+ if(j.target)b.push(bd((j.over?'Overdue · ':'Target ')+j.target,j.over?'bad':''));
+ if(j.steps.length)b.push(bd(`<span class="mono">${done(j)}/${j.steps.length}</span> steps`));
+ return b.join('')}
+function lap(m){if(m.laps){const[n,of]=m.laps,p=Math.min(100,n/of*100);return `<div class="lapm"><div class="row tiny" style="justify-content:space-between"><span class="mono">${n} of ${of} laps</span>${m.due?'<span class="duetag tiny">Due</span>':`<span class="muted">${of-n} to go</span>`}</div><div class="bar" style="--c:${m.due?'var(--accent)':p>70?'var(--amber)':'var(--ok)'}"><i style="width:${p}%"></i></div></div>`}
+ return `<div class="lapm"><div class="row tiny" style="justify-content:space-between"><span class="mono">Next ${m.date[2]}</span>${m.due?'<span class="duetag tiny">Due</span>':'<span class="muted">in 7 days</span>'}</div></div>`}
+function ring(m,size=58){const r=22,cf=2*Math.PI*r;let p,label,sub;
+ if(m.laps){p=Math.min(1,m.laps[0]/m.laps[1]);label=m.laps[0];sub=`of ${m.laps[1]} laps`}else{p=m.due?1:.75;label=m.date[1];sub=m.date[0]}
+ const col=m.due?'var(--accent)':p>.7?'var(--amber)':'var(--ok)';
+ const l2=m.due?'Due':m.laps?`${m.laps[1]-m.laps[0]} laps to go`:'in 7 days';
+ return `<div class="gauge ${m.due?'due':''}" title="${m.task}"><svg width="${size}" height="${size}" viewBox="0 0 50 50"><circle cx="25" cy="25" r="${r}" fill="none" stroke="color-mix(in srgb,var(--ink) 12%,transparent)" stroke-width="4"/><circle cx="25" cy="25" r="${r}" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${cf*p} ${cf}" transform="rotate(-90 25 25)"/><text x="25" y="28.5" text-anchor="middle" font-family="Consolas,monospace" font-weight="600" font-size="12" fill="var(--ink)">${label}</text></svg><small><span style="color:var(--ink);font-weight:600">${m.task}</span><br>${m.laps?`<span class="mono">${m.laps[0]}/${m.laps[1]}</span> laps`:m.date[2].replace(' 2026','')} · ${l2}</small></div>`}
+const head=(extra='')=>`<div class="phead"><span class="ptile">${ic.wrench}</span><div><h1>Workshop</h1><p class="sub">Jobs, service reminders and recent work</p></div><div class="acts">${extra}<button class="btn primary">${ic.plus} New workshop job</button><button class="btn ghost">Quick Links <span aria-hidden="true">↗ ▾</span></button></div></div>
+ <div class="tabs"><span class="seg"><button class="on">Jobs</button><button>Workshop supplies</button><button>Manuals and Part Guides</button></span></div>`;
+const catSelect=()=>`<select class="f" aria-label="Category"><option>All categories</option>${Object.values(CAT).map(c=>`<option>${c[0]}</option>`).join('')}</select>`;
+const checklist=(j,cls='')=>`<div class="${cls}">${j.steps.map((s,i)=>{const nx=!s[1]&&j.steps.findIndex(x=>!x[1])===i;return `<div class="chk ${s[1]?'done':''} ${nx&&cls?'next':''}"><span class="bx">${s[1]?'✓':''}</span><span class="t">${s[0]}</span>${nx&&cls?'<span class="a-next">Next</span>':''}</div>`}).join('')||'<p class="muted tiny">No checklist steps yet. Add a checklist item to break the work into small steps.</p>'}</div>`;
+const shoplist=j=>j.shop.length?j.shop.map(s=>`<div class="shoprow ${s[2]?'done':''}"><span class="tk">${s[2]?'✓':''}</span><div class="grow" style="min-width:0"><strong>${s[0]}</strong><p class="tiny muted">${s[1]}</p></div><button class="btn sm ghost">Details</button></div>`).join(''):'<p class="muted tiny">No shopping items yet.</p>';
+const photoBox=(j,big)=>{const b=j.photos.find(p=>p[0]==='Before'),a=j.photos.find(p=>p[0]==='After');
+ const fill=(p,st)=>p?`<div><div class="photo">${carSvg(j.car,big?120:90)}<span class="pl">${bd(st)}</span></div><div class="row tiny" style="margin-top:5px;justify-content:space-between"><span class="muted">${p[1]}</span><button class="btn sm ghost">Remove</button></div></div>`:`<div><div class="photo empty">${ic.cam}<br>Add ${st.toLowerCase()} photo</div></div>`;
+ return `<div class="ba">${fill(b,'Before')}${fill(a,'After')}</div>`};
+const logList=j=>(j.log||[]).length?j.log.map(l=>`<div class="log"><span class="d">${l[0]}</span><span>${l[1]}</span></div>`).join(''):'<p class="muted tiny">No physical changes recorded for this job yet.</p>';
+const specs=(rows)=>`<dl class="spec">${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl>`;
+const recentList=(cls='')=>RECENT.map(r=>`<div class="tl" style="--c:var(--${r[5]})"><span class="m">${r[0]} · ${r[1]}</span><strong>${r[2]}</strong><span class="tiny muted">${C(r[3]).n} · ${r[4]}</span></div>`).join('')+`<div class="pager"><span role="status">Showing 3 of ${RECENT_TOTAL} entries</span><span class="grow"></span><button class="btn sm">Show more</button></div>`;
+const maintEmpty='Record maintenance on a car and set a next due date or a number of laps to create a reminder.';
+
+/* ================= OPTION A ================= */
+function aTicket(j,on){const c=C(j.car);return `<div class="a-tk ${on?'on':''}">${tile(j.car)}<div style="min-width:0"><div class="nm">${j.name}</div><div class="cr">${c.n} · #${c.no}${j.kind==='setup'?' · Saved setup plan':''}</div></div>
+ <div class="pv">${j.note}</div><div class="ft">${cat(j.cat)}${j.over?`<span class="bd bad">Overdue</span>`:j.target?`<span class="tiny muted mono">${j.target.replace(' 2026','').replace(' 2027','')}</span>`:''}${j.steps.length?`<span class="tiny mono muted">${done(j)}/${j.steps.length}</span>`:''}${j.prio==='High'?'<span class="bd warn">High</span>':''}</div><div class="ft ft2"><span class="tiny muted">Updated ${j.updated.replace(' 2026','')}</span><span class="grow"></span>${on?'<span class="onb">On the bench</span>':`<button class="btn sm icon ghost" title="Edit" aria-label="Edit ${j.name}">${ic.edit}</button><button class="btn sm">Put on bench</button>`}</div></div>`}
+function aQueue(benchId){const g=(t,list)=>`<div class="a-grp"><span class="eye">${t}</span></div>${list.map(j=>aTicket(j,j.id===benchId)).join('')}`;
+ return `<aside class="frame a-queue"><div class="fhead"><h3>Job queue</h3><span class="count">7</span><span class="grow"></span><span class="tiny muted">1–7 of 7</span></div>
+ <div style="padding:10px 14px 0">${catSelect()}<p class="tiny muted" style="margin-top:8px">Choose a car’s job to put it on the bench and continue its work.</p></div>
+ <div class="fbody">${g('Overdue',JOBS.filter(j=>j.over))}${g('Next up',JOBS.filter(j=>!j.over&&!j.wait))}${g('Parked · waiting for parts',JOBS.filter(j=>j.wait))}</div>
+ <div class="ffoot"><button class="btn sm">Completed &amp; cancelled (${CLOSED})</button></div></aside>`}
+function aBench(j){const c=C(j.car),setup=j.kind==='setup';
+ const work=setup?`<section><div class="sh"><h3>Target components</h3><span class="bd mono">${j.remaining} outstanding</span></div>
+   ${[['Rear axle','Slot.it PA27 3/32" × 50 mm',0],['Rear tyres','Ortmann 19 × 10 mm',0],['Pinion','Slot.it PI12 · 12T',1],['Guide','Slot.it CH07',0]].map(r=>`<div class="step">${bd(r[2]?'Fitted':'Outstanding',r[2]?'ok':'')}<div class="grow"><strong>${r[0]}</strong><p class="tiny muted">1 piece(s) · ${r[1]}</p><p class="tiny">${r[2]?'Actually fitted: Slot.it PI12 12T brass':'Choose available stock or record an already fitted substitute.'}</p><div class="row" style="margin-top:6px">${r[2]?'<button class="btn sm">Review / change…</button><button class="btn sm">Return to used spares…</button>':'<button class="btn sm">Fit / confirm…</button>'}</div></div></div>`).join('')}
+   <div class="sh" style="margin-top:14px"><h3>Settings &amp; untracked specs</h3></div>
+   <table class="tbl"><thead><tr><th>Setting</th><th>Actual</th><th>Target</th><th>Status</th></tr></thead><tbody>
+   <tr><td>Ride height front</td><td class="mono">0.8 mm</td><td class="mono">0.5 mm</td><td><button class="btn sm">Record adjustment…</button></td></tr>
+   <tr><td>Weight</td><td class="mono">78 g</td><td class="mono">82 g</td><td><button class="btn sm">Record adjustment…</button></td></tr>
+   <tr><td>Magnet</td><td class="mono">Removed</td><td class="mono">Removed</td><td>${bd('Matches','ok')}</td></tr></tbody></table></section>`:'';
+ return `<section class="bench">
+ <div class="bench-top"><div class="carbig">${carSvg(j.car,130)}</div>
+  <div style="min-width:0"><div class="row"><span class="eye">On the bench</span>${cat(j.cat)}${setup?'<span class="eye">· Saved setup plan</span>':''}</div><h2>${j.name}</h2>
+  <p class="muted">${c.n} · #${c.no} · ${c.m}${setup?' · Target: '+j.setupName:''}</p>
+  <div class="row" style="margin-top:9px">${bd(status(j),j.wait?'warn':'ok')}${badges(j)}</div></div>
+  <div class="acts"><button class="btn sm">${ic.edit} Edit details</button><button class="btn sm">Edit plan</button><button class="btn sm ghost">Open car →</button></div></div>
+ ${j.wait?`<div style="padding:12px 20px 0"><div class="note-inline wait"><b style="color:var(--amber)">Waiting for parts.</b> 2 items on this job’s shopping list. Clear “Waiting for parts” in Edit plan when the job is ready to continue. <button class="btn sm" style="margin-left:6px">Review parts from job</button></div></div>`:''}
+ ${j.plan?`<div style="padding:14px 20px 0"><span class="eye">Planned work</span><p style="margin-top:4px">${j.plan}</p></div>`:''}
+ <div class="bench-body">
+  ${setup?work:`<section><div class="sh"><h3>Checklist</h3><span class="bd mono">${done(j)} / ${j.steps.length}</span><span class="grow"></span><button class="btn sm">${ic.plus} Checklist item</button></div><div class="bar" style="margin-bottom:6px"><i style="width:${done(j)/j.steps.length*100}%"></i></div>${checklist(j,'a-big')}</section>`}
+  <section>${setup?`<div class="sh"><h3>Checklist</h3><span class="bd mono">${done(j)} / ${j.steps.length}</span><span class="grow"></span><button class="btn sm">${ic.plus} Checklist item</button></div>${checklist(j,'a-big')}<div style="height:16px"></div>`:''}<div class="sh"><h3>Parts for this job</h3><span class="grow"></span><button class="btn sm">${ic.plus} Add shopping item</button></div>${shoplist(j)}
+   <div class="sh" style="margin-top:16px"><h3>Before &amp; after</h3><span class="bd mono">${j.photos.length} / 8</span><span class="grow"></span><button class="btn sm">${ic.plus} Add before / after photo</button></div>${photoBox(j,true)}
+  ${setup?`<div class="sh" style="margin-top:16px"><h3>Configuration</h3></div><span class="eye">Before work</span>${specs([['Pinion','Slot.it PI11 · 11T'],['Rear axle','Stock 3/32"'],['Rear tyres','Stock rubber'],['Weight','78 g']])}<p class="tiny muted" style="margin-top:10px">The car’s configuration always describes what is actually fitted. You can leave and resume later.</p>`:''}</section>
+ </div>
+ ${setup?'':`<div class="composer"><div class="sh"><h3>Record progress</h3><span class="tiny muted">Progress notes record the work you have done.</span></div><textarea class="f" placeholder="What did you just do? e.g. CH07 guide fitted, braids trimmed to 1 mm."></textarea><div class="row"><button class="btn primary">Record progress</button><button class="btn">Record test</button><span class="grow"></span><span class="tiny muted">Fitted parts and specs are updated on the car’s Technical &amp; parts page.</span></div>
+ <div style="margin-top:14px"><span class="eye">Recorded work</span>${logList(j)}</div>
+ <details class="fold" style="margin-top:12px"><summary><strong>Configuration at the start</strong> <span class="tiny muted">Before work · When closed</span></summary><div style="padding:10px 14px">${specs(j.before)}</div></details></div>`}
+ <div class="bench-foot"><span class="tiny muted mono">Created ${j.created} · Updated ${j.updated}</span><span class="grow"></span>${setup?'<button class="btn">Record test of current car</button><button class="btn" disabled style="opacity:.45" title="Fit the outstanding steps first">Complete job…</button>':'<button class="btn">Complete job…</button>'}<button class="btn danger">Cancel job…</button></div></section>`}
+function aSide(){return `<aside class="a-side"><div class="frame"><div class="fhead"><h3>Service book</h3><span class="count">${MAINT.length}</span><span class="grow"></span><span class="tiny muted">Upcoming maintenance</span></div><div class="fbody">
+ ${MAINT.map(m=>`<div class="svc"><div style="min-width:0"><strong>${m.task}</strong><div class="tiny muted">${C(m.car).n}</div></div><button class="btn sm">Open car</button>${lap(m)}</div>`).join('')}<div class="pager"><span>1–6 of 6</span></div></div></div>
+ <div class="frame"><div class="fhead"><h3>Logbook</h3><span class="grow"></span><span class="tiny muted">Recent work</span></div><div class="fbody">${recentList()}</div></div></aside>`}
+function A(){const b=S.v==='job'?'j3':'j1';return head()+`<div class="a-grid">${aQueue(b)}<main class="a-bench">${aBench(J(b))}</main>${aSide()}</div>`}
+
+/* ================= OPTION B ================= */
+function bCard(j,sel){const c=C(j.car);return `<article class="bc ${sel?'sel':''}" style="--c:${tone(j.cat)}"><div class="row" style="justify-content:space-between">${cat(j.cat)}${j.wait?'<span class="bd warn">Waiting for parts</span>':''}</div>
+ <div class="nm">${j.name}</div><div class="cr">${tile(j.car,26)}<span>${c.n} · #${c.no}${j.kind==='setup'?' · Saved setup plan':''}</span></div><div class="pv">${j.note}</div>
+ <div class="meta">${j.prio==='High'?bd('High priority','warn'):j.prio==='Low'?bd('Low priority'):bd('Normal priority')}${j.target?bd((j.over?'Overdue · ':'')+j.target.replace(' 2026','').replace(' 2027',' 2027'),j.over?'bad':''):''}</div>
+ ${j.steps.length?`<div class="row" style="gap:8px"><div class="bar grow" style="--c:${tone(j.cat)}"><i style="width:${done(j)/j.steps.length*100}%"></i></div><span class="ico">${ic.list}${done(j)}/${j.steps.length}</span>${j.shop.length?`<span class="ico">${ic.cart}${j.shop.filter(s=>!s[2]).length}</span>`:''}${j.photos.length?`<span class="ico">${ic.cam}${j.photos.length}</span>`:''}</div>`:''}
+ <div class="foot"><span class="tiny muted">Updated ${j.updated.replace(' 2026','')}</span><span class="grow"></span><button class="btn sm">Edit</button><button class="btn sm">Resume job →</button></div></article>`}
+function bSvc(m){const c=C(m.car);return `<article class="bc svc-card"><div class="nm">${m.task}</div><div class="cr">${tile(m.car,26)}<span>${c.n}</span></div>${lap(m)}
+ <div class="foot" style="background:transparent"><span class="grow"></span><button class="btn sm">Open car</button><button class="btn sm">Make it a job</button></div></article>`}
+function col(t,n,body,sub='',cls=''){return `<section class="col ${cls}"><div class="col-h"><h3>${t}</h3><span class="count">${n}</span><span class="grow"></span>${sub}</div><div class="col-b">${body}</div></section>`}
+function bDrawer(j){const c=C(j.car);return `<div class="b-drawer-back"></div><aside class="drawer"><div class="dr-h" style="position:relative"><button class="btn sm icon ghost x" aria-label="Close">✕</button>
+ <div class="row">${cat(j.cat)}<span class="eye">· Workshop job</span></div><h2>${j.name}</h2><div class="row" style="gap:10px">${tile(j.car,30)}<span class="muted">${c.n} · #${c.no} · ${c.m}</span><button class="btn sm ghost">Open car →</button></div><p class="tiny muted mono" style="margin-top:6px">Created ${j.created} · Updated ${j.updated}</p>
+ <div class="row" style="margin-top:12px"><span class="eye">Column</span><span class="seg"><button>Planned</button><button class="on">On the bench</button><button>Waiting for parts</button></span></div></div>
+ <dl class="dr-facts" style="margin:0"><div><dt>Priority</dt><dd style="color:var(--amber)">High</dd></div><div><dt>Target date</dt><dd style="color:var(--accent-text)">${j.target} · Overdue</dd></div><div><dt>Status</dt><dd>Ready to work</dd></div><div><dt>Checklist</dt><dd class="mono">${done(j)} of ${j.steps.length}</dd></div></dl>
+ <div class="dr-b"><div><span class="eye">Planned work</span><p style="margin-top:4px">${j.plan}</p></div>
+ <details class="fold" open><summary><strong>Checklist</strong> <span class="tiny muted mono">${done(j)} / ${j.steps.length}</span></summary><div class="in">${checklist(j)}<button class="btn sm" style="margin-top:6px">${ic.plus} Checklist item</button></div></details>
+ <details class="fold" open><summary><strong>Shopping list</strong> <span class="tiny muted">1 to buy</span></summary><div class="in">${shoplist(j)}<button class="btn sm" style="margin-top:6px">${ic.plus} Add shopping item</button></div></details>
+ <details class="fold" open><summary><strong>Before &amp; after photos</strong> <span class="tiny muted mono">${j.photos.length} / 8</span></summary><div class="in">${photoBox(j)}<button class="btn sm" style="margin-top:10px">${ic.plus} Add before / after photo</button></div></details>
+ <details class="fold" open><summary><strong>Progress notes</strong> <span class="tiny muted">${j.log.length} recorded</span></summary><div class="in"><textarea class="f" placeholder="What did you do?"></textarea><div class="row" style="margin:8px 0 6px"><button class="btn primary sm">Record progress</button><button class="btn sm">Record test</button></div>${logList(j)}</div></details>
+ <details class="fold"><summary><strong>Configuration</strong> <span class="tiny muted">at the start</span></summary><div class="in">${specs(j.before)}</div></details></div>
+ <div class="dr-f"><button class="btn sm">${ic.edit} Edit details</button><button class="btn sm">Edit plan</button><span class="grow"></span><button class="btn sm">Complete job…</button><button class="btn sm danger">Cancel job…</button></div></aside>`}
+function B(){const open=S.v==='job',st=s=>JOBS.filter(j=>j.stage===s);
+ return head()+`<div class="b-strip">${catSelect()}<span class="seg"><button class="on">Active jobs <span class="mono">7</span></button><button>Completed &amp; cancelled (${CLOSED})</button></span><span class="hint">Drag a card to another column. Choose a card to open its job.</span><span class="grow"></span><span class="tiny muted sortl">Sort</span><select class="f"><option>Target date</option><option>Priority</option><option>Updated</option></select></div>
+ <div class="b-jump"><span class="seg"><button class="on">Service due 6</button><button>Planned 3</button><button>On the bench 2</button><button>Waiting 2</button><button>Done ${CLOSED}</button></span></div><div class="b-wrap ${open?'open':''}"><div class="board">
+ ${col('Service due',MAINT.length,MAINT.map(bSvc).join('')+`<div class="pager" style="padding:2px 4px 0"><span>From the cars’ maintenance reminders</span></div>`,'','incoming')}
+ ${col('Planned',st('planned').length,st('planned').map(j=>bCard(j)).join(''))}
+ ${col('On the bench',st('bench').length,st('bench').map(j=>bCard(j,open&&j.id==='j1')).join(''))}
+ ${col('Waiting for parts',st('waiting').length,st('waiting').map(j=>bCard(j)).join(''))}
+ ${col('Done',CLOSED,DONE.map(d=>`<article class="bc done-card" style="--c:${tone(d[3])}"><div class="row" style="justify-content:space-between">${cat(d[3])}<span class="bd ${d[2].startsWith('Can')?'':'ok'}">${d[2].split(' ')[0]}</span></div><div class="nm">${d[0]}</div><div class="cr">${tile(d[1],26)}<span>${C(d[1]).n}</span></div><div class="foot"><span class="tiny muted">${d[2].replace(/^\w+ /,'')}</span><span class="grow"></span><button class="btn sm">View record →</button></div></article>`).join('')+`<button class="btn sm ghost" style="width:100%">All completed &amp; cancelled (${CLOSED})</button><div style="padding:8px 4px 0"><span class="eye">Logged on the cars</span><div style="margin-top:4px">${recentList()}</div></div>`)}
+ </div>${open?bDrawer(J('j1')):''}</div>`}
+
+/* ================= OPTION C ================= */
+function cTag(j){return `<div class="tag" style="--c:${tone(j.cat)}">${cat(j.cat)}<div class="nm">${j.name}</div><div class="pv">${j.note}</div>
+ ${j.steps.length?`<div class="row" style="gap:6px"><div class="bar grow" style="--c:${tone(j.cat)}"><i style="width:${done(j)/j.steps.length*100}%"></i></div><span class="tiny mono muted">${done(j)}/${j.steps.length}</span></div>`:''}
+ <div class="meta">${j.prio!=='Normal'?bd(j.prio+' priority',j.prio==='High'?'warn':''):bd('Normal priority')}${j.target?bd((j.over?'Overdue · ':'')+j.target.replace(' 2026',''),j.over?'bad':''):''}</div></div>`}
+function cBay(n,carId){const jobs=JOBS.filter(j=>j.car===carId),m=MAINT.find(x=>x.car===carId),c=C(carId),wait=jobs.some(j=>j.wait),j=jobs[0];
+ const missing=jobs.flatMap(j=>j.wait?j.shop.filter(s=>!s[2]):[]);
+ return `<article class="bay ${wait?'waiting':''}"><div class="bay-h"><span class="lamp"></span><h3>Box ${String(n).padStart(2,'0')}</h3><span class="tiny muted" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.n}</span><span class="st">${wait?'Waiting for parts':j.stage==='bench'?'On the bench':'Booked in'}</span></div>
+ <div class="wall">${jobs.map(cTag).join('')}</div>
+ <div class="floor">${missing.length?`<span class="crate">${ic.cart} ${missing.length} part${missing.length>1?'s':''} awaited</span>`:''}<div class="spot">${carSvg(carId,120)}</div>${m?ring(m):`<div class="gauge"><small class="faint">No service<br>reminder</small></div>`}<span class="plate">#${c.no} · ${c.m}${j.kind==='setup'?' · Saved setup plan':''}</span></div>
+ <div class="bay-f"><span class="tiny muted" style="align-self:center">Updated ${j.updated.replace(' 2026','')}</span><span class="grow"></span><button class="btn sm">Edit</button><button class="btn sm ghost">Open car</button><button class="btn sm">Resume job →</button></div></article>`}
+function cLane(){const arr=MAINT.filter(m=>!JOBS.some(j=>j.car===m.car));
+ return `<div class="lane"><div><div class="lane-h"><span class="arrow">→</span><h3>Pit entry</h3><span class="tiny muted">Service coming up on cars with no job yet</span></div>
+ <div class="arrivals">${arr.map(m=>`<div class="arr">${carSvg(m.car,70)}<div style="min-width:0"><strong>${m.task}</strong><div class="tiny muted">${C(m.car).n}</div></div><div style="grid-column:1/-1">${lap(m)}</div><div class="acts"><button class="btn sm">Bring in for this</button><button class="btn sm ghost">Open car</button></div></div>`).join('')}</div>
+ <p class="tiny muted" style="margin-top:10px">Reminders for cars already in a box show as the gauge on their floor.</p></div>
+ <div><div class="lane-h"><h3>Pit exit</h3><span class="tiny muted">Recent work</span><span class="grow"></span><span class="arrow">→</span></div><div class="exitlog">${recentList()}</div></div></div>`}
+function cInside(){const j=J('j1'),c=C(j.car),m=MAINT[0];
+ return `<div class="inbox"><div class="ib-head"><button class="btn sm ghost">← Pit lane</button><span class="lamp" style="width:10px;height:10px;border-radius:50%;background:var(--ok)"></span><span class="eye">Box 01 · On the bench</span><div style="min-width:0"><div class="row">${cat(j.cat)}</div><h2>${j.name}</h2><span class="muted">${c.n} · #${c.no} · ${c.m}</span></div><span class="grow"></span>
+ <div class="row">${badges(j)}</div><div class="row"><button class="btn sm">${ic.edit} Edit details</button><button class="btn sm">Edit plan</button><button class="btn sm ghost">Open car →</button></div></div>
+ <div class="ib-room">
+  <div class="clip"><div class="sh"><h3>Clipboard</h3><span class="bd mono">${done(j)} / ${j.steps.length}</span></div><div class="bar" style="margin-bottom:6px"><i style="width:40%"></i></div>${checklist(j,'a-big')}<button class="btn sm" style="margin-top:8px">${ic.plus} Checklist item</button>
+   <div style="margin-top:14px"><span class="eye">Planned work</span><p class="tiny" style="margin-top:3px">${j.plan}</p></div></div>
+  <div class="photowall">${(()=>{const p=j.photos[0];return `<div class="polar"><div class="photo">${carSvg(j.car,110)}</div><div class="cap">${bd('Before')}<span class="muted grow">${p[1]}</span><button class="btn sm ghost">Remove</button></div></div><div class="polar"><div class="photo empty">${ic.cam}<br>Pin the after photo here</div><div class="cap">${bd('After')}<span class="muted grow">Photos <span class="mono">1 / 8</span></span><button class="btn sm">${ic.plus} Add</button></div></div>`})()}</div>
+  <div class="ib-floor"><div class="lift"></div>${carSvg(j.car,230)}${ring(m,64)}</div>
+  <div class="cratebox"><div class="sh"><h3>Parts crate</h3><span class="grow"></span><button class="btn sm">${ic.plus} Add shopping item</button></div>${shoplist(j)}<p class="tiny muted" style="margin-top:8px">Waiting for parts is off: the job is ready to work. Turn it on in Edit plan.</p>
+   <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line2)"><span class="eye">Service on this car</span><div class="row" style="margin-top:8px;justify-content:space-between"><strong>${m.task}</strong><button class="btn sm ghost">Open car</button></div>${lap(m)}</div>
+   <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--line2)"><span class="eye">Other tags in this box</span><p class="tiny muted" style="margin-top:4px">None. A car with two jobs shows both tags here; choose one to switch.</p></div></div>
+  <div class="chalk"><div class="sh"><h3>Work done</h3><span class="tiny muted">Progress notes</span></div><textarea class="f" placeholder="What did you do?"></textarea><div class="row" style="margin:8px 0 8px"><button class="btn primary sm">Record progress</button><button class="btn sm">Record test</button><span class="grow"></span><span class="tiny muted mono">Created ${j.created} · Updated ${j.updated}</span></div>${logList(j)}</div>
+  <div class="specs"><div class="frame"><span class="eye">Rolled in with</span>${specs(j.before)}</div><div class="frame" style="border-style:dashed"><span class="eye">Rolls out with</span><p class="tiny muted" style="margin-top:4px">Filled in when the job is closed: the configuration at the finish.</p></div>
+  <div class="row"><button class="btn">Complete job…</button><button class="btn danger">Cancel job…</button></div></div>
+ </div></div>`}
+function Cpage(){const over=JOBS.filter(j=>j.over).length,wait=JOBS.filter(j=>j.wait).length,due=MAINT.filter(m=>m.due).length;
+ if(S.v==='job')return head()+cInside();
+ const order=['p917','r8','z4','gt40','str','m8d','slr'];
+ return head()+`<div class="pitwall"><div class="pw-cell"><span class="eye">In the boxes</span><b>7</b></div><div class="pw-cell warn"><span class="eye">Waiting for parts</span><b>${wait}</b></div><div class="pw-cell bad"><span class="eye">Overdue</span><b>${over}</b></div><div class="pw-cell"><span class="eye">Service due</span><b>${due}</b></div>
+ <div class="pw-ctl">${catSelect()}<button class="btn sm">Completed &amp; cancelled (${CLOSED})</button></div></div>
+ <p class="tiny muted" style="margin:-4px 0 10px">Every car with open work has a box. Its jobs hang on the wall; choose one to continue its work.</p>
+ <div class="bays">${order.slice(0,4).map((id,i)=>cBay(i+1,id)).join('')}</div>
+ ${cLane()}
+ <div class="bays">${order.slice(4).map((id,i)=>cBay(i+5,id)).join('')}<article class="bay empty"><div style="font-size:26px;line-height:1">＋</div><strong>Empty box</strong><span class="tiny">Bring a car in to start a workshop job.</span><button class="btn primary sm">New workshop job</button></article></div>`}
+
+/* ================= TODAY ================= */
+const Today=()=>`<div class="today"><img src="today.png" alt="The Workshop page today"></div>`;
+
+const NOTES={
+ a:['A','One job on the bench, the rest in the queue.','The job you are working on fills the middle of the page: its checklist with the next step marked, its parts, before and after photos and a box to record progress, so there is no separate job page to go to. The other jobs wait in a queue on the left (overdue, next up, parked for parts); the service book and logbook sit on the right.'],
+ b:['B','A board: jobs move across columns as the work goes.','Columns read Service due, Planned, On the bench, Waiting for parts and Done; maintenance reminders arrive as dashed cards you can turn into a job. A card shows its steps, parts to buy and photos at a glance, and opens in a side drawer with the whole job. Planned versus On the bench is new: today both are just Active.'],
+ c:['C','A pit lane: every car with work gets its own box.','The page is drawn as a row of garage boxes along a pit lane. Each box shows the car, its jobs hung on the pegboard as tags, an amber lamp and parts crate when it waits for parts, and a gauge for its next service by laps or date. Cars due a service queue at pit entry, finished work drives out at pit exit; opening a box shows the bench inside it.'],
+ today:['T','The Jobs tab as it is today.','Test data, nearly empty: Active jobs with a Category filter and Completed & cancelled, then Upcoming maintenance and Recent work side by side.']};
+function render(){const v=$('#view');document.body.dataset.o=S.o;
+ v.innerHTML=`<div class="page">${S.o==='a'?A():S.o==='b'?B():S.o==='c'?Cpage():Today()}</div>`;
+ const n=NOTES[S.o];$('#note').innerHTML=`<div class="note"><span class="nt">${n[0]}</span><p class="nl">${n[1]}</p><p class="nm">${n[2]}</p></div>`;
+ for(const[id,k,val]of[['#oSeg','o',S.o],['#vSeg','v',S.v],['#tSeg','t',document.documentElement.dataset.theme]])document.querySelectorAll(id+' button').forEach(b=>b.classList.toggle('on',b.dataset[k]===val));
+ $('#vSeg').style.display=S.o==='today'?'none':''}
+document.addEventListener('click',e=>{const b=e.target.closest('.switch button');if(!b)return;if(b.dataset.o)S.o=b.dataset.o;if(b.dataset.v)S.v=b.dataset.v;if(b.dataset.t)document.documentElement.dataset.theme=b.dataset.t;render()});
+function fromHash(){const q=new URLSearchParams(location.hash.slice(1));S.o=q.get('o')||S.o;S.v=q.get('v')||S.v;document.documentElement.dataset.theme=q.get('t')||document.documentElement.dataset.theme;render()}
+addEventListener('hashchange',fromHash);fromHash();
+</script>
+</body>
+</html>

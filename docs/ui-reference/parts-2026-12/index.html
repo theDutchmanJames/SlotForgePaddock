@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inventory redesign · My stock and Workshop supplies</title>
+<style>
+@font-face{font-family:'SF Barlow Condensed';src:url('../../../renderer/fonts/barlowcondensed/BarlowCondensed-BoldItalic.ttf') format('truetype');font-weight:700;font-style:italic}
+@font-face{font-family:'SF Roboto Mono';src:url('../../../renderer/fonts/robotomono/RobotoMono[wght].ttf') format('truetype');font-weight:100 700}
+:root{--bg:#171b21;--panel:#222831;--ink:#e8e6e1;--ink2:#c4c8ce;--muted:#98a0ab;--faint:#6b7380;--line:#343b47;--line2:#2b313b;
+ --accent:#e5484d;--accent-fill:#d6383e;--accent-text:#f06b6f;--amber:#edbd6a;--ok:#3ecf8e;--blue:#79b5ed;--sh:rgba(0,0,0,.38);
+ --g0:#ec5f9a;--g1:#c4803f;--g2:#edbd6a;--g3:#a88cda;--g4:#62cbd5;--g5:#79b5ed;--g6:#3ecf8e;--g7:#f2b705;--g8:#c6a5f0;--g9:#a6b0bc;--g10:#8a929d;
+ --cond:'SF Barlow Condensed','Arial Narrow','Bahnschrift',sans-serif;--mono:'SF Roboto Mono','Roboto Mono',Consolas,monospace;--ui:'Segoe UI',system-ui,sans-serif;color-scheme:dark}
+[data-theme=light]{--bg:#f1efea;--panel:#fff;--ink:#1d2229;--ink2:#3a414c;--muted:#656c76;--faint:#8a929d;--line:#d9d6cf;--line2:#e8e5df;
+ --accent:#d62828;--accent-fill:#d62828;--accent-text:#c92424;--amber:#a7741c;--ok:#1f9a62;--blue:#236db4;--sh:rgba(40,30,10,.13);
+ --g0:#c2407a;--g1:#9a5f26;--g2:#a7741c;--g3:#7552b8;--g4:#1d8a95;--g5:#236db4;--g6:#1f9a62;--g7:#957000;--g8:#8a62c9;--g9:#66707c;--g10:#7a828d;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:13.5px/1.45 var(--ui)}
+button,input,select{font:inherit;color:inherit}
+h1,h2,h3,h4{font-family:var(--cond);font-style:italic;font-weight:700;text-transform:uppercase;letter-spacing:.02em;margin:0;line-height:1.05}
+p{margin:0}
+.eye{display:block;font:700 11px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.mono,.m{font-family:var(--mono);font-weight:500}
+.muted{color:var(--muted)}.grow{flex:1}
+/* preview switcher */
+.switch{position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;min-height:50px;padding:8px 20px;background:var(--bg);border-bottom:1px solid var(--line)}
+.switch>b{font:700 11px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.switch .theme{margin-left:auto}
+.seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--bg) 60%,var(--panel))}
+.seg>button{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:3px 12px;border:0;border-radius:7px;background:transparent;color:var(--muted);font-size:12.5px;cursor:pointer;white-space:nowrap}
+.seg>button:hover{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
+.seg>button.on{background:color-mix(in srgb,var(--ink) 12%,var(--panel));color:var(--ink);font-weight:600}
+.optnote{display:flex;gap:16px;align-items:baseline;padding:12px 20px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 55%,var(--panel))}
+.optnote h2{flex:none;font-size:19px}
+.optnote p{max-width:1100px;color:var(--ink2);font-size:13px}
+/* buttons & bits */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:32px;padding:0 12px;border:1px solid transparent;border-radius:7px;background:color-mix(in srgb,var(--ink) 8%,var(--panel));color:var(--ink);font:400 13px/1.2 var(--ui);white-space:nowrap;cursor:pointer}
+.btn:hover{background:color-mix(in srgb,var(--ink) 13%,var(--panel))}
+.btn.primary{background:var(--accent-fill);color:#fff;font-weight:600}
+.btn.ghost{background:transparent;border-color:var(--line)}
+.btn.danger{background:transparent;color:var(--accent-text)}
+.btn.icon{width:32px;padding:0}
+.btn.sm{min-height:28px;padding:0 10px;font-size:12.5px}.btn.sm.icon{width:28px;padding:0}
+.btn svg{flex:none}
+.chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap;color:var(--ink2);background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.chip.low{color:var(--amber);background:color-mix(in srgb,var(--amber) 14%,transparent)}
+.chip.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent)}
+.chip.blue{color:var(--blue);background:color-mix(in srgb,var(--blue) 14%,transparent)}
+.chip.dot::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+.tchips{display:flex;flex-wrap:wrap;gap:6px}
+.tchip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border:1px solid var(--line);border-radius:999px;background:var(--panel);font-size:12.5px;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.tchip b{font:500 11.5px var(--mono);color:var(--muted)}
+.tchip.on{background:color-mix(in srgb,var(--ink) 12%,var(--panel));border-color:color-mix(in srgb,var(--ink) 25%,var(--line));color:var(--ink);font-weight:600}
+.srch{position:relative;display:inline-flex;align-items:center}
+.srch svg{position:absolute;left:10px;color:var(--muted)}
+.srch input{width:270px;min-height:32px;padding:0 10px 0 32px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-size:13px;outline:none}
+select.sel{min-height:32px;padding:0 28px 0 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-size:13px}
+label.fl{display:grid;gap:3px;font-size:11.5px;color:var(--muted)}
+.check{display:inline-flex;align-items:center;gap:7px;font-size:13px;white-space:nowrap}
+.check i{width:16px;height:16px;border:1px solid color-mix(in srgb,var(--ink) 35%,var(--line));border-radius:4px;background:var(--bg)}
+.check.on i{background:var(--accent-fill);border-color:var(--accent-fill);box-shadow:inset 0 0 0 3px var(--panel)}
+.tile{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:color-mix(in srgb,var(--c,var(--muted)) 16%,var(--panel));color:var(--c,var(--muted))}
+.tile svg{width:74%;height:74%}.tile.t28{width:28px;height:28px;border-radius:7px}.tile.t32{width:32px;height:32px;border-radius:8px}
+.ic{display:block}
+.frame{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.fhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.fhead h2,.fhead h3{font-size:18px}
+.ffoot{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:9px 12px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg) 50%,var(--panel));font-size:12px;color:var(--muted)}
+.dr{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:2.5px 0;font-size:12.5px}
+.dr>span{color:var(--muted);flex:none}.dr>b{font-weight:400;text-align:right;min-width:0}
+.dr>b.m{font-weight:500}
+.pips{display:inline-flex;flex-wrap:wrap;gap:3px;vertical-align:middle;max-width:150px}
+.pips i{width:9px;height:9px;border-radius:2.5px;background:var(--c)}
+.pips i.u{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 70%,transparent) 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 60%,transparent)}
+.sbar{display:flex;width:100%;max-width:220px;height:9px;border-radius:5px;overflow:hidden;background:color-mix(in srgb,var(--ink) 8%,var(--panel))}
+.sbar i{display:block;height:100%}.sbar i.f{background:var(--c)}
+.sbar i.u{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--c) 70%,transparent) 0 3px,transparent 3px 6px)}
+.legend{display:inline-flex;align-items:center;gap:12px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.foot{margin:14px 0 0;font-size:12px;color:var(--muted)}
+.hist{display:grid;gap:0}
+.hist>div{position:relative;padding:5px 0 7px 18px;font-size:12.5px}
+.hist>div::before{content:'';position:absolute;left:3px;top:10px;width:7px;height:7px;border-radius:50%;background:var(--c);}
+.hist>div.off::before{background:transparent;box-shadow:inset 0 0 0 1.5px var(--faint)}
+.hist>div::after{content:'';position:absolute;left:6px;top:20px;bottom:-4px;width:1px;background:var(--line)}
+.hist>div:last-child::after{display:none}
+.hist small{display:block;color:var(--muted);font-size:11.5px}
+.notes{margin-top:8px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--ink) 4%,var(--panel));font-size:12.5px;color:var(--ink2)}
+.cat{margin-top:8px;padding-top:8px;border-top:1px solid var(--line2)}
+.acts{display:flex;flex-wrap:wrap;gap:6px}
+.acts .danger{margin-left:auto}
+/* app chrome */
+.chrome{display:flex;align-items:center;gap:22px;padding:10px 26px;background:var(--panel);border-bottom:1px solid var(--line);min-width:0}
+.logo{display:flex;align-items:center;gap:10px;flex:none}
+.logo i{width:34px;height:34px;border-radius:9px;background:var(--accent-fill);display:grid;place-items:center;color:#fff;font:italic 700 20px var(--cond)}
+.logo b{font:italic 700 22px var(--cond);letter-spacing:.03em}
+.nav{display:flex;gap:2px;min-width:0;overflow:hidden}
+.nav span{padding:6px 10px;border-radius:7px;font-size:13px;color:var(--ink2);white-space:nowrap}
+.nav span.on{background:color-mix(in srgb,var(--ink) 11%,var(--panel));color:var(--ink);font-weight:600}
+.page{padding:24px 26px 40px}
+.ph{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px}
+.ph h1{font-size:30px}
+.ph p{margin-top:5px;color:var(--muted)}
+.ph .pa{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+.strip{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:20px 0 18px}
+.strip .r{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.today img{display:block;max-width:100%;border:1px solid var(--line);border-radius:10px}
+.today figure{margin:0 0 26px}.today figcaption{margin:0 0 8px}
+
+/* ================= OPTION A · stock ledger ================= */
+.a-sum{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.a-stat{padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.a-stat b{display:block;margin-top:2px;font:500 24px var(--mono)}
+.a-stat small{color:var(--muted);font-size:12px}
+.a-stat.warn b{color:var(--amber)}
+.a-g{display:grid;grid-template-columns:40px minmax(0,1.4fr) 110px minmax(170px,1fr) 170px 74px;grid-template-areas:"t n r s f o";gap:6px 18px;align-items:center;padding:12px 16px;border-top:1px solid var(--line2)}
+.a-g:first-child{border-top:0}
+.a-g:hover{background:color-mix(in srgb,var(--ink) 3%,var(--panel))}
+.a-g>.tile{grid-area:t}.a-g>.n{grid-area:n;min-width:0}.a-g>.r{grid-area:r;font-size:12.5px;color:var(--muted)}.a-g>.s{grid-area:s;min-width:0}.a-g>.f{grid-area:f;display:flex;flex-wrap:wrap;gap:5px}.a-g>.o{grid-area:o;justify-self:end}
+.a-g h3{font-size:18px}
+.a-g .ty{margin-top:2px;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.a-g .r b{color:var(--ink)}
+.a-g .s small{display:block;margin-top:5px;font-size:12px;color:var(--muted)}.a-g .s small b{color:var(--ink);font:500 12px var(--mono)}
+.a-shell{display:grid;grid-template-columns:220px minmax(0,1fr) 350px;gap:20px;align-items:start}
+.rail{padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.rail .eye{padding:4px 8px 8px}
+.ri{display:flex;align-items:center;gap:9px;width:100%;min-height:34px;padding:4px 8px;border:0;border-radius:8px;background:none;font-size:13px;text-align:left;cursor:pointer}
+.ri:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.ri.on{background:color-mix(in srgb,var(--ink) 10%,var(--panel));font-weight:600}
+.ri>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ri>b{margin-left:auto;font:500 12px var(--mono);color:var(--muted)}
+.ri>em{flex:none;width:6px;height:6px;border-radius:50%;background:var(--amber)}
+.ri .tile.t28{width:24px;height:24px;border-radius:6px}
+.mainhead{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 16px;margin-bottom:12px}
+.mainhead h2{font-size:28px;margin-top:2px}
+.mainhead .tools{margin-left:auto;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+table.led{width:100%;border-collapse:collapse}
+.led th{padding:10px 12px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 40%,var(--panel));font:700 10.5px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);text-align:left;white-space:nowrap}
+.led td{padding:9px 12px;border-bottom:1px solid var(--line2);vertical-align:middle;font-size:13px}
+.led tr:last-child td{border-bottom:0}
+.led td.hn{white-space:nowrap}
+.led tr.sel td{background:color-mix(in srgb,var(--ink) 8%,var(--panel))}
+.led tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.led .num{text-align:right;font-family:var(--mono);font-weight:500}
+.led .stk{width:150px}
+.pn{display:flex;align-items:center;gap:10px;min-width:0}
+.pn strong{font-weight:600;display:block}
+.pn small{display:block;color:var(--muted);font-size:11.5px}
+.pn .nm{display:none}
+.a-card .pic{position:relative;aspect-ratio:16/10;display:grid;place-items:center;border-bottom:1px solid var(--line);background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--c) 20%,var(--panel)),var(--panel) 70%)}
+.a-card .pic .ic{width:118px;height:118px;color:var(--c)}
+.pic .over{position:absolute;top:10px;right:10px}
+.pic .over .btn{background:color-mix(in srgb,var(--bg) 72%,transparent)}
+.dropline{position:absolute;left:10px;right:10px;bottom:10px;display:flex;align-items:center;justify-content:center;gap:8px;height:30px;border:1.5px dashed color-mix(in srgb,var(--ink) 26%,transparent);border-radius:8px;background:color-mix(in srgb,var(--bg) 55%,transparent);font-size:12px;color:var(--muted)}
+.a-card .body{padding:14px 16px 12px}
+.a-card h3{font-size:23px;margin:3px 0 8px}
+.a-big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 10px}
+.a-big div{padding:8px 10px;border-radius:9px;background:color-mix(in srgb,var(--ink) 4%,var(--panel))}
+.a-big b{display:block;font:500 22px var(--mono)}.a-big span{font-size:11.5px;color:var(--muted)}
+.a-card .hsec{padding:12px 16px 10px;border-top:1px solid var(--line)}
+.a-card .hsec .eye{margin-bottom:6px}
+.a-gauge{position:relative;height:10px;border-radius:5px;background:color-mix(in srgb,var(--ink) 8%,var(--panel));max-width:230px}
+.a-gauge i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--c)}
+.a-gauge.low i{background:var(--amber)}
+.a-gauge u{position:absolute;top:-4px;bottom:-4px;width:2px;border-radius:1px;background:var(--ink)}
+.a-gauge+small{display:block;margin-top:5px;font-size:12px;color:var(--muted)}
+.a-gauge+small b{font:500 12px var(--mono);color:var(--ink)}
+.a-sup{display:grid;grid-template-columns:40px minmax(0,1.3fr) minmax(170px,1fr) 110px 140px 180px;grid-template-areas:"t n g q l b";gap:6px 16px;align-items:center;padding:11px 16px;border-top:1px solid var(--line2)}
+.a-sup>.tile{grid-area:t}.a-sup>.n{grid-area:n;min-width:0}.a-sup>.g{grid-area:g}.a-sup>.q{grid-area:q;font-size:12.5px}.a-sup>.l{grid-area:l;font-size:12.5px;color:var(--muted)}.a-sup>.b{grid-area:b;justify-self:end;display:flex;gap:6px;align-items:center}
+.a-sup strong{display:block;font-weight:600}.a-sup .n small{color:var(--muted);font-size:11.5px}
+.a-sup.sel{background:color-mix(in srgb,var(--ink) 8%,var(--panel));box-shadow:inset 3px 0 0 var(--accent)}
+.a-sup.arch{opacity:.55}
+.fhead+.a-sup{border-top:0}
+.a-shell2{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:20px;align-items:start}
+.stack{display:grid;gap:16px}
+
+/* ================= OPTION B · parts cabinet ================= */
+.b-cab{padding:14px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--ink) 7%,var(--bg));box-shadow:inset 0 2px 0 color-mix(in srgb,var(--ink) 7%,transparent),0 12px 30px var(--sh)}
+.b-cabhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:4px 6px 14px}
+.b-cabhead h2{font-size:22px}
+.b-drawers{display:grid;grid-template-columns:repeat(auto-fill,minmax(272px,1fr));gap:10px}
+.b-drawer{position:relative;display:flex;flex-direction:column;gap:9px;padding:11px 11px 10px;border:1px solid var(--line);border-bottom:3px solid color-mix(in srgb,var(--ink) 14%,var(--line));border-radius:8px;background:var(--panel);text-align:left;cursor:pointer;box-shadow:0 2px 0 var(--sh)}
+.b-drawer:hover{border-color:color-mix(in srgb,var(--ink) 28%,var(--line))}
+.b-label{display:flex;align-items:center;gap:10px;padding:6px 9px;border:1px solid color-mix(in srgb,var(--ink) 20%,var(--line));border-radius:5px;background:color-mix(in srgb,var(--ink) 4%,var(--panel));box-shadow:inset 0 1px 2px var(--sh)}
+.b-label>div{min-width:0}
+.b-label h3{font-size:16.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b-label .eye{font-size:10px}
+.b-comps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.b-comp{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;height:40px;border-radius:4px;background:color-mix(in srgb,var(--bg) 72%,var(--panel));box-shadow:inset 0 1px 3px var(--sh)}
+.b-comp i{font:500 13px var(--mono);font-style:normal}
+.b-comp small{max-width:100%;padding:0 3px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:9.5px;color:var(--muted)}
+.b-comp.empty i{color:var(--faint)}
+.b-comp.has{box-shadow:inset 0 -3px 0 color-mix(in srgb,var(--c) 75%,transparent),inset 0 1px 3px var(--sh)}
+.b-comp.low i{color:var(--amber)}
+.b-comp.low::after{content:'';position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--amber)}
+.b-foot{display:flex;align-items:center;gap:10px;margin-top:auto;font-size:12px;color:var(--muted)}
+.b-foot b{font:500 12px var(--mono);color:var(--ink)}
+.b-handle{flex:none;width:70px;height:9px;margin:0 auto;border:1px solid color-mix(in srgb,var(--ink) 28%,var(--line));border-radius:6px;background:color-mix(in srgb,var(--ink) 12%,var(--panel))}
+.b-foot>span{flex:1;min-width:0}.b-foot>span:last-child{text-align:right}
+.b-drawer.asm{background:color-mix(in srgb,var(--ink) 3%,var(--panel));border-style:dashed;border-bottom-style:solid}
+.b-open{display:grid;grid-template-columns:178px minmax(0,1fr) 330px;gap:18px;align-items:start}
+.b-mini{display:grid;gap:5px;padding:8px 16px 8px 8px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--ink) 7%,var(--bg))}
+.b-mini .eye{padding:2px 2px 4px;font-size:10px}
+.b-mini button{display:flex;align-items:center;gap:7px;height:30px;padding:0 8px;border:1px solid var(--line);border-bottom:2px solid color-mix(in srgb,var(--ink) 14%,var(--line));border-radius:5px;background:var(--panel);font-size:11.5px;color:var(--ink2);text-align:left;white-space:nowrap;cursor:pointer;min-width:0}
+.b-mini button span{overflow:hidden;text-overflow:ellipsis}
+.b-mini button i{flex:none;width:6px;height:6px;border-radius:50%;background:var(--c)}
+.b-mini button b{margin-left:auto;font:500 11px var(--mono);color:var(--muted)}
+.b-mini button.on{transform:translateX(12px);border-color:var(--accent);color:var(--ink);font-weight:600;box-shadow:0 3px 8px var(--sh)}
+.b-box{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:color-mix(in srgb,var(--ink) 6%,var(--bg))}
+.b-lip{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 16px;padding:12px 16px;border-bottom:4px solid color-mix(in srgb,var(--ink) 14%,var(--line));background:var(--panel)}
+.b-lip h2{font-size:26px;margin-top:2px}
+.b-lip .tools{margin-left:auto;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.b-tray{display:flex;flex-wrap:wrap;gap:12px;padding:14px}
+.b-cmp{flex:1 1 380px;min-width:0;padding:10px;border-radius:9px;background:color-mix(in srgb,var(--bg) 78%,var(--panel));box-shadow:inset 0 2px 6px var(--sh)}
+.b-cmphead{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 2px 8px}
+.b-cmphead small{font-size:12px;color:var(--muted)}
+.b-toks{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
+.b-tok{position:relative;display:flex;flex-direction:column;gap:3px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);text-align:left;cursor:pointer;min-width:0}
+.b-tok .ic{width:32px;height:32px;color:var(--c);margin-bottom:2px}
+.b-tok strong{font-size:12.5px;line-height:1.25;font-weight:600}
+.b-tok .ref{font:500 11px var(--mono);color:var(--muted)}
+.b-tok .cnt{font-size:11.5px;color:var(--muted)}.b-tok .cnt b{font:500 11.5px var(--mono);color:var(--ink)}
+.b-tok .chip{position:absolute;top:8px;right:8px;height:19px;padding:0 7px;font-size:10.5px}
+.b-tok.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.b-tok.drop{outline:2px dashed var(--blue);outline-offset:2px}
+.b-tok .dropmsg{position:absolute;left:6px;right:6px;bottom:6px;padding:4px 6px;border-radius:6px;background:var(--blue);color:#fff;font-size:11px;font-weight:600;text-align:center}
+.dragphoto{position:absolute;z-index:3;width:64px;height:48px;border:2px solid #fff;border-radius:4px;transform:rotate(-8deg);box-shadow:0 8px 18px rgba(0,0,0,.4);background:linear-gradient(160deg,#5a6f86,#2b3542 55%,#c6a15b 56%,#8a6a35)}
+.dragphoto::after{content:'';position:absolute;right:-16px;bottom:-16px;width:16px;height:18px;background:#fff;clip-path:polygon(0 0,100% 70%,55% 62%,70% 100%,52% 100%,40% 68%,0 90%);filter:drop-shadow(0 0 1px #000)}
+.b-empties{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+.b-empties span:not(.eye){padding:6px 10px;border:1px dashed color-mix(in srgb,var(--ink) 22%,var(--line));border-radius:6px;color:var(--faint)}
+.b-tag{position:relative;padding:28px 16px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 10px 26px var(--sh)}
+.b-tag::before{content:'';position:absolute;top:10px;left:50%;width:12px;height:12px;margin-left:-6px;border:1px solid var(--line);border-radius:50%;background:var(--bg);box-shadow:inset 0 1px 2px var(--sh)}
+.b-win{position:relative;height:150px;display:grid;place-items:center;border:1.5px dashed color-mix(in srgb,var(--ink) 24%,var(--line));border-radius:9px;background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--c) 16%,var(--panel)),var(--panel) 70%)}
+.b-win .ic{width:92px;height:92px;color:var(--c)}
+.b-win small{position:absolute;left:0;right:0;bottom:7px;text-align:center;font-size:11.5px;color:var(--muted)}
+.b-win .btn{position:absolute;top:8px;right:8px}
+.b-tag h3{font-size:22px;margin:10px 0 2px}
+.b-tag .sub{font:500 12px var(--mono);color:var(--muted)}
+.b-pcs{display:flex;align-items:center;gap:12px;margin:10px 0;padding:9px 10px;border-radius:9px;background:color-mix(in srgb,var(--ink) 4%,var(--panel))}
+.b-pcs .pips i{width:13px;height:13px;border-radius:3px}
+.b-pcs .pips{flex:none;max-width:none}.b-pcs small{flex:1;font-size:12px;color:var(--muted)}.b-pcs small b{font:500 12px var(--mono);color:var(--ink)}
+.b-sec{margin-top:12px;padding-top:10px;border-top:1px solid var(--line2)}
+.b-sec .eye{margin-bottom:5px}
+.b-ws{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;align-items:start}
+.b-peg{padding:16px 18px 22px;border:1px solid var(--line);border-radius:12px 12px 0 0;background-color:color-mix(in srgb,var(--ink) 6%,var(--panel));background-image:radial-gradient(circle,color-mix(in srgb,var(--bg) 80%,transparent) 2.2px,transparent 2.7px);background-size:22px 22px;background-position:11px 11px}
+.b-wallhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.b-wallhead h3{font-size:18px}
+.b-tools{display:flex;flex-wrap:wrap;gap:16px 16px;margin-top:12px}
+.b-tool{position:relative;width:158px;padding-top:18px;cursor:pointer}
+.b-tool::before{content:'';position:absolute;top:0;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:color-mix(in srgb,var(--ink) 45%,var(--panel))}
+.b-tool::after{content:'';position:absolute;top:8px;left:50%;width:2px;height:11px;margin-left:-1px;background:color-mix(in srgb,var(--ink) 40%,var(--panel))}
+.b-tool .cd{display:flex;flex-direction:column;gap:2px;height:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 4px 10px var(--sh)}
+.b-tool .ic{width:40px;height:40px;color:var(--c);margin-bottom:2px}
+.b-tool strong{font-size:12.5px;line-height:1.25;font-weight:600}
+.b-tool small{font-size:11.5px;color:var(--muted)}
+.b-tool .q{position:absolute;top:26px;right:9px;font:500 12px var(--mono)}
+.b-shelf{padding:16px 18px 18px;border:1px solid var(--line);border-top:0;border-radius:0 0 12px 12px;background:color-mix(in srgb,var(--ink) 3%,var(--bg))}
+.b-jars{display:flex;flex-wrap:wrap;gap:18px 0;margin-top:12px}
+.b-jar{position:relative;width:150px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:0 8px 9px;border-bottom:7px solid color-mix(in srgb,var(--ink) 17%,var(--panel));cursor:pointer}
+.b-jar svg{width:60px;height:88px;margin-bottom:4px}
+.b-jar strong{font-size:12px;line-height:1.25;text-align:center;font-weight:600}
+.b-jar small{font:500 11.5px var(--mono);color:var(--muted)}
+.b-jar small b{color:var(--ink);font-weight:500}
+.b-jar .chip{position:absolute;top:0;right:12px;height:19px;padding:0 7px;font-size:10.5px}
+.b-jar.sel strong{color:var(--ink)}.b-jar.sel{border-bottom-color:var(--accent)}
+.b-arch{display:flex;align-items:center;gap:12px;width:150px;margin-left:10px;padding:10px;border:1.5px dashed color-mix(in srgb,var(--ink) 22%,var(--line));border-radius:8px;font-size:12px;color:var(--muted);align-self:flex-end}
+
+/* ================= OPTION C · chassis map ================= */
+.c-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:14px}
+.c-bar .eye{margin-right:-6px}
+.c-map{display:grid;grid-template-columns:minmax(0,1fr) 600px minmax(0,1fr);padding:22px 18px;border:1px solid var(--line);border-radius:14px;background-color:var(--panel);background-image:linear-gradient(color-mix(in srgb,var(--ink) 5%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--ink) 5%,transparent) 1px,transparent 1px);background-size:28px 28px}
+.c-col{display:flex;flex-direction:column;justify-content:space-between;height:560px;min-width:0}
+.c-col.l{align-items:flex-end}.c-col.r{align-items:flex-start}
+.c-call{display:flex;flex-direction:column;gap:3px;width:min(330px,100%);height:100px;overflow:hidden;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);text-align:left;cursor:pointer;box-shadow:0 4px 12px var(--sh)}
+.c-call:hover{border-color:color-mix(in srgb,var(--ink) 30%,var(--line))}
+.c-call .hd{display:flex;align-items:center;gap:8px;min-width:0}
+.c-call h3{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-call .hd .chip{margin-left:auto;height:19px;padding:0 7px;font-size:10.5px}
+.c-call .ty{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-call .st{display:flex;align-items:center;gap:10px;margin-top:auto;font-size:12px;color:var(--muted)}
+.c-call .st b{font:500 12px var(--mono);color:var(--ink)}
+.c-call .st .sbar{width:90px;flex:none}
+.c-call.empty{border-style:dashed;box-shadow:none}
+.nb{flex:none;display:inline-grid;place-items:center;width:21px;height:21px;border:1.5px solid var(--c);border-radius:50%;font:600 11px var(--mono);color:var(--ink);background:color-mix(in srgb,var(--c) 14%,var(--panel))}
+.c-svg{display:block;width:600px;height:560px}
+.c-svg .z{color:var(--c)}
+.c-svg .base{fill:none;stroke:color-mix(in srgb,var(--ink) 35%,transparent);stroke-width:2}
+.c-svg .ln{fill:none;stroke:var(--c);stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}
+.c-svg .fl{fill:color-mix(in srgb,var(--c) 16%,transparent)}
+.c-svg .lead{fill:none;stroke:color-mix(in srgb,var(--c) 55%,transparent);stroke-width:1.3;stroke-dasharray:3 3}
+.c-svg .mk circle{fill:var(--panel);stroke:var(--c);stroke-width:2}
+.c-svg .mk text{font:600 11px var(--mono);fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.c-svg.focus .z:not(.lit){opacity:.22}
+.c-side .c-svg .lit .ln{stroke-width:6}.c-side .c-svg .lit.mk circle{stroke-width:4}
+.c-svg .ring{fill:var(--panel);stroke:var(--c);stroke-width:2}
+.c-extra{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:14px}
+.c-loose{display:flex;align-items:center;gap:14px;padding:12px 14px;border:1.5px dashed var(--line);border-radius:12px}
+.c-loose h3{font-size:16px}
+.c-spot{display:grid;grid-template-columns:240px minmax(0,1fr) 330px;gap:18px;align-items:start}
+.c-side{padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.c-side svg{width:100%;height:auto;display:block;margin-bottom:6px}
+.c-side .ri{min-height:30px;font-size:12.5px}
+.c-split{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.c-row{position:relative;display:grid;grid-template-columns:12px 30px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 12px;border-top:1px solid var(--line2);cursor:grab}
+.fhead+.c-row{border-top:0}
+.c-row .grip{width:12px;height:18px;background:radial-gradient(circle,var(--faint) 1.2px,transparent 1.6px) 0 0/6px 6px}
+.c-row .ic{width:28px;height:28px;color:var(--c)}
+.c-row strong{display:block;font-size:12.5px;font-weight:600}
+.c-row small{display:block;font-size:11.5px;color:var(--muted)}
+.c-row .rt{text-align:right}
+.c-row .rt small b{font:500 11.5px var(--mono);color:var(--ink)}
+.c-row.sel{background:color-mix(in srgb,var(--ink) 8%,var(--panel));box-shadow:inset 3px 0 0 var(--accent)}
+.c-row.lift{z-index:2;margin:0 -6px;border-radius:9px;border:1px solid var(--blue);background:var(--panel);box-shadow:0 10px 24px var(--sh);transform:rotate(-1deg)}
+.c-row.none{opacity:.6;cursor:default}
+.c-sub{padding:8px 12px 4px;border-top:1px solid var(--line2)}
+.c-car{margin:10px 10px 0;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--ink) 3%,var(--panel))}
+.c-car:last-child{margin-bottom:10px}
+.c-car h4{font-size:15.5px}
+.c-car .k{font-size:11.5px;color:var(--muted)}
+.c-car .fit{display:flex;align-items:center;gap:8px;padding:4px 0 0;font-size:12.5px}
+.c-car .fit .ic{width:20px;height:20px;color:var(--c)}
+.c-car .fit b{margin-left:auto;font:500 12px var(--mono)}
+.c-car.drop{border:1.5px dashed var(--blue);background:color-mix(in srgb,var(--blue) 9%,var(--panel))}
+.c-car.drop .dm{margin-top:6px;font-size:12px;font-weight:600;color:var(--blue)}
+.c-card .pic{position:relative;height:170px;display:grid;place-items:center;border-bottom:1px solid var(--line);background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--c) 18%,var(--panel)),var(--panel) 70%)}
+.c-card .pic .ic{width:100px;height:100px;color:var(--c)}
+.c-card .body{padding:12px 16px}
+.c-card h3{font-size:22px;margin:3px 0 6px}
+.c-where{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.c-under{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:14px;margin-top:14px;align-items:start}
+.c-bench{display:flex;flex-wrap:wrap;gap:8px;padding:12px}
+.c-btool{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:color-mix(in srgb,var(--ink) 3%,var(--panel));font-size:12.5px;min-width:0}
+.c-btool .ic{width:26px;height:26px;color:var(--c)}
+.c-btool small{display:block;color:var(--muted);font-size:11.5px}
+.c-btool.arch{opacity:.55;border-style:dashed}
+.c-sups{display:flex;flex-wrap:wrap;gap:3px 12px;margin-top:2px}
+.c-sups span{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;white-space:nowrap}
+.c-sups span b{font:500 11px var(--mono);color:var(--muted)}
+.c-sups span.low b{color:var(--amber)}
+.c-sups .ic{width:17px;height:17px;color:var(--c)}
+.c-sups .sel{outline:1.5px solid var(--accent);outline-offset:2px;border-radius:4px}
+.c-sc{display:grid;grid-template-columns:190px minmax(0,1fr) minmax(0,1fr);gap:0}
+.c-sc>div{padding:14px 16px;min-width:0}
+.c-sc>div+div{border-left:1px solid var(--line2)}
+.c-sc .pic2{position:relative;display:grid;place-items:center;background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--c) 18%,var(--panel)),var(--panel) 72%)}
+.c-sc .pic2 .ic{width:90px;height:90px;color:var(--c)}
+.c-sc .pic2 small{position:absolute;left:8px;right:8px;bottom:8px;padding:4px;border:1.5px dashed color-mix(in srgb,var(--ink) 25%,transparent);border-radius:7px;text-align:center;font-size:11px;color:var(--muted)}
+.c-sc h3{font-size:21px;margin:3px 0 6px}
+
+/* ================= narrow ================= */
+@media(max-width:1250px){
+ .a-shell{grid-template-columns:200px minmax(0,1fr)}.a-shell>.a-card{grid-column:1/-1}
+ .b-open{grid-template-columns:160px minmax(0,1fr)}.b-open>.b-tag{grid-column:1/-1}
+ .c-spot{grid-template-columns:220px minmax(0,1fr)}.c-spot>.c-card{grid-column:1/-1}
+}
+@media(max-width:1150px){
+ .c-map{display:flex;flex-direction:column;padding:14px}
+ .c-svg{order:-1;width:100%;height:auto;max-width:600px;margin:0 auto}
+ .c-svg .lead{display:none}
+ .c-col{display:contents}
+ .c-map{gap:8px}
+ .c-call{width:100%;height:auto}
+ .c-under{grid-template-columns:1fr}
+}
+@media(max-width:760px){
+ .switch{padding:8px 12px}.switch .theme{margin-left:0}
+ .optnote{flex-direction:column;gap:4px;padding:10px 14px}
+ .chrome{padding:10px 14px;gap:14px}
+ .page{padding:16px 14px 30px}
+ .ph h1{font-size:26px}
+ .ph .pa{margin-left:0;width:100%}
+ .strip .r{margin-left:0;width:100%}
+ .srch,.srch input{width:100%}.srch{flex:1 1 100%}
+ .mainhead .tools,.b-lip .tools{margin-left:0}
+ .a-sum{grid-template-columns:repeat(2,minmax(0,1fr))}.a-sum>:last-child{grid-column:1/-1}
+ .a-g{grid-template-columns:40px minmax(0,1fr) auto;grid-template-areas:"t n o" "t r r" "t s s" "t f f";padding:12px}
+ .a-g .ty{white-space:normal}
+ .a-shell,.a-shell2,.b-open,.b-ws,.c-spot{grid-template-columns:minmax(0,1fr)}
+ .rail,.c-side .ri,.c-side .eye{display:none}
+ .b-mini{display:flex;flex-wrap:nowrap;overflow-x:auto;padding:8px 8px 12px}.b-mini .eye{display:none}.b-mini button{flex:none}.b-mini button.on{transform:translateY(4px)}
+ .led thead,.led .hn{display:none}
+ .led td{padding:9px 10px}
+ .pn .nm{display:block}
+ .led .stk{width:auto;text-align:right}
+ .a-sup{grid-template-columns:40px minmax(0,1fr) auto;grid-template-areas:"t n b" "t g g" "t q l";padding:11px 12px}
+ .a-sup>.l{text-align:right}
+ .c-split{grid-template-columns:minmax(0,1fr)}
+ .c-extra{grid-template-columns:1fr}
+ .c-sc{grid-template-columns:1fr}.c-sc>div+div{border-left:0;border-top:1px solid var(--line2)}.c-sc .pic2{height:150px}
+ .c-side{display:block}.c-side svg{max-width:220px;margin:0 auto}
+ .b-tool{width:calc(50% - 8px)}
+ .b-jar{width:50%}
+ .b-arch{width:100%;margin:10px 0 0}
+ .b-drawers{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+</head>
+<body>
+<div class="switch">
+ <b>Inventory</b>
+ <span class="seg" id="opts"><button data-o="a">Option A</button><button data-o="b">Option B</button><button data-o="c">Option C</button><button data-o="today">Today</button></span>
+ <span class="seg" id="views"></span>
+ <span class="seg theme"><button data-t="dark">Dark</button><button data-t="light">Light</button></span>
+</div>
+<div class="optnote" id="note"></div>
+<div id="stage"></div>
+<script>
+const ART={"motor":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"74\" y=\"83\" width=\"120\" height=\"91\" rx=\"18\"/><path d=\"M170 85V171M75 129H36M104 102H139M104 154H139\"/><path d=\"M194 108H208V149H194\"/><path d=\"M207 108C231 108 235 74 216 61M207 147C234 147 241 180 218 195\" stroke-width=\"6\"/></g>","lmotor":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"59\" y=\"87\" width=\"145\" height=\"83\" rx=\"15\"/><path d=\"M183 89V168M58 128H26M204 113H218V145H204\"/><path d=\"M89 105H144M89 151H144\" stroke-width=\"7\"/><path d=\"M216 112C237 112 242 85 225 74M216 146C239 146 241 176 224 185\" stroke-width=\"6\"/></g>","pinion":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M128.00 67.00L140.20 50.96L152.10 53.82L155.69 73.65L163.85 78.65L183.15 72.85L191.10 82.15L182.35 100.31L186.01 109.15L205.04 115.80L206.00 128.00L188.25 137.54L186.01 146.85L197.50 163.41L191.10 173.85L171.13 171.13L163.85 177.35L163.41 197.50L152.10 202.18L137.54 188.25L128.00 189.00L115.80 205.04L103.90 202.18L100.31 182.35L92.15 177.35L72.85 183.15L64.90 173.85L73.65 155.69L69.99 146.85L50.96 140.20L50.00 128.00L67.75 118.46L69.99 109.15L58.50 92.59L64.90 82.15L84.87 84.87L92.15 78.65L92.59 58.50L103.90 53.82L118.46 67.75ZM111 128a17 17 0 1 0 34 0a17 17 0 1 0 -34 0Z\"/></g>","crown":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M40 128a88 88 0 1 0 176 0a88 88 0 1 0 -176 0M54 128a74 74 0 1 0 148 0a74 74 0 1 0 -148 0\"/><path d=\"M121 47H135V70H121Z\" fill=\"currentColor\" stroke=\"none\" transform=\"rotate(0 128 128)\"/><path d=\"M121 47H135V70H121Z\" fill=\"currentColor\" stroke=\"none\" transform=\"rotate(22.5 128 128)\"/><path d=\"M121 47H135V70H121Z\" fill=\"currentColor\" stroke=\"none\" transform=\"rotate(45 128 128)\"/><path d=\"M121 47H135V70H121Z\" fill=\"currentColor\" stroke=\"none\" transform=\"rotate(67.5 128 128)\"/><path d=\"M121 47H135V70H121Z\" fill=\"currentColor\" stroke=\"none\" transform=\"rotate(90 128 128)\"/><path d=\"M121 47H135V70H121Z\" fill=\"currentColor\" stroke=\"none\" transform=\"rotate(112.5 128 128)\"/><path d=\"M121 47H135V70H121Z\" fill=\"currentColor\" stroke=\"none\" transform=\"rotate(135 128 128)\"/><path d=\"M121 47H135V70H121Z\" fill=\"currentColor\" stroke=\"none\" transform=\"rotate(157.5 128 128)\"/><path d=\"M121 47H135V70H121Z\" fill=\"currentColor\" stroke=\"none\" transform=\"rotate(180 128 128)\"/><path d=\"M121 47H135V70H121Z\" fill=\"currentColor\" stroke=\"none\" transform=\"rotate(202.5 128 128)\"/><path d=\"M121 47H135V70H121Z\" fill=\"currentColor\" stroke=\"none\" transform=\"rotate(225 128 128)\"/><path d=\"M121 47H135V70H121Z\" fill=\"currentColor\" stroke=\"none\" transform=\"rotate(247.5 128 128)\"/><path d=\"M121 47H135V70H121Z\" fill=\"currentColor\" stroke=\"none\" transform=\"rotate(270 128 128)\"/><path d=\"M121 47H135V70H121Z\" fill=\"currentColor\" stroke=\"none\" transform=\"rotate(292.5 128 128)\"/><path d=\"M121 47H135V70H121Z\" fill=\"currentColor\" stroke=\"none\" transform=\"rotate(315 128 128)\"/><path d=\"M121 47H135V70H121Z\" fill=\"currentColor\" stroke=\"none\" transform=\"rotate(337.5 128 128)\"/><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M81 128a47 47 0 1 0 94 0a47 47 0 1 0 -94 0M94 128a34 34 0 1 0 68 0a34 34 0 1 0 -68 0\"/><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M107 128a21 21 0 1 0 42 0a21 21 0 1 0 -42 0M119 128a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\"/><path d=\"M94 128H107M149 128H162M128 94V107M128 149V162\" stroke-width=\"10\"/></g>","tyre":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M41 128a87 87 0 1 0 174 0a87 87 0 1 0 -174 0M79 128a49 49 0 1 0 98 0a49 49 0 1 0 -98 0\"/><circle cx=\"128\" cy=\"128\" r=\"96\" stroke-width=\"5\"/></g>","rim":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M42 128a86 86 0 1 0 172 0a86 86 0 1 0 -172 0M58 128a70 70 0 1 0 140 0a70 70 0 1 0 -140 0\"/><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M103 128a25 25 0 1 0 50 0a25 25 0 1 0 -50 0M118 128a10 10 0 1 0 20 0a10 10 0 1 0 -20 0\"/><path d=\"M116 105L111 62 135 59 139 105Z\" fill=\"currentColor\" stroke=\"none\" transform=\"rotate(0 128 128)\"/><path d=\"M116 105L111 62 135 59 139 105Z\" fill=\"currentColor\" stroke=\"none\" transform=\"rotate(72 128 128)\"/><path d=\"M116 105L111 62 135 59 139 105Z\" fill=\"currentColor\" stroke=\"none\" transform=\"rotate(144 128 128)\"/><path d=\"M116 105L111 62 135 59 139 105Z\" fill=\"currentColor\" stroke=\"none\" transform=\"rotate(216 128 128)\"/><path d=\"M116 105L111 62 135 59 139 105Z\" fill=\"currentColor\" stroke=\"none\" transform=\"rotate(288 128 128)\"/><circle cx=\"128\" cy=\"128\" r=\"59\" stroke-width=\"4\"/></g>","guide":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"currentColor\" stroke=\"none\" d=\"M116 39H140V83H116Z M80 84Q128 64 176 84L193 113Q197 122 185 122H71Q59 122 63 113Z M116 131H140V207Q140 217 128 217Q116 217 116 207Z\"/><path d=\"M86 134L75 183M170 134L181 183\" stroke-width=\"17\"/></g>","braid":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"rotate(12 128 128)\"><rect x=\"65\" y=\"48\" width=\"43\" height=\"151\" rx=\"7\"/><rect x=\"148\" y=\"48\" width=\"43\" height=\"151\" rx=\"7\"/><path d=\"M69 83L104 70M152 83L187 70\" stroke-width=\"5\"/><path d=\"M69 104L104 91M152 104L187 91\" stroke-width=\"5\"/><path d=\"M69 125L104 112M152 125L187 112\" stroke-width=\"5\"/><path d=\"M69 146L104 133M152 146L187 133\" stroke-width=\"5\"/><path d=\"M69 167L104 154M152 167L187 154\" stroke-width=\"5\"/><path d=\"M69 188L104 175M152 188L187 175\" stroke-width=\"5\"/><path d=\"M78 55V191M94 55V191M161 55V191M177 55V191\" stroke-width=\"4\"/><path d=\"M70 200V211M86 200V217M102 200V211M153 200V211M169 200V217M185 200V211\" stroke-width=\"5\"/></g></g>","screw":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"rotate(-14 128 128)\"><path d=\"M72 82V202L81 215 90 202V82M164 82V174L173 187 182 174V82\"/><path d=\"M68 123H94M68 145H94M68 167H94M68 189H94M160 123H186M160 145H186M160 167H186\" stroke-width=\"6\"/><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M53 62a28 28 0 1 0 56 0a28 28 0 1 0 -56 0M63 62a18 18 0 1 0 36 0a18 18 0 1 0 -36 0\"/><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M145 62a28 28 0 1 0 56 0a28 28 0 1 0 -56 0M155 62a18 18 0 1 0 36 0a18 18 0 1 0 -36 0\"/><path d=\"M72 62H90M81 53V71M164 62H182M173 53V71\" stroke-width=\"5\"/></g></g>","grub":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"rotate(14 128 128)\"><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M58 60H114V194H58Z M75 69H97V81H75Z M62 96H110V102H62Z M62 116H110V122H62Z M62 136H110V142H62Z M62 156H110V162H62Z M62 176H110V182H62Z\"/><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M147 100H203V194H147Z M164 109H186V121H164Z M151 136H199V142H151Z M151 156H199V162H151Z M151 176H199V182H151Z\"/></g></g>","axle":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g transform=\"rotate(-28 128 128)\"><rect x=\"28\" y=\"94\" width=\"200\" height=\"12\" rx=\"6\" fill=\"currentColor\" stroke=\"none\"/><rect x=\"28\" y=\"148\" width=\"200\" height=\"12\" rx=\"6\" fill=\"currentColor\" stroke=\"none\"/></g></g>","bearing":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M39 128a89 89 0 1 0 178 0a89 89 0 1 0 -178 0M55 128a73 73 0 1 0 146 0a73 73 0 1 0 -146 0\"/><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M83 128a45 45 0 1 0 90 0a45 45 0 1 0 -90 0M100 128a28 28 0 1 0 56 0a28 28 0 1 0 -56 0\"/><circle cx=\"187\" cy=\"128\" r=\"10\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"169.7193000900063\" cy=\"169.7193000900063\" r=\"10\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"128\" cy=\"187\" r=\"10\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"86.2806999099937\" cy=\"169.7193000900063\" r=\"10\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"69\" cy=\"128\" r=\"10\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"86.28069990999369\" cy=\"86.2806999099937\" r=\"10\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"127.99999999999999\" cy=\"69\" r=\"10\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"169.7193000900063\" cy=\"86.28069990999369\" r=\"10\" fill=\"currentColor\" stroke=\"none\"/></g>","bush":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M47 95a38 38 0 1 0 76 0a38 38 0 1 0 -76 0M65 95a20 20 0 1 0 40 0a20 20 0 1 0 -40 0\"/><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M139 95a38 38 0 1 0 76 0a38 38 0 1 0 -76 0M157 95a20 20 0 1 0 40 0a20 20 0 1 0 -40 0\"/><path d=\"M65 157V206M86 157V206M107 157V206M147 157V206M168 157V206M189 157V206\" stroke-width=\"10\"/><path d=\"M62 164H110M62 199H110M144 164H192M144 199H192\" stroke-width=\"7\"/></g>","oil":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"74\" y=\"83\" width=\"108\" height=\"131\" rx=\"14\"/><rect x=\"101\" y=\"49\" width=\"54\" height=\"34\" rx=\"4\"/><path d=\"M93 128H163M93 147H147\"/><path d=\"M116 49V22H140V49 M128 159C105 183 113 199 128 199C143 199 151 183 128 159Z\"/></g>","grease":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"50\" y=\"91\" width=\"156\" height=\"124\" rx=\"17\"/><rect x=\"46\" y=\"64\" width=\"164\" height=\"27\" rx=\"5\"/><circle cx=\"128\" cy=\"153\" r=\"33\"/><circle cx=\"128\" cy=\"153\" r=\"13\"/><path d=\"M128 108V120 M128 186V198 M83 153H95 M161 153H173\"/></g>","chassis":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M105 24H151L162 49H183Q193 49 193 59V87L179 103V169L193 183V220Q193 230 183 230H73Q63 230 63 220V183L77 169V103L63 87V59Q63 49 73 49H94ZM103 70H153V111H103Z M105 132H151V189H105Z M97 204H159V216H97Z M121 45a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z M78 70a5 5 0 1 0 10 0a5 5 0 1 0 -10 0Z M168 70a5 5 0 1 0 10 0a5 5 0 1 0 -10 0Z M78 211a5 5 0 1 0 10 0a5 5 0 1 0 -10 0Z M168 211a5 5 0 1 0 10 0a5 5 0 1 0 -10 0Z\"/></g>","pod":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M99 31H157V47H185Q197 47 197 59V154H215V194H181V211H75V194H41V154H59V59Q59 47 71 47H99ZM91 68H165Q173 68 173 76V141Q173 149 165 149H91Q83 149 83 141V76Q83 68 91 68ZM89 172H167V190H89Z M121 48a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z M52 174a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z M190 174a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z\"/><path d=\"M87 117H102M154 117H169\"/></g>","body":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M92 27Q128 16 164 27Q181 35 184 61L193 81V127L184 141V176L193 192V222Q128 239 63 222V192L72 176V141L63 127V81L72 61Q75 35 92 27ZM91 82Q128 69 165 82L157 111H99Z M99 159H157L167 184Q128 195 89 184Z M79 95L90 116V152L79 163Z M177 95L166 116V152L177 163Z M83 43H101V50H83Z M155 43H173V50H155Z M83 208H105V215H83Z M151 208H173V215H151Z\"/></g>","wing":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"currentColor\" stroke=\"none\" d=\"M38 76H218V115H38Z M28 64H41V132H28Z M215 64H228V132H215Z M79 125H94V180H110V194H67V180H79Z M162 125H177V180H189V194H146V180H162Z\"/></g>","magnet":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"43\" y=\"95\" width=\"170\" height=\"66\" rx=\"9\" stroke-width=\"12\"/><path d=\"M100 98V158\" stroke-width=\"8\"/><path d=\"M63 138V118L80 138V118M188 119H174V128H188V138H174\" stroke-width=\"5\"/><path d=\"M71 75C89 29 167 29 185 75M88 184C108 210 148 210 168 184\" stroke-width=\"6\"/><path d=\"M172 69L186 77 190 61M97 187L86 180 82 193\" stroke-width=\"6\"/></g>","cleaner":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"74\" y=\"83\" width=\"108\" height=\"131\" rx=\"14\"/><rect x=\"101\" y=\"49\" width=\"54\" height=\"34\" rx=\"4\"/><path d=\"M93 128H163M93 147H147\"/><path d=\"M101 49V27H180V49H154 M180 27L203 44 M179 57L191 80\"/></g>","glue":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M97 83H159L190 215H66Z M112 83V49H144V83 M119 49V18H137V49 M91 158H165\"/><circle cx=\"128\" cy=\"127\" r=\"12\"/></g>","solder":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"111\" cy=\"123\" r=\"70\"/><circle cx=\"111\" cy=\"123\" r=\"29\"/><path d=\"M181 123H207V198H232 M74 71L149 175 M53 109L128 192 M96 54L171 158\"/></g>","hex":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M91 209V57H192V81H115V209Z M91 183H115\"/><path d=\"M171 57V81\"/></g>","caliper":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M47 32V222H221V198H71V32 M47 69H114V35 M47 146H114V198 M91 198V213 M116 198V207 M141 198V213 M166 198V207 M191 198V213\"/></g>","truer":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"34\" y=\"170\" width=\"188\" height=\"42\" rx=\"8\"/><circle cx=\"93\" cy=\"116\" r=\"44\"/><circle cx=\"93\" cy=\"116\" r=\"18\"/><rect x=\"162\" y=\"71\" width=\"47\" height=\"87\" rx=\"7\"/><path d=\"M137 116H222 M93 160V170 M174 158V170 M186 71V42 M170 42H202 M49 191H74\"/></g>","wire":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M68 72V147C68 198 173 217 173 158V114M104 71V136C104 162 206 182 206 132V112\" stroke-width=\"10\"/><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M49 53a19 19 0 1 0 38 0a19 19 0 1 0 -38 0M59 53a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\"/><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M85 53a19 19 0 1 0 38 0a19 19 0 1 0 -38 0M95 53a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\"/><path d=\"M173 114V85M206 112V83\" stroke-width=\"6\"/><path d=\"M165 87H181M198 85H214\" stroke-width=\"6\"/></g>","other":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M39 69L128 30L217 69V187L128 226L39 187Z M39 69L128 109L217 69 M128 109V226\"/><path d=\"M112 151C112 126 150 126 150 147C150 162 128 159 128 177\"/><circle cx=\"128\" cy=\"194\" r=\"4\" fill=\"currentColor\" stroke=\"none\"/></g>","heat":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M49 65L93 51L147 198L103 214Z M101 45L145 31L199 178L155 194Z M53 80L98 65 M104 60L150 45 M97 198L142 184 M149 178L194 162\"/></g>","iron":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M31 221L83 169 M83 169L105 147 M93 136L120 163 M177 48C213 25 236 60 215 81\"/><g transform=\"rotate(45 146 105)\"><rect x=\"124\" y=\"39\" width=\"44\" height=\"127\" rx=\"13\"/><path d=\"M137 62V135 M155 62V135\"/></g></g>","case":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"43\" y=\"64\" width=\"170\" height=\"153\" rx=\"12\"/><path d=\"M95 64V36H161V64 M43 107H213 M74 64V217 M182 64V217\"/><rect x=\"111\" y=\"95\" width=\"34\" height=\"28\" rx=\"4\"/><circle cx=\"69\" cy=\"230\" r=\"8\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"188\" cy=\"230\" r=\"8\" fill=\"currentColor\" stroke=\"none\"/></g>","plate":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M56 72H202L227 185H29Z M29 185V204H227V185 M75 83L59 174 M128 83V174 M181 83L199 174 M52 117H210 M44 147H216\"/><circle cx=\"74\" cy=\"98\" r=\"4\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"182\" cy=\"98\" r=\"4\" fill=\"currentColor\" stroke=\"none\"/></g>","pliers":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M92 43L113 88L143 88L164 43 M92 43L62 95L110 135 M164 43L194 95L146 135 M110 135L62 218 M146 135L194 218 M98 157L78 145 M158 157L178 145\"/><circle cx=\"128\" cy=\"119\" r=\"22\"/><circle cx=\"128\" cy=\"119\" r=\"5\" fill=\"currentColor\" stroke=\"none\"/></g>","abrasive":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M54 38H202V183L164 220H54Z M164 220V183H202 M78 68L90 81 M115 68L127 81 M152 68L164 81 M78 108L90 121 M115 108L127 121 M152 108L164 121 M78 148L90 161 M115 148L127 161\"/></g>","post":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M47 82V185Q74 201 101 185V82M147 107V185Q174 201 201 185V107\"/><ellipse cx=\"74\" cy=\"82\" rx=\"27\" ry=\"13\"/><ellipse cx=\"174\" cy=\"107\" rx=\"27\" ry=\"13\"/><path d=\"M70 81H78M170 106H178\" stroke-width=\"6\"/><path d=\"M35 200H113M135 200H213\" stroke-width=\"12\"/><path d=\"M60 109V168M160 134V168\" stroke-width=\"5\"/></g>","brushes":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M73 111V87C73 64 43 81 43 58C43 39 83 39 83 57M179 111V87C179 64 209 81 209 58C209 39 169 39 169 57\" stroke-width=\"6\"/><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M48 107H98V207Q73 196 48 207Z M58 121H64V181H58Z M154 107H204V207Q179 196 154 207Z M164 121H170V181H164Z\"/></g>","nut":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M82 45H174L221 128L174 211H82L35 128Z\"/><circle cx=\"128\" cy=\"128\" r=\"40\"/></g>","holder":"<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"currentColor\" stroke=\"none\" fill-rule=\"evenodd\" d=\"M55 77H201V96H223V160H201V179H55V160H33V96H55Z M69 99H187V157H69Z M41 128a6 6 0 1 0 12 0a6 6 0 1 0 -12 0Z M203 128a6 6 0 1 0 12 0a6 6 0 1 0 -12 0Z\"/><path d=\"M113 97V111H143V97M113 159V145H143V159\" stroke-width=\"7\"/></g>"};
+const UI={search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',plus:'<path d="M12 5v14M5 12h14"/>',arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',bin:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',photo:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/>',drop:'<path d="M12 4v11M7 10l5 5 5-5M4 19h16"/>',cube:'<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',wrench:'<path d="M15 4a5 5 0 0 0 5.6 6.4L11 20l-3-3 9.6-9.6A5 5 0 0 1 15 4z"/>',list:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',grid:'<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',car:'<path d="M3 16l2-6h14l2 6v3H3zM7 19v2M17 19v2M6 13h3M15 13h3"/>',ext:'<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',cart:'<path d="M3 4h2l2 11h11l2-8H6"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>'};
+const u=(k,s=15)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${UI[k]}</svg>`;
+const ic=k=>`<svg class="ic" viewBox="0 0 256 256" aria-hidden="true">${ART[k]||ART.other}</svg>`;
+const sum=(l,f)=>l.reduce((n,x)=>n+f(x),0);
+
+const G=[['Body & interior','body'],['Chassis & mounting','chassis'],['Motors & motor parts','motor'],['Gears & transmission','crown'],['Axles & bearings','bearing'],['Wheels & tyres','tyre'],['Guides & pickups','guide'],['Wiring & electronics','wire'],['Suspension & handling','magnet'],['Screws & fixings','screw'],['Other & custom parts','other']].map(([n,i],k)=>({n,i,k,c:`var(--g${k})`}));
+const TYPES=[['Body shell','Wing / spoiler','Mirror','Glazing','Bumper / splitter','Cockpit','Driver','Interior detail','Decals','Body detail'],['Chassis','Chassis section','Subframe','Body mount','Motor pod','Motor bracket','Adapter','Retainer'],['Motor','Brushless motor','Armature','Endbell','Brushes','Brush springs','Brush holders','Motor magnets'],['Pinion','Crown gear','Spur gear','Anglewinder gear','Pulley','Drive belt','Gear set'],['Axle','Independent axle','Axle support','Bushing','Bearing','Spacer / shim','Axle collar'],['Wheel','Hub','Wheel insert','Tyre','Wheel & tyre set'],['Guide','Guide pin','Guide holder','Braids','Pickup shoe','Pickup spring','Contact plate'],['Wire','Connector','Terminal / eyelet','Digital decoder','Brushless ESC','Lighting','Suppression component'],['Suspension kit','Suspension spring','Traction magnet','Magnet holder','Ballast'],['Screw','Grub screw','Nut','Washer','Clip','Mounting hardware'],['Custom part','Other']];
+const P=[
+{n:'Porsche 962C body shell (spare)',g:0,t:'Body shell',m:'Slot.it',r:'SICA03B',q:1,f:0,l:'Shelf 1',i:'body'},
+{n:'Lexan rear wing',g:0,t:'Wing / spoiler',m:'NSR',r:'1404',q:2,f:1,l:'Drawer 1',i:'wing'},
+{n:'Motor pod offset 0.5 mm',g:1,t:'Motor pod',m:'Slot.it',r:'CH49',q:2,f:1,l:'Drawer 2 · Box C',i:'pod'},
+{n:'Slot.it CA03 chassis',g:1,t:'Chassis',m:'Slot.it',r:'CS03',q:1,f:1,l:'On car',i:'chassis'},
+{n:'Body mount posts',g:1,t:'Body mount',m:'NSR',r:'1215',q:6,f:4,l:'Drawer 2 · Box C',i:'post'},
+{n:'NSR Shark 25K EVO',g:2,t:'Motor',m:'NSR',r:'3021',q:3,f:2,l:'Drawer 3 · Box B',i:'motor'},
+{n:'Slot.it Boxer/2 21.5K',g:2,t:'Motor',m:'Slot.it',r:'MN11',q:2,f:1,l:'Drawer 3 · Box B',i:'motor'},
+{n:'NSR King 21K · #07',g:2,t:'Motor',m:'NSR',r:'3024',q:1,f:1,l:'On car',i:'lmotor'},
+{n:'NSR motor brushes',g:2,t:'Brushes',m:'NSR',r:'4815',q:6,f:0,l:'Drawer 3 · Box A',i:'brushes'},
+{id:'p11',n:'Slot.it pinion 11T brass',g:3,t:'Pinion',m:'Slot.it',r:'PI11',q:4,f:1,l:'Drawer 2 · Box A',i:'pinion'},
+{id:'p12',n:'Slot.it pinion 12T brass',g:3,t:'Pinion',m:'Slot.it',r:'PI12',q:3,f:2,l:'Drawer 2 · Box A',i:'pinion'},
+{id:'p13',n:'Slot.it pinion 13T brass',g:3,t:'Pinion',m:'Slot.it',r:'PI13',q:1,f:1,l:'Drawer 2 · Box A',i:'pinion'},
+{id:'n12',n:'NSR pinion 12T Ø7.5',g:3,t:'Pinion',m:'NSR',r:'7012',q:2,f:0,l:'Drawer 2 · Box A',i:'pinion'},
+{id:'c27',n:'Slot.it crown 27T sidewinder',g:3,t:'Crown gear',m:'Slot.it',r:'GS27',q:3,f:2,l:'Drawer 2 · Box B',i:'crown'},
+{id:'c36',n:'NSR crown 36T anglewinder',g:3,t:'Crown gear',m:'NSR',r:'6236',q:2,f:1,l:'Drawer 2 · Box B',i:'crown',asm:'BMW rear end'},
+{id:'c28',n:'Slot.it crown 28T alu',g:3,t:'Crown gear',m:'Slot.it',r:'GA28',q:1,f:0,l:'Drawer 2 · Box B',i:'crown'},
+{n:'3/32 steel axle 50 mm',g:4,t:'Axle',m:'Slot.it',r:'CH16',q:4,f:2,l:'Drawer 4',i:'axle'},
+{n:'3/32 ball bearings',g:4,t:'Bearing',m:'NSR',r:'4801',q:8,f:6,l:'Drawer 4',i:'bearing'},
+{n:'Axle spacers 0.5 mm',g:4,t:'Spacer / shim',m:'Slot.it',r:'CH17',q:20,f:4,l:'Drawer 4',i:'bush'},
+{n:'Slot.it P6 rear tyres 19.5×10',g:5,t:'Tyre',m:'Slot.it',r:'PT15P6',q:8,f:4,l:'Drawer 5 · Bag 1',i:'tyre'},
+{n:'NSR Supergrip 20×11',g:5,t:'Tyre',m:'NSR',r:'5228',q:2,f:2,l:'On cars',i:'tyre'},
+{n:'Slot.it alu wheels 15.8×8.2',g:5,t:'Wheel',m:'Slot.it',r:'W15808',q:4,f:4,l:'On cars',i:'rim'},
+{n:'Zero-grip front tyres',g:5,t:'Tyre',m:'Slot.it',r:'PT13Z',q:4,f:2,l:'Drawer 5 · Bag 2',i:'tyre'},
+{n:'Slot.it guide short',g:6,t:'Guide',m:'Slot.it',r:'CH7',q:5,f:3,l:'Drawer 6',i:'guide'},
+{n:'Slot.it braids pre-tinned',g:6,t:'Braids',m:'Slot.it',r:'CH24',q:10,f:6,l:'Drawer 6',i:'braid'},
+{n:'NSR guide 4823',g:6,t:'Guide',m:'NSR',r:'4823',q:2,f:1,l:'Drawer 6',i:'guide'},
+{n:'Silicone wire 0.5 mm · 1 m',g:7,t:'Wire',m:'NSR',r:'4840',q:2,f:0,l:'Drawer 7',i:'wire'},
+{n:'Ring eyelets',g:7,t:'Terminal / eyelet',m:'Slot.it',r:'CH09',q:20,f:8,l:'Drawer 7',i:'wire'},
+{n:'Neodymium traction magnet',g:8,t:'Traction magnet',m:'Slot.it',r:'CH15',q:3,f:1,l:'Drawer 8',i:'magnet'},
+{n:'Magnet holder',g:8,t:'Magnet holder',m:'NSR',r:'1426',q:2,f:1,l:'Drawer 8',i:'holder'},
+{n:'Body screws M2×6',g:9,t:'Screw',m:'Slot.it',r:'CH56',q:40,f:16,l:'Drawer 9',i:'screw'},
+{n:'Grub screws M2',g:9,t:'Grub screw',m:'NSR',r:'4807',q:20,f:6,l:'Drawer 9',i:'grub'},
+{n:'M2 nuts',g:9,t:'Nut',m:'Slot.it',r:'CH65',q:30,f:10,l:'Drawer 9',i:'nut'}];
+P.forEach((p,k)=>{p.id=p.id||'x'+k;p.a=p.q-p.f;p.c=G[p.g].c});
+const byId=id=>P.find(p=>p.id===id);
+const SEL=Object.assign(byId('p12'),{scale:'1:32',dim:'Ø 6.75 mm · 64 pitch',mat:'Brass',compat:'2 mm motor shaft · 64-pitch crowns',cond:'New',track:'Count identical pieces',notes:'Press-fit. Use the pinion puller, never pliers.',cat:'Slot.it PI12 · 12 teeth, brass, for 2 mm shafts',
+ hist:[['Porsche 962C',1,'12 Oct 2026','Installed'],['BMW M1 Gr.5',1,'3 Nov 2026','Installed'],['Lola T70',1,'2 Sep 2026','Removed']]});
+const gp=k=>P.filter(p=>p.g===k);
+const gs=k=>{const l=gp(k);return{rec:l.length,q:sum(l,p=>p.q),a:sum(l,p=>p.a),f:sum(l,p=>p.f),none:l.filter(p=>p.a===0).length,last:l.filter(p=>p.a===1&&p.q>1).length}};
+const flag=p=>p.a===0?'None free':(p.a===1&&p.q>1?'Last one':'');
+const pips=(a,f)=>a+f<=14?`<span class="pips">${'<i></i>'.repeat(a)}${'<i class="u"></i>'.repeat(f)}</span>`:`<span class="sbar"><i class="f" style="width:${a/(a+f)*100}%"></i><i class="u" style="width:${f/(a+f)*100}%"></i></span>`;
+const bar=(a,f)=>`<span class="sbar"><i class="f" style="width:${a+f?a/(a+f)*100:0}%"></i><i class="u" style="width:${a+f?f/(a+f)*100:0}%"></i></span>`;
+const flagsFor=k=>{const s=gs(k);return (s.none?`<span class="chip low dot">${s.none} none free</span>`:'')+(s.last?`<span class="chip low">${s.last} last one</span>`:'')};
+const TOT={rec:P.length,q:sum(P,p=>p.q),a:sum(P,p=>p.a),f:sum(P,p=>p.f),low:P.filter(flag).length};
+const SC={'Hand tools':'var(--g9)','Measuring & setup tools':'var(--g4)','Tyre & wheel equipment':'var(--g5)','Motor & electrical equipment':'var(--g7)','Cleaning & lubrication':'var(--g6)','Adhesives & consumables':'var(--g0)','Storage & transport':'var(--g1)'};
+const S=[
+{id:'oil',n:'Slot.it bearing oil',cat:'Cleaning & lubrication',t:'Bearing oil',k:'Consumable',q:1,u:'ml',rem:2.5,min:3,full:10,m:'Slot.it',r:'PA56',l:'Bench drawer',cond:'Good',i:'oil',spot:4,notes:'One drop per bearing after every race day.',hist:[['22 Nov 2026','6 ml','2.5 ml','1 → 1'],['14 Sep 2026','10 ml','6 ml','1 → 1']]},
+{n:'NSR gear grease',cat:'Cleaning & lubrication',t:'Gear grease',k:'Consumable',q:1,u:'g',rem:3.5,min:1,full:5,m:'NSR',r:'1802',l:'Bench drawer',cond:'Good',i:'grease',spot:3},
+{n:'Isopropyl alcohol 99 %',cat:'Cleaning & lubrication',t:'Cleaner',k:'Consumable',q:1,u:'ml',rem:180,min:50,full:250,l:'Under the bench',cond:'Good',i:'cleaner',spot:6},
+{n:'CA glue thin',cat:'Adhesives & consumables',t:'Glue',k:'Consumable',q:1,u:'g',rem:3,min:5,full:20,m:'Zap',l:'Bench drawer',cond:'Good',i:'glue',spot:0},
+{n:'Solder 60/40 · 0.5 mm',cat:'Adhesives & consumables',t:'Solder',k:'Consumable',q:1,u:'metres',rem:4,min:2,full:10,l:'Bench drawer',cond:'Good',i:'solder',spot:7},
+{n:'Heat-shrink 2 mm',cat:'Adhesives & consumables',t:'Heat-shrink',k:'Consumable',q:1,u:'pieces',rem:12,min:10,full:40,l:'Bench drawer',cond:'New',i:'heat',spot:7},
+{n:'Sanding paper 600',cat:'Adhesives & consumables',t:'Abrasive',k:'Consumable',q:1,u:'sheets',rem:6,min:2,full:10,l:'Bench drawer',cond:'New',i:'abrasive',spot:0},
+{n:'Hex driver 1.5 mm',cat:'Hand tools',t:'Hex driver',k:'Tool / equipment',q:2,m:'Slot.it',r:'ST03',l:'Toolbox · top tray',cond:'Good',i:'hex',spot:9},
+{n:'Slot.it tyre truer',cat:'Tyre & wheel equipment',t:'Tyre truer',k:'Tool / equipment',q:1,m:'Slot.it',r:'ST1100',l:'Shelf 2',cond:'Good',i:'truer',spot:5},
+{n:'Setup plate',cat:'Measuring & setup tools',t:'Setup plate',k:'Tool / equipment',q:1,m:'Slot.it',r:'ST1000',l:'Shelf 2',cond:'Good',i:'plate',spot:1},
+{n:'Digital calipers',cat:'Measuring & setup tools',t:'Calipers',k:'Tool / equipment',q:1,l:'Toolbox',cond:'Good',i:'caliper',spot:-1},
+{n:'Soldering iron 40 W',cat:'Motor & electrical equipment',t:'Soldering equipment',k:'Tool / equipment',q:1,l:'Bench',cond:'Used',i:'iron',spot:7},
+{n:'Race case',cat:'Storage & transport',t:'Race case',k:'Tool / equipment',q:1,l:'Cupboard',cond:'Good',i:'case',spot:-1},
+{n:'Old needle-nose pliers',cat:'Hand tools',t:'Pliers',k:'Tool / equipment',q:1,l:'Toolbox',cond:'Needs repair',i:'pliers',spot:-1,arch:1}];
+S.forEach((s,k)=>{s.id=s.id||'s'+k;s.c=SC[s.cat];s.low=s.k==='Consumable'&&s.rem<=s.min});
+const SS=S.find(s=>s.id==='oil');
+const amt=s=>s.k==='Consumable'?`${s.rem} ${s.u}`:`${s.q} item(s)`;
+const CONS=S.filter(s=>s.k==='Consumable'),TOOLS=S.filter(s=>s.k!=='Consumable'&&!s.arch),ARCH=S.filter(s=>s.arch);
+
+/* ---------- shared pieces ---------- */
+function chrome(on){return `<div class="chrome"><span class="logo"><i>P</i><b>Paddock</b></span><nav class="nav">${['Overview','Showroom','Cars','Parts','Shopping List','Build from Scratch','Workshop','Library','Connections','Import & Export','Settings'].map(n=>`<span class="${n===on?'on':''}">${n}</span>`).join('')}</nav></div>`}
+const tabs=()=>`<span class="seg" role="group" aria-label="Parts"><button class="on">My stock</button><button>Catalogue</button><button>Assemblies <span class="mono">2</span></button></span>`;
+const searchBox=(ph)=>`<label class="srch">${u('search')}<input placeholder="${ph}" aria-label="Search"></label>`;
+const makerSel=`<select class="sel" aria-label="Manufacturer"><option>All manufacturers</option><option>NSR</option><option>Slot.it</option></select>`;
+function partsHead(note){return chrome('Parts')+`<div class="page"><div class="ph"><span class="tile" style="--c:var(--accent)">${u('cube',22)}</span><div><h1>Parts</h1><p>${note||'The parts you own, sorted into main groups. Open a group, or search everything at once.'}</p></div><div class="pa"><button class="btn primary">${u('plus')}Add parts</button><button class="btn ghost">Import Parts List</button><button class="btn ghost">Quick Links ${u('ext',13)} ▾</button></div></div>`}
+const partsStrip=(extra='')=>`<div class="strip">${tabs()}<div class="r">${extra}${searchBox('Search all parts, references or locations…')}${makerSel}</div></div>`;
+function wsHead(){return chrome('Workshop')+`<div class="page"><div class="ph"><span class="tile" style="--c:var(--accent)">${u('wrench',22)}</span><div><h1>Workshop supplies</h1><p>Tools, equipment and consumables, ready for your next session.</p></div><div class="pa"><button class="btn primary">${u('plus')}Add toolbox item</button></div></div><div class="strip"><span class="seg" role="group" aria-label="Workshop"><button>Jobs</button><button class="on">Workshop supplies</button><button>Manuals and Part Guides</button></span></div>`}
+const catSel=`<select class="sel" aria-label="Category"><option>All categories</option>${Object.keys(SC).map(c=>`<option>${c}</option>`).join('')}</select>`;
+const wsTools=(arch)=>`<div class="strip" style="margin-top:0">${searchBox('Find tools or supplies…')}${catSel}<span class="check"><i></i>Low stock only</span><span class="check ${arch?'on':''}"><i></i>Archived</span></div>`;
+const groupSel=`<label class="fl">Group<select class="sel"><option>Gears & transmission</option>${G.map(g=>`<option>${g.n}</option>`).join('')}</select></label>`;
+const typeSel=`<label class="fl">Part type<select class="sel"><option>All types</option><option>Pinion</option><option>Crown gear</option></select></label>`;
+const layout=(a,b)=>`<span class="seg" role="group" aria-label="Layout"><button class="on">${u('list',14)}${a}</button><button>${u('grid',14)}${b}</button></span>`;
+function facts(p,skipNums){return [['Manufacturer',p.m],['Reference',p.r,1],['Scale',p.scale,1],['Dimensions',p.dim,1],['Material / compound',p.mat],['Compatibility',p.compat],['Condition',p.cond],['Tracking',p.track],['Location',p.l],...(skipNums?[]:[['Available',p.a,1],['Fitted / reserved',p.f,1]])].filter(r=>r[1]!==undefined&&r[1]!=='').map(([l,v,m])=>`<div class="dr"><span>${l}</span><b class="${m?'m':''}">${v}</b></div>`).join('')}
+const catRow=p=>`<div class="cat"><div class="dr"><span>From the catalogue</span><b>${p.cat}</b></div></div>`;
+const partActs=(p,noIcon)=>`<div class="acts"><button class="btn primary sm">${u('car',14)}Install on car</button><button class="btn sm">Edit part</button><button class="btn sm">Add to my stock</button><button class="btn sm">${u('cart',14)}Add to shopping list</button>${noIcon?'':'<button class="btn ghost sm">Icon &amp; colour</button>'}<button class="btn danger sm icon" title="Delete part…" aria-label="Delete part…">${u('bin',15)}</button></div>`;
+const histHtml=p=>`<div class="hist" style="--c:${p.c}">${p.hist.map(([car,q,d,st])=>`<div class="${st==='Removed'?'off':''}"><b>${car}</b><small>${q} piece(s) · ${d} · ${st}</small></div>`).join('')}</div>`;
+function supFacts(s){return [s.k==='Consumable'?['Amount',amt(s),1]:null,['Quantity',s.q,1],['Location',s.l],['Condition',s.cond],s.min!=null?['Low stock at',`${s.min} ${s.u}`,1]:null,['Manufacturer',s.m],['Reference',s.r,1]].filter(r=>r&&r[1]!==undefined&&r[1]!=='').map(([l,v,m])=>`<div class="dr"><span>${l}</span><b class="${m?'m':''}">${v}</b></div>`).join('')}
+const supActs=s=>`<div class="acts"><button class="btn primary sm">${s.k==='Consumable'?'Update amount':'Edit'}</button><button class="btn ghost sm">Archive…</button><button class="btn danger sm icon" title="Delete supply…" aria-label="Delete supply…">${u('bin',15)}</button></div>`;
+const supHist=s=>`<div class="hist" style="--c:${s.c}">${s.hist.map(([d,b,a,q])=>`<div><b class="m">${b} → ${a}</b><small>${d} · item quantity ${q}</small></div>`).join('')}</div>`;
+const gauge=s=>{const w=Math.min(100,s.rem/s.full*100),t=s.min/s.full*100;return `<div class="a-gauge ${s.low?'low':''}" style="--c:${s.c}"><i style="width:${w}%"></i><u style="left:${t}%" title="Low-stock threshold"></u></div><small><b>${s.rem} ${s.u}</b> left · low at <b>${s.min} ${s.u}</b></small>`};
+const ring=(s,sz=17)=>{const r=7,C=2*Math.PI*r,f=Math.min(1,s.rem/s.full),t=s.min/s.full*2*Math.PI-Math.PI/2;return `<svg width="${sz}" height="${sz}" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="${r}" fill="none" stroke="color-mix(in srgb,var(--ink) 15%,transparent)" stroke-width="3"/><circle cx="10" cy="10" r="${r}" fill="none" stroke="${s.low?'var(--amber)':s.c}" stroke-width="3" stroke-dasharray="${f*C} ${C}" transform="rotate(-90 10 10)"/><line x1="${10+4*Math.cos(t)}" y1="${10+4*Math.sin(t)}" x2="${10+10*Math.cos(t)}" y2="${10+10*Math.sin(t)}" stroke="var(--ink)" stroke-width="1.6"/></svg>`};
+
+/* ================= A ================= */
+function A_groups(){
+ const rows=G.map(g=>{const s=gs(g.k),ty=TYPES[g.k];return `<div class="a-g" style="--c:${g.c}"><span class="tile">${ic(g.i)}</span><div class="n"><span class="eye">${ty.length} part types</span><h3>${g.n}</h3><p class="ty">${ty.join(' · ')}</p></div><div class="r"><b class="mono">${s.rec}</b> part record${s.rec===1?'':'s'}</div><div class="s">${s.rec?bar(s.a,s.f)+`<small><b>${s.a}</b> available · <b>${s.f}</b> fitted / reserved</small>`:'<small>Ready for your first part</small>'}</div><div class="f">${flagsFor(g.k)}</div><button class="btn ghost sm o">Open ${u('arrow',13)}</button></div>`}).join('');
+ return partsHead()+partsStrip()+`<div class="a-sum"><div class="a-stat"><span class="eye">Part records</span><b>${TOT.rec}</b><small>in 11 groups</small></div><div class="a-stat"><span class="eye">Pieces</span><b>${TOT.q}</b><small>individual pieces</small></div><div class="a-stat"><span class="eye">Available</span><b>${TOT.a}</b><small>free to install</small></div><div class="a-stat"><span class="eye">Fitted / reserved</span><b>${TOT.f}</b><small>on cars or in assemblies</small></div><div class="a-stat warn"><span class="eye">Running out</span><b>${TOT.low}</b><small>none free or last one</small></div></div>
+ <section class="frame"><div class="fhead"><h2>Main groups</h2><span class="muted"><span class="mono">${TOT.rec}</span> part records · <span class="mono">11</span> groups</span><span class="grow"></span><span class="legend"><span style="--c:var(--ink2)"><span class="pips"><i></i></span>available</span><span style="--c:var(--ink2)"><span class="pips"><i class="u"></i></span>fitted / reserved</span></span></div>${rows}</section>
+ <p class="foot">Counts show part records; stock quantities count individual pieces. Assemblies have their own view.</p></div>`}
+function rail(on){return `<nav class="rail"><span class="eye">Main groups</span><button class="ri">${u('grid',16)}<span>All groups</span></button>${G.map(g=>`<button class="ri ${g.k===on?'on':''}" style="--c:${g.c}"><span class="tile t28">${ic(g.i)}</span><span>${g.n}</span>${gs(g.k).none?'<em title="Something has none free"></em>':''}<b>${gs(g.k).rec}</b></button>`).join('')}</nav>`}
+function A_group(){
+ const l=gp(3),rows=l.map(p=>`<tr class="${p.id==='p12'?'sel':''}" style="--c:${p.c}"><td><div class="pn"><span class="tile t32">${ic(p.i)}</span><div><strong>${p.n}</strong><small>${p.l}${p.asm?' · in assembly “'+p.asm+'”':''}</small><small class="nm">${p.t} · ${p.m} · <span class="mono">${p.r}</span></small></div></div></td><td class="hn">${p.t}</td><td class="hn">${p.m}</td><td class="hn mono">${p.r}</td><td class="hn num">${p.a}</td><td class="hn num">${p.f}</td><td class="stk">${pips(p.a,p.f)}${flag(p)?` <span class="chip low" style="height:19px;padding:0 7px;font-size:10.5px;margin-left:4px">${flag(p)}</span>`:''}</td></tr>`).join('');
+ return partsHead()+partsStrip()+`<div class="a-shell">${rail(3)}<div style="min-width:0"><div class="mainhead"><div><span class="eye">My stock</span><h2>Gears &amp; transmission</h2><span class="muted"><span class="mono">7</span> part records · <span class="mono">16</span> pieces</span></div><div class="tools">${groupSel}${layout('List','Grid')}</div></div>
+ <div class="tchips" style="margin-bottom:12px"><span class="tchip on">All types <b>7</b></span><span class="tchip">Pinion <b>4</b></span><span class="tchip">Crown gear <b>3</b></span><span class="tchip" style="opacity:.6">Spur gear <b>0</b></span><span class="tchip" style="opacity:.6">Anglewinder gear <b>0</b></span><span class="tchip" style="opacity:.6">+3 empty types</span></div>
+ <div class="frame"><table class="led"><thead><tr><th>Part</th><th>Type</th><th>Manufacturer</th><th>Reference</th><th style="text-align:right">Available</th><th style="text-align:right">Fitted / reserved</th><th>Pieces</th></tr></thead><tbody>${rows}</tbody></table><div class="ffoot"><span class="legend"><span style="--c:var(--ink2)"><span class="pips"><i></i></span>available</span><span style="--c:var(--ink2)"><span class="pips"><i class="u"></i></span>fitted / reserved</span></span><span class="grow"></span><span class="mono">1–7 of 7</span></div></div>
+ <p class="foot">Stock quantities count individual pieces. Tools and consumables live in Workshop → Workshop supplies.</p></div>
+ ${A_card()}</div></div>`}
+function A_card(){const p=SEL;return `<aside class="frame a-card" style="--c:${p.c}"><div class="pic">${ic(p.i)}<div class="over"><button class="btn sm">Icon &amp; colour</button></div><div class="dropline">${u('drop',14)}Drag a photo from Explorer onto this card</div></div>
+ <div class="body"><span class="eye">Gears &amp; transmission · Pinion</span><h3>${p.n}</h3><div class="tchips"><span class="chip ok">New</span><span class="chip">Count identical pieces</span><span class="chip">1:32</span></div>
+ <div class="a-big"><div><b>${p.a}</b><span>available</span></div><div><b>${p.f}</b><span>fitted / reserved</span></div><div><b>${p.q}</b><span>pieces in all</span></div></div>
+ ${facts(p,1)}${catRow(p)}<div class="notes">${p.notes}</div></div>
+ <div class="ffoot">${partActs(p,1)}</div>
+ <div class="hsec"><span class="eye">Installation history</span>${histHtml(p)}</div></aside>`}
+function A_sup(){
+ const crow=s=>`<div class="a-sup ${s.id==='oil'?'sel':''}" style="--c:${s.c}"><span class="tile">${ic(s.i)}</span><div class="n"><strong>${s.n}</strong><small>${s.cat} · ${s.t}</small></div><div class="g">${gauge(s)}</div><div class="q"><span class="mono">${s.q}</span> container</div><div class="l">${s.l}</div><div class="b">${s.low?'<span class="chip low dot">Low</span>':''}<button class="btn sm">Update amount</button></div></div>`;
+ const trow=s=>`<div class="a-sup ${s.arch?'arch':''}" style="--c:${s.c}"><span class="tile">${ic(s.i)}</span><div class="n"><strong>${s.n}</strong><small>${s.cat} · ${s.t}</small></div><div class="g"><span class="chip ${s.cond==='Good'?'ok':''}">${s.cond}</span></div><div class="q"><span class="mono">${s.q}</span> item(s)</div><div class="l">${s.l}</div><div class="b"><button class="btn sm">${s.arch?'Restore':'Edit'}</button></div></div>`;
+ return wsHead()+wsTools()+`<div class="a-shell2"><div class="stack">
+ <section class="frame"><div class="fhead"><h3>Consumables</h3><span class="muted">${CONS.length} items · <span style="color:var(--amber)">${CONS.filter(s=>s.low).length} low</span></span><span class="grow"></span><span class="legend"><span>bar = what is left</span><span>tick = low-stock threshold</span></span></div>${CONS.map(crow).join('')}</section>
+ <section class="frame"><div class="fhead"><h3>Tools &amp; equipment</h3><span class="muted">${TOOLS.length} items</span></div>${TOOLS.map(trow).join('')}<div class="ffoot">1 archived item is hidden. Tick Archived to see it.</div></section></div>
+ ${A_supcard()}</div></div>`}
+function A_supcard(){const s=SS;return `<aside class="frame a-card" style="--c:${s.c}"><div class="pic">${ic(s.i)}<div class="dropline">${u('drop',14)}Drag a photo from Explorer onto this card</div></div><div class="body"><span class="eye">${s.cat} · ${s.t}</span><h3>${s.n}</h3><div class="tchips"><span class="chip low dot">Low stock</span><span class="chip">Consumable</span></div>
+ <div style="margin:14px 0 12px">${gauge(s)}</div>${supFacts(s)}<div class="notes">${s.notes}</div></div><div class="ffoot">${supActs(s)}</div><div class="hsec"><span class="eye">Amount history (2)</span>${supHist(s)}</div></aside>`}
+
+/* ================= B ================= */
+function B_groups(){
+ const dr=G.map(g=>{const s=gs(g.k),ty=TYPES[g.k];const comps=ty.map(t=>{const l=gp(g.k).filter(p=>p.t===t);if(!l.length)return `<span class="b-comp empty" title="${t}: empty"><i>·</i><small>${t}</small></span>`;const a=sum(l,p=>p.a),low=l.some(flag);return `<span class="b-comp has ${low?'low':''}" title="${t}: ${a} free"><i>${a}</i><small>${t}</small></span>`}).join('');
+  return `<button class="b-drawer" style="--c:${g.c}"><div class="b-label"><span class="tile t28">${ic(g.i)}</span><div><span class="eye">${ty.length} part types · ${s.rec} records</span><h3>${g.n}</h3></div></div><div class="b-comps">${comps}</div><div class="b-foot"><span>${s.rec?`<b>${s.q}</b> pcs · <b>${s.f}</b> fitted`:'Ready for your first part'}</span><i class="b-handle"></i><span>${s.none?`<span style="color:var(--amber)">${s.none} none free</span>`:s.rec?'Open':''}</span></div></button>`}).join('');
+ return partsHead()+partsStrip()+`<div class="b-cab"><div class="b-cabhead"><span class="eye">Parts cabinet</span><h2>My stock</h2><span class="muted"><span class="mono">${TOT.rec}</span> part records · <span class="mono">11</span> drawers · <span class="mono">${TOT.q}</span> pieces</span><span class="grow"></span><span class="legend"><span>number = free pieces in that compartment</span><span><i style="width:7px;height:7px;border-radius:50%;background:var(--amber);display:inline-block"></i>none free or last one</span></span></div>
+ <div class="b-drawers">${dr}<button class="b-drawer asm" style="--c:var(--ink2)"><div class="b-label"><span class="tile t28">${ic('other')}</span><div><span class="eye">Assemblies · 2</span><h3>Built-up units</h3></div></div><p class="muted" style="font-size:12.5px">Rear pod 962C · BMW rear end. Parts in an assembly count as reserved.</p><div class="b-foot"><span></span><i class="b-handle"></i><span>Open</span></div></button></div></div>
+ <p class="foot">Counts show part records; stock quantities count individual pieces. Assemblies have their own view.</p></div>`}
+function B_tok(p){const fl=flag(p);return `<div class="b-tok ${p.id==='p12'?'sel':''} ${p.id==='c36'?'drop':''}" style="--c:${p.c}">${fl?`<span class="chip low">${fl}</span>`:''}${ic(p.i)}<strong>${p.n}</strong><span class="ref">${p.m} · ${p.r}</span>${pips(p.a,p.f)}<span class="cnt"><b>${p.a}</b> free · <b>${p.f}</b> ${p.asm?'reserved':'fitted'}</span>${p.id==='c36'?'<span class="dragphoto" style="right:10px;top:26px"></span><span class="dropmsg">Drop to use as its photo</span>':''}</div>`}
+function B_group(){
+ const mini=`<aside class="b-mini"><span class="eye">Cabinet</span>${G.map(g=>`<button class="${g.k===3?'on':''}" style="--c:${g.c}"><i></i><span>${g.n}</span><b>${gs(g.k).rec}</b></button>`).join('')}</aside>`;
+ const comp=t=>{const l=gp(3).filter(p=>p.t===t);return `<div class="b-cmp"><div class="b-cmphead"><span class="eye">${t}</span><small><span class="mono">${l.length}</span> records · <span class="mono">${sum(l,p=>p.a)}</span> free of <span class="mono">${sum(l,p=>p.q)}</span></small></div><div class="b-toks">${l.map(B_tok).join('')}</div></div>`};
+ return partsHead()+partsStrip()+`<div class="b-open">${mini}<section class="b-box"><div class="b-lip"><div><span class="eye">Drawer 4 of 11 · My stock</span><h2>Gears &amp; transmission</h2><span class="muted"><span class="mono">7</span> part records</span></div><div class="tools">${groupSel}${typeSel}${layout('Tray','List')}</div></div>
+ <div class="b-tray">${comp('Pinion')}${comp('Crown gear')}<div class="b-empties"><span class="eye" style="margin-right:4px">Empty compartments</span><span>Spur gear</span><span>Anglewinder gear</span><span>Pulley</span><span>Drive belt</span><span>Gear set</span><button class="btn ghost sm" style="margin-left:auto">${u('plus',13)}Add parts to this drawer</button></div></div>
+ <div class="ffoot">Click a compartment name to filter by part type. Drag a picture from Explorer onto any bag to give that part a photo. Stock quantities count individual pieces; tools and consumables live in Workshop → Workshop supplies.</div></section>
+ ${B_tag()}</div></div>`}
+function B_tag(){const p=SEL;return `<aside class="b-tag" style="--c:${p.c}"><div class="b-win">${ic(p.i)}<button class="btn sm ghost">Icon &amp; colour</button><small>${u('drop',12)} Drop a photo from Explorer here</small></div>
+ <span class="eye" style="margin-top:12px">Gears &amp; transmission · Pinion</span><h3>${p.n}</h3><span class="sub">${p.m} · ${p.r} · ${p.l}</span>
+ <div class="b-pcs">${pips(p.a,p.f)}<small><b>${p.a}</b> available · <b>${p.f}</b> fitted / reserved</small><span class="chip low" style="margin-left:auto">Last one</span></div>
+ ${facts(p)}${catRow(p)}<div class="notes">${p.notes}</div>
+ <div class="b-sec">${partActs(p)}</div><div class="b-sec"><span class="eye">Installation history</span>${histHtml(p)}</div></aside>`}
+function bottle(s){const id='cl'+s.id,lv=Math.min(1,s.rem/s.full),y0=24,h=60,fy=y0+h*(1-lv),ty=y0+h*(1-s.min/s.full);return `<svg viewBox="0 0 60 88" aria-hidden="true"><defs><clipPath id="${id}"><rect x="9" y="${y0}" width="42" height="${h}" rx="9"/></clipPath></defs><rect x="22" y="3" width="16" height="9" rx="2" fill="color-mix(in srgb,var(--ink) 30%,var(--panel))"/><path d="M24 12h12v8l6 4H18l6-4z" fill="color-mix(in srgb,var(--ink) 12%,var(--panel))" stroke="color-mix(in srgb,var(--ink) 30%,var(--line))"/><rect x="9" y="${y0}" width="42" height="${h}" rx="9" fill="color-mix(in srgb,var(--ink) 5%,var(--panel))"/><rect clip-path="url(#${id})" x="9" y="${fy}" width="42" height="${y0+h-fy}" fill="${s.low?'var(--amber)':s.c}" opacity=".85"/><rect x="9" y="${y0}" width="42" height="${h}" rx="9" fill="none" stroke="color-mix(in srgb,var(--ink) 32%,var(--line))" stroke-width="1.5"/><line x1="4" x2="56" y1="${ty}" y2="${ty}" stroke="var(--ink)" stroke-width="1.4" stroke-dasharray="3 2.5"/></svg>`}
+function B_sup(){
+ const tool=s=>`<div class="b-tool" style="--c:${s.c}"><div class="cd"><span class="q">×${s.q}</span>${ic(s.i)}<strong>${s.n}</strong><small>${s.t} · ${s.cond}</small><small>${s.l}</small></div></div>`;
+ const jar=s=>`<div class="b-jar ${s.id==='oil'?'sel':''}" style="--c:${s.c}">${s.low?'<span class="chip low">Low</span>':''}${bottle(s)}<strong>${s.n}</strong><small><b>${s.rem} ${s.u}</b></small><small>low at ${s.min} ${s.u}</small></div>`;
+ return wsHead()+`<div class="strip" style="margin-top:0">${searchBox('Find tools or supplies…')}<div class="tchips"><span class="tchip on">All</span>${Object.keys(SC).map(c=>`<span class="tchip">${c}</span>`).join('')}</div><span class="check"><i></i>Low stock only</span><span class="check"><i></i>Archived</span></div>
+ <div class="b-ws"><div><div class="b-peg"><div class="b-wallhead"><span class="eye">Pegboard</span><h3>Tools &amp; equipment</h3><span class="muted">${TOOLS.length} items</span></div><div class="b-tools">${TOOLS.map(tool).join('')}</div></div>
+ <div class="b-shelf"><div class="b-wallhead"><span class="eye">Shelf</span><h3>Consumables</h3><span class="muted">${CONS.length} items · filled to what is left, dashed line = low-stock threshold</span></div><div class="b-jars">${CONS.map(jar).join('')}<div class="b-arch">${u('cube',22)}<span><b style="color:var(--ink)">Archive box</b><br>1 archived item</span></div></div></div></div>
+ ${B_suptag()}</div></div>`}
+function B_suptag(){const s=SS;return `<aside class="b-tag" style="--c:${s.c}"><div class="b-win" style="height:170px">${bottle(s).replace('<svg ','<svg style="width:64px;height:94px" ')}<small>${u('drop',12)} Drop a photo from Explorer here</small></div>
+ <span class="eye" style="margin-top:12px">${s.cat} · ${s.t}</span><h3>${s.n}</h3><span class="sub">${s.m} · ${s.r} · ${s.l}</span>
+ <div class="b-pcs"><small><b>${s.rem} ${s.u}</b> left · low at <b>${s.min} ${s.u}</b></small><span class="chip low dot" style="margin-left:auto">Low stock</span></div>
+ ${supFacts(s)}<div class="notes">${s.notes}</div><div class="b-sec">${supActs(s)}</div><div class="b-sec"><span class="eye">Amount history (2)</span>${supHist(s)}</div></aside>`}
+
+/* ================= C ================= */
+const L=[0,4,7,2,5],R=[6,1,8,3,9],YS=[50,165,280,395,510];
+const PTS={0:[166,74],4:[194,150],7:[284,236],2:[226,382],5:[130,470],6:[316,50],1:[384,180],8:[325,281],3:[362,412],9:[368,468]};
+function chassis(opts={}){const lit=opts.lit,mini=opts.mini;const z=(k,body)=>`<g class="z ${lit===k?'lit':''}" style="--c:${G[k].c}">${body}</g>`;
+ const scr=(x,y)=>`<circle class="ln fl" cx="${x}" cy="${y}" r="6"/><path class="ln" d="M${x-3.5} ${y}h7M${x} ${y-3.5}v7"/>`;
+ let s=`<svg class="c-svg ${lit!=null?'focus':''}" viewBox="0 0 600 560" role="img" aria-label="Chassis map">`;
+ s+=z(0,`<path class="ln" stroke-dasharray="7 5" d="M215 34Q300 8 385 34L432 118L448 470Q448 528 392 532H208Q152 528 152 470L168 118Z"/>`);
+ s+=z(1,`<rect class="ln fl" x="214" y="96" width="172" height="388" rx="20"/><rect class="ln" x="222" y="350" width="156" height="66" rx="8"/>`);
+ s+=z(6,`<rect class="ln fl" x="292" y="36" width="16" height="46" rx="5"/><rect class="ln" x="279" y="56" width="9" height="26" rx="2"/><rect class="ln" x="312" y="56" width="9" height="26" rx="2"/>`);
+ s+=z(4,`<path class="ln" d="M176 150H424M150 440H450"/><rect class="ln fl" x="184" y="142" width="12" height="16" rx="2"/><rect class="ln fl" x="404" y="142" width="12" height="16" rx="2"/><rect class="ln fl" x="170" y="432" width="12" height="16" rx="2"/><rect class="ln fl" x="418" y="432" width="12" height="16" rx="2"/>`);
+ s+=z(5,`<rect class="ln fl" x="146" y="124" width="30" height="52" rx="7"/><rect class="ln fl" x="424" y="124" width="30" height="52" rx="7"/><rect class="ln fl" x="110" y="404" width="44" height="72" rx="9"/><rect class="ln fl" x="446" y="404" width="44" height="72" rx="9"/>`);
+ s+=z(7,`<path class="ln" d="M296 82C262 140 316 200 284 260S262 330 262 362M304 82C340 150 300 220 322 290S332 340 318 362"/>`);
+ s+=z(8,`<rect class="ln fl" x="274" y="270" width="52" height="22" rx="4"/>`);
+ s+=z(2,`<rect class="ln fl" x="232" y="362" width="104" height="40" rx="9"/><rect class="ln" x="222" y="368" width="12" height="28" rx="3"/><path class="ln" d="M336 382H350"/>`);
+ s+=z(3,`<circle class="ln fl" cx="356" cy="384" r="9"/><ellipse class="ln fl" cx="362" cy="440" rx="8" ry="26"/>`);
+ s+=z(9,scr(234,116)+scr(366,116)+scr(234,466)+scr(368,468)+scr(300,322));
+ if(!mini){[...L.map((k,i)=>[k,0,YS[i]]),...R.map((k,i)=>[k,600,YS[i]])].forEach(([k,x,y])=>{const [px,py]=PTS[k];s+=`<g class="z ${lit===k?'lit':''}" style="--c:${G[k].c}"><path class="lead" d="M${px} ${py}L${x?px+(x-px)*.55:px*.45} ${y}H${x}"/></g>`});}
+ Object.entries(PTS).forEach(([k,[x,y]])=>{k=+k;s+=`<g class="z mk ${lit===k?'lit':''}" style="--c:${G[k].c}"><circle cx="${x}" cy="${y}" r="11"/><text x="${x}" y="${y}">${k+1}</text></g>`});
+ return s+'</svg>'}
+function C_call(k){const g=G[k],s=gs(k),ty=TYPES[k];const fl=s.none?`<span class="chip low">${s.none} none free</span>`:s.last?`<span class="chip low">${s.last} last one</span>`:'';
+ return `<button class="c-call ${s.rec?'':'empty'}" style="--c:${g.c};order:${k+1}"><div class="hd"><span class="nb">${k+1}</span><h3>${g.n}</h3>${fl}</div><span class="ty">${ty.length} part types · ${ty.join(' · ')}</span><div class="st">${s.rec?`${bar(s.a,s.f)}<span><b>${s.rec}</b> records · <b>${s.a}</b> free · <b>${s.f}</b> on cars</span>`:'<span>Ready for your first part</span>'}</div></button>`}
+function C_groups(){
+ return partsHead()+partsStrip()+`<div class="c-bar"><span class="eye">Look at</span><span class="seg"><button class="on">All my stock</button><button>Porsche 962C</button><button>BMW M1 Gr.5</button><button>Lola T70</button><button>Audi R8 LMS</button></span><span class="grow"></span><span class="legend"><span>Each main group sits where it goes on a car. Click a spot to open it.</span></span></div>
+ <div class="c-map"><div class="c-col l">${L.map(C_call).join('')}</div>${chassis()}<div class="c-col r">${R.map(C_call).join('')}</div></div>
+ <div class="c-extra"><div class="c-loose" style="--c:var(--g10)"><span class="tile">${ic('other')}</span><div><span class="eye">11 · Off the car · 2 part types</span><h3>Other &amp; custom parts</h3><span class="muted" style="font-size:12.5px">Custom part · Other — ready for your first part</span></div></div><div class="c-loose"><span class="tile" style="--c:var(--ink2)">${ic('chassis')}</span><div><span class="eye">Summary</span><span style="font-size:13px"><b class="mono">${TOT.rec}</b> part records · <b class="mono">${TOT.q}</b> pieces · <b class="mono">${TOT.a}</b> available · <b class="mono">${TOT.f}</b> fitted / reserved</span><br><span class="muted" style="font-size:12px">Counts show part records; stock quantities count individual pieces. Assemblies have their own view.</span></div></div></div></div>`}
+function C_group(){
+ const l=gp(3),box=l.filter(p=>p.a>0),none=l.filter(p=>p.a===0);
+ const row=p=>`<div class="c-row ${p.id==='p12'?'sel':''} ${p.id==='n12'?'lift':''}" style="--c:${p.c}"><span class="grip"></span>${ic(p.i)}<div style="min-width:0"><strong>${p.n}</strong><small>${p.t} · ${p.m} · <span class="mono">${p.r}</span> · ${p.l}</small></div><div class="rt">${pips(p.a,0)}<small><b>${p.a}</b> in the box${flag(p)?' · <span style="color:var(--amber)">'+flag(p)+'</span>':''}</small></div></div>`;
+ const fit=(id,q)=>{const p=byId(id);return `<div class="fit" style="--c:${p.c}">${ic(p.i)}<span>${p.n}</span><b>×${q}</b></div>`};
+ const CARS=[['Porsche 962C','Slot.it CA03 · sidewinder',[['p12',1],['c27',1]]],['BMW M1 Gr.5','NSR · anglewinder',[['p12',1]]],['Lola T70','Slot.it · sidewinder',[['p11',1],['c27',1]]],['Audi R8 LMS','NSR · anglewinder',[['p13',1]]]];
+ return partsHead()+partsStrip()+`<div class="c-spot"><aside class="c-side">${chassis({lit:3,mini:1})}<span class="eye" style="padding:4px 8px">Spots</span>${G.map(g=>`<button class="ri ${g.k===3?'on':''}" style="--c:${g.c}"><span class="nb" style="width:19px;height:19px;font-size:10px">${g.k+1}</span><span>${g.n}</span><b>${gs(g.k).rec}</b></button>`).join('')}</aside>
+ <div style="min-width:0"><div class="mainhead"><div><span class="eye">Spot 4 · where the motor drives the axle</span><h2>Gears &amp; transmission</h2><span class="muted"><span class="mono">7</span> part records · <span class="mono">9</span> in the box · <span class="mono">7</span> on cars or reserved</span></div><div class="tools">${groupSel}${layout('Box & cars','Table')}</div></div>
+ <div class="tchips" style="margin-bottom:12px"><span class="tchip on">All types <b>7</b></span><span class="tchip">Pinion <b>4</b></span><span class="tchip">Crown gear <b>3</b></span><span class="tchip" style="opacity:.6">5 empty types</span></div>
+ <div class="c-split"><section class="frame"><div class="fhead"><h3>In the box</h3><span class="muted">available · drag one onto a car to install it</span></div>${box.map(row).join('')}<div class="c-sub"><span class="eye">None left in the box</span></div>${none.map(p=>`<div class="c-row none" style="--c:${p.c}"><span></span>${ic(p.i)}<div><strong>${p.n}</strong><small>${p.t} · ${p.m} · <span class="mono">${p.r}</span></small></div><button class="btn sm">${u('cart',13)}Add to shopping list</button></div>`).join('')}</section>
+ <section class="frame"><div class="fhead"><h3>On cars</h3><span class="muted">fitted / reserved</span></div>${CARS.map(([n,k,f])=>`<div class="c-car"><h4>${n}</h4><span class="k">${k}</span>${f.map(x=>fit(...x)).join('')}</div>`).join('')}
+ <div class="c-car drop"><h4>Ford GT40</h4><span class="k">NSR · inline · nothing from this spot fitted</span><div class="dm">Drop to install NSR pinion 12T Ø7.5 on Ford GT40</div></div>
+ <div class="c-car"><h4>BMW rear end</h4><span class="k">Assembly · reserved, not on a car yet</span>${fit('c36',1)}<div style="margin-top:6px"><button class="btn sm ghost">View assemblies</button></div></div></section></div>
+ <p class="foot">Stock quantities count individual pieces. Tools and consumables live in Workshop → Workshop supplies.</p></div>
+ ${C_card()}</div></div>`}
+function C_card(){const p=SEL;return `<aside class="frame c-card" style="--c:${p.c}"><div class="pic">${ic(p.i)}<div class="over"><button class="btn sm">Icon &amp; colour</button></div><div class="dropline">${u('drop',14)}Drop a photo from Explorer</div></div><div class="body"><span class="eye">Spot 4 · Gears &amp; transmission · Pinion</span><h3>${p.n}</h3>
+ <div class="c-where"><span class="chip">${u('cube',12)} ${p.a} in the box</span><span class="chip blue">${u('car',12)} Porsche 962C</span><span class="chip blue">${u('car',12)} BMW M1 Gr.5</span></div>
+ ${facts(p)}${catRow(p)}<div class="notes">${p.notes}</div></div><div class="ffoot">${partActs(p,1)}</div><div class="body" style="border-top:1px solid var(--line)"><span class="eye" style="margin-bottom:6px">Installation history</span>${histHtml(p)}</div></aside>`}
+function C_supcall(k){const g=G[k],l=S.filter(s=>s.spot===k&&!s.arch);const low=l.filter(s=>s.low).length;
+ return `<button class="c-call ${l.length?'':'empty'}" style="--c:${g.c};order:${k+1}"><div class="hd"><span class="nb">${k+1}</span><h3>${g.n}</h3>${low?`<span class="chip low dot">${low} low</span>`:''}</div>${l.length?`<div class="c-sups">${l.map(s=>`<span class="${s.low?'low':''} ${s.id==='oil'?'sel':''}" style="--c:${s.c}">${s.k==='Consumable'?ring(s):ic(s.i)}${s.n}<b>${s.k==='Consumable'?s.rem+' '+s.u:'×'+s.q}</b></span>`).join('')}</div>`:`<span class="ty">No supplies for this spot yet</span>`}</button>`}
+function C_sup(){const s=SS;
+ return wsHead()+wsTools(1)+`<div class="c-bar"><span class="eye">Layer</span><span class="seg"><button>Parts</button><button class="on">Supplies</button><button>Both</button></span><span class="grow"></span><span class="legend"><span>${ring({rem:6,full:10,min:3,c:'var(--g6)'},16)} ring = what is left, tick = low-stock threshold</span><span>Supplies sit at the spot their item type serves</span></span></div>
+ <div class="c-map"><div class="c-col l">${L.map(C_supcall).join('')}</div>${chassis()}<div class="c-col r">${R.map(C_supcall).join('')}</div></div>
+ <div class="c-under"><section class="frame"><div class="fhead"><h3>On the bench</h3><span class="muted">not tied to one spot</span></div><div class="c-bench">${S.filter(x=>x.spot===-1).map(x=>`<div class="c-btool ${x.arch?'arch':''}" style="--c:${x.c}">${ic(x.i)}<div><b style="font-weight:600">${x.n}</b><small>${x.cat} · ×${x.q} · ${x.cond}${x.arch?' · archived':''}</small></div>${x.arch?'<button class="btn sm ghost">Restore</button>':''}</div>`).join('')}</div></section>
+ <section class="frame" style="--c:${s.c}"><div class="c-sc"><div class="pic2">${ic(s.i)}<small>${u('drop',11)} Drop a photo from Explorer</small></div><div><span class="eye">Spot 5 · ${s.cat} · ${s.t}</span><h3>${s.n}</h3><div style="display:flex;align-items:center;gap:10px;margin:6px 0 10px">${ring(s,40)}<span><b class="mono" style="font-size:20px">${s.rem} ${s.u}</b><br><span class="muted" style="font-size:12px">low at ${s.min} ${s.u}</span></span><span class="chip low dot" style="margin-left:auto">Low stock</span></div>${supFacts(s)}</div><div><span class="eye" style="margin-bottom:6px">Amount history (2)</span>${supHist(s)}<div class="notes">${s.notes}</div></div></div><div class="ffoot">${supActs(s)}</div></section></div></div>`}
+
+/* ================= today ================= */
+function Today(){return `<div class="page today"><figure><figcaption class="eye">Today · My stock, main groups</figcaption><img src="today-groups.png" alt="Parts page today: main groups"></figure><figure><figcaption class="eye">Today · inside a group, with the detail panel</figcaption><img src="today-group.png" alt="Parts page today: a group"></figure><p class="muted">Workshop → Workshop supplies today: a grid of cards (picture, Low stock flag, amount, quantity, location, condition, low stock at, notes; Update amount / Edit, Archive…, Delete, Amount history), with search, Category, Low stock only and Archived above it.</p></div>`}
+
+const OPT={
+ a:{t:'Option A · Stock ledger',v:['Main groups','In a group','Workshop supplies'],f:[A_groups,A_group,A_sup],n:'A calm ledger. The overview is one list with a stock bar for each group and a count of parts that have run out. Inside a group, each part shows its pieces as small blocks (solid = free, striped = fitted or reserved), and the selected part opens as a proper part card: photo on top (drag a picture from Explorer onto it), big numbers, the history as a timeline. Supplies use the same ledger, with a fill bar and a tick at the low-stock line.'},
+ b:{t:'Option B · Parts cabinet',v:['Cabinet','Open drawer','Workshop supplies'],f:[B_groups,B_group,B_sup],n:'My stock is a cabinet of labelled drawers. Each drawer front shows its compartments (one per part type) with the free pieces in each, and a dot where something has run out. Opening a drawer shows its tray from above with a small bag for each part, and the hanging label on the right is the detail; drag a picture onto any bag to give it a photo. In the workshop, tools hang on a pegboard and consumables stand on a shelf, each bottle filled to what is left with the low-stock line drawn on it.'},
+ c:{t:'Option C · Chassis map',v:['Chassis map','Open spot','Workshop supplies'],f:[C_groups,C_group,C_sup],n:'You browse stock by where it goes on a car: each main group is a numbered spot on a chassis seen from above. Opening a spot splits it into what is in the box and what is on which car (or reserved in an assembly), so installing becomes dragging a spare onto a car. Workshop supplies use the same map: oil sits at the bearings, grease at the gears, solder at the wiring, and anything else lies on the bench.'},
+ today:{t:'Today',v:[],f:[Today],n:'The Parts page as it is now, with test data: a grid of main-group cards, and inside a group a side list, a table and a detail panel.'}};
+let opt='a',view=0;
+function render(){const o=OPT[opt];if(view>=o.f.length)view=0;
+ document.querySelectorAll('#opts button').forEach(b=>b.classList.toggle('on',b.dataset.o===opt));
+ document.querySelectorAll('.theme button').forEach(b=>b.classList.toggle('on',b.dataset.t===document.documentElement.dataset.theme));
+ const vs=document.getElementById('views');vs.style.display=o.v.length?'':'none';vs.innerHTML=o.v.map((v,i)=>`<button data-v="${i}" class="${i===view?'on':''}">${v}</button>`).join('');
+ document.getElementById('note').innerHTML=`<h2>${o.t}</h2><p>${o.n}</p>`;
+ document.getElementById('stage').innerHTML=o.f[view]();}
+function setState(o,v,t){opt=o;view=v;document.documentElement.dataset.theme=t;render();}
+document.addEventListener('click',e=>{const b=e.target.closest('.switch button');if(!b)return;if(b.dataset.o){opt=b.dataset.o;view=0}if(b.dataset.v)view=+b.dataset.v;if(b.dataset.t)document.documentElement.dataset.theme=b.dataset.t;render();});
+render();
+</script>
+</body>
+</html>

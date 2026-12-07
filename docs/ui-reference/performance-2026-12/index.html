@@ -1,0 +1,931 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Performance section redesign</title>
+<!-- Design preview only. Sample data is made up for a raced car; nothing here is read from a library. -->
+<style>
+@font-face{font-family:'SF Barlow Condensed';src:url('../../../renderer/fonts/barlowcondensed/BarlowCondensed-BoldItalic.ttf') format('truetype');font-weight:700;font-style:italic}
+@font-face{font-family:'SF Roboto Mono';src:url('../../../renderer/fonts/robotomono/RobotoMono[wght].ttf') format('truetype');font-weight:100 700}
+:root{--bg:#171b21;--panel:#222831;--raised:#2a313b;--ink:#e8e6e1;--ink2:#c4c8ce;--muted:#98a0ab;--faint:#6b7380;--line:#343b47;--line2:#2b313b;
+  --accent:#e5484d;--accent-fill:#d6383e;--accent-text:#f06b6f;--ok:#3ecf8e;--bad:#ff8a8a;--amber:#edbd6a;--rec:#b48cff;--gold:#f2b33d;
+  /* colour-blind-safe series (Okabe–Ito family), tuned per theme */
+  --s1:#5aa0e6;--s2:#e69f00;--s3:#2bb39a;--s4:#cc79a7;--cA:#5aa0e6;--cB:#e69f00;
+  --cond:'SF Barlow Condensed','Arial Narrow','Bahnschrift',sans-serif;--mono:'SF Roboto Mono',Consolas,monospace;--ui:'Segoe UI',system-ui,sans-serif;color-scheme:dark}
+[data-theme=light]{--bg:#f1efea;--panel:#fff;--raised:#f0eee9;--ink:#1d2229;--ink2:#3a414c;--muted:#656c76;--faint:#8a929d;--line:#d9d6cf;--line2:#e6e3dd;
+  --accent:#d62828;--accent-fill:#c92424;--accent-text:#c92424;--ok:#1d8a5a;--bad:#c23b3b;--amber:#a7741c;--rec:#7a4fd6;--gold:#a87500;
+  --s1:#1f6fb8;--s2:#b36b00;--s3:#00876c;--s4:#a8478a;--cA:#1f6fb8;--cB:#b36b00;color-scheme:light}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--ui)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,h4,.cond{font-family:var(--cond);font-style:italic;font-weight:700;text-transform:uppercase;letter-spacing:.02em;margin:0;line-height:1.05}
+p{margin:0}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.eye{font:700 11px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.muted{color:var(--muted)}.faint{color:var(--faint)}.tiny{font-size:12px}
+.rec{color:var(--rec)}
+/* ---------- preview switcher (not part of the design) ---------- */
+.switch{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 18px;background:#0d1014;border-bottom:1px solid #2b313b;color:#c4c8ce;font-size:12.5px}
+.switch b{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#98a0ab}
+.switch .seg{display:inline-flex;gap:2px;padding:3px;border:1px solid #343b47;border-radius:9px}
+.switch .seg button{height:26px;padding:0 11px;border:0;border-radius:6px;background:transparent;color:#98a0ab}
+.switch .seg button.on{background:#343b47;color:#fff;font-weight:600}
+.switch .title{font:700 italic 17px var(--cond);text-transform:uppercase;color:#e8e6e1;margin-right:6px}
+.note-bar{max-width:1500px;margin:16px auto 0;padding:0 26px}
+.note-bar>div{display:flex;gap:14px;align-items:flex-start;padding:12px 16px;border:1px dashed var(--line);border-radius:10px;color:var(--ink2);font-size:13.5px}
+.note-bar b{flex:none;font:700 italic 18px var(--cond);text-transform:uppercase;color:var(--ink)}
+/* ---------- app chrome ---------- */
+.chrome{display:flex;align-items:center;gap:22px;height:58px;padding:0 22px;background:var(--panel);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px}.logo i{width:32px;height:32px;border-radius:9px;background:var(--accent)}
+.logo b{font:700 italic 23px var(--cond);letter-spacing:.02em}
+.nav{display:flex;gap:4px;flex-wrap:wrap;overflow:hidden;height:30px}.nav span{padding:5px 11px;border-radius:7px;color:var(--muted);font-size:13.5px}.nav span.on{background:var(--raised);color:var(--ink);font-weight:600}
+.dbbar{display:flex;align-items:center;gap:12px;height:40px;padding:0 22px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.dbbar .grow{flex:1}.dbbar .ok{color:var(--ok)}
+.page{display:grid;grid-template-columns:250px minmax(0,1fr);gap:26px;max-width:1500px;margin:0 auto;padding:22px 26px 50px}
+/* simplified car rail */
+.rail{display:flex;flex-direction:column;gap:12px}
+.rail .back{color:var(--muted);font-size:13px}
+.rail h1{font-size:34px;line-height:.92}
+.rail .acts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.secs{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:8px}
+.secs a{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:7px;color:var(--muted);text-decoration:none;font-size:13.5px}
+.secs a .n{font:600 11px var(--mono);color:var(--faint);width:18px}.secs a em{margin-left:auto;font:normal 600 11px var(--mono);color:var(--faint)}
+.secs a.on{background:color-mix(in srgb,var(--ink) 9%,var(--panel));color:var(--ink);font-weight:600;box-shadow:inset 3px 0 0 var(--accent)}
+.rail-mini{display:none}
+/* ---------- shared parts ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:32px;padding:0 12px;border:1px solid transparent;border-radius:7px;background:color-mix(in srgb,var(--ink) 8%,var(--panel));color:var(--ink);font-size:13px;white-space:nowrap;text-decoration:none}
+.btn:hover{background:color-mix(in srgb,var(--ink) 13%,var(--panel))}
+.btn.primary{background:var(--accent-fill);color:#fff;font-weight:600}.btn.primary:hover{background:var(--accent)}
+.btn.ghost{background:transparent;border-color:var(--line)}
+.btn.sm{min-height:28px;padding:0 10px;font-size:12.5px}
+.btn.icon{width:32px;padding:0}.btn.sm.icon{width:28px}
+.btn svg{width:15px;height:15px;flex:none}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.card{border:1px solid var(--line);border-radius:12px;background:var(--panel);min-width:0}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px 8px;flex-wrap:wrap}
+.card-head h3{font-size:19px}
+.card-body{padding:4px 18px 16px}
+.card-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 18px;border-top:1px solid var(--line2);font-size:12.5px;color:var(--muted);background:color-mix(in srgb,var(--bg) 55%,var(--panel));border-radius:0 0 12px 12px}
+.badge{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:5px;font-size:11.5px;font-weight:600;background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink2);white-space:nowrap}
+.badge.info{background:color-mix(in srgb,var(--s1) 16%,transparent);color:var(--ink)}
+.badge.warn{background:color-mix(in srgb,var(--amber) 20%,transparent);color:var(--ink)}
+.badge.out{background:transparent;border:1px solid var(--line);color:var(--muted)}
+.badge.rec{background:color-mix(in srgb,var(--rec) 18%,transparent);color:var(--rec)}
+.chip{padding:1px 7px;border-radius:999px;font:600 11.5px var(--mono);white-space:nowrap}
+.chip.best{background:color-mix(in srgb,var(--rec) 20%,transparent);color:var(--rec)}
+.chip.down{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.chip.up{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.chip.none{color:var(--faint)}
+.lane{display:inline-block;width:4px;height:18px;border-radius:2px;background:var(--lc,var(--muted));flex:none}
+.l1{--lc:var(--s1)}.l2{--lc:var(--s2)}.l3{--lc:var(--s3)}.l4{--lc:var(--s4)}
+.fine{font-size:12px;color:var(--muted);line-height:1.5}
+.pager{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pager .n{font-size:12.5px;color:var(--muted)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font:700 11px var(--ui);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--line2);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-family:var(--mono)}
+.kv{display:grid;grid-template-columns:auto 1fr;margin:0}.kv div{display:contents}.kv dt,.kv dd{padding:6px 0;border-bottom:1px solid var(--line2);margin:0;font-size:12.5px}.kv dt{color:var(--muted);padding-right:14px}.kv dd{text-align:right;font-weight:600;overflow-wrap:anywhere}
+.kv div:last-child dt,.kv div:last-child dd{border-bottom:0}
+.notebox{padding:10px 14px;border-radius:9px;background:color-mix(in srgb,var(--amber) 9%,var(--panel));border:1px solid color-mix(in srgb,var(--amber) 35%,var(--line));font-size:12.5px;color:var(--ink2)}
+.notebox ul{margin:6px 0 0;padding-left:18px}
+.quiet{background:color-mix(in srgb,var(--ink) 4%,var(--panel));border-radius:9px}
+.field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);min-width:0}
+.field select,.field input{height:30px;padding:0 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font-size:13px;min-width:0;width:100%}
+.check{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink2)}
+.gear{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:9px;background:color-mix(in srgb,var(--bg) 55%,var(--panel));flex-wrap:wrap}
+.gear button{height:26px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--muted);font-size:12.5px}
+.gear button.on{background:color-mix(in srgb,var(--ink) 12%,var(--panel));color:var(--ink);font-weight:600}
+.win{border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:0 18px 50px #0006;overflow:hidden}
+.win-head{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.win-head h3{font-size:24px}.win-head .grow{flex:1}
+.linked{margin-top:34px;padding-top:18px;border-top:2px dashed var(--line)}
+.linked>.eye{margin-bottom:10px;display:block}
+svg text{font-family:var(--ui)}
+.grid-l{stroke:var(--line2);stroke-width:1}
+.axis-l{stroke:var(--line);stroke-width:1}
+.ink-t{fill:var(--ink2);font-size:11px}.mut-t{fill:var(--muted);font-size:11px}
+.mono-t{font-family:var(--mono)!important}
+.show-s,.b-sess .sub.show-s{display:none}
+.opt{display:none}.opt.on{display:block}
+
+/* ===================== A · Record to beat ===================== */
+.a-top{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.a-top h2{font-size:30px}
+.a-top .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.a-hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:26px;padding:24px 26px;border-radius:16px;color:#fff;
+  background:repeating-linear-gradient(115deg,transparent 0 14px,rgba(255,255,255,.025) 14px 15px),linear-gradient(100deg,#2a2340 0%,#141922 55%,#171b22 100%)}
+[data-theme=light] .a-hero{color:var(--ink);background:repeating-linear-gradient(115deg,transparent 0 14px,rgba(0,0,0,.025) 14px 15px),linear-gradient(100deg,#ebe4fb 0%,#f6f4f0 60%,#fff 100%);border:1px solid var(--line)}
+.a-hero .eye{color:#c4c8ce}[data-theme=light] .a-hero .eye{color:var(--muted)}
+.a-big{display:flex;align-items:baseline;gap:6px;margin:8px 0 6px;font:600 84px/1 var(--mono);color:#c9a8ff;letter-spacing:-.02em}
+[data-theme=light] .a-big{color:var(--rec)}
+.a-big small{font-size:26px;color:#98a0ab}
+.a-where{font-size:15px;color:#dfe2e6}[data-theme=light] .a-where{color:var(--ink2)}
+.a-where span+span::before{content:'·';margin:0 8px;color:#98a0ab}
+.a-pr{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px;font-size:13px;color:#c4c8ce}
+[data-theme=light] .a-pr{color:var(--ink2)}
+.a-pr .mono{font-weight:600;color:#fff}[data-theme=light] .a-pr .mono{color:var(--ink)}
+.a-hero .acts{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+.a-hero .btn{background:#ffffff14;color:#fff}.a-hero .btn:hover{background:#ffffff24}
+[data-theme=light] .a-hero .btn{background:color-mix(in srgb,var(--ink) 8%,#fff);color:var(--ink)}
+.a-prog text{fill:#c4c8ce}[data-theme=light] .a-prog text{fill:var(--ink2)}
+.a-prog .grid-l{stroke:#ffffff14}[data-theme=light] .a-prog .grid-l{stroke:var(--line2)}
+.a-gauges{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:14px 0 6px}
+.pg{display:flex;flex-direction:column;gap:3px;padding:10px 12px 11px;border:1px solid var(--line);border-left:3px solid var(--pc,var(--line));border-radius:9px;background:var(--panel);min-width:0}
+.pg .eye{font-size:10px;letter-spacing:.12em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg strong{font:600 21px/1.15 var(--mono);white-space:nowrap}
+.pg small{font-size:11.5px;color:var(--muted)}
+.pg.rec{--pc:var(--rec)}.pg.rec strong{color:var(--rec)}
+.a-cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}
+.tower{display:flex;flex-direction:column;gap:2px}
+.tower-track{display:flex;align-items:baseline;gap:10px;padding:12px 2px 6px;flex-wrap:wrap}
+.tower-track h4{font-size:17px}.tower-track .grow{flex:1}
+.tower-row{display:grid;grid-template-columns:20px 4px 58px minmax(0,1fr) auto 70px 28px;align-items:center;gap:10px;padding:6px 8px;border-radius:7px;background:color-mix(in srgb,var(--ink) 4%,var(--panel))}
+.tower-row.top{background:color-mix(in srgb,var(--rec) 9%,var(--panel))}
+.tower-pos{font:700 12px var(--mono);color:var(--muted);text-align:right}
+.tower-time{font:600 14px var(--mono);text-align:right}
+.tower-row .who{font-size:12.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tower-row .who small{color:var(--muted)}
+.tower-row .ln{font-size:12.5px;font-weight:600}
+.tower-row.empty .tower-time{color:var(--faint);font-weight:400}
+.a-test{padding:12px 14px;border:1px solid var(--line2);border-radius:10px;margin-top:10px}
+.a-test-h{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.a-test-h h4{font-size:16px}
+.a-figs{display:flex;gap:18px;margin:8px 0 6px;flex-wrap:wrap}
+.a-figs div{display:flex;flex-direction:column}.a-figs b{font:600 17px var(--mono)}.a-figs span{font-size:11px;color:var(--muted)}
+.a-conds{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.a-feel{margin:8px 0;padding:2px 0 2px 12px;border-left:3px solid var(--line);font-size:13px;color:var(--ink2);font-style:italic}
+.a-log{display:flex;flex-direction:column}
+.a-row{display:grid;grid-template-columns:54px minmax(0,1.6fr) minmax(0,1.2fr) 86px auto;gap:14px;align-items:center;padding:11px 18px;border-bottom:1px solid var(--line2)}
+.a-row:last-child{border-bottom:0}
+.datetile{display:flex;flex-direction:column;align-items:center;justify-content:center;height:46px;border-radius:8px;background:color-mix(in srgb,var(--ink) 6%,var(--panel));line-height:1}
+.datetile b{font:600 17px var(--mono)}.datetile small{font:700 9.5px var(--ui);letter-spacing:.12em;color:var(--muted);margin-top:3px}
+.a-row .nm{font-weight:600}.a-row .bd{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+.a-row .meta{font-size:12.5px;color:var(--muted)}
+.a-row .bst{font:600 15px var(--mono);text-align:right}
+.a-row.dim .nm,.a-row.dim .bst{color:var(--muted)}
+.orig{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;padding:10px 14px;border:1px dashed var(--line);border-radius:10px;font-size:13px;color:var(--ink2)}
+.orig .grow{flex:1;min-width:200px}
+/* A comparison: tale of the tape */
+.tape{display:grid;grid-template-columns:minmax(0,1fr) 200px minmax(0,1fr);gap:0}
+.tape-side{padding:16px 18px;border-top:4px solid var(--c)}
+.tape-side.a{--c:var(--cA)}.tape-side.b{--c:var(--cB);text-align:right}
+.tape-side .tag{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:6px;background:var(--c);color:#fff;font:700 13px var(--mono)}
+[data-theme=dark] .tape-side .tag{color:#111}
+.tape-side h4{font-size:24px;margin:8px 0 2px}
+.tape-side .sel{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;text-align:left}
+.tape-mid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border-left:1px solid var(--line2);border-right:1px solid var(--line2);padding:12px}
+.tape-mid .vs{font:700 italic 44px/1 var(--cond);color:var(--faint)}
+.tape-rows{border-top:1px solid var(--line)}
+.tape-row{display:grid;grid-template-columns:minmax(0,1fr) 200px minmax(0,1fr);align-items:center;border-bottom:1px solid var(--line2)}
+.tape-row>div{padding:9px 18px;font:600 16px var(--mono)}
+.tape-row .va{text-align:left}.tape-row .vb{text-align:right}
+.tape-row .lab{text-align:center;font:400 12px var(--ui);color:var(--muted);display:flex;flex-direction:column;gap:3px;align-items:center;padding:7px 8px;border-left:1px solid var(--line2);border-right:1px solid var(--line2)}
+.tape-row .win-a{box-shadow:inset 3px 0 0 var(--cA)}.tape-row .win-b{box-shadow:inset -3px 0 0 var(--cB)}
+.tape-lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;padding:16px 18px}
+.win-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 18px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg) 55%,var(--panel))}
+.win-foot .grow{flex:1}
+tr.diff td{background:color-mix(in srgb,var(--amber) 10%,transparent)}
+.legacy{margin:0 18px 16px;border:1px solid var(--line2);border-radius:10px}
+.legacy summary{cursor:pointer;padding:10px 14px;font-weight:600;font-size:13px}
+.legacy .body{padding:0 14px 14px}
+.legacy .lg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.pace-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:10px}
+.pace-card{padding:10px 12px;border:1px solid var(--line2);border-radius:9px}
+.pace-card .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.pace-card .top b{font:600 15px var(--mono)}
+
+/* ===================== B · Pit wall ===================== */
+.b-wall{border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--bg) 40%,var(--panel));overflow:hidden}
+.b-strip{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+.b-strip h2{font-size:24px;margin-right:6px}
+.b-strip .grow{flex:1}
+.b-strip .lbl{font:700 10px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.b-ticker{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-bottom:1px solid var(--line);background:#0e1116}
+[data-theme=light] .b-ticker{background:#1d2229}
+.b-ticker>div{padding:10px 14px;border-right:1px solid #2b313b;min-width:0}
+.b-ticker>div:last-child{border-right:0}
+.b-ticker .k{font:700 9.5px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:#98a0ab;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b-ticker .v{font:600 20px/1.2 var(--mono);color:#e8e6e1;white-space:nowrap}
+.b-ticker .v.rec{color:#c9a8ff}
+.b-ticker .s{font-size:11px;color:#98a0ab;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.b-fine{padding:8px 16px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.b-main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:0}
+.b-chart{padding:14px 16px 6px;border-right:1px solid var(--line);min-width:0}
+.b-chart-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.b-chart-h h3{font-size:18px}.b-chart-h .grow{flex:1}
+.b-chart svg{display:block;width:100%;height:auto;margin-top:6px}
+.b-key{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin:4px 0 6px}
+.b-key i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:6px;background:var(--c)}
+.b-key i.dot{width:8px;height:8px;border-radius:50%}
+.b-key i.dia{width:8px;height:8px;background:transparent;border:2px solid var(--ink2);transform:rotate(45deg)}
+.b-drill{padding:14px 16px;min-width:0;background:var(--panel)}
+.b-drill h3{font-size:21px;margin:6px 0 2px}
+.b-drill .bd{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0}
+.b-drill .mini{display:block;width:100%;height:auto;margin:6px 0 4px}
+.b-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.b-nums div{padding:7px 9px;border-radius:8px;background:color-mix(in srgb,var(--ink) 5%,var(--panel))}
+.b-nums span{display:block;font-size:10.5px;color:var(--muted)}.b-nums b{font:600 15px var(--mono)}
+.b-sess{border-top:1px solid var(--line)}
+.b-sess table td,.b-sess table th{padding:7px 12px}
+.b-sess tr.sel td{background:color-mix(in srgb,var(--ink) 9%,var(--panel))}
+.b-sess tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.b-sess tr.dim td{color:var(--muted)}
+.b-sess .sub{display:block;font-size:11.5px;color:var(--muted)}
+.b-pane-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px 8px}
+.b-pane-h h3{font-size:18px}.b-pane-h .grow{flex:1}
+.b-lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);border-top:1px solid var(--line)}
+.b-lower>section{min-width:0}.b-lower>section+section{border-left:1px solid var(--line)}
+.matrix{display:grid;grid-template-columns:minmax(120px,1.3fr) repeat(4,minmax(0,1fr));gap:4px;padding:0 16px 12px}
+.matrix .h{font:700 10px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding:4px 6px;display:flex;align-items:center;gap:6px}
+.matrix .t{padding:8px 6px;font-weight:600;font-size:13px;line-height:1.2}
+.matrix .t small{display:block;font-weight:400;font-size:11px;color:var(--muted)}
+.cell{position:relative;padding:8px 8px 7px;border-radius:7px;background:color-mix(in srgb,var(--ink) var(--w,4%),var(--panel));border:1px solid transparent;min-width:0;cursor:pointer;text-align:left;border:0}
+.cell b{display:block;font:600 14px var(--mono)}
+.cell small{display:block;font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell.best{outline:2px solid var(--rec);outline-offset:-2px}.cell.best b{color:var(--rec)}
+.cell.none{background:transparent;border:1px dashed var(--line);cursor:default}.cell.none b{color:var(--faint);font-weight:400}
+.bench td.num,.bench td.mono{white-space:nowrap}.bench td.wrap{min-width:150px}
+.bench tr.open td{background:color-mix(in srgb,var(--ink) 4%,var(--panel))}
+.bench .snap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;font-size:12px}
+.bench .snap span{color:var(--muted)}
+/* B comparison: overlay */
+.ov{display:grid;grid-template-columns:260px minmax(0,1fr) 330px}
+.ov-pick{padding:14px 16px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:12px;background:color-mix(in srgb,var(--bg) 55%,var(--panel))}
+.chan{padding:10px 12px;border-radius:9px;background:var(--panel);border-left:4px solid var(--c);display:flex;flex-direction:column;gap:6px}
+.chan.a{--c:var(--cA)}.chan.b{--c:var(--cB)}
+.chan .h{display:flex;align-items:center;gap:8px}.chan .h b{font:700 12px var(--mono)}
+.ov-chart{padding:14px 16px;min-width:0}
+.ov-chart svg{display:block;width:100%;height:auto}
+.ov-side{padding:14px 16px;border-left:1px solid var(--line);min-width:0}
+.dbar{position:relative;height:8px;border-radius:5px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.dbar i{position:absolute;top:0;bottom:0;border-radius:5px}
+.dbar::after{content:'';position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--muted)}
+
+/* ===================== C · Track atlas ===================== */
+.c-dash{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;padding:18px 22px;border-radius:16px;background:#0e1116;color:#e8e6e1;border:1px solid #2b313b}
+[data-theme=light] .c-dash{background:#1d2229}
+.c-odo .eye{color:#98a0ab}
+.odo{display:flex;gap:3px;margin-top:6px}
+.odo i{display:grid;place-items:center;width:30px;height:44px;border-radius:5px;background:#000;border:1px solid #343b47;font:600 26px var(--mono);font-style:normal;color:#fff}
+.odo i.u{width:auto;padding:0 8px;background:transparent;border:0;color:#98a0ab;font-size:16px}
+.c-odo small{display:block;margin-top:6px;font-size:11.5px;color:#98a0ab}
+.c-inst{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0}
+.c-inst>div{padding:2px 16px;border-left:1px solid #2b313b;min-width:0}
+.c-inst .eye{color:#98a0ab;font-size:10px;letter-spacing:.12em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-inst b{display:block;margin-top:4px;font:600 22px var(--mono);white-space:nowrap}
+.c-inst b.rec{color:#c9a8ff}
+.c-inst small{display:block;font-size:11.5px;color:#98a0ab}
+.c-sky{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:22px 0 12px}
+.c-sky h2{font-size:30px}
+.c-sky .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.atlas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.flip{perspective:1600px;min-width:0}
+.flip-in{display:grid;transition:transform .55s cubic-bezier(.3,.7,.2,1);transform-style:preserve-3d;height:100%}
+.flip.on .flip-in{transform:rotateY(180deg)}
+.face{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:1px solid var(--line);border-radius:14px;background:var(--panel);display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.face.back{transform:rotateY(180deg)}
+.face .ft{display:flex;align-items:center;gap:8px;padding:9px 14px;border-top:1px solid var(--line2);margin-top:auto;background:color-mix(in srgb,var(--bg) 55%,var(--panel));font-size:12px;color:var(--muted);flex-wrap:wrap}
+.face .ft .grow{flex:1}
+.map{display:block;width:100%;height:auto;background:color-mix(in srgb,var(--ink) 3%,var(--panel));border-bottom:1px solid var(--line2)}
+.map .surf{fill:none;stroke:color-mix(in srgb,var(--ink) 10%,var(--panel));stroke-linejoin:round}
+.map .ln{fill:none;stroke-width:2;stroke-linejoin:round}
+.face .hd{padding:12px 14px 4px}
+.face .hd h3{font-size:21px;margin-top:3px}
+.face .recline{display:flex;align-items:baseline;gap:10px;padding:2px 14px 8px;flex-wrap:wrap}
+.face .recline b{font:600 30px var(--mono);color:var(--rec)}
+.face .recline span{font-size:12px;color:var(--muted)}
+.minis{display:grid;grid-template-columns:repeat(3,1fr);gap:0;padding:0 14px 12px}
+.minis div{padding-right:8px}.minis span{display:block;font-size:10.5px;color:var(--muted)}.minis b{font:600 14px var(--mono)}
+.lanechips{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 12px}
+.lanechips span{display:inline-flex;align-items:center;gap:6px;padding:2px 8px 2px 6px;border-radius:6px;background:color-mix(in srgb,var(--ink) 5%,var(--panel));font:600 12px var(--mono)}
+.lanechips span .lane{height:12px}
+.lanechips span.best{color:var(--rec)}
+.back .bk{padding:12px 14px;overflow:hidden;display:flex;flex-direction:column;gap:8px}
+.back h4{font-size:15px;margin-top:4px}
+.back .tower-row{grid-template-columns:4px 50px minmax(0,1fr) auto 26px}
+.back .srow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:12.5px;padding:4px 0;border-bottom:1px solid var(--line2)}
+.back .srow:last-child{border-bottom:0}
+.back .srow .d{font:600 11.5px var(--mono);color:var(--muted)}
+.back .srow .x{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pin{padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--amber) 9%,var(--panel));border:1px solid color-mix(in srgb,var(--amber) 30%,var(--line));font-size:12px}
+.pin b{font-family:var(--mono)}
+.addcard .face.front{border-style:dashed;align-items:center;justify-content:center;text-align:center;padding:30px 20px;background:transparent;gap:10px}
+.addcard .plus{width:56px;height:56px;border-radius:14px;display:grid;place-items:center;background:color-mix(in srgb,var(--ink) 7%,var(--panel));font:300 34px var(--ui);color:var(--ink2)}
+.qf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.qf .w2{grid-column:span 2}.qf .w3{grid-column:1/-1}
+.qf textarea{min-height:52px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:13px var(--ui);resize:none}
+.tickets-h{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:26px 0 10px}
+.tickets-h h2{font-size:24px}
+.tickets{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}
+.ticket{flex:0 0 250px;scroll-snap-align:start;position:relative;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.ticket .stub{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:2px dashed var(--line);background:color-mix(in srgb,var(--ink) 4%,var(--panel))}
+.ticket .stub .lane{height:26px;width:5px}
+.ticket .stub b{font:600 15px var(--mono)}.ticket .stub small{display:block;font:700 9.5px var(--ui);letter-spacing:.12em;color:var(--muted)}
+.ticket .stub .t{margin-left:auto;text-align:right}
+.ticket .stub .t b{color:var(--ink)}
+.ticket .tb{padding:10px 14px;display:flex;flex-direction:column;gap:5px;font-size:12.5px;flex:1}
+.ticket .tb h4{font-size:16px}
+.ticket .bd{display:flex;gap:4px;flex-wrap:wrap}
+.ticket.void{opacity:.75}.ticket.void .stub{background:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--ink) 6%,var(--panel)) 0 8px,var(--panel) 8px 16px)}
+.ticket .ft{padding:8px 14px;border-top:1px solid var(--line2)}
+/* C comparison: ghost race */
+.gr{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+.gr-stage{padding:16px 18px;border-right:1px solid var(--line);min-width:0}
+.gr-stage>svg{display:block;width:100%;max-height:420px;height:auto;border-radius:12px;background:color-mix(in srgb,var(--ink) 3%,var(--panel))}
+.gr-ctrl{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
+.gr-ctrl input[type=range]{flex:1;min-width:140px;accent-color:var(--accent)}
+.gap{display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px 14px;border-radius:10px;background:color-mix(in srgb,var(--ink) 5%,var(--panel));flex-wrap:wrap}
+.gap b{font:600 26px var(--mono)}
+.gr-side{padding:16px 18px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.slot{padding:10px 12px;border-radius:10px;border:1px solid var(--line);border-top:4px solid var(--c);display:flex;flex-direction:column;gap:6px;min-width:0}
+.slot.a{--c:var(--cA)}.slot.b{--c:var(--cB)}
+.slot .eye{display:flex;align-items:center;gap:6px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 74px 74px 92px;gap:7px 10px;align-items:center;font-size:12.5px}
+.split .m{color:var(--ink2)}.split .v{font:600 13px var(--mono);text-align:right}
+
+
+/* ---------- Today ---------- */
+.today img{display:block;max-width:100%;border:1px solid var(--line);border-radius:12px}
+
+/* ---------- narrow ---------- */
+@media (max-width:1250px){
+  .a-gauges{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .b-main{grid-template-columns:minmax(0,1fr)}
+  .b-chart{border-right:0;border-bottom:1px solid var(--line)}
+  .ov{grid-template-columns:minmax(0,1fr)}.ov-pick{border-right:0;border-bottom:1px solid var(--line)}.ov-side{border-left:0;border-top:1px solid var(--line)}
+  .c-dash{grid-template-columns:minmax(0,1fr)}.c-inst{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px}
+}
+@media (max-width:1000px){
+  .page{grid-template-columns:minmax(0,1fr);gap:14px;padding:14px 14px 40px}
+  .rail{display:none}.rail-mini{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .rail-mini h1{font-size:26px}.rail-mini .grow{flex:1}
+  .a-cols,.a-hero,.b-lower,.gr,.tape-lower{grid-template-columns:minmax(0,1fr)}
+  .b-lower>section+section{border-left:0;border-top:1px solid var(--line)}
+  .gr-stage{border-right:0;border-bottom:1px solid var(--line)}
+  .atlas{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .nav{display:none}
+}
+@media (max-width:640px){
+  .chrome{height:50px;padding:0 14px}.dbbar{padding:0 14px}.dbbar .hide-s{display:none}
+  .note-bar{padding:0 14px}
+  .note-bar>div{flex-direction:column;gap:4px}
+  .a-gauges{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .a-big{font-size:58px}
+  .a-row{grid-template-columns:46px minmax(0,1fr) auto;gap:10px;padding:10px 12px}
+  .a-row .meta{grid-column:2/-1;grid-row:2}
+  .a-row .vbtn{grid-column:1/-1;justify-self:start}
+  .tower-row{grid-template-columns:4px 50px minmax(0,1fr) auto 28px}
+  .tower-row .tower-pos{display:none}.tower-row .chip{display:none}
+  .tape,.tape-row{grid-template-columns:minmax(0,1fr) 92px minmax(0,1fr)}
+  .tape-side{padding:12px}.tape-side h4{font-size:18px}.tape-side .sel{grid-template-columns:1fr}
+  .tape-row>div{padding:8px 10px;font-size:13px}.tape-row .lab{font-size:10.5px}
+  .tape-mid .vs{font-size:30px}.tape-mid .btn{padding:0 6px;font-size:11px}
+  .legacy .lg{grid-template-columns:1fr 1fr}
+  .b-ticker{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .b-ticker>div{border-bottom:1px solid #2b313b}
+  .b-strip h2{width:100%}
+  .matrix{grid-template-columns:minmax(78px,1fr) repeat(4,minmax(0,1fr));gap:3px;padding:0 10px 12px}
+  .cell{padding:6px 4px}.cell b{font-size:12px}.cell small{display:none}
+  .b-sess .hide-s,.bench .hide-s{display:none}
+  .show-s,.b-sess .sub.show-s{display:block}
+  .b-sess .tw{overflow:visible}.b-sess thead{display:none}
+  .b-sess tr{display:grid;grid-template-columns:58px minmax(0,1fr) auto;column-gap:8px;padding:8px 12px;border-bottom:1px solid var(--line2)}
+  .b-sess td{border:0;padding:2px 0!important}
+  .b-sess td:nth-child(1){grid-column:1;grid-row:1}.b-sess td:nth-child(2){grid-column:2;grid-row:1/3}
+  .b-sess td:nth-child(5){grid-column:1/3;grid-row:3}.b-sess td:nth-child(6){grid-column:3;grid-row:1}.b-sess td:nth-child(7){grid-column:3;grid-row:2/4;align-self:end}
+  .b-sess tr.sel{box-shadow:inset 3px 0 0 var(--accent);background:color-mix(in srgb,var(--ink) 9%,var(--panel))}.b-sess tr.sel td{background:transparent}.b-sess tr.sel td:first-child{box-shadow:none}
+  .b-chart .chart-scroll{overflow-x:auto}.b-chart .chart-scroll svg{min-width:680px}
+  .c-inst{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .c-inst>div{padding:2px 10px}
+  .odo i{width:24px;height:38px;font-size:21px}
+  .atlas{grid-template-columns:minmax(0,1fr)}
+  .slots{grid-template-columns:1fr}
+  .split{grid-template-columns:repeat(3,minmax(0,1fr))}.split .m{grid-column:1/-1;margin-top:4px}
+  .switch{padding:8px 12px}
+  .c-sky h2,.a-top h2{font-size:26px}
+}
+</style>
+</head>
+<body>
+<div class="switch">
+  <span class="title">Performance</span>
+  <b>Option</b><span class="seg" id="opt"><button data-v="a">Option A</button><button data-v="b">Option B</button><button data-v="c">Option C</button><button data-v="today">Today</button></span>
+  <b>Theme</b><span class="seg" id="theme"><button data-v="dark">Dark</button><button data-v="light">Light</button></span>
+</div>
+
+<div class="note-bar" id="note"></div>
+
+<header class="chrome"><div class="logo"><i></i><b>PADDOCK</b></div>
+  <nav class="nav"><span>Overview</span><span>Showroom</span><span class="on">Cars</span><span>Parts</span><span>Shopping List</span><span>Build from Scratch</span><span>Workshop</span><span>Library</span><span>Connections</span><span>Settings</span></nav></header>
+<div class="dbbar"><span>Database</span><b style="color:var(--ink)">My collection</b><span class="hide-s">· Local database</span><span class="grow"></span><span class="ok">● Saved on this computer</span></div>
+
+<div class="page">
+  <aside class="rail">
+    <span class="back">‹ Cars</span>
+    <div><div class="eye">Slot.it · #2</div><h1>Audi R8 LMP</h1></div>
+    <button class="btn">Record work</button>
+    <div class="acts"><button class="btn sm">Edit details</button><button class="btn sm">Add setup</button><button class="btn sm">Compare</button><button class="btn sm">More</button></div>
+    <nav class="secs"><div class="eye" style="padding:6px 10px">Sections</div>
+      <a><span class="n">00</span>Overview</a><a><span class="n">01</span>Identity &amp; ownership</a><a><span class="n">02</span>Technical &amp; parts<em>14</em></a><a><span class="n">03</span>Real Car History</a><a><span class="n">04</span>Setups<em>3</em></a><a><span class="n">05</span>Maintenance<em>6</em></a><a class="on"><span class="n">06</span>Performance<em>24</em></a><a><span class="n">07</span>Photos &amp; documents<em>4</em></a><a><span class="n">08</span>History<em>31</em></a>
+    </nav>
+  </aside>
+  <div class="rail-mini"><span class="back muted">‹ Cars</span><div><div class="eye">Slot.it · #2</div><h1>Audi R8 LMP</h1></div><span class="grow"></span><button class="btn sm ghost">06 · Performance ▾</button></div>
+  <main id="view"></main>
+</div>
+
+<script>
+/* ===================== sample data ===================== */
+const TRACKS = [
+  { id: 'g', name: 'Garage Raceway', kind: 'Carrera Evolution · 22.4 m', src: 'Timing · Workshop PC', s: 1,
+    path: 'M48,28 H168 C206,28 220,58 198,80 L168,100 C150,113 128,110 104,110 H54 C18,110 14,28 48,28 Z', sessions: 9, laps: 1062, last: '14 Nov' },
+  { id: 'e', name: 'Eastbrook Club', kind: 'Scalextric Sport · 31.0 m', src: 'Timing · Club laptop', s: 2,
+    path: 'M32,72 C30,34 68,24 100,34 L150,54 C170,62 184,26 210,40 C232,54 226,102 200,110 H62 C42,110 33,96 32,72 Z', sessions: 8, laps: 744, last: '28 Nov' },
+  { id: 'm', name: 'Mill Lane Wood', kind: 'Routed MDF · 27.5 m', src: 'Timing · Club laptop', s: 3,
+    path: 'M52,26 H188 C214,26 220,54 200,64 L156,74 C134,80 134,94 156,98 L192,104 C214,108 208,120 188,120 H52 C20,120 20,26 52,26 Z', sessions: 4, laps: 408, last: '6 Nov' }
+];
+// Measured track and lane records (track-eligible), [track, lane, best, driver, date, session]
+const RECORDS = [
+  ['g', 1, 6.412, 'James', '14 Nov 2026', 'Thursday practice'],
+  ['g', 2, 6.455, 'James', '19 Oct 2026', 'Gear test 11/32'],
+  ['g', 3, 6.498, 'Ruben', '18 Sep 2026', 'Club visit'],
+  ['g', 4, 6.531, 'James', '28 Aug 2026', 'Lane rotation'],
+  ['e', 1, 8.902, 'James', '24 Oct 2026', 'Winter Cup R3 · Final'],
+  ['e', 2, 8.874, 'James', '28 Nov 2026', 'Winter Cup R4 · Heat 2'],
+  ['e', 3, 8.951, 'James', '13 Sep 2026', 'Summer Series R6'],
+  ['e', 4, 9.020, 'Marit', '24 Oct 2026', 'Winter Cup R3 · Final'],
+  ['m', 1, 7.733, 'Ruben', '6 Nov 2026', 'Club night · Endurance 30 min'],
+  ['m', 2, 7.690, 'James', '6 Nov 2026', 'Club night · Endurance 30 min'],
+  ['m', 3, 7.781, 'James', '6 Nov 2026', 'Club night · Endurance 30 min']
+];
+const STATS = {
+  distance: '41 286 m', distanceNote: 'Known measured travel',
+  avg: '7.712 s', avgNote: '1 912 valid non-pit laps',
+  pr: '6.388 s', prNote: '2 041 eligible laps',
+  tb: '6.412 s', tbNote: '1 988 eligible laps',
+  sd: '0.981 s', sdNote: '12.7% of mean pace',
+  wins: '7 overall · 3 class', winsNote: 'Adjusted classification; no added distance'
+};
+const NOTE = '21 contributing sessions · 2 historical · 2 214 timed laps. Invalid and pit laps never set records. 1 session needs timing correction and is excluded. Totals combine tracks, lanes and drivers; compare pace and consistency within a single session and lane below. Manual test records remain separate.';
+const RECNOTE = 'Fastest track-eligible lap for this car on each source, track and lane. Personal-only eligibility does not set these records. Corrections and withdrawals are reflected here.';
+// Accepted racing history, page 1 of 3 (newest first)
+const SESS = [
+  { d: '28', m: 'NOV', date: '28 Nov 2026', name: 'Winter Cup R4 · Heat 2', t: 'e', drv: 'James', lanes: '2', st: 'Accepted', prov: 'Measured session', rev: 1, cfg: '7f3a9c21e0b4', best: '8.874', laps: 42 },
+  { d: '14', m: 'NOV', date: '14 Nov 2026', name: 'Thursday practice', t: 'g', drv: 'James', lanes: '1', st: 'Accepted', prov: 'Measured session', rev: 1, cfg: '7f3a9c21e0b4', best: '6.412', laps: 40, rec: true },
+  { d: '06', m: 'NOV', date: '6 Nov 2026', name: 'Club night · Endurance 30 min', t: 'm', drv: 'James · Ruben', lanes: '1, 2, 3', st: 'Corrected', prov: 'Measured session', rev: 3, cfg: '2b91d0c4aa17', best: '7.690', laps: 231 },
+  { d: '24', m: 'OCT', date: '24 Oct 2026', name: 'Winter Cup R3 · Final', t: 'e', drv: 'James · Marit', lanes: '1, 2, 3, 4', st: 'Accepted', prov: 'Measured session', rev: 2, cfg: '2b91d0c4aa17', best: '8.902', laps: 96, win: true },
+  { d: '19', m: 'OCT', date: '19 Oct 2026', name: 'Gear test 11/32', t: 'g', drv: 'James', lanes: '2', st: 'Needs correction', prov: 'Measured session', rev: 1, cfg: '2b91d0c4aa17', best: '6.455', laps: 55, dim: true },
+  { d: '02', m: 'OCT', date: '2 Oct 2026', name: 'Club night sprint', t: 'm', drv: 'Marit', lanes: '4', st: 'Withdrawn', prov: 'Measured session', rev: 2, cfg: null, best: '—', laps: 0, dim: true, reason: 'Wrong car selected at the start' },
+  { d: '13', m: 'SEP', date: '13 Sep 2026', name: 'Summer Series R6', t: 'e', drv: 'James', lanes: '3', st: 'Accepted', prov: 'Measured session', rev: 1, cfg: 'c04e7d19b2f3', best: '8.951', laps: 64 },
+  { d: '12', m: 'APR', date: 'Apr 2025', name: 'Club archive · Spring Trophy 2025', t: 'e', drv: 'James', lanes: 'Lane unknown', st: 'Accepted', prov: 'Historical evidence', rev: 1, cfg: 'hist', best: '9.310', laps: 0 }
+];
+// Manual test records
+const TESTS = [
+  { date: '3 Dec 2026', track: 'Garage Raceway', lane: '1', driver: 'James', v: '12.0 V', dir: 'Clockwise', mag: 'Without magnets', laps: 20, best: '6.47', avg: '6.71',
+    cfg: 'Saved historical snapshot: Sprint 11/32', job: false, motor: 'Slot.it V12/4 21.5k', ratio: '11 / 32 · 2.909:1', tyres: 'Slot.it urethane 19.5 × 10', weight: '78 g', comps: '9 tracked component records captured',
+    notes: 'Rear felt loose out of the hairpin; new urethane tyres need more laps before they bite.' },
+  { date: '20 Nov 2026', track: 'Eastbrook Club', lane: '3', driver: 'James', v: '12.5 V', dir: 'Anticlockwise', mag: 'With magnets', laps: 30, best: '8.93', avg: '9.18',
+    cfg: 'Actual current configuration', job: true, motor: 'Slot.it V12/4 21.5k', ratio: '12 / 32 · 2.667:1', tyres: 'Slot.it urethane 19.5 × 10', weight: '80 g', comps: '11 tracked component records captured',
+    notes: 'Stable, mild understeer on the banking. Braids re-set before the run.' },
+  { date: '2 Oct 2026', track: 'Home plank', lane: '2', driver: 'James', v: 'Unknown', dir: 'Unknown', mag: 'Unknown', laps: 15, best: '4.82', avg: '5.05',
+    cfg: 'Actual current configuration', job: false, motor: 'Slot.it V12/4 21.5k', ratio: '12 / 32 · 2.667:1', tyres: 'Slot.it standard', weight: '82 g', comps: 'Earlier record: no inventory snapshot',
+    notes: 'First run after the rebuild. Guide braids too stiff, car hopping on the joins.' }
+];
+const MANUAL_RECORDS = [['Garage Raceway', '1', '6.47', 'James', '3 Dec 2026'], ['Eastbrook Club', '3', '8.93', 'James', '20 Nov 2026'], ['Home plank', '2', '4.82', 'James', '2 Oct 2026']];
+const ORIGINAL = '3 preserved sessions include evidence which cannot be represented completely in the measured statistics above. Their original laps remain available.';
+// Pace comparison
+const CMP = {
+  a: { car: 'Audi R8 LMP', maker: 'Slot.it', session: 'Thursday practice · 14 Nov 2026', track: 'Garage Raceway', src: 'Timing · Workshop PC', lane: '1', driver: 'James', laps: '38 valid / 40 selected laps', rev: 1, elig: '38 personal-eligible / 37 track-eligible laps', cfg: '7f3a9c21e0b4' },
+  b: { car: 'Porsche 962C', maker: 'Slot.it', session: 'Thursday practice · 14 Nov 2026', track: 'Garage Raceway', src: 'Timing · Workshop PC', lane: '2', driver: 'Ruben', laps: '34 valid / 36 selected laps', rev: 1, elig: '34 personal-eligible / 34 track-eligible laps', cfg: '5d20e8b7f611' },
+  rows: [
+    ['Average valid lap', 6.874, 6.921], ['Median valid lap', 6.842, 6.905], ['Consistency · standard deviation', 0.214, 0.181],
+    ['Best personal-eligible lap', 6.388, 6.501], ['Best track-eligible lap', 6.412, 6.501], ['Best uninterrupted 5-lap average', 6.532, 6.610], ['Best uninterrupted 10-lap average', 6.611, 6.688]
+  ],
+  warn: ['Different lanes: A ran lane 1, B ran lane 2.', 'Different drivers: James and Ruben. Driver names are labels, not verified identities across sessions.', 'Track voltage was not recorded for B.'],
+  setup: [['Motor', 'Slot.it V12/4 21.5k', 'Slot.it V12/4 21.5k', 'Same'], ['Pinion', '11', '12', 'Different'], ['Crown gear', '32', '32', 'Same'], ['Rear tyres', 'Slot.it urethane 19.5 × 10', 'Slot.it standard 19 × 10', 'Different'], ['Weight', '78 g', '82 g', 'Different'], ['Traction magnet', 'Unknown', 'Removed', 'Not established']]
+};
+const legacy = [['Ford GT40 Mk II', 'Scalextric', '6.498', '+0.086', 'Garage Raceway · Lane 1 · James · 2 Nov 2026', '29 valid / 30 measured laps'],
+  ['Porsche 962C', 'Slot.it', '6.501', '+0.089', 'Garage Raceway · Lane 2 · Ruben · 14 Nov 2026', '34 valid / 36 measured laps'],
+  ['Lancia LC2', 'Slot.it', '6.47', '+0.058', 'Garage Raceway · Lane 1 · James · Manual test', '12 reported laps']];
+
+/* ===================== helpers ===================== */
+const T = id => TRACKS.find(t => t.id === id);
+const ico = {
+  refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>',
+  pace: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 18h4l3-12 3 12h6"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  go: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>',
+  flip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>'
+};
+const statusBadge = s => `<span class="badge ${s.st === 'Accepted' ? 'info' : s.st === 'Corrected' ? 'warn' : s.st === 'Needs correction' ? 'warn' : 'out'}">${s.st}</span>`;
+const provBadge = s => `<span class="badge">${s.prov}</span>`;
+const cfgText = s => s.cfg === 'hist' ? 'Historical configuration supplied' : s.cfg ? 'Captured configuration ' + s.cfg : 'Configuration unknown';
+const laneText = s => s.lanes.startsWith('Lane') ? s.lanes : (s.lanes.includes(',') ? 'Lanes ' : 'Lanes ') + s.lanes;
+const seg = (items, on) => `<span class="gear">${items.map(x => `<button class="${x === on ? 'on' : ''}">${x}</button>`).join('')}</span>`;
+const sel = (label, value) => `<label class="field">${label}<select><option>${value}</option></select></label>`;
+const d3 = (a, b) => { const d = b - a; return (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d).toFixed(3) + ' s'; };
+function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+function laps(seed, n, base, spread, best, bestAt) {
+  const r = rng(seed); const out = [];
+  for (let i = 0; i < n; i++) out.push(+(base + (r() + r() + r() - 1.5) * spread + (i < 3 ? 0.12 : 0)).toFixed(3));
+  if (best) out[bestAt] = best;
+  return out;
+}
+const lanesSVG = (t, w, h, extra = '') => {
+  const s = [1.06, 1.0, 0.94, 0.88];
+  return `<svg class="map" viewBox="0 0 240 140" aria-hidden="true"><path class="surf" d="${t.path}" stroke-width="16" transform="translate(120 70) scale(.97) translate(-120 -70)"/>${s.map((k, i) => `<path class="ln" d="${t.path}" style="stroke:var(--s${i + 1})" transform="translate(120 70) scale(${k * .97}) translate(-120 -70)" vector-effect="non-scaling-stroke"/>`).join('')}${extra}</svg>`;
+};
+const compareFoot = () => `<div class="win-foot"><button class="btn sm ghost">Refresh selections</button><button class="btn sm ghost">Manual &amp; earlier Timing runs</button><span class="grow"></span><span class="tiny muted">Ready to compare</span><button class="btn primary">Compare recorded pace</button></div>`;
+const legacyBlock = (open) => `<details class="legacy" ${open ? 'open' : ''}><summary>Manual &amp; earlier Timing runs · find cars with similar pace</summary><div class="body"><p class="fine">Find other cars with similar measured pace on the same circuit. Each result uses that car’s fastest matching run for the selected metric.</p><div class="lg" style="margin-top:10px">${sel('Reference car', 'Audi R8 LMP')}${sel('Compare using', 'Best eligible / reported lap')}${sel('Reference session / stint', 'Garage Raceway · Lane 1 · James · 14 Nov 2026')}<label class="field">Within ± seconds<input value="0.2"></label></div><div style="display:flex;gap:16px;margin-top:8px;flex-wrap:wrap"><label class="check"><input type="checkbox" checked> Same lane</label><label class="check"><input type="checkbox" checked> Same driver name</label><button class="btn sm">Recorded setup &amp; conditions</button></div><p class="fine" style="margin-top:8px">Not recorded: session voltage. Unknown conditions match only other unknown values, but that does not establish equal conditions. Driver names are labels, not verified identities across sessions. Best laps must be record-eligible; median and sustained pace use valid, non-pit measured laps. Withdrawn, virtual and overlapping sessions are excluded.</p><h4 style="font-size:15px;margin-top:10px">3 matching cars</h4><div class="pace-cards">${legacy.map(l => `<div class="pace-card"><div class="top"><span><b style="font-family:var(--ui)">${l[0]}</b> <span class="tiny muted">${l[1]}</span></span><b>${l[2]}</b></div><div class="tiny muted">${l[4]}</div><div class="tiny" style="display:flex;justify-content:space-between;margin:4px 0 6px"><span>${l[5]}</span><span class="chip down">${l[3]} s</span></div><button class="btn sm">View evidence</button> <button class="btn sm ghost">View car</button></div>`).join('')}</div></div></details>`;
+const setupTable = () => `<h4 style="font-size:15px">Captured setup differences</h4><p class="fine" style="margin:4px 0 6px">The specifications recorded for these sessions. Missing values stay unknown; current car settings are never substituted. Highlighted rows differ.</p><div class="tw"><table><thead><tr><th>Specification</th><th>A</th><th>B</th><th>Comparison</th></tr></thead><tbody>${CMP.setup.map(r => `<tr class="${r[3] === 'Different' ? 'diff' : ''}"><td class="muted">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</tbody></table></div>`;
+const warnBox = () => `<div class="notebox"><b>Comparison context</b><ul>${CMP.warn.map(w => `<li>${w}</li>`).join('')}</ul></div>`;
+const runCard = (x, tag) => `<p class="tiny muted">${x.session}</p><p class="tiny muted">${x.track} · ${x.src}</p><p class="tiny">${x.laps} · ${x.driver} · Lane ${x.lane}</p><p class="tiny muted">Accepted revision ${x.rev} · measured · ${x.elig}</p><p class="tiny muted">Captured configuration ${x.cfg}</p>`;
+const manualRecRows = () => MANUAL_RECORDS.map(r => `<tr><td><b>${r[0]}</b><div class="tiny muted">Manual · reported best · ${r[4]}</div></td><td>L${r[1]}</td><td class="num"><b>${r[2]}</b></td><td>${r[3]}</td><td style="text-align:right"><button class="btn sm">View record</button></td></tr>`).join('');
+const manualRecNote = 'Manual best laps are separate from measured shared-history records above. Timing records use valid, non-pit, record-eligible laps. Different Timing installations have separate track identities. Conditions may differ between records.';
+
+/* ===================== Option A · Record to beat ===================== */
+function progression() {
+  // record progression on the record track (step line), one axis (seconds)
+  const pts = [['Jun', 6.71], ['Jul', 6.61], ['Aug', 6.531], ['Sep', 6.498], ['Oct', 6.455], ['Nov', 6.412]];
+  const W = 440, H = 170, x0 = 40, x1 = 420, y0 = 22, y1 = 140, lo = 6.35, hi = 6.75;
+  const X = i => x0 + (x1 - x0) * i / (pts.length - 1), Y = v => y0 + (y1 - y0) * (v - lo) / (hi - lo);
+  let d = `M${X(0)},${Y(pts[0][1])}`; pts.forEach((p, i) => { if (i) d += ` H${X(i)} V${Y(p[1])}`; });
+  const grid = [6.4, 6.5, 6.6, 6.7].map(v => `<line class="grid-l" x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${x0 - 6}" y="${Y(v) + 4}" text-anchor="end" class="mono-t" style="font-size:10.5px">${v.toFixed(1)}</text>`).join('');
+  return `<svg class="a-prog" viewBox="0 0 ${W} ${H}" role="img" aria-label="Track-eligible record on Garage Raceway fell from 6.71 seconds in June to 6.412 seconds in November.">${grid}<path d="${d}" fill="none" stroke="var(--rec)" stroke-width="2"/>${pts.map((p, i) => `<circle cx="${X(i)}" cy="${Y(p[1])}" r="${i === pts.length - 1 ? 5 : 3}" fill="${i === pts.length - 1 ? 'var(--rec)' : 'var(--panel)'}" stroke="var(--rec)" stroke-width="2"/><text x="${X(i)}" y="${H - 8}" text-anchor="middle" style="font-size:10.5px">${p[0]}</text>`).join('')}<text x="${X(5) - 8}" y="${Y(6.412) - 10}" text-anchor="end" class="mono-t" style="font-size:12px;font-weight:600">6.412</text><text x="${X(0) + 6}" y="${Y(6.71) - 8}" class="mono-t" style="font-size:11px">6.710</text></svg>`;
+}
+function A() {
+  const towers = TRACKS.map(t => {
+    const rows = [1, 2, 3, 4].map(l => RECORDS.find(r => r[0] === t.id && r[1] === l));
+    const best = Math.min(...rows.filter(Boolean).map(r => r[2]));
+    const sorted = rows.map((r, i) => ({ r, l: i + 1 })).sort((a, b) => (a.r ? a.r[2] : 99) - (b.r ? b.r[2] : 99));
+    return `<div class="tower-track"><span class="lane" style="--lc:var(--s${t.s});height:14px"></span><h4>${t.name}</h4><span class="tiny muted">${t.src}</span><span class="grow"></span><span class="tiny muted">${rows.filter(Boolean).length} of 4 lanes</span></div><div class="tower">${sorted.map(({ r, l }, i) => r
+      ? `<div class="tower-row ${r[2] === best ? 'top' : ''}"><span class="tower-pos">${i + 1}</span><span class="lane l${l}"></span><span class="ln">Lane ${l}</span><span class="who">${r[3]} <small>· ${r[4]} · ${r[5]}</small></span><span class="tower-time">${r[2].toFixed(3)}</span>${r[2] === best ? '<span class="chip best">Track best</span>' : `<span class="chip down">+${(r[2] - best).toFixed(3)}</span>`}<button class="btn sm icon" title="View session" aria-label="View session">${ico.go}</button></div>`
+      : `<div class="tower-row empty"><span class="tower-pos">–</span><span class="lane l${l}" style="opacity:.35"></span><span class="ln">Lane ${l}</span><span class="who muted">No eligible measured laps</span><span class="tower-time">—</span><span class="chip none">—</span><span></span></div>`).join('')}</div>`;
+  }).join('');
+  return `
+  <div class="a-top"><div><div class="eye">06 · Performance</div><h2>Record to beat</h2></div>
+    <div class="acts"><span class="tiny muted">Shared racing history from Timing · updated 2 min ago</span><button class="btn sm ghost">${ico.refresh}Refresh</button><button class="btn">${ico.pace}Compare pace…</button><button class="btn primary">${ico.plus}Record test</button></div></div>
+  <section class="a-hero">
+    <div>
+      <div class="eye">Track-eligible best · the record to beat</div>
+      <div class="a-big">6.412<small>s</small></div>
+      <div class="a-where"><span>Garage Raceway</span><span>Lane 1</span><span>James</span><span>14 Nov 2026</span></div>
+      <div class="a-pr"><span class="badge rec">Personal record</span><span class="mono">6.388 s</span><span>a practice lap in the same session, personal-eligible only, so it does not set the track record</span></div>
+      <div class="acts"><button class="btn sm">View session</button><button class="btn sm">${ico.pace}Compare this run…</button></div>
+    </div>
+    <div><div class="eye">How the record fell · Garage Raceway</div>${progression()}</div>
+  </section>
+  <div class="a-gauges">
+    <div class="pg"><span class="eye">Physical distance</span><strong>${STATS.distance}</strong><small>${STATS.distanceNote}</small></div>
+    <div class="pg"><span class="eye">Average valid lap</span><strong>${STATS.avg}</strong><small>${STATS.avgNote}</small></div>
+    <div class="pg rec"><span class="eye">Personal record</span><strong>${STATS.pr}</strong><small>${STATS.prNote}</small></div>
+    <div class="pg rec"><span class="eye">Track-eligible best</span><strong>${STATS.tb}</strong><small>${STATS.tbNote}</small></div>
+    <div class="pg"><span class="eye">Consistency · std dev</span><strong>${STATS.sd}</strong><small>${STATS.sdNote}</small></div>
+    <div class="pg"><span class="eye">Classification wins</span><strong>7 · 3</strong><small>overall · class. Adjusted classification</small></div>
+  </div>
+  <p class="fine">${NOTE}</p>
+  <div class="a-cols">
+    <section class="card"><div class="card-head"><h3>Measured track &amp; lane records</h3><span class="tiny muted">Timing tower per track, fastest first</span></div>
+      <div class="card-body"><p class="fine">${RECNOTE}</p>${towers}</div>
+      <div class="card-foot"><span>1–10 of 11 records</span><span class="pager"><button class="btn sm ghost" disabled>‹ Previous records</button><button class="btn sm ghost">Next records ›</button></span></div></section>
+    <section class="card"><div class="card-head"><h3>Manual tests</h3><span class="tiny muted">${TESTS.length} recorded · reported, not measured</span></div>
+      <div class="card-body"><p class="fine">Record your own tests independently of imported Timing sessions.</p>
+      ${TESTS.slice(0, 2).map(t => `<div class="a-test"><div class="a-test-h"><h4>${t.track}</h4><span class="tiny muted">${t.date}</span></div>
+        <div class="a-figs"><div><b>${t.best}</b><span>Best (s)</span></div><div><b>${t.avg}</b><span>Average (s)</span></div><div><b>${t.laps}</b><span>Laps</span></div><div><b>${t.lane}</b><span>Lane</span></div></div>
+        <div class="a-conds"><span class="badge">${t.driver}</span><span class="badge">${t.v}</span><span class="badge">${t.dir}</span><span class="badge">${t.mag}</span></div>
+        <p class="tiny muted">${t.cfg}${t.job ? ' · During workshop job' : ''} · ${t.motor} · ${t.ratio} · ${t.tyres} · ${t.weight} · ${t.comps}</p>
+        <p class="a-feel">“${t.notes}”</p><button class="btn sm">View recorded configuration</button></div>`).join('')}
+      <p class="tiny muted" style="margin-top:10px">+ 1 earlier test (Home plank, 2 Oct 2026)</p>
+      <h4 style="font-size:15px;margin-top:16px">Reported manual lane records</h4><p class="fine">${manualRecNote}</p>
+      <div class="tw"><table><thead><tr><th>Track / source · recorded</th><th>Lane</th><th class="num">Best</th><th>Driver</th><th></th></tr></thead><tbody>${manualRecRows()}</tbody></table></div></div>
+      <div class="card-foot"><span>Shown by test date</span><button class="btn sm">Show all 3 tests</button></div></section>
+  </div>
+  <section class="card" style="margin-top:16px"><div class="card-head"><h3>Racing history</h3><span class="tiny muted">Accepted Timing results and historical evidence, attached to the car that raced</span></div>
+    <div class="a-log">${SESS.map(s => `<div class="a-row ${s.dim ? 'dim' : ''}"><div class="datetile"><b>${s.d}</b><small>${s.m}</small></div>
+      <div><div class="nm">${s.name}${s.win ? ' <span class="badge" style="background:color-mix(in srgb,var(--gold) 20%,transparent);color:var(--ink)">Win · overall</span>' : ''}</div><div class="bd">${statusBadge(s)}${provBadge(s)}<span class="tiny muted">Revision ${s.rev}</span></div>${s.reason ? `<p class="tiny muted" style="margin-top:4px">${s.reason} · No current contribution.</p>` : ''}</div>
+      <div class="meta">${T(s.t).name} · ${s.date}<br>${s.drv} · ${laneText(s)} · ${cfgText(s)}</div>
+      <div class="bst ${s.rec ? 'rec' : ''}">${s.best}</div><button class="btn sm vbtn">View session</button></div>`).join('')}</div>
+    <div class="card-foot"><span>Page 1 of 3</span><span class="pager"><button class="btn sm ghost" disabled>‹ Previous sessions</button><button class="btn sm ghost">Next sessions ›</button></span></div></section>
+  <div class="orig"><b class="cond" style="font-size:16px">Original Timing history</b><span class="grow">${ORIGINAL}</span><button class="btn sm">Browse original sessions</button></div>
+
+  <div class="linked"><span class="eye">Opens from “Compare pace…” · Tale of the tape</span>
+  <section class="win"><div class="win-head"><h3>Compare pace</h3><span class="tiny muted">Two recorded sessions, from the same car or different cars</span><span class="grow"></span><button class="btn sm ghost">Close</button></div>
+    <div class="tape">
+      <div class="tape-side a"><span class="tag">A</span><h4>${CMP.a.car}</h4><p class="tiny muted">${CMP.a.maker}</p>${runCard(CMP.a)}<div class="sel">${sel('Car', CMP.a.car)}${sel('Session', 'Thursday practice · 14 Nov')}${sel('Lane', 'Lane 1')}${sel('Driver', 'James')}</div></div>
+      <div class="tape-mid"><span class="vs">VS</span><button class="btn sm">⇅ Swap A and B</button></div>
+      <div class="tape-side b"><span class="tag">B</span><h4>${CMP.b.car}</h4><p class="tiny muted">${CMP.b.maker}</p>${runCard(CMP.b)}<div class="sel">${sel('Car', CMP.b.car)}${sel('Session', 'Thursday practice · 14 Nov')}${sel('Lane', 'Lane 2')}${sel('Driver', 'Ruben')}</div></div>
+    </div>
+    <div class="tape-rows">${CMP.rows.map(([l, a, b]) => { const aw = a < b; return `<div class="tape-row"><div class="va ${aw ? 'win-a' : ''}">${a.toFixed(3)}</div><div class="lab">${l}<span class="chip ${b - a > 0 ? 'down' : 'up'}">${d3(a, b)}</span></div><div class="vb ${!aw ? 'win-b' : ''}">${b.toFixed(3)}</div></div>`; }).join('')}</div>
+    <p class="fine" style="padding:10px 18px 0">Difference = B − A. Negative time is faster; negative standard deviation means a smaller spread. Invalid and pit laps are excluded. Sustained runs require explicit consecutive laps in one heat, stint, driver and lane; missing timing cannot establish continuity. The edge marks the quicker or steadier side.</p>
+    <div class="tape-lower"><div>${warnBox()}</div><div>${setupTable()}</div></div>
+    ${legacyBlock(false)}
+    ${compareFoot()}
+  </section></div>`;
+}
+
+/* ===================== Option B · Pit wall ===================== */
+const DAY0 = Date.UTC(2026, 5, 1), DAYN = Date.UTC(2026, 11, 7);
+const day = s => { const [d, m] = s.split(' '); const mm = { Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 }[m]; return Date.UTC(2026, mm, +d); };
+const SERIES = {
+  g: [['12 Jun', 6.71], ['26 Jun', 6.66], ['17 Jul', 6.61], ['7 Aug', 6.58], ['28 Aug', 6.531], ['18 Sep', 6.498], ['14 Nov', 6.412]],
+  e: [['5 Jun', 9.21], ['3 Jul', 9.12], ['14 Aug', 9.05], ['13 Sep', 8.951], ['24 Oct', 8.902], ['28 Nov', 8.874]],
+  m: [['24 Jul', 7.92], ['4 Sep', 7.83], ['6 Nov', 7.690]]
+};
+function trendChart() {
+  const W = 900, H = 340, x0 = 44, x1 = 800, y0 = 16, y1 = 300, lo = 6.2, hi = 9.4;
+  const X = t => x0 + (x1 - x0) * (t - DAY0) / (DAYN - DAY0), Y = v => y0 + (y1 - y0) * (v - lo) / (hi - lo);
+  let g = '';
+  for (let v = 6.5; v <= 9.0; v += 0.5) g += `<line class="grid-l" x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${x0 - 8}" y="${Y(v) + 4}" text-anchor="end" class="mut-t mono-t">${v.toFixed(1)}</text>`;
+  ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].forEach((m, i) => { const t = Date.UTC(2026, 6 + i, 1); g += `<text x="${X(t)}" y="${H - 12}" text-anchor="middle" class="mut-t">${m}</text>`; });
+  g += `<line class="axis-l" x1="${x0}" x2="${x1}" y1="${y1 + 8}" y2="${y1 + 8}"/>`;
+  let lines = '';
+  TRACKS.forEach(t => {
+    const pts = SERIES[t.id].map(([d, v]) => [X(day(d)), Y(v), v, d]);
+    lines += `<polyline points="${pts.map(p => p[0] + ',' + p[1]).join(' ')}" fill="none" stroke="var(--s${t.s})" stroke-width="2" stroke-linejoin="round"/>`;
+    pts.forEach((p, i) => { const last = i === pts.length - 1; lines += `<circle cx="${p[0]}" cy="${p[1]}" r="${last ? 5 : 3.5}" fill="${last ? 'var(--rec)' : 'var(--s' + t.s + ')'}" stroke="var(--panel)" stroke-width="1.5"/>`; });
+    const L = pts[pts.length - 1];
+    lines += `<line x1="${L[0] + 8}" x2="${x1 + 6}" y1="${L[1]}" y2="${L[1]}" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${x1 + 10}" y="${L[1] - 2}" class="ink-t" style="font-weight:600">${t.name}</text><text x="${x1 + 10}" y="${L[1] + 12}" class="mut-t mono-t">${L[2].toFixed(3)}</text>`;
+  });
+  // withdrawn + needs-correction sessions: hollow grey
+  [['19 Oct', 6.455], ['2 Oct', 7.95]].forEach(([d, v]) => lines += `<circle cx="${X(day(d))}" cy="${Y(v)}" r="4" fill="none" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="2 2"/>`);
+  lines += `<text x="${X(day('19 Oct'))}" y="${Y(6.455) + 22}" text-anchor="middle" class="mut-t">needs correction</text>`;
+  // manual tests: hollow diamonds
+  [['3 Dec', 6.47], ['20 Nov', 8.93]].forEach(([d, v]) => { const x = X(day(d)), y = Y(v); lines += `<rect x="${x - 4.5}" y="${y - 4.5}" width="9" height="9" transform="rotate(45 ${x} ${y})" fill="var(--panel)" stroke="var(--ink2)" stroke-width="1.6"/>`; });
+  lines += `<text x="${X(day('3 Dec')) - 8}" y="${Y(6.47) + 18}" text-anchor="end" class="mut-t">manual 6.47</text>`;
+  // selected session ring
+  const sx = X(day('14 Nov')), sy = Y(6.412);
+  lines += `<circle cx="${sx}" cy="${sy}" r="10" fill="none" stroke="var(--ink)" stroke-width="1.5"/><text x="${sx - 14}" y="${sy - 8}" text-anchor="end" class="ink-t" style="font-weight:600">Record · 14 Nov</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Best track-eligible lap per race day, June to December 2026, for three tracks. Every track gets quicker over the season.">${g}${lines}</svg>`;
+}
+function sessionLapChart() {
+  const L = laps(7, 40, 6.62, 0.11, 6.412, 22);
+  L[17] = null; // pit lap
+  L[30] = 'x'; // invalid
+  const W = 340, H = 120, x0 = 30, x1 = 334, y0 = 10, y1 = 100, lo = 6.35, hi = 6.95;
+  const X = i => x0 + (x1 - x0) * i / 39, Y = v => y0 + (y1 - y0) * (v - lo) / (hi - lo);
+  let g = [6.4, 6.6, 6.8].map(v => `<line class="grid-l" x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${x0 - 4}" y="${Y(v) + 3.5}" text-anchor="end" class="mut-t mono-t" style="font-size:9.5px">${v.toFixed(1)}</text>`).join('');
+  let segs = [], cur = [];
+  L.forEach((v, i) => { if (typeof v === 'number') cur.push(X(i) + ',' + Y(v)); else { if (cur.length) segs.push(cur); cur = []; } });
+  if (cur.length) segs.push(cur);
+  g += segs.map(s => `<polyline points="${s.join(' ')}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>`).join('');
+  g += `<circle cx="${X(22)}" cy="${Y(6.412)}" r="4.5" fill="var(--rec)"/><text x="${X(22) + 7}" y="${Y(6.412) + 4}" class="ink-t mono-t" style="font-size:10.5px;font-weight:600">6.412 · lap 23</text>`;
+  g += `<line x1="${X(17)}" x2="${X(17)}" y1="${y0}" y2="${y1}" stroke="var(--faint)" stroke-dasharray="2 3"/><text x="${X(17)}" y="${H - 4}" text-anchor="middle" class="mut-t" style="font-size:9.5px">pit</text>`;
+  g += `<line x1="${X(30)}" x2="${X(30)}" y1="${y0}" y2="${y1}" stroke="var(--faint)" stroke-dasharray="2 3"/><text x="${X(30)}" y="${H - 4}" text-anchor="middle" class="mut-t" style="font-size:9.5px">invalid</text>`;
+  return `<svg class="mini" viewBox="0 0 ${W} ${H}" role="img" aria-label="Lap times of Thursday practice; best lap 6.412 on lap 23; one pit lap and one invalid lap excluded.">${g}</svg>`;
+}
+function overlayChart() {
+  const a = laps(11, 10, 6.61, 0.05, null), b = laps(23, 10, 6.69, 0.05, null);
+  const W = 560, H = 260, x0 = 40, x1 = 500, y0 = 16, y1 = 220, lo = 6.45, hi = 6.85;
+  const X = i => x0 + (x1 - x0) * i / 9, Y = v => y0 + (y1 - y0) * (v - lo) / (hi - lo);
+  let g = [6.5, 6.6, 6.7, 6.8].map(v => `<line class="grid-l" x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${x0 - 6}" y="${Y(v) + 4}" text-anchor="end" class="mut-t mono-t">${v.toFixed(1)}</text>`).join('');
+  for (let i = 0; i < 10; i++) g += `<text x="${X(i)}" y="${H - 14}" text-anchor="middle" class="mut-t">${i + 1}</text>`;
+  g += `<text x="${(x0 + x1) / 2}" y="${H - 1}" text-anchor="middle" class="mut-t">Lap in best uninterrupted 10-lap run</text>`;
+  [[a, 'cA', 'A · Audi R8 LMP'], [b, 'cB', 'B · Porsche 962C']].forEach(([s, c, n]) => {
+    g += `<polyline points="${s.map((v, i) => X(i) + ',' + Y(v)).join(' ')}" fill="none" stroke="var(--${c})" stroke-width="2" stroke-linejoin="round"/>` + s.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="2.8" fill="var(--${c})"/>`).join('');
+    g += `<text x="${x1 + 8}" y="${Y(s[9]) + 4}" class="ink-t" style="font-weight:600">${n.split(' · ')[0]}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Lap-by-lap overlay of the best 10-lap runs: A averages 6.611 seconds, B 6.688 seconds.">${g}</svg>`;
+}
+function B() {
+  const cellFor = (t, l) => { const r = RECORDS.find(x => x[0] === t.id && x[1] === l); if (!r) return `<div class="cell none"><b>—</b><small>Not raced</small></div>`;
+    const best = Math.min(...RECORDS.filter(x => x[0] === t.id).map(x => x[2])); const gap = r[2] - best;
+    return `<button class="cell ${gap === 0 ? 'best' : ''}" style="--w:${Math.max(4, 22 - gap * 140)}%" title="View session"><b>${r[2].toFixed(3)}</b><small>${gap === 0 ? 'Track best · ' + r[3] : '+' + gap.toFixed(3) + ' · ' + r[3]}</small><small>${r[4].replace(' 2026', '')}</small></button>`; };
+  return `
+  <section class="b-wall">
+    <div class="b-strip"><h2>Pit wall</h2>
+      <span class="lbl">Track</span>${seg(['All tracks', 'Garage Raceway', 'Eastbrook Club', 'Mill Lane Wood'], 'All tracks')}
+      <span class="lbl">Lane</span>${seg(['All', '1', '2', '3', '4'], 'All')}
+      <span class="grow"></span><button class="btn sm ghost icon" title="Refresh shared racing history" aria-label="Refresh">${ico.refresh}</button><button class="btn sm">${ico.pace}Compare pace…</button><button class="btn sm primary">${ico.plus}Record test</button></div>
+    <div class="b-ticker">
+      <div><div class="k">Physical distance</div><div class="v">41 286 m</div><div class="s">${STATS.distanceNote}</div></div>
+      <div><div class="k">Average valid lap</div><div class="v">${STATS.avg}</div><div class="s">${STATS.avgNote}</div></div>
+      <div><div class="k">Personal record</div><div class="v rec">${STATS.pr}</div><div class="s">${STATS.prNote}</div></div>
+      <div><div class="k">Track-eligible best</div><div class="v rec">${STATS.tb}</div><div class="s">${STATS.tbNote}</div></div>
+      <div><div class="k">Consistency · std dev</div><div class="v">${STATS.sd}</div><div class="s">${STATS.sdNote}</div></div>
+      <div><div class="k">Classification wins</div><div class="v">7 · 3</div><div class="s">Overall · class · adjusted</div></div>
+    </div>
+    <div class="b-fine">Shared racing history: accepted Timing results and historical evidence, attached to the car that raced. ${NOTE} Wins use the adjusted classification; no added distance.</div>
+    <div class="b-main">
+      <div class="b-chart"><div class="b-chart-h"><h3>Lap time over the season</h3><span class="tiny muted">Best track-eligible lap per race day · higher on the chart is faster · click a dot to open its session</span><span class="grow"></span>${seg(['Best lap', 'Median lap'], 'Best lap')}</div>
+        <div class="b-key"><span><i class="dot" style="--c:var(--rec)"></i>Track best now</span><span><i class="dia"></i>Manual test (reported)</span><span><i class="dot" style="background:transparent;border:1.5px dashed var(--faint)"></i>Withdrawn / needs correction (not counted)</span></div>
+        <div class="chart-scroll">${trendChart()}</div>
+        <p class="fine" style="padding:0 0 8px">2 historical sessions from April 2025 sit before this range. Home plank (manual only, 4.82 s) is off the scale.</p></div>
+      <aside class="b-drill"><div class="eye">Session drill-down</div><h3>Thursday practice</h3>
+        <div class="bd"><span class="badge info">Accepted</span><span class="badge">Measured session</span><span class="tiny muted">Revision 1</span></div>
+        <p class="tiny">Garage Raceway · 14 Nov 2026 · Timing · Workshop PC</p>
+        <p class="tiny muted">James · Lanes 1 · Captured configuration 7f3a9c21e0b4</p>
+        ${sessionLapChart()}
+        <div class="b-nums"><div><span>Best</span><b class="rec">6.412</b></div><div><span>Median</span><b>6.842</b></div><div><span>Std dev</span><b>0.214</b></div><div><span>Valid laps</span><b>38 / 40</b></div><div><span>Best 5 avg</span><b>6.532</b></div><div><span>Best 10 avg</span><b>6.611</b></div></div>
+        <p class="fine">The pit lap and the invalid lap (deslot) never set records and are left out of the median.</p>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm">View session</button><button class="btn sm">Set as A · compare…</button></div></aside>
+    </div>
+    <div class="b-sess"><div class="b-pane-h"><h3>Session log</h3><span class="tiny muted">Accepted racing history</span><span class="grow"></span><span class="pager"><button class="btn sm ghost" disabled>‹ Previous sessions</button><span class="n">Page 1</span><button class="btn sm ghost">Next sessions ›</button></span></div>
+      <div class="tw"><table><thead><tr><th>Date</th><th>Session</th><th class="hide-s">Track</th><th class="hide-s">Drivers · lanes</th><th>Status</th><th class="num">Best</th><th></th></tr></thead><tbody>
+      ${SESS.map(s => `<tr class="${s.rec ? 'sel' : ''} ${s.dim ? 'dim' : ''}"><td class="mono" style="white-space:nowrap">${s.d} ${s.m}</td><td><b>${s.name}</b><span class="sub show-s">${T(s.t).name} · ${s.drv} · ${laneText(s)}</span><span class="sub">${s.prov} · Revision ${s.rev} · ${cfgText(s)}${s.reason ? ' · ' + s.reason + ', no current contribution' : ''}</span></td><td class="hide-s" style="white-space:nowrap"><span class="lane l${T(s.t).s}" style="--lc:var(--s${T(s.t).s});height:12px;vertical-align:middle;margin-right:6px"></span>${T(s.t).name}</td><td class="hide-s">${s.drv}<span class="sub">${laneText(s)}</span></td><td>${statusBadge(s)}</td><td class="num ${s.rec ? 'rec' : ''}"><b>${s.best}</b></td><td><button class="btn sm">View session</button></td></tr>`).join('')}
+      </tbody></table></div></div>
+    <div class="b-lower">
+      <section><div class="b-pane-h"><h3>Lane matrix</h3><span class="tiny muted">Measured track &amp; lane records</span></div>
+        <p class="fine" style="padding:0 16px 8px">${RECNOTE} Darker = closer to the track best. Click a cell to view its session.</p>
+        <div class="matrix"><div class="h">Track / source</div>${[1, 2, 3, 4].map(l => `<div class="h"><span class="lane l${l}" style="height:12px"></span>Lane ${l}</div>`).join('')}
+        ${TRACKS.map(t => `<div class="t">${t.name}<small>${t.src}</small></div>${[1, 2, 3, 4].map(l => cellFor(t, l)).join('')}`).join('')}</div>
+        <div class="b-pane-h" style="padding-top:0"><span class="tiny muted">1–11 of 11 records</span><span class="grow"></span><span class="pager"><button class="btn sm ghost" disabled>‹ Previous records</button><button class="btn sm ghost" disabled>Next records ›</button></span></div></section>
+      <section class="bench"><div class="b-pane-h"><h3>Bench log</h3><span class="tiny muted">Manual test records · kept apart from Timing</span><span class="grow"></span><button class="btn sm">${ico.plus}Record test</button></div>
+        <div class="tw"><table><thead><tr><th>Date</th><th>Track · lane</th><th class="hide-s">Driver</th><th class="hide-s">Conditions</th><th class="num">Laps</th><th class="num">Best</th><th class="num">Avg</th><th class="hide-s">Feel</th></tr></thead><tbody>
+        ${TESTS.map((t, i) => `<tr class="${i === 0 ? 'open' : ''}"><td class="mono">${t.date.replace(' 2026', '')}</td><td><b>${t.track}</b><span class="sub muted tiny" style="display:block">Lane ${t.lane}</span><span class="show-s tiny muted">${t.driver} · ${t.v} · ${t.dir} · ${t.mag}<br><i>“${t.notes}”</i></span></td><td class="hide-s">${t.driver}</td><td class="hide-s tiny">${t.v} · ${t.dir}<br>${t.mag}</td><td class="num">${t.laps}</td><td class="num"><b>${t.best}</b></td><td class="num">${t.avg}</td><td class="wrap tiny hide-s">${t.notes}</td></tr>${i === 0 ? `<tr class="open"><td colspan="8"><div class="snap"><div><span>Configuration</span><br>${t.cfg}</div><div><span>Recorded motor</span><br>${t.motor}</div><div><span>Ratio · rear tyres</span><br>${t.ratio} · ${t.tyres}</div><div><span>Weight · inventory</span><br>${t.weight} · ${t.comps}</div></div><div style="margin-top:8px"><button class="btn sm">View recorded configuration</button></div></td></tr>` : ''}`).join('')}
+        </tbody></table></div>
+        <div class="b-pane-h"><h3 style="font-size:15px">Reported manual lane records</h3></div>
+        <p class="fine" style="padding:0 16px 6px">${manualRecNote}</p>
+        <div class="tw" style="padding:0 6px 10px"><table><tbody>${manualRecRows()}</tbody></table></div></section>
+    </div>
+    <div class="b-fine" style="border-top:1px solid var(--line);border-bottom:0;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b style="color:var(--ink)">Original Timing history</b><span style="flex:1;min-width:200px">${ORIGINAL}</span><button class="btn sm">Browse original sessions</button></div>
+  </section>
+
+  <div class="linked"><span class="eye">Opens from “Compare pace…” or “Set as A” · Overlay</span>
+  <section class="win"><div class="win-head"><h3>Compare pace · overlay</h3><span class="tiny muted">Two recorded sessions on one chart</span><span class="grow"></span><button class="btn sm ghost">Close</button></div>
+    <div class="ov">
+      <div class="ov-pick">
+        <div class="chan a"><div class="h"><b>A</b><span class="tiny">${CMP.a.car}</span></div>${sel('Session', 'Thursday practice · 14 Nov')}${sel('Lane', 'Lane 1')}${sel('Driver', 'James')}<p class="tiny muted">${CMP.a.laps}<br>Revision ${CMP.a.rev} · ${CMP.a.elig}<br>Captured configuration ${CMP.a.cfg}</p></div>
+        <button class="btn sm">⇅ Swap A and B</button>
+        <div class="chan b"><div class="h"><b>B</b><span class="tiny">${CMP.b.car}</span></div>${sel('Session', 'Thursday practice · 14 Nov')}${sel('Lane', 'Lane 2')}${sel('Driver', 'Ruben')}<p class="tiny muted">${CMP.b.laps}<br>Revision ${CMP.b.rev} · ${CMP.b.elig}<br>Captured configuration ${CMP.b.cfg}</p></div>
+        <p class="fine">Find a car with recorded history: type a name, then pick a session for A and for B.</p>
+      </div>
+      <div class="ov-chart"><div class="eye">Garage Raceway · Timing · Workshop PC</div>${overlayChart()}<div style="margin-top:10px">${warnBox()}</div></div>
+      <div class="ov-side"><h4 style="font-size:15px">Measured pace</h4><p class="fine" style="margin:4px 0 10px">Difference = B − A. Negative is faster or steadier. Invalid and pit laps are excluded. Sustained runs need explicit consecutive laps in one heat, stint, driver and lane.</p>
+        ${CMP.rows.map(([l, a, b]) => { const d = b - a, w = Math.min(48, Math.abs(d) * 300); return `<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px"><span class="muted">${l}</span><span class="mono" style="font-weight:600">${d3(a, b)}</span></div><div style="display:flex;justify-content:space-between;font:12px var(--mono);color:var(--ink2);margin:2px 0 3px"><span>A ${a.toFixed(3)}</span><span>B ${b.toFixed(3)}</span></div><div class="dbar"><i style="${d > 0 ? `left:50%;width:${w}%;background:var(--cB)` : `right:50%;width:${w}%;background:var(--cA)`}"></i></div></div>`; }).join('')}
+        <p class="fine">Bar points to the side that is slower or less steady.</p></div>
+    </div>
+    <div style="padding:0 18px 16px">${setupTable()}</div>
+    ${legacyBlock(false)}
+    ${compareFoot()}
+  </section></div>`;
+}
+
+/* ===================== Option C · Track atlas ===================== */
+function trackCard(t, flipped) {
+  const recs = [1, 2, 3, 4].map(l => RECORDS.find(r => r[0] === t.id && r[1] === l));
+  const best = Math.min(...recs.filter(Boolean).map(r => r[2]));
+  const bestR = recs.find(r => r && r[2] === best);
+  const sess = SESS.filter(s => s.t === t.id).slice(0, 3);
+  const tests = TESTS.filter(x => x.track === t.name);
+  return `<div class="flip ${flipped ? 'on' : ''}"><div class="flip-in">
+    <article class="face front">${lanesSVG(t)}
+      <div class="hd"><div class="eye">${t.src}</div><h3>${t.name}</h3><p class="tiny muted">${t.kind}</p></div>
+      <div class="recline"><b>${best.toFixed(3)}</b><span>Track best · Lane ${bestR[1]} · ${bestR[3]} · ${bestR[4]}</span></div>
+      <div class="lanechips">${recs.map((r, i) => `<span class="${r && r[2] === best ? 'best' : ''}"><i class="lane l${i + 1}"></i>${r ? r[2].toFixed(3) : '—'}</span>`).join('')}</div>
+      <div class="minis"><div><span>Sessions</span><b>${t.sessions}</b></div><div><span>Timed laps</span><b>${t.laps}</b></div><div><span>Last raced</span><b>${t.last}</b></div></div>
+      ${tests.length ? `<div style="padding:0 14px 12px"><div class="pin">Manual test · ${tests[0].date} · best <b>${tests[0].best}</b> · lane ${tests[0].lane}</div></div>` : ''}
+      <div class="ft"><button class="btn sm" data-flip>${ico.flip}Records &amp; sessions</button><span class="grow"></span><button class="btn sm ghost" data-ghost>Race a ghost ›</button></div></article>
+    <article class="face back"><div class="bk">
+      <div style="display:flex;align-items:baseline;gap:8px"><h3 style="font-size:19px">${t.name}</h3><span class="tiny muted">${t.src}</span></div>
+      <h4>Lane records</h4><div class="tower">${recs.map((r, i) => r ? `<div class="tower-row ${r[2] === best ? 'top' : ''}"><span class="lane l${i + 1}"></span><span class="ln">Lane ${i + 1}</span><span class="who">${r[3]} <small>· ${r[4].replace(' 2026', '')}</small></span><span class="tower-time ${r[2] === best ? 'rec' : ''}">${r[2].toFixed(3)}</span><button class="btn sm icon" title="View session" aria-label="View session">${ico.go}</button></div>` : `<div class="tower-row empty"><span class="lane l${i + 1}" style="opacity:.35"></span><span class="ln">Lane ${i + 1}</span><span class="who muted">No eligible laps</span><span class="tower-time">—</span><span></span></div>`).join('')}</div>
+      <h4>Sessions here</h4><div>${sess.map(s => `<div class="srow"><span class="d">${s.d} ${s.m}</span><span class="x">${s.name} · ${s.st}</span><button class="btn sm">View</button></div>`).join('')}</div>
+      ${tests.map(x => `<h4>Manual test</h4><div class="pin">${x.date} · lane ${x.lane} · ${x.laps} laps · best <b>${x.best}</b> · avg <b>${x.avg}</b><br>${x.v} · ${x.dir} · ${x.mag}<br><i>“${x.notes}”</i><div style="margin-top:6px"><button class="btn sm">View recorded configuration</button></div></div>`).join('')}
+      </div><div class="ft"><button class="btn sm" data-flip>${ico.flip}Map</button><span class="grow"></span><span>All ${t.sessions} sessions ›</span></div></article>
+  </div></div>`;
+}
+function manualTrackCard() {
+  const x = TESTS[2];
+  return `<div class="flip"><div class="flip-in">
+    <article class="face front"><svg class="map" viewBox="0 0 240 140" aria-hidden="true"><rect x="20" y="52" width="200" height="36" rx="4" fill="none" stroke="color-mix(in srgb,var(--ink) 10%,var(--panel))" stroke-width="2"/><line x1="26" x2="214" y1="64" y2="64" stroke="var(--s1)" stroke-width="2"/><line x1="26" x2="214" y1="76" y2="76" stroke="var(--s2)" stroke-width="2"/><text x="120" y="112" text-anchor="middle" class="mut-t">Straight plank · manual only</text></svg>
+      <div class="hd"><div class="eye">Manual track · matched by name</div><h3>Home plank</h3><p class="tiny muted">Not a Timing track identity; reported figures only</p></div>
+      <div class="recline"><b style="color:var(--ink)">4.82</b><span>Reported best · Lane ${x.lane} · ${x.driver} · ${x.date}</span></div>
+      <div class="minis"><div><span>Tests</span><b>1</b></div><div><span>Laps</span><b>${x.laps}</b></div><div><span>Average</span><b>${x.avg}</b></div></div>
+      <div style="padding:0 14px 12px"><div class="pin">${x.v} voltage · direction ${x.dir} · magnets ${x.mag}<br>${x.cfg} · ${x.comps}<br><i>“${x.notes}”</i></div></div>
+      <div class="ft"><button class="btn sm">View recorded configuration</button><span class="grow"></span><button class="btn sm ghost">View record</button></div></article>
+  </div></div>`;
+}
+function addCard() {
+  return `<div class="flip addcard"><div class="flip-in">
+    <article class="face front"><div class="plus">+</div><h3 style="font-size:22px">Record a test</h3><p class="tiny muted" style="max-width:260px">Record the setup, conditions, figures and how the car felt. It lands on its track’s card, kept apart from Timing results.</p><button class="btn primary" data-flip>${ico.plus}Record test</button></article>
+    <article class="face back"><div class="bk"><div class="eye">New manual test</div>
+      <div class="qf"><label class="field">Best lap (s)<input value="6.44"></label><label class="field">Average (s)<input value="6.69"></label><label class="field">Laps<input value="25"></label>
+      <label class="field w2">Track<input value="Garage Raceway"></label><label class="field">Lane<input value="1"></label>
+      <label class="field">Driver<input value="James"></label><label class="field">Voltage<input value="12.0 V"></label><label class="field">Direction<select><option>Clockwise</option></select></label>
+      <label class="field w2">Car configuration<select><option>The car as it is now · including unfinished work</option><option>Saved snapshot · Sprint 11/32</option></select></label><label class="field">Magnets<select><option>Without</option></select></label>
+      <label class="field w3">How it felt<textarea>Rear grips better after scuffing the tyres.</textarea></label></div>
+      </div><div class="ft"><button class="btn sm ghost" data-flip>Cancel</button><span class="grow"></span><button class="btn sm primary">Save test</button></div></article>
+  </div></div>`;
+}
+function ghostSVG() {
+  const t = TRACKS[0];
+  return `<svg id="ghost" viewBox="0 0 240 140" role="img" aria-label="Ghost replay on Garage Raceway: A on lane 1 and B on lane 2, best 10-lap runs."><path d="${t.path}" fill="none" stroke="color-mix(in srgb,var(--ink) 9%,var(--panel))" stroke-width="16" transform="translate(120 70) scale(.97) translate(-120 -70)"/>
+    <path id="gA" d="${t.path}" fill="none" stroke="var(--cA)" stroke-width="2" vector-effect="non-scaling-stroke" transform="translate(120 70) scale(${1.06 * .97}) translate(-120 -70)" opacity=".55"/>
+    <path id="gB" d="${t.path}" fill="none" stroke="var(--cB)" stroke-width="2" vector-effect="non-scaling-stroke" transform="translate(120 70) scale(${1.0 * .97}) translate(-120 -70)" opacity=".55"/>
+    <line x1="48" x2="48" y1="20" y2="38" stroke="var(--ink)" stroke-width="1.5" transform="translate(120 70) scale(.97) translate(-120 -70)"/><text x="52" y="16" class="mut-t" style="font-size:5.5px">START / FINISH</text>
+    <g id="dA"><circle r="5" fill="var(--cA)" stroke="var(--panel)" stroke-width="1.5"/><text y="-8" text-anchor="middle" class="ink-t" style="font-size:7px;font-weight:700">A</text></g>
+    <g id="dB"><circle r="5" fill="var(--cB)" stroke="var(--panel)" stroke-width="1.5"/><text y="-8" text-anchor="middle" class="ink-t" style="font-size:7px;font-weight:700">B</text></g></svg>`;
+}
+function C() {
+  return `
+  <section class="c-dash" aria-label="Career instruments">
+    <div class="c-odo"><div class="eye">Physical distance</div><div class="odo">${'41286'.split('').map(d => `<i>${d}</i>`).join('')}<i class="u">m</i></div><small>${STATS.distanceNote}</small></div>
+    <div class="c-inst">
+      <div><div class="eye">Track-eligible best</div><b class="rec">${STATS.tb}</b><small>${STATS.tbNote}</small></div>
+      <div><div class="eye">Personal record</div><b class="rec">${STATS.pr}</b><small>${STATS.prNote}</small></div>
+      <div><div class="eye">Average valid lap</div><b>${STATS.avg}</b><small>${STATS.avgNote}</small></div>
+      <div><div class="eye">Consistency · std dev</div><b>${STATS.sd}</b><small>${STATS.sdNote}</small></div>
+      <div><div class="eye">Classification wins</div><b>7 · 3</b><small>Overall · class · ${STATS.winsNote.toLowerCase()}</small></div>
+    </div>
+  </section>
+  <p class="fine" style="margin-top:8px">${NOTE}</p>
+  <div class="c-sky"><div><div class="eye">06 · Performance · shared racing history from Timing</div><h2>Where it has raced</h2><p class="tiny muted" style="margin-top:4px">One card per track. Flip a card for its lane records, sessions and tests; race a ghost to compare two runs.</p></div>
+    <div class="acts"><button class="btn sm ghost">${ico.refresh}Refresh</button>${seg(['By last raced', 'By record', 'A–Z'], 'By last raced')}<button class="btn">${ico.pace}Compare pace…</button></div></div>
+  <p class="fine" style="margin-bottom:10px">${RECNOTE}</p>
+  <div class="atlas">${trackCard(TRACKS[0], true)}${trackCard(TRACKS[1])}${trackCard(TRACKS[2])}${manualTrackCard()}${addCard()}
+    <div class="flip"><div class="flip-in"><article class="face front" style="padding:16px;gap:10px"><div class="eye">All lane records · list</div><h3 style="font-size:19px">Records ledger</h3><p class="fine">Every measured record across sources in one list, plus manual reported bests.</p>
+      <div class="tower">${RECORDS.slice(0, 5).map(r => `<div class="tower-row" style="grid-template-columns:4px minmax(0,1fr) auto 26px"><span class="lane l${r[1]}"></span><span class="who">${T(r[0]).name} · Lane ${r[1]}</span><span class="tower-time">${r[2].toFixed(3)}</span><button class="btn sm icon" aria-label="View session" title="View session">${ico.go}</button></div>`).join('')}</div>
+      <div class="pager" style="margin-top:auto"><span class="n">1–5 of 11</span><span style="flex:1"></span><button class="btn sm ghost" disabled>‹ Previous records</button><button class="btn sm ghost">Next records ›</button></div>
+      <p class="fine">Manual reported bests: ${MANUAL_RECORDS.map(r => `${r[0]} L${r[1]} <b class="mono">${r[2]}</b>`).join(' · ')} <button class="btn sm">View record</button></p></article></div></div>
+  </div>
+  <div class="tickets-h"><div><div class="eye">Accepted racing history · newest first</div><h2>Race tickets</h2></div><span class="pager"><button class="btn sm ghost" disabled>‹ Previous sessions</button><span class="n">Page 1</span><button class="btn sm ghost">Next sessions ›</button></span></div>
+  <div class="tickets">${SESS.map(s => `<article class="ticket ${s.st === 'Withdrawn' ? 'void' : ''}"><div class="stub"><span class="lane" style="--lc:var(--s${T(s.t).s})"></span><div><b>${s.d} ${s.m}</b><small>${s.date.slice(-4)}</small></div><div class="t"><small>Best</small><b class="${s.rec ? 'rec' : ''}">${s.best}</b></div></div>
+    <div class="tb"><h4>${s.name}</h4><div class="bd">${statusBadge(s)}${provBadge(s)}</div><span class="muted">${T(s.t).name}</span><span>${s.drv}</span><span class="tiny muted">${laneText(s)} · Revision ${s.rev}</span><span class="tiny muted">${cfgText(s)}</span>${s.reason ? `<span class="tiny">${s.reason} · No current contribution.</span>` : ''}</div>
+    <div class="ft"><button class="btn sm">View session</button></div></article>`).join('')}</div>
+  <div class="orig"><b class="cond" style="font-size:16px">Original Timing history</b><span class="grow">${ORIGINAL}</span><button class="btn sm">Browse original sessions</button></div>
+
+  <div class="linked"><span class="eye">Opens from “Race a ghost” or “Compare pace…” · Ghost race</span>
+  <section class="win"><div class="win-head"><h3>Ghost race</h3><span class="tiny muted">Compare pace by replaying two recorded runs on the track</span><span class="grow"></span><button class="btn sm ghost">Close</button></div>
+    <div class="gr">
+      <div class="gr-stage"><div class="eye" style="margin-bottom:8px">Garage Raceway · Timing · Workshop PC · best uninterrupted 10-lap runs</div>${ghostSVG()}
+        <div class="gr-ctrl"><button class="btn sm" id="gplay">${ico.play}Play</button><input type="range" id="gt" min="0" max="1000" value="430" aria-label="Replay time"><span class="mono tiny" id="glap">Lap 5 of 10</span></div>
+        <div class="gap"><span class="eye">Gap</span><b id="ggap">+0.351</b><span class="tiny muted" id="gwho">B is behind A at this moment · A finishes the 10 laps 0.77 s ahead</span></div>
+        <p class="fine" style="margin-top:8px">The dots move by the recorded lap times; position within a lap is spread evenly, since Timing records laps, not sector times.</p></div>
+      <div class="gr-side">
+        <div class="slots">
+          <div class="slot a"><div class="eye"><span class="lane" style="--lc:var(--cA);height:12px"></span>Ghost A</div><b>${CMP.a.car}</b>${sel('Session', 'Thursday practice · 14 Nov')}<div class="qf" style="grid-template-columns:1fr 1fr">${sel('Lane', 'Lane 1')}${sel('Driver', 'James')}</div><p class="tiny muted">${CMP.a.laps} · Revision ${CMP.a.rev}<br>${CMP.a.elig}<br>Configuration ${CMP.a.cfg}</p></div>
+          <div class="slot b"><div class="eye"><span class="lane" style="--lc:var(--cB);height:12px"></span>Ghost B</div><b>${CMP.b.car}</b>${sel('Session', 'Thursday practice · 14 Nov')}<div class="qf" style="grid-template-columns:1fr 1fr">${sel('Lane', 'Lane 2')}${sel('Driver', 'Ruben')}</div><p class="tiny muted">${CMP.b.laps} · Revision ${CMP.b.rev}<br>${CMP.b.elig}<br>Configuration ${CMP.b.cfg}</p></div>
+        </div>
+        <button class="btn sm" style="align-self:flex-start">⇅ Swap A and B</button>
+        <div><h4 style="font-size:15px;margin-bottom:6px">Split by measure</h4><p class="fine" style="margin-bottom:8px">Difference = B − A; negative is faster or steadier. Invalid and pit laps excluded; sustained runs need consecutive laps in one heat, stint, driver and lane.</p>
+          <div class="split">${CMP.rows.map(([l, a, b]) => `<span class="m">${l}</span><span class="v"><i class="lane" style="--lc:var(--cA);height:10px;margin-right:5px;vertical-align:-1px"></i>${a.toFixed(3)}</span><span class="v"><i class="lane" style="--lc:var(--cB);height:10px;margin-right:5px;vertical-align:-1px"></i>${b.toFixed(3)}</span><span class="v"><span class="chip ${b - a > 0 ? 'down' : 'up'}">${d3(a, b)}</span></span>`).join('')}</div>
+          <p class="fine">A, B, then B − A. Red: B slower or less steady; green: B quicker or steadier.</p></div>
+        ${warnBox()}
+      </div>
+    </div>
+    <div style="padding:16px 18px">${setupTable()}</div>
+    ${legacyBlock(false)}
+    ${compareFoot()}
+  </section></div>`;
+}
+
+function TODAY() {
+  return `<div class="today"><img src="today.png" alt="Today's Performance section with test data: Compare pace button, shared racing history with six stat cards, lane records, racing history list and manual test records."></div>`;
+}
+
+/* ===================== ghost race animation ===================== */
+function ghostSetup() {
+  const svg = document.getElementById('ghost'); if (!svg) return;
+  const A = laps(11, 10, 6.61, 0.05, null), Bl = laps(23, 10, 6.69, 0.05, null);
+  const cum = L => L.reduce((o, v) => (o.push((o[o.length - 1] || 0) + v), o), []);
+  const cA = cum(A), cB = cum(Bl), total = Math.max(cA[9], cB[9]);
+  const pos = (c, L, t) => { let i = c.findIndex(x => x >= t); if (i < 0) return 10; const start = i ? c[i - 1] : 0; return i + (t - start) / L[i]; };
+  const pA = svg.querySelector('#gA'), pB = svg.querySelector('#gB'), len = pA.getTotalLength();
+  const place = (path, g, k, f) => { const p = path.getPointAtLength((f % 1) * len); const x = 120 + (p.x - 120) * k * .97, y = 70 + (p.y - 70) * k * .97; g.setAttribute('transform', `translate(${x} ${y})`); };
+  const range = document.getElementById('gt');
+  const draw = () => {
+    const t = total * range.value / 1000, fa = pos(cA, A, t), fb = pos(cB, Bl, t);
+    place(pA, svg.querySelector('#dA'), 1.06, fa >= 10 ? 0 : fa); place(pB, svg.querySelector('#dB'), 1.0, fb >= 10 ? 0 : fb);
+    // gap: time B needs to reach A's distance
+    const lapA = Math.min(9, Math.floor(fa)), tB = lapA < 10 ? (lapA ? cB[lapA - 1] : 0) + (fa - lapA) * Bl[lapA] : cB[9];
+    const gap = Math.max(0, tB - t);
+    document.getElementById('ggap').textContent = '+' + gap.toFixed(3);
+    document.getElementById('glap').textContent = 'Lap ' + Math.min(10, Math.floor(fa) + 1) + ' of 10';
+    document.getElementById('gwho').textContent = `B is behind A at this moment · A finishes the 10 laps ${(cB[9] - cA[9]).toFixed(2)} s ahead`;
+  };
+  range.oninput = draw; draw();
+  let raf = 0;
+  document.getElementById('gplay').onclick = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; return; } let last = performance.now();
+    const step = now => { range.value = (+range.value + (now - last) / 30) % 1000; last = now; draw(); raf = requestAnimationFrame(step); }; raf = requestAnimationFrame(step); };
+}
+
+/* ===================== switcher ===================== */
+const NOTES = {
+  a: ['Option A · Record to beat', 'The page opens on the one number this car is chasing: its track-eligible best, with how the record fell and the personal record beside it. Lane records become a timing tower per track with gap chips, sessions a race log, and Compare pace a tale-of-the-tape scoreboard where each row marks the quicker side.'],
+  b: ['Option B · Pit wall', 'A telemetry board: the season’s lap-time trend is the way in. Click a dot (or a log row) and the drill-down shows that session’s laps, with pit and invalid laps marked; lane records become a track × lane matrix and manual tests a bench log. Compare pace overlays two runs lap by lap.'],
+  c: ['Option C · Track atlas', 'The car’s racing life laid out as places, not tables: every track is a map card you flip for its lane records, sessions and tests, and Record test is a card that flips into the form. Sessions are race tickets, and Compare pace becomes a ghost race where two recorded runs replay on the track with the live gap.'],
+  today: ['Today', 'The current Performance section (test library, so mostly empty): Compare pace, shared racing history with six stat cards and a notes line, measured lane records, the racing history list with paging, and manual test records with Record test.']
+};
+const q = new URLSearchParams(location.search);
+const st = { o: q.get('o') || 'a', theme: q.get('theme') || 'dark' };
+function render() {
+  document.documentElement.dataset.theme = st.theme;
+  document.getElementById('view').innerHTML = { a: A, b: B, c: C, today: TODAY }[st.o]();
+  document.getElementById('note').innerHTML = `<div><b>${NOTES[st.o][0]}</b><span>${NOTES[st.o][1]}</span></div>`;
+  for (const [id, key] of [['opt', 'o'], ['theme', 'theme']])
+    document.querySelectorAll('#' + id + ' button').forEach(b => b.classList.toggle('on', b.dataset.v === st[key]));
+  document.querySelectorAll('[data-flip]').forEach(b => b.onclick = () => b.closest('.flip').classList.toggle('on'));
+  document.querySelectorAll('[data-ghost]').forEach(b => b.onclick = () => document.querySelector('.linked').scrollIntoView({ behavior: 'smooth' }));
+  ghostSetup();
+}
+for (const [id, key] of [['opt', 'o'], ['theme', 'theme']])
+  document.getElementById(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st[key] = b.dataset.v; render(); });
+render();
+</script>
+</body>
+</html>
