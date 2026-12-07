@@ -99,6 +99,7 @@ button.cab-comp-name:hover{color:var(--ink);text-decoration:underline}
 .part-pips i.u{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--ink) 40%,transparent) 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 35%,transparent)}
 .part-pipbar{flex:1 1 120px;height:10px;border-radius:5px;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--ink) 30%,transparent) 0 2px,transparent 2px 4px);overflow:hidden}
 .part-pipbar i{display:block;height:100%;background:var(--accent)}
+.part-pipbar.pip-0 i{width:0%}.part-pipbar.pip-1 i{width:10%}.part-pipbar.pip-2 i{width:20%}.part-pipbar.pip-3 i{width:30%}.part-pipbar.pip-4 i{width:40%}.part-pipbar.pip-5 i{width:50%}.part-pipbar.pip-6 i{width:60%}.part-pipbar.pip-7 i{width:70%}.part-pipbar.pip-8 i{width:80%}.part-pipbar.pip-9 i{width:90%}.part-pipbar.pip-10 i{width:100%}
 .part-flag{display:inline-flex;align-items:center;height:19px;padding:0 7px;border:1px solid color-mix(in srgb,var(--cab-warn) 50%,var(--line));border-radius:10px;font-size:10.5px;font-weight:700;color:var(--cab-warn);white-space:nowrap;background:var(--panel)}
 .part-flag.is-plain{border-color:var(--line);color:var(--muted)}
 .part-pieces .part-flag{margin-left:auto}

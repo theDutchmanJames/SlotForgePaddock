@@ -85,3 +85,14 @@ test('ten thousand laps remain in SQLite while the desktop receives bounded proj
  assert.equal(summary.statistics.validLaps,10000);assert.equal(summary.consistency.sampleLaps,10000);assert.ok(Buffer.byteLength(JSON.stringify(summary))<20000);assert.ok(Buffer.byteLength(JSON.stringify(head))<20000);
  const last=call({operation:'laps',sourceId:op.sourceId,sessionId:op.sessionId,participantId:p.id,resultToken:head.resultToken,offset:9750});assert.equal(last.laps.length,250);assert.equal(last.nextOffset,null);assert.equal(last.laps[249].id,'bulk-9999');assert.ok(Buffer.byteLength(JSON.stringify(last))<200000);
 });
+
+test('the season trend gives each session its own best and average lap, per lane, from the same statistics',(t)=>{
+ const {store,f,op,call}=setup(t);R.receiveQualified(store,op);H.receive(store,{...op,operationId:'legacy-trend',sessionId:f.normal.sessionId,bundle:{format:'timing-v1',payload:f.normal}});
+ const trend=call({operation:'trend',carId:'car-a'}),car=call({operation:'car',carId:'car-a'});
+ assert.equal(trend.points.length,car.entries.length);assert.equal(trend.truncated,false);
+ const rich=trend.points.find((p: {sessionId: string})=>p.sessionId===op.sessionId),head=call({operation:'session',sourceId:op.sourceId,sessionId:op.sessionId,carId:'car-a'});
+ assert.equal(rich.figures.bestTrackLapMs,head.statistics.bestTrackLapMs);assert.equal(rich.figures.averageLapMs,head.statistics.averageLapMs);assert.equal(rich.figures.validLaps,head.statistics.validLaps);
+ const lane=call({operation:'session',sourceId:op.sourceId,sessionId:op.sessionId,carId:'car-a',lane:1});assert.equal(rich.lanes[1].validLaps,lane.statistics.validLaps);
+ assert.throws(()=>call({operation:'trend',carId:'no-car'}));
+ assert.ok(store.deferredState);
+});

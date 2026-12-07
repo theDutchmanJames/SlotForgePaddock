@@ -628,6 +628,8 @@ function profileSectionContent(c: AppCar) {
     );
   if (section === 'History') return panel('Car history', timeline(events));
   if (section === 'Performance') {
+    // With shared racing history (the usual case) the tab is the pit wall; otherwise the earlier layout.
+    if (local() && db._view?.token && (window.slotforge as Partial<typeof window.slotforge>).historyView) return renderPitWall(c);
     const tests = d.tests.filter((t) => t.carId === c.id);
     return `${local() ? `<div class="actions">${btn('Compare pace…', 'compare-pace', '', c.id)}</div>` + renderTimingResults(c) + renderLaneRecords(c) : ''}<hr class="mt"><div class="page-head"><div><h2>Manual test records</h2><p class="muted">Record your own tests independently of imported Timing sessions.</p></div>${local() ? btn('Record test', 'add-test', 'primary', c.id) : ''}</div>${
       tests.length

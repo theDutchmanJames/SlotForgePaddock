@@ -197,11 +197,35 @@ function laneRecords(r: Reader, carId: string, offset = 0) {
     nextOffset: rows.length && offset + rows.length < rows[0]!.total ? offset + rows.length : null
   };
 }
+/** A listed session with its stored state and this car's participants (drivers, lanes, configuration). */
+function listedEntry<E extends { sourceId: string; sessionId: string }>(r: Reader, carId: string, e: E) {
+  const row = r.db
+    .prepare(
+      `SELECT json_extract(json,'$.receivedAt') receivedAt,json_array_length(json,'$.history') corrections,json_extract(json,'$.payload.reason') reason,json_extract(json,'$._query.requiresCorrection') quarantined,
+    json((SELECT json_group_array(json_object('id',json_extract(p.value,'$.id'),'name',json_extract(p.value,'$.displayName'),'drivers',json_extract(p.value,'$.drivers'),'configurationKind',json_extract(p.value,'$.configuration.kind'),'configurationRevision',json_extract(p.value,'$.configuration.revision'),'capturedAt',json_extract(p.value,'$.configuration.capturedAt'),'lanes',json((SELECT json_group_array(lane) FROM (SELECT json_extract(st.value,'$.lane') lane FROM json_each(p.value,'$.stints') st UNION SELECT l.lane lane FROM query_lap_values l WHERE l.key=query_sessions.key AND l.participant=json_extract(p.value,'$.id')) WHERE lane IS NOT NULL ORDER BY lane)))) FROM json_each(query_sessions.json,'$.payload.participants') p WHERE ${owner('query_sessions')}=?)) participants FROM query_sessions WHERE source=? AND session=?`
+    )
+    .get(carId, e.sourceId, e.sessionId) as ListedSessionRow;
+  return { ...e, ...row, participants: JSON.parse(row.participants) as { lanes: number[] }[] };
+}
+/** The figures one session gave this car (session scope, optionally one lane), for the Performance season chart. */
+function trendFigures(r: Reader, carId: string, sourceId: string, sessionId: string, lane?: number) {
+  const s = H.statistics(
+    r,
+    new URL(url('cars/' + carId + '/statistics', { sourceId, sessionId, lane })),
+    carId,
+    { sessionScope: true }
+  ) as { bestTrackLapMs: number | null; bestPersonalLapMs: number | null; averageLapMs: number | null; validLaps: number } | null;
+  return s
+    ? { bestTrackLapMs: s.bestTrackLapMs, bestPersonalLapMs: s.bestPersonalLapMs, averageLapMs: s.averageLapMs, validLaps: s.validLaps }
+    : null;
+}
+/** The most recent sessions a car raced, at most this many, for the season chart. */
+const TREND_SESSIONS = 100;
 function read(store: LibraryStore, input: HistoryViewInput) {
   if (['originals', 'original'].includes(input?.operation))
     return require('./shared-library-originals.cjs').read(store, input);
   if (input?.operation?.startsWith?.('pace-')) return require('./history-pace.cjs').read(store, input);
-  if (!input || typeof input !== 'object' || !['car', 'records', 'session', 'laps'].includes(input.operation))
+  if (!input || typeof input !== 'object' || !['car', 'records', 'session', 'laps', 'trend'].includes(input.operation))
     fail('INVALID_QUERY', 'Choose a history view.');
   const allowed = new Set<string>([
     'operation',
@@ -232,7 +256,31 @@ function read(store: LibraryStore, input: HistoryViewInput) {
     if (input.databaseId !== r.id) fail('DATABASE_MISMATCH', 'The collection changed. Reopen its history.');
     if (input.recoveryId !== r.epoch) fail('RECOVERY_CHANGED', 'The collection was restored. Reopen its history.');
     let value;
-    if (input.operation === 'car' || input.operation === 'records') {
+    if (input.operation === 'trend') {
+      if (!input.carId || !linked(r, input.carId)) fail('CAR_NOT_FOUND', 'This car no longer exists.');
+      const carId = input.carId;
+      // Read-only: the listing pages through the same snapshot, newest first.
+      const points = [];
+      let page: string | undefined, truncated = false;
+      do {
+        const list = H.readWith(r, url('sessions', { carId, limit: 50, page })) as HistoryListing;
+        for (const e of list.entries as unknown as { sourceId: string; sessionId: string }[]) {
+          if (points.length >= TREND_SESSIONS) {
+            truncated = true;
+            break;
+          }
+          const entry = listedEntry(r, carId, e),
+            lanes = [...new Set(entry.participants.flatMap(p => p.lanes))].sort((a, b) => a - b);
+          points.push({
+            ...entry,
+            figures: trendFigures(r, carId, e.sourceId, e.sessionId),
+            lanes: Object.fromEntries(lanes.map(l => [l, trendFigures(r, carId, e.sourceId, e.sessionId, l)]))
+          });
+        }
+        page = !truncated && list.nextPage ? list.nextPage : undefined;
+      } while (page);
+      value = { points, truncated, limit: TREND_SESSIONS };
+    } else if (input.operation === 'car' || input.operation === 'records') {
       if (!input.carId || !linked(r, input.carId)) fail('CAR_NOT_FOUND', 'This car no longer exists.');
       if (input.operation === 'records') {
         if (input.resultToken !== JSON.stringify(r.token))
@@ -240,16 +288,7 @@ function read(store: LibraryStore, input: HistoryViewInput) {
         return { databaseId: r.id, recoveryId: r.epoch, ...laneRecords(r, input.carId, input.offset || 0) };
       }
       const list = H.readWith(r, url('sessions', { carId: input.carId, limit: 10, page: input.page })) as HistoryListing;
-      const entries = list.entries.map((e: { sourceId: string; sessionId: string }) => {
-        const row = r.db
-          .prepare(
-            `SELECT json_extract(json,'$.receivedAt') receivedAt,json_array_length(json,'$.history') corrections,json_extract(json,'$.payload.reason') reason,json_extract(json,'$._query.requiresCorrection') quarantined,
-    json((SELECT json_group_array(json_object('id',json_extract(p.value,'$.id'),'name',json_extract(p.value,'$.displayName'),'drivers',json_extract(p.value,'$.drivers'),'configurationKind',json_extract(p.value,'$.configuration.kind'),'configurationRevision',json_extract(p.value,'$.configuration.revision'),'capturedAt',json_extract(p.value,'$.configuration.capturedAt'),'lanes',json((SELECT json_group_array(lane) FROM (SELECT json_extract(st.value,'$.lane') lane FROM json_each(p.value,'$.stints') st UNION SELECT l.lane lane FROM query_lap_values l WHERE l.key=query_sessions.key AND l.participant=json_extract(p.value,'$.id')) WHERE lane IS NOT NULL ORDER BY lane)))) FROM json_each(query_sessions.json,'$.payload.participants') p WHERE ${owner('query_sessions')}=?)) participants FROM query_sessions WHERE source=? AND session=?`
-          )
-          // The car was checked above (not narrowed inside this callback).
-          .get(input.carId!, e.sourceId, e.sessionId) as ListedSessionRow;
-        return { ...e, ...row, participants: JSON.parse(row.participants) };
-      });
+      const entries = list.entries.map((e: { sourceId: string; sessionId: string }) => listedEntry(r, input.carId!, e));
       const statistics = H.statistics(r, new URL(url('cars/' + input.carId + '/statistics')), input.carId);
       value = {
         ...list,

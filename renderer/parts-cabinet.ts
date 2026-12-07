@@ -151,9 +151,8 @@ function partPieces(p: InventoryPart) {
     blocks =
       free + used <= 16
         ? '<span class="part-pips" aria-hidden="true">' + '<i></i>'.repeat(free) + '<i class="u"></i>'.repeat(used) + '</span>'
-        : '<span class="part-pipbar" aria-hidden="true"><i style="width:' +
-          (free / (free + used)) * 100 +
-          '%"></i></span>',
+        : // The page allows no style attributes: the share free is drawn in tenths.
+          '<span class="part-pipbar pip-' + Math.round((free / (free + used)) * 10) + '" aria-hidden="true"><i></i></span>',
     flag = free <= 0 ? 'None free' : free === 1 && p.quantity > 1 ? 'Last one' : '';
   return (
     '<div class="part-pieces">' +
