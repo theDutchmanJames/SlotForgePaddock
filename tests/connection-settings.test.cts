@@ -23,11 +23,11 @@ test('active legacy connections remain reachable without recovery acknowledgemen
 });
 test('pending submissions stay outside collapsed services and a replica offers the personal collection before retry',()=>{
  const c=renderer();c.net.pending={hostId:'remote',name:'Old host',count:1};c.net.remote={id:'remote',name:'Old host',state:'connected',permissions:{submit:true}};c.db.club={replica:true};c.clubState={active:true};const html=vm.runInContext('renderIntegrationSettings()',c);assert(html.indexOf('Submission awaiting acknowledgement')<html.indexOf('data-connection-panel="advanced"'));assert(html.includes('legacy-personal'));assert(!html.includes('data-action="retry-submission"'));
- assert(vm.runInContext('renderSharedLibraryStatus()',c).includes('C:/personal/library.sqlite'));assert(vm.runInContext('renderSharedLibraryStatus()',c).includes('viewing a Dealership copy'));
+ assert(vm.runInContext('sharedLibraryBody()',c).includes('C:/personal/library.sqlite'));assert(vm.runInContext('sharedLibraryBody()',c).includes('viewing a Dealership copy'));
 });
 test('wrong-host retry asks for original host; paths and network-controlled names are escaped',()=>{
  const c=renderer();c.net.pending={hostId:'original',name:'<script>bad</script>',count:1};c.net.remote={id:'other'};const html=vm.runInContext('renderPendingSubmission()',c);assert(html.includes('Reconnect to original host'));assert(!html.includes('data-action="retry-submission"'));assert(!html.includes('<script>'));
- c.net.sharedFile.file='<img src=x>';assert(vm.runInContext('renderSharedLibraryStatus()',c).includes('&lt;img src=x&gt;'));
+ c.net.sharedFile.file='<img src=x>';assert(vm.runInContext('sharedLibraryBody()',c).includes('&lt;img src=x&gt;'));
 });
 test('desktop shared-file path is not exposed by public status HTTP',async (t)=>{
  const {Network}: import('../src/network.cjs').NetworkApi=require('../src/network.cjs'),{Store}: import('../src/store.cjs').StoreApi=require('../src/store.cjs');const host=new Network(new Store());host.sharedFileStatus=()=>({file:'private-library-path'});await host.start();t.after(()=>host.stop());assert.equal((host.status().sharedFile as {file: string}).file,'private-library-path');const r=await fetch('http://127.0.0.1:'+host.port+'/v1/status',{headers:{Authorization:'Bearer '+host.browseCode}});assert.equal(r.status,200);assert(!JSON.stringify(await r.json()).includes('private-library-path'));

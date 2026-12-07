@@ -1,0 +1,143 @@
+/* Parts › My stock as a parts cabinet and Workshop supplies as a pegboard and shelf (option B,
+   docs/ui-reference/parts-2026-12). Builds on parts.css; the label on the right is .part-tag. */
+#main{--cab-warn:var(--amber,#e0a23a);--cab-sh:color-mix(in srgb,#000 22%,transparent)}
+[data-tone="light"] #main{--cab-sh:color-mix(in srgb,#000 10%,transparent)}
+
+/* ---------- the closed cabinet ---------- */
+.cab{padding:14px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--ink) 6%,var(--bg));box-shadow:inset 0 2px 0 color-mix(in srgb,var(--ink) 6%,transparent),0 12px 30px var(--cab-sh)}
+.cab-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:2px 6px 14px}
+.cab-head h2{margin:0;font:italic 700 24px/1 var(--font-cond);text-transform:uppercase;letter-spacing:.02em}
+.cab-head .muted{font-size:12.5px}
+.cab-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto;font-size:11.5px;color:var(--muted)}
+.cab-legend span{display:inline-flex;align-items:center;gap:6px}
+.cab-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--cab-warn)}
+.cab-drawers{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.cab-drawer{position:relative;display:flex;flex-direction:column;gap:9px;min-width:0;padding:11px 11px 10px;border:1px solid var(--line);border-bottom:3px solid color-mix(in srgb,var(--ink) 14%,var(--line));border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer;box-shadow:0 2px 0 var(--cab-sh);transition:transform .12s,border-color .12s}
+.cab-drawer:hover{border-color:color-mix(in srgb,var(--ink) 28%,var(--line));transform:translateY(-1px)}
+.cab-drawer:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cab-drawer.is-empty{opacity:.82}
+.cab-label{display:flex;align-items:center;gap:10px;min-width:0;padding:6px 9px;border:1px solid color-mix(in srgb,var(--ink) 20%,var(--line));border-radius:5px;background:color-mix(in srgb,var(--ink) 4%,var(--panel));box-shadow:inset 0 1px 2px var(--cab-sh)}
+.cab-no{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:color-mix(in srgb,var(--ink) 10%,var(--panel));font-size:11px;color:var(--muted)}
+.cab-no svg{width:14px;height:14px}
+.cab-label .item-visual{flex:none;width:30px;height:30px;border-radius:6px}
+.cab-label .item-visual svg{width:22px;height:22px}
+.cab-title{display:flex;flex-direction:column;min-width:0}
+.cab-title strong{font-size:16px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cab-title .pg-eye,.cab .pg-eye{font-size:10px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.cab-comps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.cab-comp{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;height:40px;border-radius:4px;background:color-mix(in srgb,var(--bg) 72%,var(--panel));box-shadow:inset 0 1px 3px var(--cab-sh)}
+.cab-comp i{font-style:normal;font-size:13px;color:color-mix(in srgb,var(--muted) 55%,transparent)}
+.cab-comp.has i{color:var(--ink)}
+.cab-comp small{max-width:100%;padding:0 3px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:9.5px;color:var(--muted)}
+.cab-comp.has{box-shadow:inset 0 -3px 0 color-mix(in srgb,var(--accent) 70%,transparent),inset 0 1px 3px var(--cab-sh)}
+.catalogue-groups .cab-comp.has{box-shadow:inset 0 -3px 0 color-mix(in srgb,var(--muted) 60%,transparent),inset 0 1px 3px var(--cab-sh)}
+.cab-comp.low i{color:var(--cab-warn)}
+.cab-comp.low::after{content:"";position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--cab-warn)}
+.cab-foot{display:flex;align-items:flex-end;gap:10px;margin-top:auto;padding-bottom:14px;font-size:12px;color:var(--muted)}
+.cab-facts{display:flex;flex-direction:column;flex:1;min-width:0}
+.cab-facts b,.cab-facts .mono{font-family:var(--font-mono);font-weight:500;color:var(--ink)}
+.cab-handle{position:absolute;left:50%;bottom:6px;width:64px;margin-left:-32px;height:9px;border:1px solid color-mix(in srgb,var(--ink) 28%,var(--line));border-radius:6px;background:color-mix(in srgb,var(--ink) 12%,var(--panel))}
+.cab-state{flex:none;text-align:right}
+.cab-none{color:var(--cab-warn);font-weight:600}
+.cab-assemblies{border-style:dashed;border-bottom-style:solid;background:color-mix(in srgb,var(--ink) 3%,var(--panel))}
+.cab-note{font-size:12.5px;color:var(--muted)}
+
+/* ---------- an open drawer ---------- */
+#main .parts-shell.cabinet-open{grid-template-columns:200px minmax(0,1fr) minmax(280px,330px);gap:18px}
+.cab-mini{gap:5px;padding:8px 16px 8px 8px;background:color-mix(in srgb,var(--ink) 6%,var(--bg))}
+.cab-mini .parts-rail-item{min-height:32px;padding:4px 8px;border:1px solid var(--line);border-bottom:2px solid color-mix(in srgb,var(--ink) 14%,var(--line));border-radius:5px;background:var(--panel);font-size:12px;transition:transform .15s}
+.cab-mini .parts-rail-item.on{transform:translateX(12px);border-color:var(--accent);box-shadow:0 3px 8px var(--cab-sh)}
+.cab-mini .cab-mini-all{border-style:dashed}
+.cabinet-box{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:color-mix(in srgb,var(--ink) 5%,var(--bg))}
+.cabinet-box>.parts-group-head.cabinet-lip{margin:0;padding:12px 16px;border-bottom:4px solid color-mix(in srgb,var(--ink) 14%,var(--line));background:var(--panel)}
+.cabinet-lip .parts-group-tools{margin-left:auto}
+.cabinet-box>.part-layout.cabinet-tray-wrap{display:block;padding:14px}
+.cabinet-box .table-wrap,.cabinet-box .part-cards{background:var(--panel)}
+.cabinet-box>p.cabinet-foot{margin:0;padding:10px 16px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)}
+.cab-tray{display:flex;flex-wrap:wrap;gap:12px}
+.cab-comp-open{flex:1 1 360px;min-width:0;padding:10px;border-radius:9px;background:color-mix(in srgb,var(--bg) 78%,var(--panel));box-shadow:inset 0 2px 6px var(--cab-sh)}
+.cab-comp-open.only{flex-basis:100%}
+.cab-comp-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 8px;margin:0 2px 8px}
+.cab-comp-name{padding:0;border:0;background:none;font:700 10.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);cursor:pointer}
+button.cab-comp-name:hover{color:var(--ink);text-decoration:underline}
+.cab-comp-head small{font-size:12px;color:var(--muted)}
+.cab-comp-head .mono{font-family:var(--font-mono);color:var(--ink)}
+.cab-bags{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.cab-bag{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:8px 8px 10px 10px;background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer;box-shadow:0 1px 0 var(--cab-sh)}
+.cab-bag::before{content:"";position:absolute;left:8px;right:8px;top:4px;height:3px;border-radius:2px;background:color-mix(in srgb,var(--ink) 12%,transparent)}
+.cab-bag:hover{border-color:color-mix(in srgb,var(--ink) 30%,var(--line))}
+.cab-bag.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.cab-bag .item-visual{width:38px;height:38px;margin:4px 0 2px;border-radius:7px}
+.cab-bag .item-visual svg{width:30px;height:30px}
+.cab-bag .item-visual img{width:100%;height:100%;object-fit:cover;border-radius:7px}
+.cab-bag strong{font-size:12.5px;line-height:1.25;font-weight:600;overflow-wrap:anywhere}
+.cab-ref{font-size:11px;color:var(--muted)}
+.cab-where{font-size:11px;color:var(--muted)}
+.cab-count{font-size:11.5px;color:var(--muted)}
+.cab-count b{font-family:var(--font-mono);font-weight:500;color:var(--ink)}
+.cab-bag .part-flag{position:absolute;top:10px;right:8px}
+.cab-empties{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.cab-empties>span:not(.pg-eye){padding:5px 10px;border:1px dashed color-mix(in srgb,var(--ink) 22%,var(--line));border-radius:6px}
+.cab-empties .btn{margin-left:auto}
+
+/* ---------- the hanging label ---------- */
+#main .part-tag{position:sticky;top:12px;padding-top:26px;border-radius:12px;box-shadow:0 10px 26px var(--cab-sh);overflow:visible}
+#main .part-tag::before{content:"";position:absolute;top:9px;left:50%;width:12px;height:12px;margin-left:-6px;border:1px solid var(--line);border-radius:50%;background:var(--bg);box-shadow:inset 0 1px 2px var(--cab-sh)}
+#main .part-tag.is-empty{padding:34px 18px 20px;gap:6px;text-align:center}
+.part-tag-window{position:relative;display:grid;place-items:center;height:160px;margin:0 14px;border:1.5px dashed color-mix(in srgb,var(--ink) 24%,var(--line));border-radius:9px;background:radial-gradient(circle at 50% 45%,color-mix(in srgb,var(--item-colour,var(--accent)) 16%,var(--panel)),var(--panel) 70%);overflow:hidden}
+.part-tag-window .item-visual.large{width:100%;height:100%;display:grid;place-items:center;background:none;border:0}
+.part-tag-window .item-visual.large img{width:100%;height:100%;object-fit:cover}
+.part-tag-window .item-visual.large svg{width:92px;height:92px}
+.part-tag-window small{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:11px;color:var(--muted);pointer-events:none}
+.part-tag-window:has(img) small{color:#fff;text-shadow:0 1px 3px #000}
+.part-tag-sub{font:500 12px var(--font-mono);color:var(--muted);overflow-wrap:anywhere}
+.part-pieces{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:10px 0 8px;padding:9px 10px;border-radius:9px;background:color-mix(in srgb,var(--ink) 5%,var(--panel))}
+.part-pieces small{font-size:12px;color:var(--muted)}
+.part-pieces b{color:var(--ink);font-weight:600}
+.part-pips{display:flex;flex-wrap:wrap;gap:3px}
+.part-pips i{width:10px;height:14px;border-radius:2px;background:var(--accent)}
+.part-pips i.u{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--ink) 40%,transparent) 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 35%,transparent)}
+.part-pipbar{flex:1 1 120px;height:10px;border-radius:5px;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--ink) 30%,transparent) 0 2px,transparent 2px 4px);overflow:hidden}
+.part-pipbar i{display:block;height:100%;background:var(--accent)}
+.part-flag{display:inline-flex;align-items:center;height:19px;padding:0 7px;border:1px solid color-mix(in srgb,var(--cab-warn) 50%,var(--line));border-radius:10px;font-size:10.5px;font-weight:700;color:var(--cab-warn);white-space:nowrap;background:var(--panel)}
+.part-flag.is-plain{border-color:var(--line);color:var(--muted)}
+.part-pieces .part-flag{margin-left:auto}
+
+/* ---------- Workshop supplies: pegboard and shelf ---------- */
+.sup-wall{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,330px);gap:18px;align-items:start}
+.sup-walls{display:flex;flex-direction:column;gap:16px;min-width:0}
+.sup-wallhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:12px}
+.sup-wallhead h2{margin:0;font:italic 700 22px/1 var(--font-cond);text-transform:uppercase;letter-spacing:.02em}
+.sup-wallhead .muted{font-size:12px}
+.sup-wallhead .mono{font-family:var(--font-mono)}
+.sup-peg{padding:14px;border:1px solid var(--line);border-radius:12px;background-color:color-mix(in srgb,var(--ink) 5%,var(--bg));background-image:radial-gradient(circle,color-mix(in srgb,var(--ink) 22%,transparent) 1.6px,transparent 2px);background-size:22px 22px}
+.sup-tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 10px}
+.sup-tool,.sup-jar{position:relative;display:flex;flex-direction:column;gap:2px;min-width:0;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.sup-tool{margin-top:10px;padding:16px 10px 10px;border-radius:8px;box-shadow:0 6px 12px var(--cab-sh)}
+.sup-hook{position:absolute;top:-10px;left:50%;width:14px;height:14px;margin-left:-7px;border:2px solid color-mix(in srgb,var(--ink) 45%,var(--line));border-bottom:0;border-radius:8px 8px 0 0}
+.sup-q{position:absolute;top:8px;right:8px;font-size:11px;color:var(--muted)}
+.sup-tool .item-visual,.sup-jar .item-visual{width:44px;height:44px;margin-bottom:4px;border-radius:7px}
+.sup-tool .item-visual svg,.sup-jar .item-visual svg{width:34px;height:34px}
+.sup-tool .item-visual img,.sup-jar .item-visual img{width:100%;height:100%;object-fit:cover;border-radius:7px}
+.sup-tool strong,.sup-jar strong{font-size:12.5px;line-height:1.25;overflow-wrap:anywhere}
+.sup-tool small,.sup-jar small{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.sup-tool.selected,.sup-jar.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 6px 12px var(--cab-sh)}
+.sup-shelf{padding:14px 14px 0;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--ink) 4%,var(--bg))}
+.sup-jars{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;padding-bottom:12px;border-bottom:10px solid color-mix(in srgb,var(--ink) 18%,var(--line));box-shadow:0 8px 0 -4px var(--cab-sh)}
+.sup-jar{align-items:center;padding:10px 8px;border-color:transparent;border-radius:8px;background:transparent;text-align:center}
+.sup-jar:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.sup-jar .supply-flag{position:absolute;top:4px;right:4px}
+.sup-bottle{width:46px;height:68px;margin-bottom:4px}
+.sup-bottle .cap{fill:color-mix(in srgb,var(--ink) 32%,var(--panel))}
+.sup-bottle .neck{fill:color-mix(in srgb,var(--ink) 12%,var(--panel));stroke:color-mix(in srgb,var(--ink) 30%,var(--line))}
+.sup-bottle .glass{fill:color-mix(in srgb,var(--ink) 5%,var(--panel))}
+.sup-bottle .level{fill:var(--item-colour,var(--accent));opacity:.85}
+.sup-jar:not([data-icon-colour]) .sup-bottle .level,.sup-tag .sup-bottle .level{fill:color-mix(in srgb,var(--accent) 80%,var(--ink))}
+.sup-jar.is-low .sup-bottle .level,.sup-tag.is-low .sup-bottle .level{fill:var(--cab-warn)}
+.sup-bottle .rim{fill:none;stroke:color-mix(in srgb,var(--ink) 32%,var(--line));stroke-width:1.5}
+.sup-bottle .min{stroke:var(--ink);stroke-width:1.4;stroke-dasharray:3 2.5}
+
+@media(max-width:1250px){#main .parts-shell.cabinet-open{grid-template-columns:180px minmax(0,1fr)}#main .parts-shell.cabinet-open>.part-tag{grid-column:1/-1;position:static}}
+@media(max-width:980px){.sup-wall{grid-template-columns:1fr}.sup-wall>.part-tag{position:static}}
+@media(max-width:760px){#main .parts-shell.cabinet-open{grid-template-columns:1fr}.cab-mini .parts-rail-item.on{transform:none}.cab-comps{grid-template-columns:repeat(4,minmax(0,1fr))}.cab-legend{margin-left:0}}
+@media(prefers-reduced-motion:reduce){.cab-drawer,.cab-mini .parts-rail-item{transition:none}}

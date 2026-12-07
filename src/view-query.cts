@@ -209,30 +209,39 @@ function view(store: ViewStore, request: ViewRequest = {} as ViewRequest): ViewC
         return used;
       });
       const overview = remember(r, 'parts:overview:' + owned, () => {
-        const groups = r.db
+        // One row per category and part type; the drawer fronts on Parts show each type's free pieces.
+        const rows = r.db
           .prepare(
-            "SELECT json_extract(aux,'$.category') category,count(*) count,sum(json_extract(aux,'$.quantity')) quantity FROM query_records WHERE bucket=? " +
+            "SELECT json_extract(aux,'$.category') category,coalesce(json_extract(aux,'$.partType'),'') type,count(*) count,sum(json_extract(aux,'$.quantity')) quantity FROM query_records WHERE bucket=? " +
               (owned ? "AND json_extract(aux,'$.quantity')>0 " : '') +
-              'GROUP BY category'
+              'GROUP BY category,type'
           )
-          .all('["parts"]') as unknown as Omit<PartGroup, 'available'>[];
-        const categories = new Map(
+          .all('["parts"]') as unknown as (Omit<PartType, 'available'> & { category: string | null })[];
+        const where = new Map(
           r.db
             .prepare(
-              "SELECT identity,json_extract(aux,'$.category') category FROM records r JOIN query_records q ON q.key=r.key WHERE r.bucket='[\"parts\"]'"
+              "SELECT identity,json_extract(aux,'$.category') category,coalesce(json_extract(aux,'$.partType'),'') type FROM records r JOIN query_records q ON q.key=r.key WHERE r.bucket='[\"parts\"]'"
             )
             .all()
-            .map((p): [string, unknown] => [(p.identity as string).slice(3), p.category])
+            .map((p): [string, [unknown, unknown]] => [(p.identity as string).slice(3), [p.category, p.type]])
         );
-        return {
-          groups: groups.map(
-            (g): PartGroup => ({
-              ...g,
-              available:
-                g.quantity -
-                [...used].filter(([id]) => categories.get(id) === g.category).reduce((n, [, q]) => n + q, 0)
+        const usedIn = (category: string | null, type?: string) =>
+          [...used]
+            .filter(([id]) => {
+              const w = where.get(id);
+              return !!w && w[0] === category && (type === undefined || w[1] === type);
             })
-          ),
+            .reduce((n, [, q]) => n + q, 0);
+        const groups = new Map<string | null, PartGroup>();
+        for (const row of rows) {
+          let g = groups.get(row.category);
+          if (!g) groups.set(row.category, (g = { category: row.category, count: 0, quantity: 0, available: 0, types: [] }));
+          g.count += row.count;
+          g.quantity += row.quantity;
+          g.types!.push({ type: row.type, count: row.count, quantity: row.quantity, available: row.quantity - usedIn(row.category, row.type) });
+        }
+        return {
+          groups: [...groups.values()].map((g): PartGroup => ({ ...g, available: g.quantity - usedIn(g.category) })),
           assemblies: r.db
             .prepare(
               "SELECT count(*) n FROM query_records WHERE bucket='[\"assemblies\"]' AND json_extract(aux,'$.dismantled')=0"
@@ -249,7 +258,7 @@ function view(store: ViewStore, request: ViewRequest = {} as ViewRequest): ViewC
         };
       });
       // Copies: the page data is handed on and must not share the remembered objects.
-      info.groups = overview.groups.map(g => ({ ...g }));
+      info.groups = overview.groups.map(g => ({ ...g, types: g.types?.map(t => ({ ...t })) }));
       info.assemblies = overview.assemblies;
       info.partMakers = [...overview.makers];
       info.partTypes = [
@@ -702,6 +711,15 @@ export interface PartGroup {
   /** Their quantity in stock. */
   quantity: number;
   /** Quantity not fitted or reserved by an assembly. */
+  available: number;
+  /** The same figures for each part type in the category ('' for parts without a type). */
+  types?: PartType[];
+}
+/** One part type inside a PartGroup. */
+export interface PartType {
+  type: string;
+  count: number;
+  quantity: number;
   available: number;
 }
 /** A part's quantity in use. */

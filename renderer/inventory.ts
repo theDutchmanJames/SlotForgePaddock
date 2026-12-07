@@ -35,6 +35,8 @@ interface InventoryGroupFigures {
   count: number;
   available: number;
   quantity: number;
+  /** The same figures per part type (src/view-query.cts PartType). */
+  types?: { type: string; count: number; quantity: number; available: number }[];
 }
 let partCategory = '',
   partTypeFilter = '',
@@ -286,7 +288,7 @@ document.addEventListener('input', event => {
   partSheetTitle();
 });
 let stockScope = 'owned',
-  partsLayout = 'list';
+  partsLayout = 'tray'; // tray (the open drawer), list (table) or grid (cards)
 const stockItems = () => db.parts.filter(p => stockScope !== 'owned' || p.quantity > 0);
 // The one control row of the Parts page (Control Strip): what to show, then search and manufacturer.
 function partsScopeSwitch() {
@@ -333,93 +335,25 @@ function partGroupFigures(category: string) {
     count = g?.count ?? items.length,
     free = g?.available ?? items.reduce((n, p) => n + available(p), 0),
     total = g?.quantity ?? items.reduce((n, p) => n + p.quantity, 0);
-  return { count, free, fitted: total - free };
-}
-// The overview: one Entry Card per main group.
-function partGroupCards() {
-  return (
-    '<div class="part-group-grid ' +
-    (stockScope === 'catalogue' ? 'catalogue-groups' : 'stock-groups') +
-    '">' +
-    partGroups()
-      .map(category => {
-        const types = slotforgeCatalogue.parts[category] || [],
-          { count, free, fitted } = partGroupFigures(category);
-        return (
-          '<button type="button" class="part-group-card ' +
-          (count ? '' : 'is-empty') +
-          '" data-action="part-group" data-id="' +
-          esc(category) +
-          '"><span class="pg-head">' +
-          itemVisual({ category, partType: types[0] || '' }) +
-          '<span class="pg-title"><span class="pg-eye">' +
-          types.length +
-          ' part ' +
-          (types.length === 1 ? 'type' : 'types') +
-          '</span><strong>' +
-          esc(category) +
-          '</strong></span></span><span class="pg-types">' +
-          esc(types.slice(0, 4).join(' · ')) +
-          (types.length > 4 ? '…' : '') +
-          '</span><span class="pg-facts"><span class="pg-count"><b class="mono">' +
-          count +
-          '</b> part record' +
-          (count === 1 ? '' : 's') +
-          '</span><span class="pg-stock">' +
-          (count
-            ? '<span class="mono">' +
-              free +
-              '</span> available · <span class="mono">' +
-              fitted +
-              '</span> fitted / reserved'
-            : stockScope === 'catalogue'
-              ? 'No catalogue entries yet'
-              : 'Ready for your first part') +
-          '</span></span><span class="pg-foot">Open' +
-          icon('next') +
-          '</span></button>'
-        );
-      })
-      .join('') +
-    '</div>'
-  );
-}
-// Inside a group: the main groups as a side list (Paddock Rail).
-function partGroupRail() {
-  const current = !partQuery.trim() ? partCategory : '';
-  return (
-    '<nav class="parts-rail" aria-label="Main groups"><span class="parts-rail-label">Main groups</span>' +
-    '<button type="button" class="parts-rail-item" data-action="part-groups">' +
-    icon('grid') +
-    '<span>All groups</span></button>' +
-    partGroups()
-      .map(category => {
-        const { count } = partGroupFigures(category),
-          on = category === current;
-        return (
-          '<button type="button" class="parts-rail-item ' +
-          (on ? 'on' : '') +
-          '" data-action="part-group" data-id="' +
-          esc(category) +
-          '" aria-current="' +
-          (on ? 'true' : 'false') +
-          '">' +
-          itemVisual({ category, partType: (slotforgeCatalogue.parts[category] || [])[0] || '' }) +
-          '<span>' +
-          esc(category) +
-          '</span><b class="mono">' +
-          count +
-          '</b></button>'
-        );
-      })
-      .join('') +
-    '</nav>'
-  );
+  // Per part type: from the query view when it sent them, otherwise counted from the parts in hand.
+  const types =
+    g?.types ??
+    [...new Set(items.map(p => (p.partType as string) || ''))].map(type => {
+      const of = items.filter(p => ((p.partType as string) || '') === type);
+      return {
+        type,
+        count: of.length,
+        quantity: of.reduce((n, p) => n + p.quantity, 0),
+        available: of.reduce((n, p) => n + available(p), 0)
+      };
+    });
+  return { count, free, fitted: total - free, total, types };
 }
 function partLayoutSwitch() {
   return (
     '<span class="segment" role="group" aria-label="Layout">' +
     [
+      ['tray', 'Tray', 'box'],
       ['list', 'List', 'list'],
       ['grid', 'Grid', 'grid']
     ]
@@ -444,6 +378,7 @@ function partSubline(p: InventoryPart, searching: boolean) {
   return [searching ? p.category : '', p.location].filter(Boolean).join(' · ');
 }
 function partList(list: InventoryPart[], searching: boolean) {
+  if (partsLayout === 'tray') return partTray(list, searching);
   if (partsLayout === 'grid')
     return (
       '<div class="part-cards">' +
@@ -508,7 +443,7 @@ function partList(list: InventoryPart[], searching: boolean) {
 }
 function partInspector(p: InventoryPart | null | undefined) {
   if (!p)
-    return '<aside class="part-inspector is-empty"><p class="muted">Choose a part to see its photograph, specifications, stock and where it is fitted.</p></aside>';
+    return '<aside class="part-inspector part-tag is-empty"><strong>No part chosen</strong><p class="muted">Click a part in the drawer to hang its label here: photograph, specifications, stock and where it is fitted.</p></aside>';
   const rows = [
     ['Manufacturer', p.maker, ''],
     ['Reference', p.reference, 'mono'],
@@ -524,13 +459,21 @@ function partInspector(p: InventoryPart | null | undefined) {
   ].filter(([, v]) => v);
   const history = db.installations.filter(i => i.partId === p.id);
   return (
-    '<aside class="part-inspector">' +
+    '<aside class="part-inspector part-tag" data-icon-colour="' +
+    esc(iconColour(p)) +
+    '"><div class="part-tag-window" data-photo-part="' +
+    esc(p.id) +
+    '">' +
     itemVisual(p, true) +
-    '<div class="part-inspector-body"><span class="part-inspector-eye">' +
+    '<small>Drop a photo from Explorer here</small></div><div class="part-inspector-body"><span class="part-inspector-eye">' +
     esc([p.category, p.partType].filter(Boolean).join(' · ')) +
     '</span><h3>' +
     esc(p.name) +
     '</h3>' +
+    '<span class="part-tag-sub">' +
+    esc([p.maker, p.reference, p.location].filter(Boolean).join(' · ')) +
+    '</span>' +
+    partPieces(p) +
     rows
       .map(([l, v, k]) => '<div class="card-row"><span>' + l + '</span><b class="' + k + '">' + esc(v) + '</b></div>')
       .join('') +
@@ -624,17 +567,12 @@ function renderStock() {
     return (
       partsHeading() +
       strip +
-      '<div class="section-heading parts-groups-head"><h2>Main groups</h2><span class="muted"><span class="mono">' +
-      total +
-      '</span> part records · <span class="mono">' +
-      partGroups().length +
-      '</span> groups</span></div>' +
       (stockScope === 'owned' && !total
         ? '<div class="parts-empty-note"><div><strong>No parts in your stock yet</strong><span>Add the parts you own, or find them in the catalogue and choose Add to my stock.</span></div>' +
           btn('Browse the catalogue', 'stock-scope', 'outline', 'catalogue') +
           '</div>'
         : '') +
-      partGroupCards() +
+      partCabinet(total) +
       '<p class="footer-note">Counts show part records; stock quantities count individual pieces. Assemblies have their own view.</p>'
     );
   const shown = (db._view?.list as unknown as ShoppingListPage | undefined)?.total ?? list.length;
@@ -652,8 +590,8 @@ function renderStock() {
     .map((t: string) => '<option ' + (t === partTypeFilter ? 'selected' : '') + '>' + esc(t) + '</option>')
     .join('');
   const groupHead =
-    '<div class="parts-group-head"><div><span class="parts-group-eye">' +
-    (stockScope === 'catalogue' ? 'Catalogue' : 'My stock') +
+    '<div class="parts-group-head cabinet-lip"><div><span class="parts-group-eye">' +
+    partDrawerEye(searching) +
     '</span><h2>' +
     (searching ? 'Search results' : esc(partCategory || 'All parts')) +
     '</h2><span class="muted"><span class="mono">' +
@@ -661,6 +599,7 @@ function renderStock() {
     '</span> part record' +
     (shown === 1 ? '' : 's') +
     '</span></div><div class="parts-group-tools">' +
+    btn(icon('arrow') + ' Close drawer', 'part-groups', 'ghost cabinet-close') +
     categorySelect('part-category-filter', 'Group', partCategory, partGroups(), true) +
     '<label class="field">Part type<select id="part-type-filter"><option value="">All types</option>' +
     types +
@@ -679,18 +618,18 @@ function renderStock() {
   return (
     partsHeading() +
     strip +
-    '<div class="parts-shell">' +
+    '<div class="parts-shell cabinet-open">' +
     partGroupRail() +
-    '<div class="parts-main">' +
+    '<div class="parts-main cabinet-box">' +
     groupHead +
-    '<div class="part-layout ' +
-    (p ? '' : 'no-selection') +
-    '"><div>' +
+    '<div class="part-layout cabinet-tray-wrap"><div>' +
     body +
     viewPager(db._view?.list as unknown as ShoppingListPage | undefined) +
-    '</div>' +
+    '</div></div><p class="cabinet-foot">' +
+    (partsLayout === 'tray' ? 'Click a compartment name to show only that part type. ' : '') +
+    'Drag a picture from Explorer onto any part to give it a photo. Stock quantities count individual pieces; tools and consumables live in Workshop → Workshop supplies.</p></div>' +
     partInspector(p) +
-    '</div></div></div><p class="footer-note">Stock quantities count individual pieces. Tools and consumables live in Workshop → Workshop supplies.</p>'
+    '</div>'
   );
 }
 
@@ -734,6 +673,110 @@ function supplyAmount(s: InventorySupplyAmount) {
       : s.remaining + ' ' + s.unit
     : s.quantity + ' item(s)';
 }
+let supplyId: string | null = null;
+/** How full a bottle is drawn: what is left against the most it has held. */
+function supplyFull(s: InventorySupplyRecord) {
+  return Math.max(
+    s.remaining || 0,
+    (s.minimum || 0) * 2,
+    ...s.history.flatMap(h => [h.before.remaining || 0, h.after.remaining || 0])
+  ) || 1;
+}
+function supplyBottle(s: InventorySupplyRecord, large = false) {
+  const full = supplyFull(s),
+    level = s.remaining === null ? 0 : Math.min(1, s.remaining / full),
+    top = 24,
+    h = 60,
+    fill = top + h * (1 - level),
+    line = s.minimum === null ? null : top + h * (1 - Math.min(1, s.minimum / full)),
+    clip = 'sup-clip-' + (large ? 'l-' : '') + esc(s.id).replace(/[^\w-]/g, '');
+  return (
+    '<svg class="sup-bottle" viewBox="0 0 60 88" aria-hidden="true"' +
+    (large ? ' width="64" height="94"' : '') +
+    '><defs><clipPath id="' + clip + '"><rect x="9" y="' + top + '" width="42" height="' + h + '" rx="9"/></clipPath></defs>' +
+    '<rect class="cap" x="22" y="3" width="16" height="9" rx="2"/><path class="neck" d="M24 12h12v8l6 4H18l6-4z"/>' +
+    '<rect class="glass" x="9" y="' + top + '" width="42" height="' + h + '" rx="9"/>' +
+    '<rect class="level" clip-path="url(#' + clip + ')" x="9" y="' + fill + '" width="42" height="' + (top + h - fill) + '"/>' +
+    '<rect class="rim" x="9" y="' + top + '" width="42" height="' + h + '" rx="9"/>' +
+    (line === null ? '' : '<line class="min" x1="4" x2="56" y1="' + line + '" y2="' + line + '"/>') +
+    '</svg>'
+  );
+}
+function supplyFacts(s: InventorySupplyRecord) {
+  return (
+    [
+      s.kind === 'Consumable' && s.remaining !== null ? ['Amount', supplyAmount(s), 'mono'] : null,
+      ['Quantity', String(s.quantity), 'mono'],
+      ['Location', s.location, ''],
+      ['Condition', s.condition, ''],
+      ['Low stock at', s.minimum === null ? '' : s.minimum + ' ' + s.unit, 'mono']
+    ].filter(r => r && r[1]) as string[][]
+  )
+    .map(([l, v, k]) => '<div class="card-row"><span>' + l + '</span><b class="' + k + '">' + esc(v) + '</b></div>')
+    .join('');
+}
+/** The chosen tool or bottle's label: details, actions and amount history. */
+function supplyTag(s: InventorySupplyRecord | undefined) {
+  if (!s)
+    return '<aside class="part-inspector part-tag sup-tag is-empty"><strong>Nothing chosen</strong><p class="muted">Click a tool on the pegboard or a bottle on the shelf to hang its label here.</p></aside>';
+  return (
+    '<aside class="part-inspector part-tag sup-tag' +
+    (lowSupply(s) ? ' is-low' : '') +
+    '" data-icon-colour="' +
+    esc(iconColour(s)) +
+    '"><div class="part-tag-window" data-photo-supply="' +
+    esc(s.id) +
+    '">' +
+    (s.picture || s.kind !== 'Consumable' ? itemVisual(s, true) : supplyBottle(s, true)) +
+    '<small>Drop a photo from Explorer here</small></div><div class="part-inspector-body"><span class="part-inspector-eye">' +
+    esc([s.category, s.partType || s.kind].filter(Boolean).join(' · ')) +
+    '</span><h3>' +
+    esc(s.name) +
+    '</h3><span class="part-tag-sub">' +
+    esc([s.maker, s.reference, s.location].filter(Boolean).join(' · ')) +
+    '</span><div class="part-pieces"><small>' +
+    (s.kind === 'Consumable'
+      ? '<b class="mono">' + esc(supplyAmount(s)) + '</b>' + (s.minimum === null ? '' : ' left · low at <b class="mono">' + s.minimum + ' ' + esc(s.unit) + '</b>')
+      : '<b class="mono">×' + s.quantity + '</b>' + (s.condition ? ' · ' + esc(s.condition) : '')) +
+    '</small>' +
+    (lowSupply(s) ? '<span class="part-flag">Low stock</span>' : '') +
+    (s.archived ? '<span class="part-flag is-plain">Archived</span>' : '') +
+    '</div>' +
+    supplyFacts(s) +
+    catalogueDetails(s) +
+    (s.notes ? '<p class="prewrap part-inspector-notes">' + esc(s.notes) + '</p>' : '') +
+    '</div><div class="part-inspector-actions">' +
+    btn(s.kind === 'Consumable' ? 'Update amount' : 'Edit', 'edit-supply', 'small primary', s.id) +
+    btn(s.archived ? 'Restore' : 'Archive…', 'archive-supply', 'small ghost', s.id) +
+    binBtn('Delete supply…', 'delete-supply', s.id) +
+    '</div><div class="part-inspector-history"><h4>Amount history (' +
+    s.history.length +
+    ')</h4>' +
+    (s.history.length
+      ? s.history
+          .slice()
+          .reverse()
+          .map(
+            h =>
+              '<p class="tiny">' +
+              date(h.date) +
+              ' · ' +
+              esc(supplyAmount(h.before)) +
+              ' → ' +
+              esc(supplyAmount(h.after)) +
+              ' · item quantity ' +
+              h.before.quantity +
+              ' → ' +
+              h.after.quantity +
+              '</p>'
+          )
+          .join('')
+      : '<p class="tiny muted">No amount changes recorded yet.</p>') +
+    '</div></aside>'
+  );
+}
+// Workshop supplies (option B): tools hang on a pegboard, consumables stand on a shelf filled to what is left,
+// and the chosen item's label hangs on the right.
 function supplyCards() {
   const list = (db.supplies as InventorySupplyRecord[]).filter(
     s =>
@@ -742,76 +785,65 @@ function supplyCards() {
       (!supplyLow || lowSupply(s)) &&
       [s.name, s.partType, s.maker, s.reference, s.location].join(' ').toLowerCase().includes(supplyQuery.toLowerCase())
   );
-  return list.length
-    ? '<div class="toolbox-grid">' +
-        list
-          .map(
-            s =>
-              '<section class="panel supply-card ' +
-              (lowSupply(s) ? 'is-low' : '') +
-              '"><div class="supply-pic">' +
-              itemVisual(s) +
-              (lowSupply(s) ? '<span class="supply-flag">Low stock</span>' : '') +
-              '</div><div class="supply-body"><span class="supply-eye">' +
-              esc([s.category, s.partType || s.kind].filter(Boolean).join(' · ')) +
-              '</span><h2>' +
-              esc(s.name) +
-              '</h2>' +
-              (
-              [
-                s.kind === 'Consumable' && s.remaining !== null ? ['Amount', supplyAmount(s), 'mono'] : null,
-                ['Quantity', String(s.quantity), 'mono'],
-                ['Location', s.location, ''],
-                ['Condition', s.condition, ''],
-                ['Low stock at', s.minimum === null ? '' : s.minimum + ' ' + s.unit, 'mono']
-              ]
-                .filter(r => r && r[1]) as string[][]
-              )
-                .map(
-                  ([l, v, k]) =>
-                    '<div class="card-row"><span>' + l + '</span><b class="' + k + '">' + esc(v) + '</b></div>'
-                )
-                .join('') +
-              catalogueDetails(s) +
-              (s.notes ? '<p class="prewrap muted supply-notes">' + esc(s.notes) + '</p>' : '') +
-              '</div><div class="supply-foot">' +
-              btn(s.kind === 'Consumable' ? 'Update amount' : 'Edit', 'edit-supply', 'small', s.id) +
-              btn(s.archived ? 'Restore' : 'Archive…', 'archive-supply', 'small ghost', s.id) +
-              binBtn('Delete supply…', 'delete-supply', s.id) +
-              '</div>' +
-              (s.history.length
-                ? '<details class="mt"><summary>Amount history (' +
-                  s.history.length +
-                  ')</summary>' +
-                  s.history
-                    .slice()
-                    .reverse()
-                    .map(
-                      (h) =>
-                        '<p class="tiny">' +
-                        date(h.date) +
-                        ' · ' +
-                        esc(supplyAmount(h.before)) +
-                        ' → ' +
-                        esc(supplyAmount(h.after)) +
-                        ' · item quantity ' +
-                        h.before.quantity +
-                        ' → ' +
-                        h.after.quantity +
-                        '</p>'
-                    )
-                    .join('') +
-                  '</details>'
-                : '') +
-              '</section>'
-          )
-          .join('') +
-        '</div>'
-    : empty(
-        'Your digital toolbox',
-        'Add tools and consumables, or adjust the filters.',
-        btn('Add toolbox item', 'add-supply', 'primary')
-      );
+  if (!list.length)
+    return empty(
+      'Your digital toolbox',
+      'Add tools and consumables, or adjust the filters.',
+      btn('Add toolbox item', 'add-supply', 'primary')
+    );
+  const chosen = list.find(s => s.id === supplyId) || list[0],
+    tools = list.filter(s => s.kind !== 'Consumable'),
+    bottles = list.filter(s => s.kind === 'Consumable');
+  const item = (s: InventorySupplyRecord, kind: 'tool' | 'jar') =>
+    '<button type="button" class="sup-' +
+    kind +
+    (s.id === chosen.id ? ' selected' : '') +
+    (lowSupply(s) ? ' is-low' : '') +
+    '" data-action="select-supply" data-id="' +
+    esc(s.id) +
+    '" data-photo-supply="' +
+    esc(s.id) +
+    '" aria-pressed="' +
+    (s.id === chosen.id) +
+    '">' +
+    (kind === 'tool'
+      ? '<span class="sup-hook" aria-hidden="true"></span><span class="sup-q mono">×' + s.quantity + '</span>' + itemVisual(s)
+      : (lowSupply(s) ? '<span class="supply-flag">Low stock</span>' : '') + (s.picture ? itemVisual(s) : supplyBottle(s))) +
+    '<strong>' +
+    esc(s.name) +
+    '</strong><small>' +
+    esc(
+      kind === 'tool'
+        ? [s.partType, s.condition].filter(Boolean).join(' · ')
+        : supplyAmount(s) + (s.minimum === null ? '' : ' · low at ' + s.minimum + ' ' + s.unit)
+    ) +
+    '</small>' +
+    (s.location ? '<small>' + esc(s.location) + '</small>' : '') +
+    '</button>';
+  return (
+    '<div class="sup-wall"><div class="sup-walls">' +
+    (tools.length || !bottles.length
+      ? '<section class="sup-peg"><div class="sup-wallhead"><span class="pg-eye">Pegboard</span><h2>Tools &amp; equipment</h2><span class="muted"><span class="mono">' +
+        tools.length +
+        '</span> item' +
+        (tools.length === 1 ? '' : 's') +
+        '</span></div><div class="sup-tools">' +
+        (tools.map(s => item(s, 'tool')).join('') || '<p class="muted">No tools with these filters.</p>') +
+        '</div></section>'
+      : '') +
+    (bottles.length
+      ? '<section class="sup-shelf"><div class="sup-wallhead"><span class="pg-eye">Shelf</span><h2>Consumables</h2><span class="muted"><span class="mono">' +
+        bottles.length +
+        '</span> item' +
+        (bottles.length === 1 ? '' : 's') +
+        ' · filled to what is left, dashed line = low stock</span></div><div class="sup-jars">' +
+        bottles.map(s => item(s, 'jar')).join('') +
+        '</div></section>'
+      : '') +
+    '</div>' +
+    supplyTag(chosen) +
+    '</div>'
+  );
 }
 function renderSupplies() {
   return (
@@ -905,7 +937,12 @@ async function inventoryAction(action: string, id: string | undefined) {
   if (partSheetAction(action, id!)) return true;
   switch (action) {
     case 'parts-layout':
-      partsLayout = id === 'grid' ? 'grid' : 'list';
+      partsLayout = id === 'grid' || id === 'list' ? id : 'tray';
+      render();
+      return true;
+    case 'part-type-only':
+      partTypeFilter = partTypeFilter === id ? '' : id || '';
+      if (partTypeFilter && db.parts.find(p => p.id === partId)?.partType !== partTypeFilter) partId = null;
       render();
       return true;
     case 'part-groups':
@@ -975,6 +1012,10 @@ async function inventoryAction(action: string, id: string | undefined) {
     case 'toolbox-tab':
       toolboxTab = id!;
       workshopJob = null;
+      render();
+      return true;
+    case 'select-supply':
+      supplyId = id || null;
       render();
       return true;
     case 'add-supply':

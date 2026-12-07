@@ -14,11 +14,13 @@
   type Target =
     | { kind: 'car'; id: string; zone: HTMLElement }
     | { kind: 'part'; id: string; zone: HTMLElement }
+    | { kind: 'supply'; id: string; zone: HTMLElement }
     | { kind: 'button'; button: HTMLElement; zone: HTMLElement };
   let highlighted: HTMLElement | null = null;
 
   const carName = (id: string) => db?.cars.find(c => c.id === id)?.name || 'this car';
   const partName = (id: string) => db?.parts.find(p => p.id === id)?.name || 'this part';
+  const supplyName = (id: string) => db?.supplies.find(s => s.id === id)?.name || 'this item';
 
   /** Where a drop at this element would go, or null when nothing takes a photo there. */
   function targetAt(element: EventTarget | null): Target | null {
@@ -32,8 +34,13 @@
     const card = element.closest<HTMLElement>('.car-card, tbody tr');
     const open = card?.querySelector<HTMLElement>('[data-action="open-car"][data-id]');
     if (card && open && db.cars.some(c => c.id === open.dataset.id)) return { kind: 'car', id: open.dataset.id!, zone: card };
-    const part = element.closest<HTMLElement>('[data-action="select-part"][data-id]');
-    if (part && db.parts.some(p => p.id === part.dataset.id)) return { kind: 'part', id: part.dataset.id!, zone: part };
+    // A part's bag or its hanging label in the Parts cabinet; a tool or bottle in Workshop supplies.
+    const part = element.closest<HTMLElement>('[data-action="select-part"][data-id], [data-photo-part]'),
+      partId = part?.dataset.photoPart || part?.dataset.id;
+    if (part && partId && db.parts.some(p => p.id === partId)) return { kind: 'part', id: partId, zone: part };
+    const supply = element.closest<HTMLElement>('[data-photo-supply]'),
+      supplyId = supply?.dataset.photoSupply;
+    if (supply && supplyId && db.supplies.some(s => s.id === supplyId)) return { kind: 'supply', id: supplyId, zone: supply };
     const main = document.querySelector<HTMLElement>('main');
     if (!main?.contains(element)) return null;
     for (let at: Element | null = element; at && at !== main.parentElement; at = at.parentElement) {
@@ -51,6 +58,7 @@
   function label(target: Target) {
     if (target.kind === 'car') return 'Drop to add the photo to ' + carName(target.id);
     if (target.kind === 'part') return 'Drop to give ' + partName(target.id) + ' this photo';
+    if (target.kind === 'supply') return 'Drop to give ' + supplyName(target.id) + ' this photo';
     return 'Drop to use this photo';
   }
 
@@ -134,11 +142,12 @@
         } finally {
           actionBusy = false;
         }
-      } else if (target.kind === 'part') {
+      } else if (target.kind === 'part' || target.kind === 'supply') {
         const dropped = await read(files[0]);
-        editPart(target.id);
+        if (target.kind === 'part') editPart(target.id);
+        else editSupply(target.id);
         const button = document.querySelector<HTMLElement>('#dialog [data-action="item-photo"]');
-        if (!button) throw Error('This part cannot take a photo here.');
+        if (!button) throw Error('This item cannot take a photo here.');
         droppedImage = { ...dropped, at: Date.now() };
         button.click();
       } else await useButton(target.button, files[0]);
