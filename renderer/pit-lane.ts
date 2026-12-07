@@ -42,7 +42,7 @@ function pitSortJobs(jobs: import('../types/domain.js').Job[], reminders: Slotfo
 }
 /** A ring gauge for a reminder: laps driven of the interval, or days left until the date. */
 function pitGauge(e: SlotforgeDomainReminder | undefined, size = 52) {
-  if (!e) return '<div class="pit-gauge none"><small>No service<br>reminder</small></div>';
+  if (!e) return '';
   const due = slotforgeDomain.reminderDue(e);
   let fraction: number, value: string, caption: string;
   if (e.lapStatus) {
@@ -55,7 +55,7 @@ function pitGauge(e: SlotforgeDomainReminder | undefined, size = 52) {
     fraction = due ? 1 : Math.max(0.05, 1 - days / 60);
     value = String(Math.max(0, days));
     caption = due ? 'Due' : days === 1 ? 'day to go' : 'days to go';
-  } else return '<div class="pit-gauge none"><small>No service<br>reminder</small></div>';
+  } else return '';
   const r = size / 2 - 4,
     length = 2 * Math.PI * r,
     filled = Math.min(1, Math.max(0, fraction)) * length;
@@ -81,7 +81,10 @@ function pitBox(j: import('../types/domain.js').Job, n: number, reminders: Slotf
   const c = db.cars.find(c => c.id === j.carId),
     s = pitJobState(j),
     awaited = s.waiting ? openShoppingFor(j.id) : 0;
-  return `<article class="pit-box${s.waiting ? ' waiting' : ''}${s.overdue ? ' overdue' : ''}" data-job="${esc(j.id)}"><header class="pit-box-head"><span class="pit-lamp" title="${s.waiting ? 'Waiting for parts' : 'Ready to work'}"></span><h3>Box ${String(n).padStart(2, '0')}</h3><span class="pit-box-car">${esc(c?.name || '')}</span><span class="pit-box-state">${s.label}</span></header><div class="pit-peg">${pitTag(j)}</div><div class="pit-floor">${s.waiting ? `<span class="pit-crate">${icon('shopping')}${awaited ? awaited + (awaited === 1 ? ' part' : ' parts') + ' awaited' : 'Parts awaited'}</span>` : ''}<div class="pit-spot">${pitCarPicture(c)}</div>${pitGauge(pitCarReminder(reminders, j.carId))}<span class="pit-plate">${esc([c?.number, c?.maker, j.kind === 'general' ? '' : 'Saved setup plan', 'Updated ' + date(j.updated)].filter(Boolean).join(' · '))}</span></div><footer class="pit-box-foot">${btn('Edit', 'edit-job', 'small', j.id)}${btn('Open car', 'open-car', 'small ghost', j.carId)}${btn('Resume job →', 'open-job', 'small', j.id)}</footer></article>`;
+  const gauge = pitGauge(pitCarReminder(reminders, j.carId), 46),
+    plate = [c?.number ? '#' + c.number : '', c?.maker, j.kind === 'general' ? '' : 'Saved setup plan'].filter(Boolean).join(' · ');
+  // The car's photo heads the box; the box number and its state sit on the photo.
+  return `<article class="pit-box${s.waiting ? ' waiting' : ''}${s.overdue ? ' overdue' : ''}" data-job="${esc(j.id)}"><div class="pit-photo">${pitCarPicture(c, true)}<header class="pit-box-head"><span class="pit-lamp" title="${s.waiting ? 'Waiting for parts' : 'Ready to work'}"></span><h3>Box ${String(n).padStart(2, '0')}</h3><span class="pit-box-state">${s.label}</span></header>${s.waiting ? `<span class="pit-crate">${icon('shopping')}${awaited ? awaited + (awaited === 1 ? ' part' : ' parts') + ' awaited' : 'Parts awaited'}</span>` : ''}${gauge ? `<div class="pit-photo-gauge">${gauge}</div>` : ''}</div><div class="pit-box-title"><strong>${esc(c?.name || 'Unknown car')}</strong><span class="pit-plate">${esc([plate, 'Updated ' + date(j.updated)].filter(Boolean).join(' · '))}</span></div><div class="pit-peg">${pitTag(j)}</div><footer class="pit-box-foot">${btn('Edit', 'edit-job', 'small', j.id)}${btn('Open car', 'open-car', 'small ghost', j.carId)}${btn('Resume job →', 'open-job', 'small', j.id)}</footer></article>`;
 }
 /** Open shopping lines of a job (the parts it waits for). */
 function openShoppingFor(jobId: string) {
@@ -110,11 +113,20 @@ function renderPitLane() {
     waiting = active.filter(j => pitJobState(j).waiting).length,
     overdue = active.filter(j => pitJobState(j).overdue).length,
     serviceDue = reminders.filter(e => slotforgeDomain.reminderDue(e)).length;
-  const wall = `<section class="pit-wall" aria-label="Pit wall"><div class="pit-cell"><span class="pit-eye">In the boxes</span><b>${counts ? counts.active : active.length}</b></div><div class="pit-cell warn"><span class="pit-eye">Waiting for parts</span><b>${waiting}</b></div><div class="pit-cell bad"><span class="pit-eye">Overdue</span><b>${overdue}</b></div><div class="pit-cell"><span class="pit-eye">Service due</span><b>${serviceDue}</b></div><div class="pit-wall-controls">${jobCategoryFilter()}${query ? btn('Completed & cancelled (' + counts!.closed + ')', 'query-closed-jobs') : closed.length ? btn('Completed & cancelled (' + closed.length + ')', 'pit-closed') : ''}</div></section>`;
+  // One slim row: how many boxes are busy, then only the counts that have something in them.
+  const inBoxes = counts ? counts.active : active.length,
+    flags = [
+      waiting ? `<span class="pit-flag warn"><b>${waiting}</b> waiting for parts</span>` : '',
+      overdue ? `<span class="pit-flag bad"><b>${overdue}</b> overdue</span>` : '',
+      serviceDue ? `<span class="pit-flag bad"><b>${serviceDue}</b> service due</span>` : ''
+    ].join('');
+  const wall = `<section class="pit-strip" aria-label="Pit lane"><span class="pit-count"><b>${inBoxes}</b> ${inBoxes === 1 ? 'car' : 'cars'} in the boxes</span>${flags || (inBoxes ? '<span class="pit-flag ok">All clear</span>' : '')}<div class="pit-wall-controls">${jobCategoryFilter()}${query ? btn('Completed & cancelled (' + counts!.closed + ')', 'query-closed-jobs') : closed.length ? btn('Completed & cancelled (' + closed.length + ')', 'pit-closed') : ''}</div></section>`;
   const boxes = `<div class="pit-boxes">${shown.map((j, i) => pitBox(j, i + 1, reminders)).join('')}<article class="pit-box empty"><span class="pit-empty-plus" aria-hidden="true">+</span><strong>Empty box</strong><span class="tiny muted">Bring a car in to start a workshop job.</span>${btn(icon('plus') + ' New workshop job', 'new-job', 'primary small')}</article></div>${active.length > PIT_LANE_BOXES ? `<div class="pit-more">${btn(pitLaneAllBoxes ? 'Show the first ' + PIT_LANE_BOXES + ' boxes' : 'Show ' + (active.length - PIT_LANE_BOXES) + ' more boxes', 'pit-more-boxes', 'small')}</div>` : ''}${query ? viewPager(db._view!.list as unknown as QueryPager) : ''}`;
-  const lane = `<section class="pit-lane-road"><div><div class="pit-road-head"><span class="pit-arrow" aria-hidden="true">→</span><h3>Pit entry</h3><span class="tiny muted">Service coming up on cars with no job yet</span></div>${arrivals.length ? `<div class="pit-arrivals">${arrivals.slice(0, 6).map(e => pitReminderRow(e, btn('Bring in for this', 'pit-bring-in', 'small', e.id))).join('')}</div>` : '<p class="tiny muted">Nobody waiting at pit entry. Record maintenance on a car and set a next due date or a number of laps to create a reminder.</p>'}<details class="pit-service-book"><summary>Service book <span class="badge">${reminders.length}</span><span class="tiny muted">Every service reminder, including cars already in a box</span></summary>${reminders.length ? reminders.map(e => pitReminderRow(e, busy.has(e.carId) ? '' : btn('Bring in for this', 'pit-bring-in', 'small', e.id))).join('') : '<p class="muted">No service reminders.</p>'}${viewPager(db._view?.reminders)}</details></div><div><div class="pit-road-head"><h3>Pit exit</h3><span class="tiny muted">Recent work</span><span class="pit-arrow" aria-hidden="true">→</span></div><div class="pit-exit-log" id="recent-work-content">${renderRecentWork()}</div></div></section>`;
+  // Pit entry and the service book only appear once the collection has service reminders.
+  const entry = reminders.length ? `<div><div class="pit-road-head"><span class="pit-arrow" aria-hidden="true">→</span><h3>Pit entry</h3><span class="tiny muted">Service coming up on cars with no job yet</span></div>${arrivals.length ? `<div class="pit-arrivals">${arrivals.slice(0, 6).map(e => pitReminderRow(e, btn('Bring in for this', 'pit-bring-in', 'small', e.id))).join('')}</div>` : '<p class="tiny muted">Nobody waiting at pit entry. Record maintenance on a car and set a next due date or a number of laps to create a reminder.</p>'}<details class="pit-service-book"><summary>Service book <span class="badge">${reminders.length}</span><span class="tiny muted">Every service reminder, including cars already in a box</span></summary>${reminders.length ? reminders.map(e => pitReminderRow(e, busy.has(e.carId) ? '' : btn('Bring in for this', 'pit-bring-in', 'small', e.id))).join('') : '<p class="muted">No service reminders.</p>'}${viewPager(db._view?.reminders)}</details></div>` : '';
+  const lane = `<section class="pit-lane-road${reminders.length ? '' : ' exit-only'}">${entry}<div><div class="pit-road-head"><h3>Pit exit</h3><span class="tiny muted">Recent work</span><span class="pit-arrow" aria-hidden="true">→</span></div><div class="pit-exit-log" id="recent-work-content">${renderRecentWork()}</div></div></section>`;
   const history = !query && closed.length ? `<details class="job-history pit-history" id="pit-closed-jobs"><summary>Completed & cancelled jobs <span class="badge">${closed.length}</span></summary>${jobCards(closed)}</details>` : '';
-  return `<div class="pit-lane">${wall}<p class="tiny muted pit-intro">Every car with an open job has its own box. Choose its tag to go inside and continue the work.</p>${boxes}${lane}${history}</div>`;
+  return `<div class="pit-lane">${wall}${boxes}${lane}${history}</div>`;
 }
 /** The job page as the inside of its box: a box header, then the job's own panels on the pegboard. */
 function pitBoxInside(view: JobView, body: string) {
