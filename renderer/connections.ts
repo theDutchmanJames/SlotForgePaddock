@@ -24,7 +24,8 @@ function openConnectionSettings() {
   connectionPanelOverride = true;
   switchCollection('local');
   page = 'Settings';
-  settingsSection = 'Database';
+  settingsSection = 'Integration services';
+  settingsScrollSoon();
   carId = null;
 }
 async function connectionSettingsAction(action: string) {
@@ -188,7 +189,7 @@ const connectionTime = (value: string | number | Date | null | undefined) => (va
 function remoteNotice() {
   const r = net.remote;
   if (local() || !r) return '';
-  return `<div class="note ${r.state === 'connected' ? 'info' : ''} connection-notice"><strong>${r.state === 'connected' ? 'Shared read-only view' : r.state === 'access-required' ? 'Access needs renewing · saved view' : 'Offline · saved view'}</strong> · Last checked <time data-sync-time>${esc(connectionTime(r.lastSync))}</time>. ${r.state === 'connected' ? (r.autoRefresh ? 'Changes refresh automatically.' : 'Automatic refresh is paused.') : 'These cars may be out of date. Open Settings → Database to reconnect.'}</div>`;
+  return `<div class="note ${r.state === 'connected' ? 'info' : ''} connection-notice"><strong>${r.state === 'connected' ? 'Shared read-only view' : r.state === 'access-required' ? 'Access needs renewing · saved view' : 'Offline · saved view'}</strong> · Last checked <time data-sync-time>${esc(connectionTime(r.lastSync))}</time>. ${r.state === 'connected' ? (r.autoRefresh ? 'Changes refresh automatically.' : 'Automatic refresh is paused.') : 'These cars may be out of date. Open Settings → Integration services to reconnect.'}</div>`;
 }
 function renderBasicConnections() {
   const r = net.remote,
@@ -346,19 +347,15 @@ function renderConnections() {
     `<div class="connections-grid">${renderClubConnections()}${renderPaddockPortal()}</div>` +
     renderDealershipExit() +
     renderMigrationGuidance() +
-    `<div class="note info integration-shortcut"><div><strong>${net.pending ? 'Submission awaiting acknowledgement' : legacyConnectionActive() ? 'Older connection still available' : 'Shared local library and integration services'}</strong><p>${net.pending ? 'Your retry copy is still held in this app. Open connection settings to resolve it before closing Paddock.' : legacyConnectionActive() ? 'Manage your existing public connection under Settings → Database. Its access has not changed.' : 'Find this computer’s shared library and advanced connection controls under Settings → Database.'}</p></div>${btn('Open connection settings', 'connection-settings')}</div>`
+    `<div class="note info integration-shortcut"><div><strong>${net.pending ? 'Submission awaiting acknowledgement' : legacyConnectionActive() ? 'Older connection still available' : 'Shared local library and integration services'}</strong><p>${net.pending ? 'Your retry copy is still held in this app. Open connection settings to resolve it before closing Paddock.' : legacyConnectionActive() ? 'Manage your existing public connection under Settings → Integration services. Its access has not changed.' : 'Find this computer’s shared library and advanced connection controls under Settings.'}</p></div>${btn('Open connection settings', 'connection-settings')}</div>`
   );
 }
 
-function renderSharedLibraryStatus() {
+/** Settings → Library file, the shared-library part, without a panel round it. */
+function sharedLibraryBody() {
   const s = net.sharedFile;
-  if (!s)
-    return panel(
-      'Shared local library',
-      '<p class="muted">Library status is unavailable. The current collection path is shown below.</p>'
-    );
-  return panel(
-    'Shared local library',
+  if (!s) return '<p class="muted">Library status is unavailable. The current collection path is shown below.</p>';
+  return (
     `<p>${badge(s.shared ? 'Shared file in use' : 'Separate local collection', s.shared ? 'good' : '')} <strong>${esc(s.name)}</strong></p><p>${s.shared ? 'Compatible Paddock and Timing installations on this computer use this same library. No connection code or Dealership Mode is needed. Either app can use the library while the other is closed.' : 'This session is not using the shared local library. Enabling a network or local HTTP service does not change its storage.'}</p>${clubState?.active ? '<p class="note info">You are viewing a Dealership copy. The shared local library shown here is this computer’s own collection; the selected copy is listed separately below.</p>' : ''}<h3>Library folder</h3><div class="settings-path">${esc(s.folder || 'Unavailable')}</div><h3>Database file</h3><div class="settings-path">${esc(s.file || 'Unavailable')}</div>${s.shared && s.file ? `<div class="actions mt">${btn('Move library…', 'library-move')}</div><p class="tiny muted">Move the library to another folder on this computer. Paddock restarts to do this; Timing follows automatically.</p>` : ''}<p class="tiny muted">Database identity: ${esc(s.databaseId)}. This identifies the opened library, not whether Timing is currently running.</p>`
   );
 }

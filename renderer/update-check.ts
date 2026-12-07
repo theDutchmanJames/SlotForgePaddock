@@ -1,5 +1,5 @@
 'use strict';
-// "A new version is available": a quiet notice in the top bar, plus Settings → Database → Updates.
+// "A new version is available": a quiet notice in the top bar, plus Settings → Updates.
 /** UpdateCheck.status() in src/update-check.cts, as the main process answers it. */
 interface UpdateStatus {
   enabled: boolean;
@@ -45,7 +45,7 @@ async function loadUpdateStatus() {
 /** Updates what is on screen without rebuilding the page the user is working on. */
 function showUpdateState() {
   if (!updateAppReady()) return;
-  if (page === 'Settings' && settingsSection === 'Database') {
+  if (page === 'Settings') {
     // Never redraw under an open form or a running action; the next redraw shows it.
     if (!document.querySelector<HTMLDialogElement>('#dialog')?.open && !actionBusy && !modalSaving) render();
     return;
@@ -74,11 +74,12 @@ function updateWhen(ms: number) {
   return new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-function renderUpdateSettings() {
+/** Settings → Updates, without a panel round it. */
+function updateSettingsBody() {
   const s = updateState;
   if (!s) {
     void loadUpdateStatus();
-    return panel('Updates', '<p class="muted">Loading…</p>');
+    return '<p class="muted">Loading…</p>';
   }
   let state;
   if (s.checking) state = 'Checking…';
@@ -104,7 +105,7 @@ function renderUpdateSettings() {
     (s.latest
       ? '<p class="tiny muted mt">Download opens the release page in your browser. Make a backup, close Paddock, then install the new version as before; your collection stays where it is.</p>'
       : '');
-  return panel('Updates', body);
+  return body;
 }
 
 async function updateAction(action: string) {
@@ -117,7 +118,7 @@ async function updateAction(action: string) {
     updateState = await api('updateCheck', 'skip', { version: updateState?.latest?.version });
     showUpdateState();
     toast(
-      'Paddock will remind you again when a newer version appears. Settings → Database → Updates has the download.'
+      'Paddock will remind you again when a newer version appears. Settings → Updates has the download.'
     );
     return true;
   }

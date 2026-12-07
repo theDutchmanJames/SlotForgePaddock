@@ -1,5 +1,5 @@
 'use strict';
-// Settings → Database → Automatic backups. The settings live on this computer, not in the collection.
+// Settings → Backups. The settings live on this computer, not in the collection.
 /** AutoBackup.status() in src/auto-backup.cts, as the main process answers it. */
 interface AutoBackupStatus {
   enabled: boolean;
@@ -42,7 +42,7 @@ async function loadAutoBackupStatus() {
   } finally {
     autoBackupLoading = false;
   }
-  if (page === 'Settings' && settingsSection === 'Database') render();
+  if (page === 'Settings') render();
 }
 
 function autoBackupNextText(s: AutoBackupStatus) {
@@ -52,14 +52,15 @@ function autoBackupNextText(s: AutoBackupStatus) {
   return autoBackupWhen(s.nextDue);
 }
 
-function renderAutoBackupSettings() {
+/** Settings → Backups, without a panel round it (settings-page.ts gives each section its own heading). */
+function autoBackupSettingsBody() {
   // A failure has only its message, so past the check below the state is the status.
   const s = autoBackupState as (AutoBackupStatus & Partial<AutoBackupFailure>) | null;
   if (!s) {
     void loadAutoBackupStatus();
-    return panel('Automatic backups', '<p class="muted">Loading…</p>');
+    return '<p class="muted">Loading…</p>';
   }
-  if (s.error) return panel('Automatic backups', `<p class="note warning">${esc(s.error)}</p>`);
+  if (s.error) return `<p class="note warning">${esc(s.error)}</p>`;
   const last = s.lastSuccess
     ? `${autoBackupWhen(s.lastSuccess.at)} · ${autoBackupSize(s.lastSuccess.size)}`
     : 'None yet';
@@ -89,7 +90,7 @@ function renderAutoBackupSettings() {
     `${btn('Open folder', 'auto-backup-open', 'outline')}` +
     `${btn(icon('database') + ' Back up now', 'auto-backup-run')}</div>` +
     '<p class="tiny muted mt">Only automatic backups of this collection are removed when there are more than you keep. Your own backups and other files in the folder are never touched. Settings here apply to this computer only.</p>';
-  return panel('Automatic backups', body);
+  return body;
 }
 
 async function autoBackupAction(action: string) {

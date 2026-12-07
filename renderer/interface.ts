@@ -58,14 +58,7 @@ const uiSectionIcons = {
   'Photos & documents': 'photos',
   'History': 'history'
 };
-const uiSettingsSections = [
-  ['Appearance', 'palette'],
-  ['Welcome banner', 'banner'],
-  ['Database', 'database'],
-  ['Custom fields', 'list'],
-  ['Saved views', 'bookmark']
-];
-let settingsSection = 'Appearance';
+let settingsSection = 'Backups'; // see settings-page.ts
 function uiTile(name: string, tone = 'accent') {
   return `<span class="section-icon tone-${tone}">${icon(name)}</span>`;
 }
@@ -280,79 +273,6 @@ function renderExchangeDesign(): string {
     `<details class="panel transfer-help mt"><summary>What is included in a Timing import?</summary><p class="muted mt">SlotForge Timing version 1 JSON exports can contain one or several cars. Timing tyre information becomes rear tyres. Lap/service counters and custom values are retained as reference notes, not live statistics. Photo framing and race sessions are not imported. Previously imported Timing IDs are recognised; separately entered cars are not matched by name.</p><p class="muted">Car-sharing packages exclude private ownership, storage, prices and documents. Timing and RaceCoordinatorAI live connections remain planned for a later release.</p></details>`
   );
 }
-function renderSettingsDesign() {
-  if (!local())
-    return (
-      empty(
-        'Settings belong to your local database',
-        'Switch to your collection to change preferences and custom fields.'
-      ) + btn('Open connection settings', 'connection-settings')
-    );
-  return (
-    heading('Settings', 'Make SlotForge feel like your own workshop.') +
-    `<div class="settings-layout"><nav class="rail settings-rail" aria-label="Settings sections">${uiSettingsSections.map(([name, ic]) => `<button type="button" data-action="settings-section" data-id="${name}" class="${settingsSection === name ? 'active' : ''}" aria-current="${settingsSection === name ? 'page' : 'false'}">${icon(ic)}${name}</button>`).join('')}</nav><div class="stack settings-content">${renderSettingsSection()}</div></div>`
-  );
-}
-function renderSettingsSection() {
-  if (settingsSection === 'Appearance') return renderAppearance('theme');
-  if (settingsSection === 'Welcome banner') return renderAppearance('banner');
-  const storage = db._view?.storage,
-    storageSize = (n: number) =>
-      Number.isFinite(n)
-        ? (n / (n >= 1073741824 ? 1073741824 : 1048576)).toLocaleString(undefined, { maximumFractionDigits: 1 }) +
-          (n >= 1073741824 ? ' GiB' : ' MiB')
-        : 'Unavailable';
-  const storageInfo = storage
-    ? '<h3 class="mt">Storage usage</h3>' +
-      dl([
-        ['Database file', storageSize(storage.fileBytes)],
-        [
-          'Unique photos & documents (encoded)',
-          storageSize(storage.mediaBytes) +
-            ' · ' +
-            storage.mediaCount +
-            (storage.mediaCount === 1 ? ' asset' : ' assets')
-        ],
-        ['Media retained for recovery & sync', storageSize(storage.retainedMediaBytes)],
-        ['Logical collection', storageSize(storage.logicalBytes)],
-        ['Working metadata / limit', storageSize(storage.metadataBytes) + ' / ' + storageSize(storage.metadataLimit)],
-        ['Free space on this drive', storageSize(storage.freeBytes)]
-      ]) +
-      '<p class="tiny muted">The file includes records, indexes, recovery data and reusable space. Shared images are stored once. Photos and documents have no collection-wide size cap; individual file limits and available disk space still apply. Working metadata has a separate memory safeguard. Keep portable backups on another drive.</p>'
-    : '';
-  if (settingsSection === 'Database')
-    return (
-      renderSharedLibraryStatus() +
-      renderAutoBackupSettings() +
-      renderUpdateSettings() +
-      renderIntegrationSettings() +
-      panel(
-        clubState?.active ? 'Selected Dealership copy' : 'Current collection',
-        dl([
-          ['Database name', db.settings.name],
-          ['Version', version],
-          ['Autosave', 'After every change']
-        ]) +
-          storageInfo +
-          `<div class="actions mt">${btn(icon('edit') + ' Edit preferences', 'preferences', 'primary')}${btn(icon('database') + ' Back up database', 'backup')}${btn('Export previous revision', 'backup-previous', 'outline')}${btn('Reset database…', 'database-reset', 'danger')}</div><h3 class="mt">Data location</h3><div class="settings-path">${esc(dataPath)}</div><p class="tiny muted mt">Portable .sfpbackup files stream records and original media separately. Legacy JSON backups remain supported. SQLite keeps the preceding committed revision internally. Original JSON collections remain untouched after migration; restoring a backup also creates a separate recovery backup.</p>`
-      )
-    );
-  if (settingsSection === 'Custom fields')
-    return panel(
-      'Custom car fields',
-      `<p class="muted">Add the details that matter to your collection. Custom fields are private and included in complete backups. Choose the car section each one shows in, rename, reorder or delete them under Library › Custom fields.</p>${db.customFields.map((f) => `<div class="list-row"><strong>${esc(f.label)}</strong><span class="tiny muted">${esc(CustomFields.section(f))}</span><span class="badge">${esc(CustomFields.TYPES[f.type as keyof typeof CustomFields.TYPES] || f.type)}</span></div>`).join('') || '<p class="muted">No custom fields yet.</p>'}<div class="actions mt">${btn(icon('plus') + ' Add custom field', 'custom-add', 'primary')}${btn(icon('library') + ' Open in Library', 'custom-library')}</div>`
-    );
-  return panel(
-    'Saved views',
-    db.views
-      .map(
-        (v) =>
-          `<div class="list-row"><div><strong>${esc(v.name)}</strong><div class="tiny muted">${esc(v.query || 'All cars')} · ${esc(v.mode)}</div></div><div class="actions">${btn('Open', 'open-saved-view', 'small', v.id)}${binBtn('Remove saved view', 'delete-view', v.id)}</div></div>`
-      )
-      .join('') ||
-      '<p class="muted">Save a view from Cars to remember your search, usage filters, columns and layout.</p>'
-  );
-}
 function libraryRail() {
   const keys = ['maker', 'location', 'tech_motor', 'tech_rearTyres', 'raceClass', 'track', 'driver'],
     items = keys.map(k => choiceCatalogue!.choices.find((f) => f.key === k)).filter(Boolean) as CollectionFieldInfo[];
@@ -430,15 +350,17 @@ function renderGeneralJobDesign(m: JobView, head: string) {
 async function interfaceAction(action: string, id: string | undefined) {
   switch (action) {
     case 'settings-section':
-      if (!uiSettingsSections.some(([s]) => s === id)) return true;
-      settingsSection = id!;
+      if (!id || settingsSectionName(id) !== (settingsAliases[id] || id)) return true;
+      settingsSection = settingsSectionName(id);
       render();
+      settingsScrollSoon();
       return true;
     case 'settings-welcome':
       settingsSection = 'Welcome banner';
       page = 'Settings';
       carId = null;
       render();
+      settingsScrollSoon();
       return true;
     case 'open-review-inbox':
       openReview('Incoming cars');

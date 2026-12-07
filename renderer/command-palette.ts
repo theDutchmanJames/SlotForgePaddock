@@ -61,7 +61,7 @@ const PALETTE_COMMANDS: PaletteItem[] = [
     run: () => paletteRunAction('backup')
   },
   {
-    label: 'Settings: Database and backups',
+    label: 'Settings: Backups and your data',
     detail: 'Automatic backups, updates, library',
     keys: `${MOD} ,`,
     run: () => paletteGo('Settings', 'Database')
@@ -105,6 +105,7 @@ function paletteGo(targetPage: string, targetSection: string) {
   page = targetPage;
   if (targetPage === 'Settings' && targetSection) settingsSection = targetSection;
   render();
+  if (targetPage === 'Settings') settingsScrollSoon();
   paletteFocusPage();
 }
 
@@ -421,7 +422,7 @@ document.addEventListener('keydown', event => {
   }
   if (mod && event.key === ',') {
     event.preventDefault();
-    paletteGo('Settings', settingsSection || 'Appearance');
+    paletteGo('Settings', settingsSection || 'Backups');
     return;
   }
   if (typing) return;

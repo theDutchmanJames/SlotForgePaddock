@@ -1,0 +1,55 @@
+/* Settings, option A "Safety check first": the answers on top, then a side list grouped by task.
+   The quiet sheets, slim rows and paths come from settings-restyle.css. */
+#main[data-page="Settings"]{--set-ok:var(--green,#3fae6a);--set-warn:var(--amber,#e0a23a)}
+
+/* is my data safe? */
+.settings-check{margin:0 0 22px;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
+.settings-check>header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:14px 18px 12px;border-bottom:1px solid var(--line)}
+.settings-check>header h2{margin:0;font:italic 700 24px/1 var(--font-cond);text-transform:uppercase;letter-spacing:.02em}
+.settings-pill{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border:1px solid var(--line);border-radius:11px;font-size:11.5px;font-weight:600;white-space:nowrap;color:var(--muted)}
+.settings-pill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.settings-pill.ok{color:var(--set-ok);border-color:color-mix(in srgb,var(--set-ok) 40%,var(--line))}.settings-pill.ok::before{background:var(--set-ok)}
+.settings-pill.warn{color:var(--set-warn);border-color:color-mix(in srgb,var(--set-warn) 45%,var(--line))}.settings-pill.warn::before{background:var(--set-warn)}
+.settings-answers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.settings-answer{display:flex;flex-direction:column;gap:6px;min-width:0;padding:16px 18px;border-left:1px solid var(--line)}
+.settings-answer:first-child{border-left:0}
+.settings-answer-head{display:flex;align-items:center;gap:9px;font-size:14px}
+.settings-answer p{margin:0;font-size:12.5px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+.settings-answer p b{color:var(--ink);font-weight:600}
+.settings-answer .mono{font-family:var(--font-mono);font-size:12px}
+.settings-answer .actions{margin-top:auto;padding-top:6px;display:flex;flex-wrap:wrap;gap:6px}
+.settings-mark{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:color-mix(in srgb,var(--set-ok) 18%,var(--panel));color:var(--set-ok)}
+.settings-mark svg{width:14px;height:14px;stroke-width:2.2}
+.settings-answer.is-warn{background:color-mix(in srgb,var(--set-warn) 7%,var(--panel))}
+.settings-answer.is-warn .settings-mark{background:color-mix(in srgb,var(--set-warn) 22%,var(--panel));color:var(--set-warn)}
+.settings-answer.is-info .settings-mark{background:color-mix(in srgb,var(--ink) 9%,var(--panel));color:var(--muted)}
+.settings-spin{flex:none;width:18px;height:18px;margin:2px;border:2px solid color-mix(in srgb,var(--ink) 15%,transparent);border-top-color:var(--accent);border-radius:50%;animation:settings-spin .8s linear infinite}
+@keyframes settings-spin{to{transform:rotate(360deg)}}
+.settings-check>footer{display:flex;flex-wrap:wrap;gap:6px 18px;padding:9px 18px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg) 45%,var(--panel));font-size:12px;color:var(--muted)}
+.settings-check>footer b{color:var(--ink);font-weight:600;font-family:var(--font-mono);font-size:11.5px}
+
+/* the side list, grouped by task */
+#main[data-page="Settings"] .settings-shell{grid-template-columns:230px minmax(0,1fr);gap:24px}
+#main[data-page="Settings"] .settings-rail{display:flex;flex-direction:column}
+.settings-rail-label{padding:12px 10px 4px;font:700 10.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.settings-rail-label:first-child{padding-top:2px}
+#main[data-page="Settings"] .settings-rail button{display:flex;align-items:center;gap:10px;width:100%;text-align:left}
+.settings-dot{margin-left:auto;flex:none;width:7px;height:7px;border-radius:50%;background:var(--set-warn)}
+
+/* one section: a heading line, then its quiet sheet */
+.settings-sec{scroll-margin-top:16px;margin-bottom:14px}
+.settings-sec-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 2px 10px}
+.settings-sec-head h2{margin:0;font:italic 700 22px/1.1 var(--font-cond);text-transform:uppercase;letter-spacing:.02em}
+.settings-sec-head p{margin:0;font-size:13px;color:var(--muted)}
+.settings-kept{margin-left:auto;padding:2px 9px;border:1px solid var(--line);border-radius:11px;font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap}
+.settings-sec-body{padding:14px 18px 8px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.settings-sec-body>p:first-child{margin-top:0;color:var(--muted);font-size:13px}
+.settings-sec-body>.panel,.settings-sec-body>details.panel{margin:0 0 12px}
+/* integration services keeps its own fold-out panels; no sheet round a sheet */
+#settings-sec-integration-services .settings-sec-body{padding:0;border:0;background:none}
+.settings-sec.is-current .settings-sec-head h2{color:var(--accent)}
+
+@media(max-width:1100px){.settings-answers{grid-template-columns:repeat(2,minmax(0,1fr))}.settings-answer:nth-child(3){border-left:0}.settings-answer:nth-child(n+3){border-top:1px solid var(--line)}}
+@media(max-width:900px){#main[data-page="Settings"] .settings-shell{grid-template-columns:1fr}}
+@media(max-width:560px){.settings-answers{grid-template-columns:1fr}.settings-answer{border-left:0}.settings-answer+.settings-answer{border-top:1px solid var(--line)}.settings-kept{margin-left:0}}
+@media(prefers-reduced-motion:reduce){.settings-spin{animation:none}}

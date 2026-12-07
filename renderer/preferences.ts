@@ -47,24 +47,17 @@ function themeOptions(selected: string) {
     ([key, name]) => `<option value="${key}" ${key === selected ? 'selected' : ''}>${esc(name)}</option>`
   ).join('');
 }
-function renderAppearance(part = 'all') {
-  const theme = panel(
-    'App theme',
-    `<p class="muted">The same colour choices as SlotForge Timing. Preferences are saved with this database.</p><div class="theme-grid" role="group" aria-label="App theme">${Theme.THEMES.map(([key, name]) => `<button type="button" class="theme-tile" data-theme="${key}" data-theme-pick="${key}" data-action="choose-theme" data-id="${key}" aria-pressed="${db.settings.theme === key}"><span class="theme-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>${db.settings.theme === key ? '✓ ' : ''}${esc(name)}</span></button>`).join('')}</div><div class="actions mt">${btn('Edit custom colours', 'custom-colors')}</div>`
-  );
-  const banner = panel(
-    'Welcome banner',
-    `<p class="muted">Make the three lines on Overview your own.</p><div class="banner-preview">${bannerMarkup(db.settings)}</div><div class="actions mt">${btn('Edit banner text', 'edit-banner')}</div>`
-  );
-  const zoom = panel(
-    'Interface size',
-    `<p class="muted">Resize text, buttons and menus together. Saved on this computer for all your collections.</p><div class="actions ui-scale-controls"><label class="field">Size<select id="ui-scale">${UiScale.levels.map(n => `<option value="${n}" ${UiScale.current === n ? 'selected' : ''}>${n}%${n === 100 ? ' (standard)' : ''}</option>`).join('')}</select></label><button type="button" class="btn" id="ui-scale-reset">Reset to 100%</button></div>`
-  );
-  return part === 'theme'
-    ? theme + zoom + renderBackgroundPreference()
-    : part === 'banner'
-      ? banner
-      : theme + zoom + renderBackgroundPreference() + banner;
+/** Settings → Theme, without a panel round it. */
+function themeSettingsBody() {
+  return `<p class="muted">The same colour choices as SlotForge Timing. Preferences are saved with this database.</p><div class="theme-grid" role="group" aria-label="App theme">${Theme.THEMES.map(([key, name]) => `<button type="button" class="theme-tile" data-theme="${key}" data-theme-pick="${key}" data-action="choose-theme" data-id="${key}" aria-pressed="${db.settings.theme === key}"><span class="theme-swatches" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>${db.settings.theme === key ? '✓ ' : ''}${esc(name)}</span></button>`).join('')}</div><div class="actions mt">${btn('Edit custom colours', 'custom-colors')}</div>`;
+}
+/** Settings → Welcome banner, without a panel round it. */
+function bannerSettingsBody() {
+  return `<p class="muted">Make the three lines on Overview your own.</p><div class="banner-preview">${bannerMarkup(db.settings)}</div><div class="actions mt">${btn('Edit banner text', 'edit-banner')}</div>`;
+}
+/** Settings → Interface size, without a panel round it. */
+function sizeSettingsBody() {
+  return `<p class="muted">Resize text, buttons and menus together. Saved on this computer for all your collections.</p><div class="actions ui-scale-controls"><label class="field">Size<select id="ui-scale">${UiScale.levels.map(n => `<option value="${n}" ${UiScale.current === n ? 'selected' : ''}>${n}%${n === 100 ? ' (standard)' : ''}</option>`).join('')}</select></label><button type="button" class="btn" id="ui-scale-reset">Reset to 100%</button></div>`;
 }
 function paletteFor(key: string) {
   const tile = document.querySelector('[data-theme-pick="' + key + '"]');
@@ -173,11 +166,11 @@ document.getElementById('dialog')!.addEventListener('close', () => {
   colorDraft = null;
 });
 
-function renderBackgroundPreference() {
+/** Settings → Background mode, without a panel round it. Empty when the main process gave no status. */
+function backgroundSettingsBody() {
   const b = net.background;
   if (!b) return '';
-  return panel(
-    'Keep Paddock available',
+  return (
     `<p class="muted">Optionally keep this same Paddock process running when you close its window. Timing and Telemetry can continue using enabled connections. This does not enable LAN sharing. Compatible service clients can also start Paddock through its enabled local service registration.</p><p>${badge(b.enabled && b.ready ? 'Background mode on' : 'Background mode off', b.enabled && b.ready ? 'good' : '')}</p>${b.error ? `<p class="note">${esc(b.error)}</p>` : ''}<div class="actions">${btn(b.enabled ? 'Turn background mode off' : 'Keep running when window closes', 'background-mode')}</div><p class="tiny muted">Reopen Paddock using its tray or menu-bar icon, or launch it again. Choose “Quit Paddock completely” from the icon’s menu to stop it. Timing can read and write the shared local file without Paddock running. Network and local HTTP clients, and Paddock Portal, need their Paddock service running. Your computer can still sleep.</p>`
   );
 }

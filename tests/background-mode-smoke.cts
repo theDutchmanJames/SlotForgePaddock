@@ -28,10 +28,10 @@ async function run(win: import('electron').BrowserWindow){
  await send(f.correction);await js("await loadView();true");assert.equal(await js("db._view.resultInbox.total"),1);assert.match(await js("document.querySelector('#main').innerText"),/Corrected/i);
  const token=service.token;powerMonitor.emit('suspend');powerMonitor.emit('resume');await service.recover();assert.equal(service.token,token);
  win.close();app.emit('activate');assert.equal(win.isVisible(),true);win.close();await js("await api('network','background-mode',{enabled:false});true");assert.equal(win.isVisible(),true);
- await js("page='Settings';settingsSection='Appearance';await loadView();true");assert.match(await js("document.querySelector('#main').innerText"),/Keep Paddock available/i);
+ await js("page='Settings';settingsSection='Background mode';await loadView();true");assert.match(await js("document.querySelector('#main').innerText"),/Keep Paddock available/i);
  await js("document.querySelector('[data-action=background-mode]').click()");for(let i=0;i<100&&!(await js("net.background.enabled"));i++)await wait(20);assert.equal(await js("net.background.enabled"),true);
  await js("document.querySelector('[data-action=background-mode]').scrollIntoView({block:'center'})");win.setSize(1440,980);await wait(150);await win.webContents.capturePage();await wait(50);fs.writeFileSync(path.join(__dirname,'..','.qa','phase-two-settings.png'),(await win.webContents.capturePage()).toPNG());
- await js("page='Settings';settingsSection='Database';connectionPanels.advanced=true;await loadView();true");assert.match(await js("document.querySelector('#main').innerText"),/Local service ready/i);assert.match(await js("document.querySelector('#main').innerText"),/Retry local service/i);
+ await js("page='Settings';settingsSection='Integration services';connectionPanels.advanced=true;await loadView();true");assert.match(await js("document.querySelector('#main').innerText"),/Local service ready/i);assert.match(await js("document.querySelector('#main').innerText"),/Retry local service/i);
  assert.equal(errors.length,0);success=true;trayMenu.at(-1)!.click();
 }
 const deadline=setTimeout(()=>{console.error('Background smoke timed out');app.exit(1);},30000);

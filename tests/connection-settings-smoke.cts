@@ -10,7 +10,7 @@ module.exports=async(win: import('electron').BrowserWindow,store: import('../typ
  await wait('!!db&&!viewPendingKey');store.mutate('car.save',{data:{name:'Settings test car'}});
  await click('[data-action="nav"][data-id="Connections"]');assert.equal(await js('!!document.querySelector("[data-action=start-sharing]")'),false);assert.equal(await js('!!document.querySelector("[data-action=local-library-access]")'),false);
  const order=await js('document.querySelector("#main").innerText');assert(order.indexOf('Dealership Mode')<order.indexOf('Paddock Portal'));await photo('connections-dark');checks.push('Connections contains Dealership then Portal; no legacy host or local-service controls');
- await click('[data-action="nav"][data-id="Settings"]');await click('[data-action="settings-section"][data-id="Database"]');assert.equal(await js('document.querySelector("[data-connection-panel=advanced]").open'),false);
+ await click('[data-action="nav"][data-id="Settings"]');await click('[data-action="settings-section"][data-id="Integration services"]');assert.equal(await js('document.querySelector("[data-connection-panel=advanced]").open'),false);
  assert.equal(await js('net.sharedFile.file'),store.file);assert.equal(await js('net.sharedFile.databaseId'),store.data.id);assert.equal(await js('db.cars.length'),0);await photo('database-collapsed');
  checks.push('Database settings show canonical file and identity without loading car records; advanced services start collapsed');
  await click('[data-connection-panel="advanced"]>summary');await wait('net.localLibrary.available');const token=localLibrary.token,id=store.data.id;

@@ -96,7 +96,7 @@ module.exports=async(win: import('electron').BrowserWindow,store: import('../typ
   await click('[data-action="install-stock"]');await fill({quantity:'2',position:'Rear axle',field:'rearTyres'});await submit();assert.equal(store.data.installations.length,1);
   await click('[data-action="nav"][data-id="Cars"]');await click('[data-action="mode"][data-id="table"]');await wait(`!!document.querySelector('table')`);await click('[data-action="open-car"]');await click('[data-action="add-work"]');await fill({title:'Braid inspection',task:'Braids',nextDue:'2026-11-20'});await submit();assert.ok(store.data.events.some((e: import('../types/domain.js').CarEvent)=>e.title==='Braid inspection'));
   for(const name of ['Overview','Cars','Parts','Workshop','Connections','Import & Export','Settings']){await click(`[data-action="nav"][data-id="${name}"]`);await wait(`document.querySelector('#main').innerText.length>30`);}
-  await click('[data-action="settings-section"][data-id="Database"]');await click('[data-action="preferences"]');await fill({name:'QA collection',theme:'light'});await submit();await wait(`document.documentElement.dataset.theme==='light'`);
+  await click('[data-action="settings-section"][data-id="Library file"]');await click('[data-action="preferences"]');await fill({name:'QA collection',theme:'light'});await submit();await wait(`document.documentElement.dataset.theme==='light'`);
   await click('[data-action="preferences"]');await fill({name:'QA collection',theme:'dark'});await submit();
   const qa=path.join(__dirname,'..','.qa');
   fs.mkdirSync(qa,{recursive:true});
