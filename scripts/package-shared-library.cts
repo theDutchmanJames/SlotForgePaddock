@@ -30,12 +30,18 @@ fs.cpSync(
   { recursive: true, filter: (file) => fs.statSync(file).isDirectory() || /\.(?:md|json)$/.test(file) }
 );
 fs.copyFileSync(path.join(root, 'LICENSE'), path.join(destination, 'LICENSE'));
+// The version is the one the library reports (`version` in packages/shared-library/index.cts).
+const versionMatch = /\bversion\s*:\s*'(\d+\.\d+\.\d+)'/.exec(
+  fs.readFileSync(path.join(destination, 'index.cjs'), 'utf8')
+);
+if (!versionMatch) throw Error('packages/shared-library/index.cts reports no version.');
+const version = versionMatch[1];
 fs.writeFileSync(
   path.join(destination, 'package.json'),
   JSON.stringify(
     {
       name: '@slotforge/shared-library',
-      version: '1.1.0',
+      version,
       main: 'index.cjs',
       types: 'index.d.cts',
       private: true,
@@ -58,8 +64,28 @@ function walk(folder: string) {
   }
 }
 walk(destination);
+// A version already handed to Timing must always mean the same files: otherwise two different
+// packages would carry one version number. Change the code, raise the version.
+const releasesFile = process.env.SF_LIBRARY_RELEASES || path.join(__dirname, 'shared-library-releases.json');
+const released: Record<string, string> = JSON.parse(fs.readFileSync(releasesFile, 'utf8')).releases;
+const fingerprint = crypto
+  .createHash('sha256')
+  .update(files.map((f) => f.path + ' ' + f.sha256).join('\n'))
+  .digest('hex');
+if (released[version] && released[version] !== fingerprint) {
+  // The destination was empty (or new) before this run: everything in it was written above.
+  fs.rmSync(destination, { recursive: true, force: true });
+  throw Error(
+    `Shared library ${version} was already handed out with different files. ` +
+      'Raise the version in packages/shared-library/index.cts, then package again.'
+  );
+}
 fs.writeFileSync(
   path.join(destination, 'MANIFEST.json'),
   JSON.stringify({ engineVersion: '1.0.0', files }, null, 2) + '\n'
 );
-console.log(JSON.stringify({ destination, files: files.length }));
+console.log(
+  JSON.stringify({ destination, version, files: files.length, fingerprint, released: released[version] === fingerprint })
+);
+if (!released[version])
+  console.log(`After handing ${version} to Timing, add it to scripts/shared-library-releases.json: "${version}": "${fingerprint}"`);

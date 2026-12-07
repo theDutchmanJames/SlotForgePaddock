@@ -34,7 +34,7 @@ If the move is interrupted (crash or power cut), the next start finishes it when
 - Common facade and exact contract: `packages/shared-library/index.cjs` and `CONTRACT.md`.
 - Paddock-owned domain engine: `src/shared-library-*.cjs`.
 - Timing-owned, read-only old-storage converter: vendored `src/timing-legacy/`, including its manifest.
-- Reproducible engine package: `node scripts/package-shared-library.cts <empty destination>`.
+- Reproducible engine package: `node scripts/package-shared-library.cts <empty destination>`. Its version is the one `packages/shared-library/index.cts` reports. Versions already handed to Timing are recorded with a fingerprint of their files in `scripts/shared-library-releases.json`, and a recorded version is never packaged with different files: raise the version first.
 - Ordinary startup activation: `src/shared-library-activation.json`, **enabled** after joint qualification with the matching Timing shared-folder implementation. No connection or import workflow is required.
 
 The canonical library registration is per OS account. An existing registered database which is missing or corrupt is never silently replaced with an empty collection. A deliberate restore/reset rotates recovery identity; uncertain old commands cannot be silently resubmitted. A durable replacement receipt allows registration recovery if the owning process stops after replacing the database.
