@@ -110,6 +110,12 @@ module.exports=async(win: import('electron').BrowserWindow,store: import('../typ
   await click('[data-action="nav"][data-id="Cars"]');await click('[data-action="open-car"]');await click('[data-action="section"][data-id="Photos & documents"]');
   const imagePath=path.join(qa,'fixture.png');fs.writeFileSync(imagePath,(await win.webContents.capturePage()).toPNG());dialog.showOpenDialog=async()=>({canceled:false,filePaths:[imagePath]});
   await click('[data-action="main-photo"]');await wait(`!!document.querySelector('.photo-grid img')`);assert.ok(store.data.cars.some((c: import('../types/domain.js').Car)=>c.picture==='data:image/png;base64,'+fs.readFileSync(imagePath).toString('base64')));await wait(`document.querySelector('.photo-grid img').naturalWidth>0`);
+  // A photo dragged in from Explorer onto the car page joins the car's gallery (it already has a main photo).
+  const dropPhoto=(name: string,selector: string)=>js<string>(`(()=>{const bytes=Uint8Array.from(atob('${fs.readFileSync(imagePath).toString('base64')}'),c=>c.charCodeAt(0)),t=new DataTransfer();t.items.add(new File([bytes],${JSON.stringify(name)},{type:'image/png'}));const at=document.querySelector(${JSON.stringify(selector)});at.dispatchEvent(new DragEvent('dragover',{bubbles:true,cancelable:true,dataTransfer:t}));const shown=at.closest('.photo-drop-target')?.dataset.photoDrop||'';at.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:t}));return shown})()`);
+  const droppedOn=store.data.cars.find((c: import('../types/domain.js').Car)=>c.picture)!;
+  assert.match(await dropPhoto('dropped.png','.photo-grid'),/Drop to add the photo to /);
+  await wait(`document.querySelectorAll('.photo-grid img').length===2`);assert.equal(store.data.cars.find((c: import('../types/domain.js').Car)=>c.id===droppedOn.id)!.photos.length,1);
+  await dropPhoto('notes.txt','.photo-grid');await wait(`document.querySelector('#toast.error')?.textContent.includes('not a PNG, JPEG or WebP')`);
   await click('[data-action="section"][data-id="Performance"]');await click('[data-action="add-test"]');await fill({track:'QA track',laps:'12',best:'6.42',notes:'Stable'});await submit();assert.equal(store.data.tests.length,1);
   const originalCar=store.data.cars.find((c: import('../types/domain.js').Car)=>c.name==='Smoke test Corvette')!.id; // fixture has it
   // A settings-only setup must return the currently tracked tyres to used spares.

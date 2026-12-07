@@ -61,3 +61,12 @@ html body .club-banner{border:1px solid var(--line);border-left:2px solid var(--
 html body .club-banner.club-outdated{border-color:var(--line);border-left-color:var(--amber);background:var(--panel)}
 html body .club-connections{border:1px solid var(--line);border-top:1px solid var(--line);border-radius:12px;box-shadow:none}
 html body .club-connections .panel-heading{background:none;border-bottom:1px solid var(--line)}
+
+/* Photos dragged in from Explorer (renderer/photo-drop.ts): the place a drop would land, with what it will do. */
+.photo-drop-target{outline:2px dashed var(--accent)!important;outline-offset:3px}
+.photo-drop-target:not(dialog){position:relative} /* A form stays where the browser put it. */
+.photo-drop-target::after{content:attr(data-photo-drop);position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:20;max-width:90%;padding:7px 14px;border-radius:7px;background:var(--accent);color:var(--on-accent);font:600 13px/1.3 'Segoe UI',system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;box-shadow:var(--shadow)}
+tbody tr.photo-drop-target::after{content:none}
+dialog.photo-drop-target{outline-offset:-4px}
+.car-card.photo-drop-target::after{top:30%}
+main.photo-drop-target::after{position:fixed;top:auto;bottom:90px}

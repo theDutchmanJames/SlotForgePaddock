@@ -798,11 +798,24 @@ async function files(action: string, p: any = {}) { // any: untrusted IPC payloa
     if (r.canceled) return null;
     const file = r.filePaths[0];
     if (fs.statSync(file).size > 25 * 1024 * 1024) throw new Error('Choose an image smaller than 25 MB.');
-    const bytes = fs.readFileSync(file),
-      input = nativeImage.createFromBuffer(bytes);
+    return importPhoto(path.basename(file), fs.readFileSync(file));
+  }
+  if (action === 'image-drop') {
+    // A photo dragged in from Explorer: the window reads the dropped file, this checks it exactly
+    // like a picked one. No path crosses over, so the window cannot ask for any other file.
+    const name = typeof p.name === 'string' ? path.basename(p.name).slice(0, 255) : '';
+    if (!/\.(?:png|jpe?g|webp)$/i.test(name)) throw new Error('Drop a PNG, JPEG or WebP photo.');
+    // Base64 text: IPC payloads pass through media.expand(), which keeps strings as they are.
+    if (typeof p.base64 !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(p.base64))
+      throw new Error('This image could not be opened.');
+    if (p.base64.length > Math.ceil((25 * 1024 * 1024) / 3) * 4) throw new Error('Choose an image smaller than 25 MB.');
+    return importPhoto(name, Buffer.from(p.base64, 'base64'));
+  }
+  async function importPhoto(name: string, bytes: Buffer) {
+    const input = nativeImage.createFromBuffer(bytes);
     if (input.isEmpty()) throw new Error('This image could not be opened.');
     try {
-      return { name: path.basename(file), data: require('./photo-import.cjs').originalPhoto(bytes) };
+      return { name, data: require('./photo-import.cjs').originalPhoto(bytes) };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'PHOTO_TOO_LARGE') throw error;
       const choice = await dialog.showMessageBox(win, {
@@ -819,7 +832,7 @@ async function files(action: string, p: any = {}) { // any: untrusted IPC payloa
       const { width, height } = input.getSize(),
         scaled =
           Math.max(width, height) > 1600 ? input.resize(width >= height ? { width: 1600 } : { height: 1600 }) : input;
-      return { name: path.basename(file), data: require('./photo-import.cjs').originalPhoto(scaled.toJPEG(88)) };
+      return { name, data: require('./photo-import.cjs').originalPhoto(scaled.toJPEG(88)) };
     }
   }
   if (action === 'backup' || action === 'backup-previous') {

@@ -254,7 +254,14 @@ const saveRetries = SaveRetry.create({
   },
   crypto
 });
+/** A photo dropped from Explorer (renderer/photo-drop.ts): the next photo picker takes it instead of opening a file dialog. */
+let droppedImage: { name: string; base64: string; at: number } | null = null;
 async function api(method: string, ...args: unknown[]): Promise<any> { // any: untrusted IPC payload
+  if (method === 'file' && args[0] === 'image' && droppedImage) {
+    const dropped = droppedImage;
+    droppedImage = null;
+    if (Date.now() - dropped.at < 5000) args = ['image-drop', { name: dropped.name, base64: dropped.base64 }];
+  }
   const baseline = db,
     baselinePath = dataPath,
     epoch = baseline?._view?.token?.epoch;
