@@ -410,6 +410,34 @@ tr.diff td{background:color-mix(in srgb,var(--amber) 10%,transparent)}
   .switch{padding:8px 12px}
   .c-sky h2,.a-top h2{font-size:26px}
 }
+/* ---------- interactive prototype additions ---------- */
+.switch .reset{height:28px;padding:0 11px;border:1px solid #343b47;border-radius:7px;background:transparent;color:#c4c8ce;margin-left:auto}
+.switch .reset:hover{background:#343b47;color:#fff}
+.modal-back{position:fixed;inset:0;z-index:80;background:#000a;display:flex;align-items:flex-start;justify-content:center;padding:50px 16px;overflow:auto}
+.modal-back .win{width:min(780px,100%)}
+.win-body{padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+#tip{position:fixed;z-index:90;pointer-events:none;padding:6px 9px;border-radius:7px;background:#0d1014;color:#e8e6e1;font-size:12px;border:1px solid #343b47;display:none;max-width:280px;box-shadow:0 6px 18px #0007}
+.toast{position:fixed;z-index:95;left:50%;bottom:24px;transform:translateX(-50%);padding:10px 16px;border-radius:9px;background:#0d1014;color:#e8e6e1;border:1px solid #343b47;font-size:13px;box-shadow:0 10px 30px #0006;max-width:90vw}
+.spin svg{animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:2px 0 6px;flex-wrap:wrap}
+.tabs button{height:32px;padding:0 12px;border:0;background:transparent;color:var(--muted);font-size:13px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:var(--ink);font-weight:600;border-bottom-color:var(--accent)}
+.tower-row[data-act],.a-row[data-act],.b-sess tr[data-act],.ticket[data-act]{cursor:pointer}
+.tower-row[data-act]:hover,.a-row[data-act]:hover{background:color-mix(in srgb,var(--ink) 10%,var(--panel))}
+.b-sess tr[data-act]:hover td{background:color-mix(in srgb,var(--ink) 6%,var(--panel))}
+.ticket[data-act]:hover{border-color:color-mix(in srgb,var(--ink) 30%,var(--line))}
+.hit{fill:transparent;cursor:pointer}
+svg [data-act]{cursor:pointer}
+.step-pt:hover circle.vis{stroke-width:3}
+.err{color:var(--accent-text);font-size:12.5px}
+.form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.form-grid .w2{grid-column:span 2}.form-grid .w3{grid-column:1/-1}
+.form-grid textarea,.qf textarea{min-height:56px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:13px var(--ui);resize:vertical;width:100%}
+.cell.dim{opacity:.28}
+.tickets .ticket.new,.a-test.new,.bench tr.new td{animation:flash 1.6s ease-out}
+@keyframes flash{0%{background:color-mix(in srgb,var(--ok) 28%,var(--panel))}100%{}}
+.cmp-anchor{scroll-margin-top:60px}
+@media (max-width:640px){.form-grid{grid-template-columns:1fr 1fr}.modal-back{padding:20px 8px}}
 </style>
 </head>
 <body>
@@ -417,6 +445,7 @@ tr.diff td{background:color-mix(in srgb,var(--amber) 10%,transparent)}
   <span class="title">Performance</span>
   <b>Option</b><span class="seg" id="opt"><button data-v="a">Option A</button><button data-v="b">Option B</button><button data-v="c">Option C</button><button data-v="today">Today</button></span>
   <b>Theme</b><span class="seg" id="theme"><button data-v="dark">Dark</button><button data-v="light">Light</button></span>
+  <button class="reset" id="reset" title="Put the sample data back as it was">Reset demo</button>
 </div>
 
 <div class="note-bar" id="note"></div>
@@ -432,154 +461,368 @@ tr.diff td{background:color-mix(in srgb,var(--amber) 10%,transparent)}
     <button class="btn">Record work</button>
     <div class="acts"><button class="btn sm">Edit details</button><button class="btn sm">Add setup</button><button class="btn sm">Compare</button><button class="btn sm">More</button></div>
     <nav class="secs"><div class="eye" style="padding:6px 10px">Sections</div>
-      <a><span class="n">00</span>Overview</a><a><span class="n">01</span>Identity &amp; ownership</a><a><span class="n">02</span>Technical &amp; parts<em>14</em></a><a><span class="n">03</span>Real Car History</a><a><span class="n">04</span>Setups<em>3</em></a><a><span class="n">05</span>Maintenance<em>6</em></a><a class="on"><span class="n">06</span>Performance<em>24</em></a><a><span class="n">07</span>Photos &amp; documents<em>4</em></a><a><span class="n">08</span>History<em>31</em></a>
+      <a><span class="n">00</span>Overview</a><a><span class="n">01</span>Identity &amp; ownership</a><a><span class="n">02</span>Technical &amp; parts<em>14</em></a><a><span class="n">03</span>Real Car History</a><a><span class="n">04</span>Setups<em>3</em></a><a><span class="n">05</span>Maintenance<em>6</em></a><a class="on"><span class="n">06</span>Performance<em id="perf-count">24</em></a><a><span class="n">07</span>Photos &amp; documents<em>4</em></a><a><span class="n">08</span>History<em>31</em></a>
     </nav>
   </aside>
   <div class="rail-mini"><span class="back muted">‹ Cars</span><div><div class="eye">Slot.it · #2</div><h1>Audi R8 LMP</h1></div><span class="grow"></span><button class="btn sm ghost">06 · Performance ▾</button></div>
   <main id="view"></main>
 </div>
+<div id="modal"></div>
+<div id="tip"></div>
+<div id="toast"></div>
 
 <script>
-/* ===================== sample data ===================== */
+/* =====================================================================
+   Sample data (made up). Everything below renders from the state S.
+   ===================================================================== */
+const TODAY_TS = Date.UTC(2026, 11, 7);
+const MON = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+const tsOf = s => { const p = s.split(' '); return p.length === 3 ? Date.UTC(+p[2], MON[p[1]], +p[0]) : Date.UTC(+p[1], MON[p[0]], 15); };
 const TRACKS = [
-  { id: 'g', name: 'Garage Raceway', kind: 'Carrera Evolution · 22.4 m', src: 'Timing · Workshop PC', s: 1,
-    path: 'M48,28 H168 C206,28 220,58 198,80 L168,100 C150,113 128,110 104,110 H54 C18,110 14,28 48,28 Z', sessions: 9, laps: 1062, last: '14 Nov' },
-  { id: 'e', name: 'Eastbrook Club', kind: 'Scalextric Sport · 31.0 m', src: 'Timing · Club laptop', s: 2,
-    path: 'M32,72 C30,34 68,24 100,34 L150,54 C170,62 184,26 210,40 C232,54 226,102 200,110 H62 C42,110 33,96 32,72 Z', sessions: 8, laps: 744, last: '28 Nov' },
-  { id: 'm', name: 'Mill Lane Wood', kind: 'Routed MDF · 27.5 m', src: 'Timing · Club laptop', s: 3,
-    path: 'M52,26 H188 C214,26 220,54 200,64 L156,74 C134,80 134,94 156,98 L192,104 C214,108 208,120 188,120 H52 C20,120 20,26 52,26 Z', sessions: 4, laps: 408, last: '6 Nov' }
+  { id: 'g', name: 'Garage Raceway', kind: 'Carrera Evolution · 22.4 m', src: 'Timing · Workshop PC', s: 1, spread: 0.07,
+    path: 'M48,28 H168 C206,28 220,58 198,80 L168,100 C150,113 128,110 104,110 H54 C18,110 14,28 48,28 Z' },
+  { id: 'e', name: 'Eastbrook Club', kind: 'Scalextric Sport · 31.0 m', src: 'Timing · Club laptop', s: 2, spread: 0.09,
+    path: 'M32,72 C30,34 68,24 100,34 L150,54 C170,62 184,26 210,40 C232,54 226,102 200,110 H62 C42,110 33,96 32,72 Z' },
+  { id: 'm', name: 'Mill Lane Wood', kind: 'Routed MDF · 27.5 m', src: 'Timing · Club laptop', s: 3, spread: 0.08,
+    path: 'M52,26 H188 C214,26 220,54 200,64 L156,74 C134,80 134,94 156,98 L192,104 C214,108 208,120 188,120 H52 C20,120 20,26 52,26 Z' }
 ];
-// Measured track and lane records (track-eligible), [track, lane, best, driver, date, session]
+const T = id => TRACKS.find(t => t.id === id);
+const LANE_SCALE = [1.06, 1.0, 0.94, 0.88];
+function rng(seed) { seed = seed % 2147483647 || 1; return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+/** A lap list: numbers are valid laps, null a pit lap, 'x' an invalid lap. */
+function mkLaps(seed, n, best, spread) {
+  const r = rng(seed), out = [], base = best + spread * 2.4;
+  for (let i = 0; i < n; i++) {
+    let v = base + (r() + r() + r() - 1.5) * spread * 1.6 + (i < 2 ? spread * 1.5 : 0);
+    if (v < best + 0.004) v = best + 0.004 + r() * spread * 0.4;
+    out.push(+v.toFixed(3));
+  }
+  out[Math.floor(n * 0.55)] = best;
+  if (n >= 20) { out[Math.floor(n * 0.42)] = null; out[Math.floor(n * 0.77)] = 'x'; }
+  return out;
+}
+// [date, name, track, drivers, lanes, status, provenance, revision, configuration, best, laps, extra]
+const SESS_RAW = [
+  ['28 Nov 2026', 'Winter Cup R4 · Heat 2', 'e', 'James', [2], 'Accepted', 'm', 1, '7f3a9c21e0b4', 8.874, 42],
+  ['14 Nov 2026', 'Thursday practice', 'g', 'James', [1], 'Accepted', 'm', 1, '7f3a9c21e0b4', 6.412, 40, { pIdx: 9, pVal: 6.388 }],
+  ['6 Nov 2026', 'Club night · Endurance 30 min', 'm', 'James · Ruben', [1, 2, 3], 'Corrected', 'm', 3, '2b91d0c4aa17', 7.690, 231],
+  ['31 Oct 2026', 'Sprint heats', 'g', 'James', [3], 'Needs correction', 'm', 1, '2b91d0c4aa17', 6.47, 24],
+  ['24 Oct 2026', 'Winter Cup R3 · Final', 'e', 'James · Marit', [1, 2, 3, 4], 'Accepted', 'm', 2, '2b91d0c4aa17', 8.902, 96, { win: true }],
+  ['19 Oct 2026', 'Gear test 11/32', 'g', 'James', [2], 'Accepted', 'm', 1, '2b91d0c4aa17', 6.455, 55],
+  ['2 Oct 2026', 'Club night sprint', 'm', 'Marit', [4], 'Withdrawn', 'm', 2, null, null, 0, { reason: 'Wrong car selected at the start' }],
+  ['18 Sep 2026', 'Club visit', 'g', 'Ruben', [3], 'Accepted', 'm', 1, 'c04e7d19b2f3', 6.498, 30],
+  ['13 Sep 2026', 'Summer Series R6', 'e', 'James', [3], 'Accepted', 'm', 1, 'c04e7d19b2f3', 8.951, 64],
+  ['4 Sep 2026', 'Club night · Sprint', 'm', 'James', [2], 'Accepted', 'm', 1, 'c04e7d19b2f3', 7.83, 48],
+  ['28 Aug 2026', 'Lane rotation', 'g', 'James', [1, 2, 3, 4], 'Accepted', 'm', 1, 'c04e7d19b2f3', 6.531, 80],
+  ['14 Aug 2026', 'Summer Series R5', 'e', 'James', [2], 'Accepted', 'm', 1, 'c04e7d19b2f3', 9.05, 60, { win: true }],
+  ['7 Aug 2026', 'Evening practice', 'g', 'James', [1], 'Accepted', 'm', 1, '9a1f02c7d5e8', 6.58, 35],
+  ['24 Jul 2026', 'Club night · Mill Lane debut', 'm', 'James', [1], 'Accepted', 'm', 1, '9a1f02c7d5e8', 7.92, 40],
+  ['17 Jul 2026', 'Evening practice', 'g', 'James', [1], 'Accepted', 'm', 1, '9a1f02c7d5e8', 6.61, 35],
+  ['3 Jul 2026', 'Summer Series R4', 'e', 'James', [1], 'Accepted', 'm', 1, '9a1f02c7d5e8', 9.12, 58],
+  ['26 Jun 2026', 'Evening practice', 'g', 'James', [1], 'Accepted', 'm', 1, '9a1f02c7d5e8', 6.66, 30],
+  ['12 Jun 2026', 'First run-in', 'g', 'James', [1], 'Accepted', 'm', 1, '9a1f02c7d5e8', 6.71, 30],
+  ['5 Jun 2026', 'Summer Series R3', 'e', 'James', [1], 'Accepted', 'm', 1, '9a1f02c7d5e8', 9.21, 50],
+  ['Apr 2025', 'Club archive · Spring Trophy 2025', 'e', 'James', [], 'Accepted', 'h', 1, 'hist', 9.31, 0],
+  ['Mar 2025', 'Club archive · Winter Sprint 2025', 'g', 'James', [], 'Accepted', 'h', 1, 'hist', 6.95, 0]
+];
+const SESS = SESS_RAW.map((r, i) => {
+  const [date, name, t, drv, lanes, st, prov, rev, cfg, best, n, extra = {}] = r;
+  const laps = n && best ? mkLaps(100 + i * 37, Math.min(n, 60), best, T(t).spread) : null;
+  if (laps && extra.pIdx !== undefined) laps[extra.pIdx] = extra.pVal;
+  const p = date.split(' ');
+  return { id: 's' + (i + 1), date, d: p.length === 3 ? p[0].padStart(2, '0') : '—', m: (p.length === 3 ? p[1] : p[0]).toUpperCase(), ts: tsOf(date), name, t, drv, lanes, st,
+    prov: prov === 'h' ? 'Historical evidence' : 'Measured session', rev, cfg, best, n, laps, ...extra };
+});
+const S_ = id => SESS.find(s => s.id === id);
+const counts = s => s.st !== 'Withdrawn' && s.st !== 'Needs correction';
+// Measured track and lane records: [track, lane, best, driver, session name]
 const RECORDS = [
-  ['g', 1, 6.412, 'James', '14 Nov 2026', 'Thursday practice'],
-  ['g', 2, 6.455, 'James', '19 Oct 2026', 'Gear test 11/32'],
-  ['g', 3, 6.498, 'Ruben', '18 Sep 2026', 'Club visit'],
-  ['g', 4, 6.531, 'James', '28 Aug 2026', 'Lane rotation'],
-  ['e', 1, 8.902, 'James', '24 Oct 2026', 'Winter Cup R3 · Final'],
-  ['e', 2, 8.874, 'James', '28 Nov 2026', 'Winter Cup R4 · Heat 2'],
-  ['e', 3, 8.951, 'James', '13 Sep 2026', 'Summer Series R6'],
-  ['e', 4, 9.020, 'Marit', '24 Oct 2026', 'Winter Cup R3 · Final'],
-  ['m', 1, 7.733, 'Ruben', '6 Nov 2026', 'Club night · Endurance 30 min'],
-  ['m', 2, 7.690, 'James', '6 Nov 2026', 'Club night · Endurance 30 min'],
-  ['m', 3, 7.781, 'James', '6 Nov 2026', 'Club night · Endurance 30 min']
-];
-const STATS = {
-  distance: '41 286 m', distanceNote: 'Known measured travel',
-  avg: '7.712 s', avgNote: '1 912 valid non-pit laps',
-  pr: '6.388 s', prNote: '2 041 eligible laps',
-  tb: '6.412 s', tbNote: '1 988 eligible laps',
-  sd: '0.981 s', sdNote: '12.7% of mean pace',
-  wins: '7 overall · 3 class', winsNote: 'Adjusted classification; no added distance'
-};
-const NOTE = '21 contributing sessions · 2 historical · 2 214 timed laps. Invalid and pit laps never set records. 1 session needs timing correction and is excluded. Totals combine tracks, lanes and drivers; compare pace and consistency within a single session and lane below. Manual test records remain separate.';
+  ['g', 1, 6.412, 'James', 'Thursday practice'], ['g', 2, 6.455, 'James', 'Gear test 11/32'], ['g', 3, 6.498, 'Ruben', 'Club visit'], ['g', 4, 6.531, 'James', 'Lane rotation'],
+  ['e', 1, 8.902, 'James', 'Winter Cup R3 · Final'], ['e', 2, 8.874, 'James', 'Winter Cup R4 · Heat 2'], ['e', 3, 8.951, 'James', 'Summer Series R6'], ['e', 4, 9.020, 'Marit', 'Winter Cup R3 · Final'],
+  ['m', 1, 7.733, 'Ruben', 'Club night · Endurance 30 min'], ['m', 2, 7.690, 'James', 'Club night · Endurance 30 min'], ['m', 3, 7.781, 'James', 'Club night · Endurance 30 min']
+].map(([t, lane, best, driver, name]) => { const s = SESS.find(x => x.name === name && x.t === t); return { t, lane, best, driver, sid: s.id, date: s.date, session: name }; });
 const RECNOTE = 'Fastest track-eligible lap for this car on each source, track and lane. Personal-only eligibility does not set these records. Corrections and withdrawals are reflected here.';
-// Accepted racing history, page 1 of 3 (newest first)
-const SESS = [
-  { d: '28', m: 'NOV', date: '28 Nov 2026', name: 'Winter Cup R4 · Heat 2', t: 'e', drv: 'James', lanes: '2', st: 'Accepted', prov: 'Measured session', rev: 1, cfg: '7f3a9c21e0b4', best: '8.874', laps: 42 },
-  { d: '14', m: 'NOV', date: '14 Nov 2026', name: 'Thursday practice', t: 'g', drv: 'James', lanes: '1', st: 'Accepted', prov: 'Measured session', rev: 1, cfg: '7f3a9c21e0b4', best: '6.412', laps: 40, rec: true },
-  { d: '06', m: 'NOV', date: '6 Nov 2026', name: 'Club night · Endurance 30 min', t: 'm', drv: 'James · Ruben', lanes: '1, 2, 3', st: 'Corrected', prov: 'Measured session', rev: 3, cfg: '2b91d0c4aa17', best: '7.690', laps: 231 },
-  { d: '24', m: 'OCT', date: '24 Oct 2026', name: 'Winter Cup R3 · Final', t: 'e', drv: 'James · Marit', lanes: '1, 2, 3, 4', st: 'Accepted', prov: 'Measured session', rev: 2, cfg: '2b91d0c4aa17', best: '8.902', laps: 96, win: true },
-  { d: '19', m: 'OCT', date: '19 Oct 2026', name: 'Gear test 11/32', t: 'g', drv: 'James', lanes: '2', st: 'Needs correction', prov: 'Measured session', rev: 1, cfg: '2b91d0c4aa17', best: '6.455', laps: 55, dim: true },
-  { d: '02', m: 'OCT', date: '2 Oct 2026', name: 'Club night sprint', t: 'm', drv: 'Marit', lanes: '4', st: 'Withdrawn', prov: 'Measured session', rev: 2, cfg: null, best: '—', laps: 0, dim: true, reason: 'Wrong car selected at the start' },
-  { d: '13', m: 'SEP', date: '13 Sep 2026', name: 'Summer Series R6', t: 'e', drv: 'James', lanes: '3', st: 'Accepted', prov: 'Measured session', rev: 1, cfg: 'c04e7d19b2f3', best: '8.951', laps: 64 },
-  { d: '12', m: 'APR', date: 'Apr 2025', name: 'Club archive · Spring Trophy 2025', t: 'e', drv: 'James', lanes: 'Lane unknown', st: 'Accepted', prov: 'Historical evidence', rev: 1, cfg: 'hist', best: '9.310', laps: 0 }
-];
-// Manual test records
-const TESTS = [
-  { date: '3 Dec 2026', track: 'Garage Raceway', lane: '1', driver: 'James', v: '12.0 V', dir: 'Clockwise', mag: 'Without magnets', laps: 20, best: '6.47', avg: '6.71',
+const ORIGINAL = '3 preserved sessions include evidence which cannot be represented completely in the measured statistics above. Their original laps remain available.';
+const ORIGINAL_LIST = [['Garage opening night', 'Garage Raceway', 'Feb 2026', '64 laps · lap distances missing'], ['Club relay', 'Eastbrook Club', 'Jan 2026', '3 drivers in one car · split unknown'], ['Endurance test', 'Mill Lane Wood', 'Dec 2025', '118 laps · older Timing format']];
+const INITIAL_TESTS = [
+  { id: 't1', date: '3 Dec 2026', track: 'Garage Raceway', lane: '1', driver: 'James', v: '12.0 V', dir: 'Clockwise', mag: 'Without magnets', laps: 20, best: '6.47', avg: '6.71',
     cfg: 'Saved historical snapshot: Sprint 11/32', job: false, motor: 'Slot.it V12/4 21.5k', ratio: '11 / 32 · 2.909:1', tyres: 'Slot.it urethane 19.5 × 10', weight: '78 g', comps: '9 tracked component records captured',
     notes: 'Rear felt loose out of the hairpin; new urethane tyres need more laps before they bite.' },
-  { date: '20 Nov 2026', track: 'Eastbrook Club', lane: '3', driver: 'James', v: '12.5 V', dir: 'Anticlockwise', mag: 'With magnets', laps: 30, best: '8.93', avg: '9.18',
+  { id: 't2', date: '20 Nov 2026', track: 'Eastbrook Club', lane: '3', driver: 'James', v: '12.5 V', dir: 'Anticlockwise', mag: 'With magnets', laps: 30, best: '8.93', avg: '9.18',
     cfg: 'Actual current configuration', job: true, motor: 'Slot.it V12/4 21.5k', ratio: '12 / 32 · 2.667:1', tyres: 'Slot.it urethane 19.5 × 10', weight: '80 g', comps: '11 tracked component records captured',
     notes: 'Stable, mild understeer on the banking. Braids re-set before the run.' },
-  { date: '2 Oct 2026', track: 'Home plank', lane: '2', driver: 'James', v: 'Unknown', dir: 'Unknown', mag: 'Unknown', laps: 15, best: '4.82', avg: '5.05',
+  { id: 't3', date: '2 Oct 2026', track: 'Home plank', lane: '2', driver: 'James', v: 'Unknown', dir: 'Unknown', mag: 'Unknown', laps: 15, best: '4.82', avg: '5.05',
     cfg: 'Actual current configuration', job: false, motor: 'Slot.it V12/4 21.5k', ratio: '12 / 32 · 2.667:1', tyres: 'Slot.it standard', weight: '82 g', comps: 'Earlier record: no inventory snapshot',
     notes: 'First run after the rebuild. Guide braids too stiff, car hopping on the joins.' }
 ];
-const MANUAL_RECORDS = [['Garage Raceway', '1', '6.47', 'James', '3 Dec 2026'], ['Eastbrook Club', '3', '8.93', 'James', '20 Nov 2026'], ['Home plank', '2', '4.82', 'James', '2 Oct 2026']];
-const ORIGINAL = '3 preserved sessions include evidence which cannot be represented completely in the measured statistics above. Their original laps remain available.';
-// Pace comparison
-const CMP = {
-  a: { car: 'Audi R8 LMP', maker: 'Slot.it', session: 'Thursday practice · 14 Nov 2026', track: 'Garage Raceway', src: 'Timing · Workshop PC', lane: '1', driver: 'James', laps: '38 valid / 40 selected laps', rev: 1, elig: '38 personal-eligible / 37 track-eligible laps', cfg: '7f3a9c21e0b4' },
-  b: { car: 'Porsche 962C', maker: 'Slot.it', session: 'Thursday practice · 14 Nov 2026', track: 'Garage Raceway', src: 'Timing · Workshop PC', lane: '2', driver: 'Ruben', laps: '34 valid / 36 selected laps', rev: 1, elig: '34 personal-eligible / 34 track-eligible laps', cfg: '5d20e8b7f611' },
-  rows: [
-    ['Average valid lap', 6.874, 6.921], ['Median valid lap', 6.842, 6.905], ['Consistency · standard deviation', 0.214, 0.181],
-    ['Best personal-eligible lap', 6.388, 6.501], ['Best track-eligible lap', 6.412, 6.501], ['Best uninterrupted 5-lap average', 6.532, 6.610], ['Best uninterrupted 10-lap average', 6.611, 6.688]
-  ],
-  warn: ['Different lanes: A ran lane 1, B ran lane 2.', 'Different drivers: James and Ruben. Driver names are labels, not verified identities across sessions.', 'Track voltage was not recorded for B.'],
-  setup: [['Motor', 'Slot.it V12/4 21.5k', 'Slot.it V12/4 21.5k', 'Same'], ['Pinion', '11', '12', 'Different'], ['Crown gear', '32', '32', 'Same'], ['Rear tyres', 'Slot.it urethane 19.5 × 10', 'Slot.it standard 19 × 10', 'Different'], ['Weight', '78 g', '82 g', 'Different'], ['Traction magnet', 'Unknown', 'Removed', 'Not established']]
-};
-const legacy = [['Ford GT40 Mk II', 'Scalextric', '6.498', '+0.086', 'Garage Raceway · Lane 1 · James · 2 Nov 2026', '29 valid / 30 measured laps'],
-  ['Porsche 962C', 'Slot.it', '6.501', '+0.089', 'Garage Raceway · Lane 2 · Ruben · 14 Nov 2026', '34 valid / 36 measured laps'],
-  ['Lancia LC2', 'Slot.it', '6.47', '+0.058', 'Garage Raceway · Lane 1 · James · Manual test', '12 reported laps']];
+const SETUPS = [['', 'The car as it is now', 'Including unfinished work · Slot.it V12/4 21.5k · 12 / 32 · 80 g'], ['sprint', 'Sprint 11/32', 'Saved snapshot · 18 Oct 2026'], ['endurance', 'Endurance 12/32', 'Saved snapshot · 2 Nov 2026']];
 
-/* ===================== helpers ===================== */
-const T = id => TRACKS.find(t => t.id === id);
+/* ---------- recorded runs for Compare pace (this car and two others) ---------- */
+const MAKER = { 'Audi R8 LMP': 'Slot.it', 'Porsche 962C': 'Slot.it', 'Ford GT40 Mk II': 'Scalextric' };
+const CAR_SETUP = {
+  'Audi R8 LMP': { Motor: 'Slot.it V12/4 21.5k', Pinion: '12', 'Crown gear': '32', 'Rear tyres': 'Slot.it urethane 19.5 × 10', Weight: '80 g', 'Traction magnet': 'Unknown' },
+  'Porsche 962C': { Motor: 'Slot.it V12/4 21.5k', Pinion: '12', 'Crown gear': '32', 'Rear tyres': 'Slot.it standard 19 × 10', Weight: '82 g', 'Traction magnet': 'Removed' },
+  'Ford GT40 Mk II': { Motor: 'Scalextric FF 18k', Pinion: '9', 'Crown gear': '27', 'Rear tyres': 'Scalextric standard', Weight: '96 g', 'Traction magnet': 'Fitted' }
+};
+// [car, session name, date, track, lane, driver, best, laps, voltage, configuration, setup overrides]
+const RUNS = [
+  ['Audi R8 LMP', 'Thursday practice', '14 Nov 2026', 'g', 1, 'James', 6.412, 40, '12.0 V', '7f3a9c21e0b4', { Pinion: '11', Weight: '78 g' }],
+  ['Audi R8 LMP', 'Gear test 11/32', '19 Oct 2026', 'g', 2, 'James', 6.455, 55, '12.0 V', '2b91d0c4aa17', { Pinion: '11', Weight: '78 g' }],
+  ['Audi R8 LMP', 'Winter Cup R4 · Heat 2', '28 Nov 2026', 'e', 2, 'James', 8.874, 42, '12.5 V', '7f3a9c21e0b4', {}],
+  ['Audi R8 LMP', 'Winter Cup R3 · Final', '24 Oct 2026', 'e', 1, 'James', 8.902, 24, '12.5 V', '2b91d0c4aa17', {}],
+  ['Audi R8 LMP', 'Winter Cup R3 · Final', '24 Oct 2026', 'e', 4, 'Marit', 9.020, 24, '12.5 V', '2b91d0c4aa17', {}],
+  ['Audi R8 LMP', 'Club night · Endurance 30 min', '6 Nov 2026', 'm', 2, 'James', 7.690, 60, 'Unknown', '2b91d0c4aa17', {}],
+  ['Audi R8 LMP', 'Club night · Endurance 30 min', '6 Nov 2026', 'm', 1, 'Ruben', 7.733, 60, 'Unknown', '2b91d0c4aa17', {}],
+  ['Porsche 962C', 'Thursday practice', '14 Nov 2026', 'g', 2, 'Ruben', 6.501, 36, 'Unknown', '5d20e8b7f611', {}],
+  ['Porsche 962C', 'Winter Cup R4 · Heat 2', '28 Nov 2026', 'e', 1, 'Marit', 8.930, 42, '12.5 V', '5d20e8b7f611', {}],
+  ['Porsche 962C', 'Club night · Endurance 30 min', '6 Nov 2026', 'm', 4, 'Marit', 7.802, 60, 'Unknown', '5d20e8b7f611', {}],
+  ['Ford GT40 Mk II', 'Evening practice', '2 Nov 2026', 'g', 1, 'James', 6.498, 30, '12.0 V', 'e81c4b0a9d33', {}],
+  ['Ford GT40 Mk II', 'Winter Cup R4 · Heat 2', '28 Nov 2026', 'e', 3, 'James', 8.961, 42, '12.5 V', 'e81c4b0a9d33', {}]
+].map(([car, session, date, t, lane, driver, best, n, volt, cfg, setup], i) => {
+  const s = car === 'Audi R8 LMP' ? SESS.find(x => x.name === session && x.date === date) : null;
+  const laps = s && s.lanes.length === 1 && s.laps ? s.laps.slice() : mkLaps(900 + i * 53, n, best, T(t).spread);
+  return { id: 'r' + (i + 1), car, session, date, skey: session + ' · ' + date.replace(' 2026', ''), t, lane, driver, laps, pIdx: s && s.pIdx, volt, cfg, sid: s && s.id, setup: { ...CAR_SETUP[car], ...setup } };
+});
+const R_ = id => RUNS.find(r => r.id === id);
+const CARS = [...new Set(RUNS.map(r => r.car))];
+
+/* ---------- figures from laps ---------- */
+function metrics(L, pIdx) {
+  const v = L.filter(x => typeof x === 'number'), n = v.length;
+  if (!n) return null;
+  const avg = v.reduce((a, b) => a + b, 0) / n, s = [...v].sort((a, b) => a - b);
+  const med = n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+  const sd = n > 1 ? Math.sqrt(v.reduce((a, b) => a + (b - avg) ** 2, 0) / (n - 1)) : null;
+  const elig = L.filter((x, i) => typeof x === 'number' && i !== pIdx);
+  let s5 = null, s10 = null, stint = null;
+  for (const k of [5, 10]) for (let i = 0; i + k <= L.length; i++) {
+    const w = L.slice(i, i + k);
+    if (!w.every(x => typeof x === 'number')) continue;
+    const a = w.reduce((p, q) => p + q, 0) / k;
+    if (k === 5 && (s5 === null || a < s5)) s5 = a;
+    if (k === 10 && (s10 === null || a < s10)) { s10 = a; stint = w; }
+  }
+  return { valid: n, total: L.length, avg, med, sd, bp: Math.min(...v), bt: Math.min(...elig), s5, s10, stint };
+}
+const METRIC_ROWS = [['Average valid lap', 'avg'], ['Median valid lap', 'med'], ['Consistency · standard deviation', 'sd'], ['Best personal-eligible lap', 'bp'], ['Best track-eligible lap', 'bt'], ['Best uninterrupted 5-lap average', 's5'], ['Best uninterrupted 10-lap average', 's10']];
+const f3 = v => v === null || v === undefined ? 'Unknown' : (+v).toFixed(3);
+const d3 = (a, b) => { if (a === null || b === null || a === undefined || b === undefined) return 'Unknown'; const d = b - a; return (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d).toFixed(3) + ' s'; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/* =====================================================================
+   State
+   ===================================================================== */
+const PAGE = 8;
+function initialState() {
+  return {
+    o: 'a', theme: 'dark',
+    tests: INITIAL_TESTS.map(t => ({ ...t })), nextTest: 4, newTest: null,
+    sessPage: 0, recPage: 0,
+    refreshing: false, updated: 'updated 2 min ago',
+    cmp: { a: 'r1', b: 'r8' },
+    legacy: { open: false, metric: 'bt', tol: 0.2, sameLane: true, sameDriver: true },
+    a: { track: 'all', allTests: false },
+    b: { track: 'all', lane: 'all', metric: 'best', sel: 's2', openTest: 't1' },
+    c: { flipped: { g: true }, sort: 'last', ghost: { t: 0.43, playing: false } },
+    modal: null, form: null, formErr: ''
+  };
+}
+let S = initialState();
+const q = new URLSearchParams(location.search);
+if (q.get('o')) S.o = q.get('o');
+if (q.get('theme')) S.theme = q.get('theme');
+
+/* derived */
+const contributing = () => SESS.filter(counts);
+const noteText = () => { const c = contributing(); const hist = c.filter(s => s.prov === 'Historical evidence').length; const laps = c.reduce((a, s) => a + (s.n || 0), 0);
+  const nc = SESS.filter(s => s.st === 'Needs correction').length;
+  return `${c.length} contributing sessions · ${hist} historical · 2 214 timed laps. Invalid and pit laps never set records. ${nc} session needs timing correction and is excluded. Totals combine tracks, lanes and drivers; compare pace and consistency within a single session and lane below. Manual test records remain separate.`; };
+const STATS = { distance: '41 286 m', distanceNote: 'Known measured travel', avg: '7.712 s', avgNote: '1 912 valid non-pit laps', pr: '6.388 s', prNote: '2 041 eligible laps', tb: '6.412 s', tbNote: '1 988 eligible laps', sd: '0.981 s', sdNote: '12.7% of mean pace', winsNote: 'Adjusted classification; no added distance' };
+const wins = () => contributing().filter(s => s.win).length + 5; // 5 earlier wins in the class-only results
+function manualRecords() {
+  const m = new Map();
+  for (const t of S.tests) { const k = t.track + '|' + t.lane; const b = parseFloat(t.best); if (!(b > 0)) continue; if (!m.has(k) || b < parseFloat(m.get(k).best)) m.set(k, t); }
+  return [...m.values()];
+}
+const sessPageList = () => SESS.slice(S.sessPage * PAGE, S.sessPage * PAGE + PAGE);
+const sessPages = () => Math.ceil(SESS.length / PAGE);
+const progression = tid => { let best = Infinity; const out = [];
+  SESS.filter(s => s.t === tid && counts(s) && s.prov === 'Measured session' && s.best).sort((a, b) => a.ts - b.ts).forEach(s => { if (s.best < best) { best = s.best; out.push(s); } });
+  return out; };
+const sessMedian = s => s.laps ? metrics(s.laps, s.pIdx).med : null;
+
+/* =====================================================================
+   Small building blocks
+   ===================================================================== */
 const ico = {
   refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>',
   pace: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 18h4l3-12 3 12h6"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   go: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>',
   flip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/></svg>',
-  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>'
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>'
 };
-const statusBadge = s => `<span class="badge ${s.st === 'Accepted' ? 'info' : s.st === 'Corrected' ? 'warn' : s.st === 'Needs correction' ? 'warn' : 'out'}">${s.st}</span>`;
+const refreshBtn = (cls = 'btn sm ghost', label = 'Refresh') => `<button class="${cls} ${S.refreshing ? 'spin' : ''}" data-act="refresh" ${S.refreshing ? 'disabled' : ''} title="Refresh shared racing history">${ico.refresh}${label ? (S.refreshing ? 'Refreshing…' : label) : ''}</button>`;
+const statusBadge = s => `<span class="badge ${s.st === 'Accepted' ? 'info' : s.st === 'Corrected' || s.st === 'Needs correction' ? 'warn' : 'out'}">${s.st}</span>`;
 const provBadge = s => `<span class="badge">${s.prov}</span>`;
 const cfgText = s => s.cfg === 'hist' ? 'Historical configuration supplied' : s.cfg ? 'Captured configuration ' + s.cfg : 'Configuration unknown';
-const laneText = s => s.lanes.startsWith('Lane') ? s.lanes : (s.lanes.includes(',') ? 'Lanes ' : 'Lanes ') + s.lanes;
-const seg = (items, on) => `<span class="gear">${items.map(x => `<button class="${x === on ? 'on' : ''}">${x}</button>`).join('')}</span>`;
-const sel = (label, value) => `<label class="field">${label}<select><option>${value}</option></select></label>`;
-const d3 = (a, b) => { const d = b - a; return (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d).toFixed(3) + ' s'; };
-function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
-function laps(seed, n, base, spread, best, bestAt) {
-  const r = rng(seed); const out = [];
-  for (let i = 0; i < n; i++) out.push(+(base + (r() + r() + r() - 1.5) * spread + (i < 3 ? 0.12 : 0)).toFixed(3));
-  if (best) out[bestAt] = best;
-  return out;
-}
-const lanesSVG = (t, w, h, extra = '') => {
-  const s = [1.06, 1.0, 0.94, 0.88];
-  return `<svg class="map" viewBox="0 0 240 140" aria-hidden="true"><path class="surf" d="${t.path}" stroke-width="16" transform="translate(120 70) scale(.97) translate(-120 -70)"/>${s.map((k, i) => `<path class="ln" d="${t.path}" style="stroke:var(--s${i + 1})" transform="translate(120 70) scale(${k * .97}) translate(-120 -70)" vector-effect="non-scaling-stroke"/>`).join('')}${extra}</svg>`;
-};
-const compareFoot = () => `<div class="win-foot"><button class="btn sm ghost">Refresh selections</button><button class="btn sm ghost">Manual &amp; earlier Timing runs</button><span class="grow"></span><span class="tiny muted">Ready to compare</span><button class="btn primary">Compare recorded pace</button></div>`;
-const legacyBlock = (open) => `<details class="legacy" ${open ? 'open' : ''}><summary>Manual &amp; earlier Timing runs · find cars with similar pace</summary><div class="body"><p class="fine">Find other cars with similar measured pace on the same circuit. Each result uses that car’s fastest matching run for the selected metric.</p><div class="lg" style="margin-top:10px">${sel('Reference car', 'Audi R8 LMP')}${sel('Compare using', 'Best eligible / reported lap')}${sel('Reference session / stint', 'Garage Raceway · Lane 1 · James · 14 Nov 2026')}<label class="field">Within ± seconds<input value="0.2"></label></div><div style="display:flex;gap:16px;margin-top:8px;flex-wrap:wrap"><label class="check"><input type="checkbox" checked> Same lane</label><label class="check"><input type="checkbox" checked> Same driver name</label><button class="btn sm">Recorded setup &amp; conditions</button></div><p class="fine" style="margin-top:8px">Not recorded: session voltage. Unknown conditions match only other unknown values, but that does not establish equal conditions. Driver names are labels, not verified identities across sessions. Best laps must be record-eligible; median and sustained pace use valid, non-pit measured laps. Withdrawn, virtual and overlapping sessions are excluded.</p><h4 style="font-size:15px;margin-top:10px">3 matching cars</h4><div class="pace-cards">${legacy.map(l => `<div class="pace-card"><div class="top"><span><b style="font-family:var(--ui)">${l[0]}</b> <span class="tiny muted">${l[1]}</span></span><b>${l[2]}</b></div><div class="tiny muted">${l[4]}</div><div class="tiny" style="display:flex;justify-content:space-between;margin:4px 0 6px"><span>${l[5]}</span><span class="chip down">${l[3]} s</span></div><button class="btn sm">View evidence</button> <button class="btn sm ghost">View car</button></div>`).join('')}</div></div></details>`;
-const setupTable = () => `<h4 style="font-size:15px">Captured setup differences</h4><p class="fine" style="margin:4px 0 6px">The specifications recorded for these sessions. Missing values stay unknown; current car settings are never substituted. Highlighted rows differ.</p><div class="tw"><table><thead><tr><th>Specification</th><th>A</th><th>B</th><th>Comparison</th></tr></thead><tbody>${CMP.setup.map(r => `<tr class="${r[3] === 'Different' ? 'diff' : ''}"><td class="muted">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}</tbody></table></div>`;
-const warnBox = () => `<div class="notebox"><b>Comparison context</b><ul>${CMP.warn.map(w => `<li>${w}</li>`).join('')}</ul></div>`;
-const runCard = (x, tag) => `<p class="tiny muted">${x.session}</p><p class="tiny muted">${x.track} · ${x.src}</p><p class="tiny">${x.laps} · ${x.driver} · Lane ${x.lane}</p><p class="tiny muted">Accepted revision ${x.rev} · measured · ${x.elig}</p><p class="tiny muted">Captured configuration ${x.cfg}</p>`;
-const manualRecRows = () => MANUAL_RECORDS.map(r => `<tr><td><b>${r[0]}</b><div class="tiny muted">Manual · reported best · ${r[4]}</div></td><td>L${r[1]}</td><td class="num"><b>${r[2]}</b></td><td>${r[3]}</td><td style="text-align:right"><button class="btn sm">View record</button></td></tr>`).join('');
+const laneText = s => s.lanes.length ? (s.lanes.length > 1 ? 'Lanes ' : 'Lane ') + s.lanes.join(', ') : 'Lane unknown';
+const bestText = s => s.best ? s.best.toFixed(3) : '—';
+const gear = (act, items, on) => `<span class="gear">${items.map(([v, l]) => `<button class="${v === on ? 'on' : ''}" data-act="${act}" data-v="${v}">${l}</button>`).join('')}</span>`;
+const pager = (act, page, pages, prevLabel, nextLabel, mid) => `<span class="pager"><button class="btn sm ghost" data-act="${act}" data-v="-1" ${page <= 0 ? 'disabled' : ''}>‹ ${prevLabel}</button><span class="n">${mid}</span><button class="btn sm ghost" data-act="${act}" data-v="1" ${page >= pages - 1 ? 'disabled' : ''}>${nextLabel} ›</button></span>`;
+const sessPager = () => pager('sess-page', S.sessPage, sessPages(), 'Previous sessions', 'Next sessions', `Page ${S.sessPage + 1} of ${sessPages()}`);
+const lanesSVG = t => `<svg class="map" viewBox="0 0 240 140" aria-hidden="true"><path class="surf" d="${t.path}" stroke-width="16" transform="translate(120 70) scale(.97) translate(-120 -70)"/>${LANE_SCALE.map((k, i) => `<path class="ln" d="${t.path}" style="stroke:var(--s${i + 1})" transform="translate(120 70) scale(${k * .97}) translate(-120 -70)" vector-effect="non-scaling-stroke"/>`).join('')}</svg>`;
+const sel = (label, attr, options, value) => `<label class="field">${label}<select ${attr}>${options.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(value) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+const origStrip = () => `<div class="orig"><b class="cond" style="font-size:16px">Original Timing history</b><span class="grow">${ORIGINAL}</span><button class="btn sm" data-act="original">Browse original sessions</button></div>`;
 const manualRecNote = 'Manual best laps are separate from measured shared-history records above. Timing records use valid, non-pit, record-eligible laps. Different Timing installations have separate track identities. Conditions may differ between records.';
+const manualRecRows = () => manualRecords().map(t => `<tr><td><b>${esc(t.track)}</b><div class="tiny muted">Manual · reported best · ${t.date}</div></td><td>L${esc(t.lane)}</td><td class="num"><b>${esc(t.best)}</b></td><td>${esc(t.driver || '—')}</td><td style="text-align:right"><button class="btn sm" data-act="manual-rec" data-id="${t.id}">View record</button></td></tr>`).join('');
 
-/* ===================== Option A · Record to beat ===================== */
-function progression() {
-  // record progression on the record track (step line), one axis (seconds)
-  const pts = [['Jun', 6.71], ['Jul', 6.61], ['Aug', 6.531], ['Sep', 6.498], ['Oct', 6.455], ['Nov', 6.412]];
-  const W = 440, H = 170, x0 = 40, x1 = 420, y0 = 22, y1 = 140, lo = 6.35, hi = 6.75;
-  const X = i => x0 + (x1 - x0) * i / (pts.length - 1), Y = v => y0 + (y1 - y0) * (v - lo) / (hi - lo);
-  let d = `M${X(0)},${Y(pts[0][1])}`; pts.forEach((p, i) => { if (i) d += ` H${X(i)} V${Y(p[1])}`; });
-  const grid = [6.4, 6.5, 6.6, 6.7].map(v => `<line class="grid-l" x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${x0 - 6}" y="${Y(v) + 4}" text-anchor="end" class="mono-t" style="font-size:10.5px">${v.toFixed(1)}</text>`).join('');
-  return `<svg class="a-prog" viewBox="0 0 ${W} ${H}" role="img" aria-label="Track-eligible record on Garage Raceway fell from 6.71 seconds in June to 6.412 seconds in November.">${grid}<path d="${d}" fill="none" stroke="var(--rec)" stroke-width="2"/>${pts.map((p, i) => `<circle cx="${X(i)}" cy="${Y(p[1])}" r="${i === pts.length - 1 ? 5 : 3}" fill="${i === pts.length - 1 ? 'var(--rec)' : 'var(--panel)'}" stroke="var(--rec)" stroke-width="2"/><text x="${X(i)}" y="${H - 8}" text-anchor="middle" style="font-size:10.5px">${p[0]}</text>`).join('')}<text x="${X(5) - 8}" y="${Y(6.412) - 10}" text-anchor="end" class="mono-t" style="font-size:12px;font-weight:600">6.412</text><text x="${X(0) + 6}" y="${Y(6.71) - 8}" class="mono-t" style="font-size:11px">6.710</text></svg>`;
+/* ---------- comparison parts (shared by the three options) ---------- */
+function cmpData() {
+  const a = R_(S.cmp.a), b = R_(S.cmp.b), ma = metrics(a.laps, a.pIdx), mb = metrics(b.laps, b.pIdx);
+  const rows = METRIC_ROWS.map(([l, k]) => [l, ma[k], mb[k]]);
+  const warn = [];
+  if (a.t !== b.t) warn.push(`Different tracks: A ran ${T(a.t).name}, B ran ${T(b.t).name}. Lap times on different circuits are not comparable.`);
+  if (a.lane !== b.lane) warn.push(`Different lanes: A ran lane ${a.lane}, B ran lane ${b.lane}.`);
+  if (a.driver !== b.driver) warn.push(`Different drivers: ${a.driver} and ${b.driver}.`);
+  for (const [x, n] of [[a, 'A'], [b, 'B']]) if (x.volt === 'Unknown') warn.push(`Track voltage was not recorded for ${n}.`);
+  if (a.id === b.id) warn.push('A and B are the same run.');
+  warn.push('Driver names are labels, not verified identities across sessions.');
+  const keys = Object.keys(a.setup);
+  const setup = keys.map(k => { const l = a.setup[k], r = b.setup[k]; return [k, l, r, l === 'Unknown' || r === 'Unknown' ? 'Not established' : l === r ? 'Same' : 'Different']; });
+  return { a, b, ma, mb, rows, warn, setup };
+}
+function cmpSelects(side, compact) {
+  const r = R_(S.cmp[side]);
+  const sess = [...new Set(RUNS.filter(x => x.car === r.car).map(x => x.skey))];
+  const lanes = [...new Set(RUNS.filter(x => x.car === r.car && x.skey === r.skey).map(x => x.lane))];
+  const drivers = [...new Set(RUNS.filter(x => x.car === r.car && x.skey === r.skey && x.lane === r.lane).map(x => x.driver))];
+  return (compact ? '' : sel('Car', `data-cmp="${side}:car"`, CARS.map(c => [c, c]), r.car)) + sel('Session', `data-cmp="${side}:skey"`, sess.map(s => [s, s]), r.skey) + sel('Lane', `data-cmp="${side}:lane"`, lanes.map(l => [l, 'Lane ' + l]), r.lane) + sel('Driver', `data-cmp="${side}:driver"`, drivers.map(d => [d, d]), r.driver);
+}
+function setCmp(side, field, val) {
+  const cur = R_(S.cmp[side]), other = R_(S.cmp[side === 'a' ? 'b' : 'a']);
+  let cand = RUNS.filter(r => field === 'car' ? r.car === val
+    : field === 'skey' ? r.car === cur.car && r.skey === val
+      : field === 'lane' ? r.car === cur.car && r.skey === cur.skey && String(r.lane) === String(val)
+        : r.car === cur.car && r.skey === cur.skey && r.lane === cur.lane && r.driver === val);
+  cand.sort((x, y) => (y.t === other.t) - (x.t === other.t));
+  if (cand.length) S.cmp[side] = cand[0].id;
+}
+const runInfo = x => { const m = metrics(x.laps, x.pIdx); return `<p class="tiny muted">${esc(x.session)} · ${x.date}</p><p class="tiny muted">${T(x.t).name} · ${T(x.t).src}</p><p class="tiny">${m.valid} valid / ${m.total} selected laps · ${x.driver} · Lane ${x.lane}</p><p class="tiny muted">Accepted revision 1 · measured · ${m.valid - (x.pIdx !== undefined && x.pIdx !== null ? 1 : 0)} track-eligible laps · ${x.volt === 'Unknown' ? 'voltage unknown' : x.volt}</p><p class="tiny muted">Captured configuration ${x.cfg}</p>`; };
+const warnBox = c => `<div class="notebox"><b>Comparison context</b><ul>${c.warn.map(w => `<li>${w}</li>`).join('')}</ul></div>`;
+const setupTable = c => `<h4 style="font-size:15px">Captured setup differences</h4><p class="fine" style="margin:4px 0 6px">The specifications recorded for these sessions. Missing values stay unknown; current car settings are never substituted. Highlighted rows differ.</p><div class="tw"><table><thead><tr><th>Specification</th><th>A</th><th>B</th><th>Comparison</th></tr></thead><tbody>${c.setup.map(r => `<tr class="${r[3] === 'Different' ? 'diff' : ''}"><td class="muted">${r[0]}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${r[3]}</td></tr>`).join('')}</tbody></table></div>`;
+const compareFoot = () => `<div class="win-foot"><button class="btn sm ghost" data-act="cmp-refresh">Refresh selections</button><button class="btn sm ghost" data-act="legacy-open">Manual &amp; earlier Timing runs</button><span class="grow"></span><span class="tiny muted" id="cmp-status">Figures update as you choose</span><button class="btn primary" data-act="cmp-go">Compare recorded pace</button></div>`;
+const LEGACY_METRICS = [['bt', 'Best eligible / reported lap'], ['med', 'Median valid lap'], ['s5', 'Best uninterrupted 5 laps (average)'], ['s10', 'Best uninterrupted 10 laps (average)']];
+function legacyBlock() {
+  const L = S.legacy, ref = R_(S.cmp.a), mref = metrics(ref.laps, ref.pIdx)[L.metric];
+  const cars = {};
+  for (const r of RUNS) {
+    if (r.car === ref.car || r.t !== ref.t) continue;
+    if (L.sameLane && r.lane !== ref.lane) continue;
+    if (L.sameDriver && r.driver !== ref.driver) continue;
+    const v = metrics(r.laps, r.pIdx)[L.metric]; if (v === null) continue;
+    if (!cars[r.car] || v < cars[r.car].v) cars[r.car] = { r, v };
+  }
+  // a reported manual best from another car (manual tests only offer best laps)
+  if (L.metric === 'bt' && ref.t === 'g' && (!L.sameLane || ref.lane === 1) && (!L.sameDriver || ref.driver === 'James')) cars['Lancia LC2'] = { manual: true, v: 6.47, desc: 'Garage Raceway · Lane 1 · James · Manual test', laps: '12 reported laps' };
+  const rows = Object.entries(cars).map(([car, x]) => ({ car, ...x, d: x.v - mref })).filter(x => Math.abs(x.d) <= L.tol + 1e-9).sort((a, b) => Math.abs(a.d) - Math.abs(b.d));
+  const ms = metrics(ref.laps, ref.pIdx);
+  return `<details class="legacy" id="legacy" ${L.open ? 'open' : ''}><summary>Manual &amp; earlier Timing runs · find cars with similar pace</summary><div class="body"><p class="fine">Find other cars with similar measured pace on the same circuit. Each result uses that car’s fastest matching run for the selected metric. The reference is run A.</p>
+    <div class="lg" style="margin-top:10px">${sel('Reference car', 'data-cmp="a:car"', CARS.map(c => [c, c]), ref.car)}${sel('Compare using', 'data-legacy="metric"', LEGACY_METRICS, L.metric)}${sel('Reference session / stint', 'data-legacy-run="1"', RUNS.filter(r => r.car === ref.car).map(r => [r.id, `${T(r.t).name} · Lane ${r.lane} · ${r.driver} · ${r.date}`]), ref.id)}<label class="field">Within ± seconds<input type="number" min="0" max="60" step="0.01" data-legacy="tol" value="${L.tol}"></label></div>
+    <div style="display:flex;gap:16px;margin-top:8px;flex-wrap:wrap;align-items:center"><label class="check"><input type="checkbox" data-legacy="sameLane" ${L.sameLane ? 'checked' : ''}> Same lane</label><label class="check"><input type="checkbox" data-legacy="sameDriver" ${L.sameDriver ? 'checked' : ''}> Same driver name</label><span class="tiny muted">Reference: <b class="mono">${f3(mref)}</b> · ${ms.valid} valid laps</span><button class="btn sm" data-act="run-evidence" data-id="${ref.id}">Recorded setup &amp; conditions</button></div>
+    <p class="fine" style="margin-top:8px">${ref.volt === 'Unknown' ? 'Not recorded: session voltage. Unknown conditions match only other unknown values, but that does not establish equal conditions. ' : ''}${!L.sameLane ? 'Different lanes are included. ' : ''}${!L.sameDriver ? 'Different drivers are included. ' : ''}Driver names are labels, not verified identities across sessions. Best laps must be record-eligible; median and sustained pace use valid, non-pit measured laps. Manual best laps are reported figures and cannot provide a median or an uninterrupted run.</p>
+    <h4 style="font-size:15px;margin-top:10px">${rows.length} matching car${rows.length === 1 ? '' : 's'}</h4>${rows.length ? `<div class="pace-cards">${rows.map(x => `<div class="pace-card"><div class="top"><span><b style="font-family:var(--ui)">${x.car}</b> <span class="tiny muted">${MAKER[x.car] || 'Slot.it'}</span></span><b>${f3(x.v)}</b></div><div class="tiny muted">${x.manual ? x.desc : `${T(x.r.t).name} · Lane ${x.r.lane} · ${x.r.driver} · ${x.r.date}`}</div><div class="tiny" style="display:flex;justify-content:space-between;margin:4px 0 6px"><span>${x.manual ? x.laps : (() => { const m = metrics(x.r.laps); return m.valid + ' valid / ' + m.total + ' measured laps'; })()}</span><span class="chip ${x.d > 0 ? 'down' : 'up'}">${d3(0, x.d)}</span></div>${x.manual ? '<button class="btn sm" data-act="toast" data-v="Manual evidence: reported best only, no lap list.">View evidence</button>' : `<button class="btn sm" data-act="run-evidence" data-id="${x.r.id}">View evidence</button> <button class="btn sm" data-act="cmp-setb" data-id="${x.r.id}">Use as B</button>`} <button class="btn sm ghost" data-act="toast" data-v="Would open the ${x.car} car page.">View car</button></div>`).join('')}</div>` : '<p class="muted">No other car matches these conditions and tolerance. Try another reference run or widen the tolerance.</p>'}</div></details>`;
+}
+
+/* ---------- lap chart of a session (drill-down and session window) ---------- */
+function lapChart(L, pIdx, best, color = 'var(--s1)', W = 340) {
+  const vals = L.filter(x => typeof x === 'number');
+  const H = W > 400 ? 170 : 124, x0 = 32, x1 = W - 6, y0 = 12, y1 = H - 24;
+  const lo = Math.floor((Math.min(...vals) - 0.04) * 20) / 20, hi = Math.ceil((Math.max(...vals) + 0.04) * 20) / 20;
+  const X = i => x0 + (x1 - x0) * i / Math.max(1, L.length - 1), Y = v => y0 + (y1 - y0) * (v - lo) / (hi - lo);
+  const step = hi - lo > 0.6 ? 0.2 : 0.1;
+  let g = '';
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) g += `<line class="grid-l" x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${x0 - 4}" y="${Y(v) + 3.5}" text-anchor="end" class="mut-t mono-t" style="font-size:9.5px">${v.toFixed(1)}</text>`;
+  const segs = []; let cur = [];
+  L.forEach((v, i) => { if (typeof v === 'number') cur.push(X(i) + ',' + Y(v)); else { if (cur.length) segs.push(cur); cur = []; } });
+  if (cur.length) segs.push(cur);
+  g += segs.map(s => `<polyline points="${s.join(' ')}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>`).join('');
+  L.forEach((v, i) => { if (typeof v === 'number') g += `<circle class="hit" cx="${X(i)}" cy="${Y(v)}" r="5" data-tip="Lap ${i + 1} · ${v.toFixed(3)} s${i === pIdx ? ' · personal-eligible only' : ''}"/>`; else g += `<line x1="${X(i)}" x2="${X(i)}" y1="${y0}" y2="${y1}" stroke="var(--faint)" stroke-dasharray="2 3"/><text x="${X(i)}" y="${H - 6}" text-anchor="middle" class="mut-t" style="font-size:9.5px">${v === null ? 'pit' : 'invalid'}</text>`; });
+  const bi = L.indexOf(best);
+  if (bi >= 0) g += `<circle cx="${X(bi)}" cy="${Y(best)}" r="4.5" fill="var(--rec)" pointer-events="none"/><text x="${X(bi) + (bi > L.length * 0.7 ? -7 : 7)}" y="${Y(best) + 4}" text-anchor="${bi > L.length * 0.7 ? 'end' : 'start'}" class="ink-t mono-t" style="font-size:10.5px;font-weight:600" pointer-events="none">${best.toFixed(3)} · lap ${bi + 1}</text>`;
+  if (pIdx !== undefined && pIdx !== null && typeof L[pIdx] === 'number') g += `<circle cx="${X(pIdx)}" cy="${Y(L[pIdx])}" r="4" fill="none" stroke="var(--rec)" stroke-width="1.5" pointer-events="none"/>`;
+  return `<svg class="mini" viewBox="0 0 ${W} ${H}" role="img" aria-label="Lap times; best lap ${best ? best.toFixed(3) : ''}.">${g}</svg>`;
+}
+function sessionSummary(s, W = 340) {
+  if (!s.laps) return `<p class="note notebox">${s.st === 'Withdrawn' ? esc(s.reason || 'Withdrawn by the source') + ' · No current contribution. No laps are shown.' : 'Historical evidence: the result and best lap were supplied without individual laps.'}</p>`;
+  const m = metrics(s.laps, s.pIdx);
+  return `${lapChart(s.laps, s.pIdx, s.best, 'var(--s1)', W)}${s.n > s.laps.length ? `<p class="fine">Showing the first ${s.laps.length} of ${s.n} laps.</p>` : ''}
+    <div class="b-nums"><div><span>Best</span><b class="rec">${f3(m.bt)}</b></div><div><span>Median</span><b>${f3(m.med)}</b></div><div><span>Std dev</span><b>${f3(m.sd)}</b></div><div><span>Valid laps</span><b>${m.valid} / ${m.total}</b></div><div><span>Best 5 avg</span><b>${f3(m.s5)}</b></div><div><span>Best 10 avg</span><b>${f3(m.s10)}</b></div></div>
+    <p class="fine">Pit and invalid laps never set records and are left out of the median.${s.pIdx !== undefined ? ` The ringed ${s.pVal.toFixed(3)} is personal-eligible only, so it is this car’s personal record but not a track record.` : ''}</p>`;
+}
+
+/* =====================================================================
+   Option A · Record to beat
+   ===================================================================== */
+function heroTrack() { return S.a.track === 'all' ? RECORDS.reduce((a, b) => a.best < b.best ? a : b).t : S.a.track; }
+function progressionChart(tid) {
+  const pts = progression(tid);
+  const W = 440, H = 176, x0 = 40, x1 = 420, y0 = 24, y1 = 140;
+  const lo = Math.floor((pts[pts.length - 1].best - 0.05) * 20) / 20, hi = Math.ceil((pts[0].best + 0.05) * 20) / 20;
+  const X = i => x0 + (x1 - x0) * i / Math.max(1, pts.length - 1), Y = v => y0 + (y1 - y0) * (v - lo) / (hi - lo);
+  let d = `M${X(0)},${Y(pts[0].best)}`; pts.forEach((p, i) => { if (i) d += ` H${X(i)} V${Y(p.best)}`; });
+  const step = hi - lo > 0.5 ? 0.2 : 0.1; let grid = '';
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) grid += `<line class="grid-l" x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${x0 - 6}" y="${Y(v) + 4}" text-anchor="end" class="mono-t" style="font-size:10.5px">${v.toFixed(1)}</text>`;
+  const last = pts[pts.length - 1];
+  return `<svg class="a-prog" viewBox="0 0 ${W} ${H}" role="img" aria-label="Track-eligible record on ${T(tid).name} fell from ${pts[0].best} to ${last.best} seconds.">${grid}<path d="${d}" fill="none" stroke="var(--rec)" stroke-width="2"/>${pts.map((p, i) => `<g class="step-pt" data-act="session" data-id="${p.id}" data-tip="${p.best.toFixed(3)} s · ${p.date} · ${esc(p.name)} · ${laneText(p)}${i ? ' · −' + (pts[i - 1].best - p.best).toFixed(3) + ' s' : ' · first record'}"><circle class="hit" cx="${X(i)}" cy="${Y(p.best)}" r="11"/><circle class="vis" cx="${X(i)}" cy="${Y(p.best)}" r="${p === last ? 5 : 3.5}" fill="${p === last ? 'var(--rec)' : 'var(--panel)'}" stroke="var(--rec)" stroke-width="2"/></g><text x="${X(i)}" y="${H - 10}" text-anchor="middle" style="font-size:10px">${p.date.split(' ').slice(0, 2).join(' ')}</text>`).join('')}<text x="${X(pts.length - 1) - 8}" y="${Y(last.best) - 10}" text-anchor="end" class="mono-t" style="font-size:12px;font-weight:600">${last.best.toFixed(3)}</text><text x="${X(0) + 8}" y="${Y(pts[0].best) - 8}" class="mono-t" style="font-size:11px">${pts[0].best.toFixed(3)}</text></svg>`;
+}
+function towerRows(rows, best) {
+  return rows.map((r, i) => r.best !== null
+    ? `<div class="tower-row ${r.best === best ? 'top' : ''}" data-act="session" data-id="${r.sid}" data-tip="Open ${esc(r.session)}"><span class="tower-pos">${i + 1}</span><span class="lane l${r.lane}"></span><span class="ln">Lane ${r.lane}</span><span class="who">${r.driver} <small>· ${r.date} · ${esc(r.session)}</small></span><span class="tower-time">${r.best.toFixed(3)}</span>${r.best === best ? '<span class="chip best">Track best</span>' : `<span class="chip down">+${(r.best - best).toFixed(3)}</span>`}<span class="btn sm icon" aria-hidden="true">${ico.go}</span></div>`
+    : `<div class="tower-row empty"><span class="tower-pos">–</span><span class="lane l${r.lane}" style="opacity:.35"></span><span class="ln">Lane ${r.lane}</span><span class="who muted">No eligible measured laps</span><span class="tower-time">—</span><span class="chip none">—</span><span></span></div>`).join('');
+}
+function aTowers() {
+  const tracks = S.a.track === 'all' ? TRACKS : [T(S.a.track)];
+  let all = [];
+  for (const t of tracks) { const rows = [1, 2, 3, 4].map(l => RECORDS.find(r => r.t === t.id && r.lane === l) || { t: t.id, lane: l, best: null }); const best = Math.min(...rows.filter(r => r.best).map(r => r.best)); rows.sort((a, b) => (a.best ?? 99) - (b.best ?? 99)); rows.forEach(r => all.push({ ...r, trackBest: best })); }
+  const size = 10, pages = Math.ceil(all.length / size); S.recPage = Math.min(S.recPage, pages - 1);
+  const page = all.slice(S.recPage * size, S.recPage * size + size);
+  let html = '', lastT = null, pos = 0;
+  for (const r of page) {
+    if (r.t !== lastT) { if (lastT) html += '</div>'; const t = T(r.t); const n = RECORDS.filter(x => x.t === t.id).length; html += `<div class="tower-track"><span class="lane" style="--lc:var(--s${t.s});height:14px"></span><h4>${t.name}</h4><span class="tiny muted">${t.src}</span><span class="grow"></span><span class="tiny muted">${n} of 4 lanes</span></div><div class="tower">`; lastT = r.t; pos = all.filter(x => x.t === r.t).indexOf(r); }
+    html += towerRows([r], r.trackBest).replace('<span class="tower-pos">1</span>', `<span class="tower-pos">${r.best ? pos + 1 : '–'}</span>`); pos++;
+  }
+  html += '</div>';
+  const shown = page.filter(r => r.best).length, total = all.filter(r => r.best).length, first = all.slice(0, S.recPage * size).filter(r => r.best).length;
+  return { html, foot: pager('rec-page', S.recPage, pages, 'Previous records', 'Next records', `${first + 1}–${first + shown} of ${total} records`) };
+}
+function testCardA(t) {
+  return `<div class="a-test ${S.newTest === t.id ? 'new' : ''}"><div class="a-test-h"><h4>${esc(t.track)}</h4><span class="tiny muted">${t.date}</span></div>
+    <div class="a-figs"><div><b>${esc(t.best)}</b><span>Best (s)</span></div><div><b>${esc(t.avg || '—')}</b><span>Average (s)</span></div><div><b>${esc(t.laps || '—')}</b><span>Laps</span></div><div><b>${esc(t.lane || '—')}</b><span>Lane</span></div></div>
+    <div class="a-conds"><span class="badge">${esc(t.driver || 'Driver unknown')}</span><span class="badge">${esc(t.v)}</span><span class="badge">${esc(t.dir)}</span><span class="badge">${esc(t.mag)}</span></div>
+    <p class="tiny muted">${esc(t.cfg)}${t.job ? ' · During workshop job' : ''} · ${esc(t.motor)} · ${esc(t.ratio)} · ${esc(t.tyres)} · ${esc(t.weight)} · ${esc(t.comps)}</p>
+    ${t.notes ? `<p class="a-feel">“${esc(t.notes)}”</p>` : ''}<button class="btn sm" data-act="test-cfg" data-id="${t.id}">View recorded configuration</button></div>`;
 }
 function A() {
-  const towers = TRACKS.map(t => {
-    const rows = [1, 2, 3, 4].map(l => RECORDS.find(r => r[0] === t.id && r[1] === l));
-    const best = Math.min(...rows.filter(Boolean).map(r => r[2]));
-    const sorted = rows.map((r, i) => ({ r, l: i + 1 })).sort((a, b) => (a.r ? a.r[2] : 99) - (b.r ? b.r[2] : 99));
-    return `<div class="tower-track"><span class="lane" style="--lc:var(--s${t.s});height:14px"></span><h4>${t.name}</h4><span class="tiny muted">${t.src}</span><span class="grow"></span><span class="tiny muted">${rows.filter(Boolean).length} of 4 lanes</span></div><div class="tower">${sorted.map(({ r, l }, i) => r
-      ? `<div class="tower-row ${r[2] === best ? 'top' : ''}"><span class="tower-pos">${i + 1}</span><span class="lane l${l}"></span><span class="ln">Lane ${l}</span><span class="who">${r[3]} <small>· ${r[4]} · ${r[5]}</small></span><span class="tower-time">${r[2].toFixed(3)}</span>${r[2] === best ? '<span class="chip best">Track best</span>' : `<span class="chip down">+${(r[2] - best).toFixed(3)}</span>`}<button class="btn sm icon" title="View session" aria-label="View session">${ico.go}</button></div>`
-      : `<div class="tower-row empty"><span class="tower-pos">–</span><span class="lane l${l}" style="opacity:.35"></span><span class="ln">Lane ${l}</span><span class="who muted">No eligible measured laps</span><span class="tower-time">—</span><span class="chip none">—</span><span></span></div>`).join('')}</div>`;
-  }).join('');
+  const ht = heroTrack(), recs = RECORDS.filter(r => r.t === ht), top = recs.reduce((a, b) => a.best < b.best ? a : b), ts = S_(top.sid);
+  const pr = ht === 'g' ? 6.388 : null;
+  const tw = aTowers();
+  const tests = S.a.allTests ? S.tests : S.tests.slice(0, 2);
+  const c = cmpData();
   return `
   <div class="a-top"><div><div class="eye">06 · Performance</div><h2>Record to beat</h2></div>
-    <div class="acts"><span class="tiny muted">Shared racing history from Timing · updated 2 min ago</span><button class="btn sm ghost">${ico.refresh}Refresh</button><button class="btn">${ico.pace}Compare pace…</button><button class="btn primary">${ico.plus}Record test</button></div></div>
+    <div class="acts"><span class="tiny muted">Shared racing history from Timing · ${S.updated}</span>${refreshBtn()}<button class="btn" data-act="goto-cmp">${ico.pace}Compare pace…</button><button class="btn primary" data-act="test-new">${ico.plus}Record test</button></div></div>
+  <div class="tabs" role="tablist">${[['all', 'All tracks'], ...TRACKS.map(t => [t.id, t.name])].map(([v, l]) => `<button role="tab" class="${S.a.track === v ? 'on' : ''}" data-act="a-track" data-v="${v}">${l}</button>`).join('')}</div>
   <section class="a-hero">
     <div>
-      <div class="eye">Track-eligible best · the record to beat</div>
-      <div class="a-big">6.412<small>s</small></div>
-      <div class="a-where"><span>Garage Raceway</span><span>Lane 1</span><span>James</span><span>14 Nov 2026</span></div>
-      <div class="a-pr"><span class="badge rec">Personal record</span><span class="mono">6.388 s</span><span>a practice lap in the same session, personal-eligible only, so it does not set the track record</span></div>
-      <div class="acts"><button class="btn sm">View session</button><button class="btn sm">${ico.pace}Compare this run…</button></div>
+      <div class="eye">${S.a.track === 'all' ? 'Track-eligible best · the record to beat' : 'Track record on ' + T(ht).name}</div>
+      <div class="a-big">${top.best.toFixed(3)}<small>s</small></div>
+      <div class="a-where"><span>${T(ht).name}</span><span>Lane ${top.lane}</span><span>${top.driver}</span><span>${top.date}</span></div>
+      <div class="a-pr">${pr ? `<span class="badge rec">Personal record</span><span class="mono">${pr.toFixed(3)} s</span><span>a practice lap in the same session, personal-eligible only, so it does not set the track record</span>` : `<span class="badge">Personal record here</span><span>same lap as the track best</span>`}</div>
+      <div class="acts"><button class="btn sm" data-act="session" data-id="${top.sid}">View session</button><button class="btn sm" data-act="cmp-track" data-v="${ht}">${ico.pace}Compare this run…</button></div>
     </div>
-    <div><div class="eye">How the record fell · Garage Raceway</div>${progression()}</div>
+    <div><div class="eye">How the record fell · ${T(ht).name} · hover a step</div>${progressionChart(ht)}</div>
   </section>
   <div class="a-gauges">
     <div class="pg"><span class="eye">Physical distance</span><strong>${STATS.distance}</strong><small>${STATS.distanceNote}</small></div>
@@ -587,241 +830,258 @@ function A() {
     <div class="pg rec"><span class="eye">Personal record</span><strong>${STATS.pr}</strong><small>${STATS.prNote}</small></div>
     <div class="pg rec"><span class="eye">Track-eligible best</span><strong>${STATS.tb}</strong><small>${STATS.tbNote}</small></div>
     <div class="pg"><span class="eye">Consistency · std dev</span><strong>${STATS.sd}</strong><small>${STATS.sdNote}</small></div>
-    <div class="pg"><span class="eye">Classification wins</span><strong>7 · 3</strong><small>overall · class. Adjusted classification</small></div>
+    <div class="pg"><span class="eye">Classification wins</span><strong>${wins()} · 3</strong><small>overall · class. ${STATS.winsNote}</small></div>
   </div>
-  <p class="fine">${NOTE}</p>
+  <p class="fine">${noteText()}</p>
   <div class="a-cols">
-    <section class="card"><div class="card-head"><h3>Measured track &amp; lane records</h3><span class="tiny muted">Timing tower per track, fastest first</span></div>
-      <div class="card-body"><p class="fine">${RECNOTE}</p>${towers}</div>
-      <div class="card-foot"><span>1–10 of 11 records</span><span class="pager"><button class="btn sm ghost" disabled>‹ Previous records</button><button class="btn sm ghost">Next records ›</button></span></div></section>
-    <section class="card"><div class="card-head"><h3>Manual tests</h3><span class="tiny muted">${TESTS.length} recorded · reported, not measured</span></div>
+    <section class="card"><div class="card-head"><h3>Measured track &amp; lane records</h3><span class="tiny muted">Timing tower per track, fastest first · click a row for its session</span></div>
+      <div class="card-body"><p class="fine">${RECNOTE}</p>${tw.html}</div>
+      <div class="card-foot"><span>${S.a.track === 'all' ? 'All tracks' : T(S.a.track).name}</span>${tw.foot}</div></section>
+    <section class="card"><div class="card-head"><h3>Manual tests</h3><span class="tiny muted">${S.tests.length} recorded · reported, not measured</span></div>
       <div class="card-body"><p class="fine">Record your own tests independently of imported Timing sessions.</p>
-      ${TESTS.slice(0, 2).map(t => `<div class="a-test"><div class="a-test-h"><h4>${t.track}</h4><span class="tiny muted">${t.date}</span></div>
-        <div class="a-figs"><div><b>${t.best}</b><span>Best (s)</span></div><div><b>${t.avg}</b><span>Average (s)</span></div><div><b>${t.laps}</b><span>Laps</span></div><div><b>${t.lane}</b><span>Lane</span></div></div>
-        <div class="a-conds"><span class="badge">${t.driver}</span><span class="badge">${t.v}</span><span class="badge">${t.dir}</span><span class="badge">${t.mag}</span></div>
-        <p class="tiny muted">${t.cfg}${t.job ? ' · During workshop job' : ''} · ${t.motor} · ${t.ratio} · ${t.tyres} · ${t.weight} · ${t.comps}</p>
-        <p class="a-feel">“${t.notes}”</p><button class="btn sm">View recorded configuration</button></div>`).join('')}
-      <p class="tiny muted" style="margin-top:10px">+ 1 earlier test (Home plank, 2 Oct 2026)</p>
+      ${tests.map(testCardA).join('')}
+      ${S.tests.length > 2 ? `<p class="tiny muted" style="margin-top:10px">${S.a.allTests ? 'Showing all tests' : `+ ${S.tests.length - 2} earlier test${S.tests.length - 2 === 1 ? '' : 's'}`}</p>` : ''}
       <h4 style="font-size:15px;margin-top:16px">Reported manual lane records</h4><p class="fine">${manualRecNote}</p>
       <div class="tw"><table><thead><tr><th>Track / source · recorded</th><th>Lane</th><th class="num">Best</th><th>Driver</th><th></th></tr></thead><tbody>${manualRecRows()}</tbody></table></div></div>
-      <div class="card-foot"><span>Shown by test date</span><button class="btn sm">Show all 3 tests</button></div></section>
+      <div class="card-foot"><span>Newest first</span>${S.tests.length > 2 ? `<button class="btn sm" data-act="a-alltests">${S.a.allTests ? 'Show fewer' : `Show all ${S.tests.length} tests`}</button>` : ''}</div></section>
   </div>
-  <section class="card" style="margin-top:16px"><div class="card-head"><h3>Racing history</h3><span class="tiny muted">Accepted Timing results and historical evidence, attached to the car that raced</span></div>
-    <div class="a-log">${SESS.map(s => `<div class="a-row ${s.dim ? 'dim' : ''}"><div class="datetile"><b>${s.d}</b><small>${s.m}</small></div>
-      <div><div class="nm">${s.name}${s.win ? ' <span class="badge" style="background:color-mix(in srgb,var(--gold) 20%,transparent);color:var(--ink)">Win · overall</span>' : ''}</div><div class="bd">${statusBadge(s)}${provBadge(s)}<span class="tiny muted">Revision ${s.rev}</span></div>${s.reason ? `<p class="tiny muted" style="margin-top:4px">${s.reason} · No current contribution.</p>` : ''}</div>
+  <section class="card" style="margin-top:16px"><div class="card-head"><h3>Racing history</h3><span class="tiny muted">Accepted Timing results and historical evidence, attached to the car that raced · click a row</span></div>
+    <div class="a-log">${sessPageList().map(s => `<div class="a-row ${counts(s) ? '' : 'dim'}" data-act="session" data-id="${s.id}"><div class="datetile"><b>${s.d}</b><small>${s.m}</small></div>
+      <div><div class="nm">${esc(s.name)}${s.win ? ' <span class="badge" style="background:color-mix(in srgb,var(--gold) 20%,transparent);color:var(--ink)">Win · overall</span>' : ''}</div><div class="bd">${statusBadge(s)}${provBadge(s)}<span class="tiny muted">Revision ${s.rev}</span></div>${s.reason ? `<p class="tiny muted" style="margin-top:4px">${esc(s.reason)} · No current contribution.</p>` : ''}</div>
       <div class="meta">${T(s.t).name} · ${s.date}<br>${s.drv} · ${laneText(s)} · ${cfgText(s)}</div>
-      <div class="bst ${s.rec ? 'rec' : ''}">${s.best}</div><button class="btn sm vbtn">View session</button></div>`).join('')}</div>
-    <div class="card-foot"><span>Page 1 of 3</span><span class="pager"><button class="btn sm ghost" disabled>‹ Previous sessions</button><button class="btn sm ghost">Next sessions ›</button></span></div></section>
-  <div class="orig"><b class="cond" style="font-size:16px">Original Timing history</b><span class="grow">${ORIGINAL}</span><button class="btn sm">Browse original sessions</button></div>
+      <div class="bst ${s.best === 6.412 ? 'rec' : ''}">${bestText(s)}</div><span class="btn sm vbtn">View session</span></div>`).join('')}</div>
+    <div class="card-foot"><span>${SESS.length} sessions</span>${sessPager()}</div></section>
+  ${origStrip()}
 
-  <div class="linked"><span class="eye">Opens from “Compare pace…” · Tale of the tape</span>
-  <section class="win"><div class="win-head"><h3>Compare pace</h3><span class="tiny muted">Two recorded sessions, from the same car or different cars</span><span class="grow"></span><button class="btn sm ghost">Close</button></div>
+  <div class="linked cmp-anchor" id="cmp"><span class="eye">Opens from “Compare pace…” · Tale of the tape · change any dropdown</span>
+  <section class="win"><div class="win-head"><h3>Compare pace</h3><span class="tiny muted">Two recorded sessions, from the same car or different cars</span><span class="grow"></span></div>
     <div class="tape">
-      <div class="tape-side a"><span class="tag">A</span><h4>${CMP.a.car}</h4><p class="tiny muted">${CMP.a.maker}</p>${runCard(CMP.a)}<div class="sel">${sel('Car', CMP.a.car)}${sel('Session', 'Thursday practice · 14 Nov')}${sel('Lane', 'Lane 1')}${sel('Driver', 'James')}</div></div>
-      <div class="tape-mid"><span class="vs">VS</span><button class="btn sm">⇅ Swap A and B</button></div>
-      <div class="tape-side b"><span class="tag">B</span><h4>${CMP.b.car}</h4><p class="tiny muted">${CMP.b.maker}</p>${runCard(CMP.b)}<div class="sel">${sel('Car', CMP.b.car)}${sel('Session', 'Thursday practice · 14 Nov')}${sel('Lane', 'Lane 2')}${sel('Driver', 'Ruben')}</div></div>
+      <div class="tape-side a"><span class="tag">A</span><h4>${c.a.car}</h4><p class="tiny muted">${MAKER[c.a.car]}</p>${runInfo(c.a)}<div class="sel">${cmpSelects('a')}</div></div>
+      <div class="tape-mid"><span class="vs">VS</span><button class="btn sm" data-act="swap">⇅ Swap A and B</button></div>
+      <div class="tape-side b"><span class="tag">B</span><h4>${c.b.car}</h4><p class="tiny muted">${MAKER[c.b.car]}</p>${runInfo(c.b)}<div class="sel">${cmpSelects('b')}</div></div>
     </div>
-    <div class="tape-rows">${CMP.rows.map(([l, a, b]) => { const aw = a < b; return `<div class="tape-row"><div class="va ${aw ? 'win-a' : ''}">${a.toFixed(3)}</div><div class="lab">${l}<span class="chip ${b - a > 0 ? 'down' : 'up'}">${d3(a, b)}</span></div><div class="vb ${!aw ? 'win-b' : ''}">${b.toFixed(3)}</div></div>`; }).join('')}</div>
-    <p class="fine" style="padding:10px 18px 0">Difference = B − A. Negative time is faster; negative standard deviation means a smaller spread. Invalid and pit laps are excluded. Sustained runs require explicit consecutive laps in one heat, stint, driver and lane; missing timing cannot establish continuity. The edge marks the quicker or steadier side.</p>
-    <div class="tape-lower"><div>${warnBox()}</div><div>${setupTable()}</div></div>
-    ${legacyBlock(false)}
+    <div class="tape-rows">${c.rows.map(([l, a, b]) => { const aw = a !== null && b !== null && a < b, bw = a !== null && b !== null && b < a; return `<div class="tape-row"><div class="va ${aw ? 'win-a' : ''}">${f3(a)}</div><div class="lab">${l}<span class="chip ${b - a > 0 ? 'down' : b - a < 0 ? 'up' : 'none'}">${d3(a, b)}</span></div><div class="vb ${bw ? 'win-b' : ''}">${f3(b)}</div></div>`; }).join('')}</div>
+    <p class="fine" style="padding:10px 18px 0">Difference = B − A. Negative time is faster; negative standard deviation means a smaller spread. Invalid and pit laps are excluded. Sustained runs require explicit consecutive laps in one heat, stint, driver and lane; missing timing cannot establish continuity. The coloured edge marks the quicker or steadier side.</p>
+    <div class="tape-lower"><div>${warnBox(c)}</div><div>${setupTable(c)}</div></div>
+    ${legacyBlock()}
     ${compareFoot()}
   </section></div>`;
 }
 
-/* ===================== Option B · Pit wall ===================== */
-const DAY0 = Date.UTC(2026, 5, 1), DAYN = Date.UTC(2026, 11, 7);
-const day = s => { const [d, m] = s.split(' '); const mm = { Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 }[m]; return Date.UTC(2026, mm, +d); };
-const SERIES = {
-  g: [['12 Jun', 6.71], ['26 Jun', 6.66], ['17 Jul', 6.61], ['7 Aug', 6.58], ['28 Aug', 6.531], ['18 Sep', 6.498], ['14 Nov', 6.412]],
-  e: [['5 Jun', 9.21], ['3 Jul', 9.12], ['14 Aug', 9.05], ['13 Sep', 8.951], ['24 Oct', 8.902], ['28 Nov', 8.874]],
-  m: [['24 Jul', 7.92], ['4 Sep', 7.83], ['6 Nov', 7.690]]
-};
+/* =====================================================================
+   Option B · Pit wall
+   ===================================================================== */
+const DAY0 = Date.UTC(2026, 5, 1), DAYN = Date.UTC(2026, 11, 10);
+function bVisible(s) { return (S.b.track === 'all' || s.t === S.b.track) && (S.b.lane === 'all' || s.lanes.includes(+S.b.lane)); }
 function trendChart() {
-  const W = 900, H = 340, x0 = 44, x1 = 800, y0 = 16, y1 = 300, lo = 6.2, hi = 9.4;
+  const val = s => S.b.metric === 'best' ? s.best : sessMedian(s);
+  const inRange = SESS.filter(s => s.ts >= DAY0 && s.prov === 'Measured session' && s.best && bVisible(s));
+  const tracks = TRACKS.filter(t => S.b.track === 'all' || t.id === S.b.track);
+  const tests = S.tests.filter(t => { const tr = TRACKS.find(x => x.name === t.track); const ts = tsOf(t.date); return tr && tracks.includes(tr) && ts >= DAY0 && (S.b.lane === 'all' || t.lane === S.b.lane) && parseFloat(t.best) > 0; });
+  const vals = [...inRange.map(val), ...(S.b.metric === 'best' ? tests.map(t => parseFloat(t.best)) : [])].filter(v => v);
+  const W = 900, H = 340, x0 = 44, x1 = 790, y0 = 18, y1 = 300;
+  if (!vals.length) return `<svg viewBox="0 0 ${W} 120"><text x="${W / 2}" y="60" text-anchor="middle" class="mut-t" style="font-size:14px">No sessions match these filters.</text></svg>`;
+  const lo = Math.floor((Math.min(...vals) - 0.08) * 10) / 10, hi = Math.ceil((Math.max(...vals) + 0.08) * 10) / 10;
+  const step = hi - lo > 1.5 ? 0.5 : hi - lo > 0.6 ? 0.2 : 0.1;
   const X = t => x0 + (x1 - x0) * (t - DAY0) / (DAYN - DAY0), Y = v => y0 + (y1 - y0) * (v - lo) / (hi - lo);
   let g = '';
-  for (let v = 6.5; v <= 9.0; v += 0.5) g += `<line class="grid-l" x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${x0 - 8}" y="${Y(v) + 4}" text-anchor="end" class="mut-t mono-t">${v.toFixed(1)}</text>`;
-  ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].forEach((m, i) => { const t = Date.UTC(2026, 6 + i, 1); g += `<text x="${X(t)}" y="${H - 12}" text-anchor="middle" class="mut-t">${m}</text>`; });
+  for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9; v += step) g += `<line class="grid-l" x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${x0 - 8}" y="${Y(v) + 4}" text-anchor="end" class="mut-t mono-t">${v.toFixed(1)}</text>`;
+  ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].forEach((m, i) => g += `<text x="${X(Date.UTC(2026, 6 + i, 1))}" y="${H - 12}" text-anchor="middle" class="mut-t">${m}</text>`);
   g += `<line class="axis-l" x1="${x0}" x2="${x1}" y1="${y1 + 8}" y2="${y1 + 8}"/>`;
-  let lines = '';
-  TRACKS.forEach(t => {
-    const pts = SERIES[t.id].map(([d, v]) => [X(day(d)), Y(v), v, d]);
-    lines += `<polyline points="${pts.map(p => p[0] + ',' + p[1]).join(' ')}" fill="none" stroke="var(--s${t.s})" stroke-width="2" stroke-linejoin="round"/>`;
-    pts.forEach((p, i) => { const last = i === pts.length - 1; lines += `<circle cx="${p[0]}" cy="${p[1]}" r="${last ? 5 : 3.5}" fill="${last ? 'var(--rec)' : 'var(--s' + t.s + ')'}" stroke="var(--panel)" stroke-width="1.5"/>`; });
-    const L = pts[pts.length - 1];
-    lines += `<line x1="${L[0] + 8}" x2="${x1 + 6}" y1="${L[1]}" y2="${L[1]}" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${x1 + 10}" y="${L[1] - 2}" class="ink-t" style="font-weight:600">${t.name}</text><text x="${x1 + 10}" y="${L[1] + 12}" class="mut-t mono-t">${L[2].toFixed(3)}</text>`;
-  });
-  // withdrawn + needs-correction sessions: hollow grey
-  [['19 Oct', 6.455], ['2 Oct', 7.95]].forEach(([d, v]) => lines += `<circle cx="${X(day(d))}" cy="${Y(v)}" r="4" fill="none" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="2 2"/>`);
-  lines += `<text x="${X(day('19 Oct'))}" y="${Y(6.455) + 22}" text-anchor="middle" class="mut-t">needs correction</text>`;
-  // manual tests: hollow diamonds
-  [['3 Dec', 6.47], ['20 Nov', 8.93]].forEach(([d, v]) => { const x = X(day(d)), y = Y(v); lines += `<rect x="${x - 4.5}" y="${y - 4.5}" width="9" height="9" transform="rotate(45 ${x} ${y})" fill="var(--panel)" stroke="var(--ink2)" stroke-width="1.6"/>`; });
-  lines += `<text x="${X(day('3 Dec')) - 8}" y="${Y(6.47) + 18}" text-anchor="end" class="mut-t">manual 6.47</text>`;
-  // selected session ring
-  const sx = X(day('14 Nov')), sy = Y(6.412);
-  lines += `<circle cx="${sx}" cy="${sy}" r="10" fill="none" stroke="var(--ink)" stroke-width="1.5"/><text x="${sx - 14}" y="${sy - 8}" text-anchor="end" class="ink-t" style="font-weight:600">Record · 14 Nov</text>`;
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Best track-eligible lap per race day, June to December 2026, for three tracks. Every track gets quicker over the season.">${g}${lines}</svg>`;
+  let lines = '', labels = [];
+  for (const t of tracks) {
+    const pts = inRange.filter(s => s.t === t.id && counts(s) && val(s)).sort((a, b) => a.ts - b.ts).map(s => ({ s, x: X(s.ts), y: Y(val(s)), v: val(s) }));
+    if (!pts.length) continue;
+    lines += `<polyline points="${pts.map(p => p.x + ',' + p.y).join(' ')}" fill="none" stroke="var(--s${t.s})" stroke-width="2" stroke-linejoin="round"/>`;
+    const rec = Math.min(...pts.map(p => p.v));
+    for (const p of pts) { const isRec = p.v === rec && S.b.metric === 'best'; lines += `<circle cx="${p.x}" cy="${p.y}" r="${isRec ? 5 : 3.5}" fill="${isRec ? 'var(--rec)' : 'var(--s' + t.s + ')'}" stroke="var(--panel)" stroke-width="1.5" pointer-events="none"/><circle class="hit" cx="${p.x}" cy="${p.y}" r="10" data-act="b-sel" data-id="${p.s.id}" data-tip="${esc(p.s.name)} · ${p.s.date}<br>${t.name} · ${laneText(p.s)}<br>${S.b.metric === 'best' ? 'Best' : 'Median'} <b>${p.v.toFixed(3)} s</b>${isRec ? ' · track best' : ''}"/>`; }
+    const L = pts[pts.length - 1]; labels.push({ y: L.y, x: L.x, t, v: L.v });
+  }
+  labels.sort((a, b) => a.y - b.y); for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 30) labels[i].y = labels[i - 1].y + 30;
+  for (const l of labels) lines += `<line x1="${l.x + 8}" x2="${x1 + 6}" y1="${l.y}" y2="${l.y}" stroke="var(--line)" stroke-dasharray="2 3"/><text x="${x1 + 10}" y="${l.y - 2}" class="ink-t" style="font-weight:600">${l.t.name}</text><text x="${x1 + 10}" y="${l.y + 12}" class="mut-t mono-t">${l.v.toFixed(3)}</text>`;
+  inRange.filter(s => !counts(s) && val(s)).forEach(s => lines += `<circle cx="${X(s.ts)}" cy="${Y(val(s))}" r="4" fill="var(--panel)" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="2 2"/><circle class="hit" cx="${X(s.ts)}" cy="${Y(val(s))}" r="9" data-act="b-sel" data-id="${s.id}" data-tip="${esc(s.name)} · ${s.date}<br>${s.st} · not counted<br>${val(s).toFixed(3)} s"/>`);
+  if (S.b.metric === 'best') tests.forEach(t => { const x = X(tsOf(t.date)), y = Y(parseFloat(t.best)); lines += `<rect x="${x - 4.5}" y="${y - 4.5}" width="9" height="9" transform="rotate(45 ${x} ${y})" fill="var(--panel)" stroke="var(--ink2)" stroke-width="1.6" pointer-events="none"/><circle class="hit" cx="${x}" cy="${y}" r="9" data-act="test-cfg" data-id="${t.id}" data-tip="Manual test · ${t.date}<br>${esc(t.track)} · lane ${esc(t.lane)}<br>Reported best <b>${esc(t.best)} s</b>"/>`; });
+  const sl = S_(S.b.sel);
+  if (sl && inRange.includes(sl) && val(sl)) { const sx = X(sl.ts), sy = Y(val(sl)); lines += `<circle cx="${sx}" cy="${sy}" r="10" fill="none" stroke="var(--ink)" stroke-width="1.5" pointer-events="none"/><text x="${sx - 14}" y="${sy - 10}" text-anchor="end" class="ink-t" style="font-weight:600" pointer-events="none">Selected · ${sl.date.replace(' 2026', '')}</text>`; }
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${S.b.metric === 'best' ? 'Best track-eligible' : 'Median'} lap per session over the season.">${g}${lines}</svg>`;
 }
-function sessionLapChart() {
-  const L = laps(7, 40, 6.62, 0.11, 6.412, 22);
-  L[17] = null; // pit lap
-  L[30] = 'x'; // invalid
-  const W = 340, H = 120, x0 = 30, x1 = 334, y0 = 10, y1 = 100, lo = 6.35, hi = 6.95;
-  const X = i => x0 + (x1 - x0) * i / 39, Y = v => y0 + (y1 - y0) * (v - lo) / (hi - lo);
-  let g = [6.4, 6.6, 6.8].map(v => `<line class="grid-l" x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${x0 - 4}" y="${Y(v) + 3.5}" text-anchor="end" class="mut-t mono-t" style="font-size:9.5px">${v.toFixed(1)}</text>`).join('');
-  let segs = [], cur = [];
-  L.forEach((v, i) => { if (typeof v === 'number') cur.push(X(i) + ',' + Y(v)); else { if (cur.length) segs.push(cur); cur = []; } });
-  if (cur.length) segs.push(cur);
-  g += segs.map(s => `<polyline points="${s.join(' ')}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>`).join('');
-  g += `<circle cx="${X(22)}" cy="${Y(6.412)}" r="4.5" fill="var(--rec)"/><text x="${X(22) + 7}" y="${Y(6.412) + 4}" class="ink-t mono-t" style="font-size:10.5px;font-weight:600">6.412 · lap 23</text>`;
-  g += `<line x1="${X(17)}" x2="${X(17)}" y1="${y0}" y2="${y1}" stroke="var(--faint)" stroke-dasharray="2 3"/><text x="${X(17)}" y="${H - 4}" text-anchor="middle" class="mut-t" style="font-size:9.5px">pit</text>`;
-  g += `<line x1="${X(30)}" x2="${X(30)}" y1="${y0}" y2="${y1}" stroke="var(--faint)" stroke-dasharray="2 3"/><text x="${X(30)}" y="${H - 4}" text-anchor="middle" class="mut-t" style="font-size:9.5px">invalid</text>`;
-  return `<svg class="mini" viewBox="0 0 ${W} ${H}" role="img" aria-label="Lap times of Thursday practice; best lap 6.412 on lap 23; one pit lap and one invalid lap excluded.">${g}</svg>`;
-}
-function overlayChart() {
-  const a = laps(11, 10, 6.61, 0.05, null), b = laps(23, 10, 6.69, 0.05, null);
-  const W = 560, H = 260, x0 = 40, x1 = 500, y0 = 16, y1 = 220, lo = 6.45, hi = 6.85;
+function overlayChart(c) {
+  const a = c.ma.stint, b = c.mb.stint;
+  const W = 560, H = 260, x0 = 40, x1 = 500, y0 = 16, y1 = 220;
+  if (!a || !b) return '<p class="muted">One of the runs has no uninterrupted 10-lap stint to overlay.</p>';
+  const all = [...a, ...b], lo = Math.floor((Math.min(...all) - 0.03) * 20) / 20, hi = Math.ceil((Math.max(...all) + 0.03) * 20) / 20;
+  const step = hi - lo > 1 ? 0.5 : hi - lo > 0.4 ? 0.2 : 0.1;
   const X = i => x0 + (x1 - x0) * i / 9, Y = v => y0 + (y1 - y0) * (v - lo) / (hi - lo);
-  let g = [6.5, 6.6, 6.7, 6.8].map(v => `<line class="grid-l" x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${x0 - 6}" y="${Y(v) + 4}" text-anchor="end" class="mut-t mono-t">${v.toFixed(1)}</text>`).join('');
-  for (let i = 0; i < 10; i++) g += `<text x="${X(i)}" y="${H - 14}" text-anchor="middle" class="mut-t">${i + 1}</text>`;
-  g += `<text x="${(x0 + x1) / 2}" y="${H - 1}" text-anchor="middle" class="mut-t">Lap in best uninterrupted 10-lap run</text>`;
-  [[a, 'cA', 'A · Audi R8 LMP'], [b, 'cB', 'B · Porsche 962C']].forEach(([s, c, n]) => {
-    g += `<polyline points="${s.map((v, i) => X(i) + ',' + Y(v)).join(' ')}" fill="none" stroke="var(--${c})" stroke-width="2" stroke-linejoin="round"/>` + s.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="2.8" fill="var(--${c})"/>`).join('');
-    g += `<text x="${x1 + 8}" y="${Y(s[9]) + 4}" class="ink-t" style="font-weight:600">${n.split(' · ')[0]}</text>`;
+  let g = '';
+  for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + 1e-9; v += step) g += `<line class="grid-l" x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${x0 - 6}" y="${Y(v) + 4}" text-anchor="end" class="mut-t mono-t">${v.toFixed(1)}</text>`;
+  for (let i = 0; i < 10; i++) g += `<text x="${X(i)}" y="${H - 16}" text-anchor="middle" class="mut-t">${i + 1}</text>`;
+  g += `<text x="${(x0 + x1) / 2}" y="${H - 2}" text-anchor="middle" class="mut-t">Lap in best uninterrupted 10-lap run</text>`;
+  const ends = [];
+  [[a, 'cA', 'A'], [b, 'cB', 'B']].forEach(([s, col, n]) => {
+    g += `<polyline points="${s.map((v, i) => X(i) + ',' + Y(v)).join(' ')}" fill="none" stroke="var(--${col})" stroke-width="2" stroke-linejoin="round"/>` + s.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="2.8" fill="var(--${col})"/><circle class="hit" cx="${X(i)}" cy="${Y(v)}" r="8" data-tip="${n} · lap ${i + 1} of the stint · <b>${v.toFixed(3)} s</b>"/>`).join('');
+    ends.push({ y: Y(s[9]) + 4, n });
   });
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Lap-by-lap overlay of the best 10-lap runs: A averages 6.611 seconds, B 6.688 seconds.">${g}</svg>`;
+  if (Math.abs(ends[0].y - ends[1].y) < 13) { const m = (ends[0].y + ends[1].y) / 2; ends[0].y = m - 7; ends[1].y = m + 7; }
+  ends.forEach(e => g += `<text x="${x1 + 8}" y="${e.y}" class="ink-t" style="font-weight:600">${e.n}</text>`);
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Lap-by-lap overlay of the best 10-lap runs.">${g}</svg>`;
 }
 function B() {
-  const cellFor = (t, l) => { const r = RECORDS.find(x => x[0] === t.id && x[1] === l); if (!r) return `<div class="cell none"><b>—</b><small>Not raced</small></div>`;
-    const best = Math.min(...RECORDS.filter(x => x[0] === t.id).map(x => x[2])); const gap = r[2] - best;
-    return `<button class="cell ${gap === 0 ? 'best' : ''}" style="--w:${Math.max(4, 22 - gap * 140)}%" title="View session"><b>${r[2].toFixed(3)}</b><small>${gap === 0 ? 'Track best · ' + r[3] : '+' + gap.toFixed(3) + ' · ' + r[3]}</small><small>${r[4].replace(' 2026', '')}</small></button>`; };
+  const recBest = t => Math.min(...RECORDS.filter(x => x.t === t).map(x => x.best));
+  const cellFor = (t, l) => { const r = RECORDS.find(x => x.t === t.id && x.lane === l); const dim = S.b.lane !== 'all' && +S.b.lane !== l ? 'dim' : '';
+    if (!r) return `<div class="cell none ${dim}"><b>—</b><small>Not raced</small></div>`;
+    const gap = r.best - recBest(t.id);
+    return `<button class="cell ${gap === 0 ? 'best' : ''} ${dim}" style="--w:${Math.max(4, 22 - gap * 140)}%" data-act="session" data-id="${r.sid}" data-tip="${t.name} · lane ${l}<br><b>${r.best.toFixed(3)} s</b> · ${r.driver} · ${r.date}<br>${esc(r.session)}"><b>${r.best.toFixed(3)}</b><small>${gap === 0 ? 'Track best · ' + r.driver : '+' + gap.toFixed(3) + ' · ' + r.driver}</small><small>${r.date.replace(' 2026', '')}</small></button>`; };
+  const sl = S_(S.b.sel), c = cmpData(), mrows = manualRecRows();
+  const run = RUNS.find(r => r.sid === sl.id);
   return `
   <section class="b-wall">
     <div class="b-strip"><h2>Pit wall</h2>
-      <span class="lbl">Track</span>${seg(['All tracks', 'Garage Raceway', 'Eastbrook Club', 'Mill Lane Wood'], 'All tracks')}
-      <span class="lbl">Lane</span>${seg(['All', '1', '2', '3', '4'], 'All')}
-      <span class="grow"></span><button class="btn sm ghost icon" title="Refresh shared racing history" aria-label="Refresh">${ico.refresh}</button><button class="btn sm">${ico.pace}Compare pace…</button><button class="btn sm primary">${ico.plus}Record test</button></div>
+      <span class="lbl">Track</span>${gear('b-track', [['all', 'All tracks'], ...TRACKS.map(t => [t.id, t.name])], S.b.track)}
+      <span class="lbl">Lane</span>${gear('b-lane', [['all', 'All'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']], S.b.lane)}
+      <span class="grow"></span>${refreshBtn('btn sm ghost', '')}<button class="btn sm" data-act="goto-cmp">${ico.pace}Compare pace…</button><button class="btn sm primary" data-act="test-new">${ico.plus}Record test</button></div>
     <div class="b-ticker">
-      <div><div class="k">Physical distance</div><div class="v">41 286 m</div><div class="s">${STATS.distanceNote}</div></div>
+      <div><div class="k">Physical distance</div><div class="v">${STATS.distance}</div><div class="s">${STATS.distanceNote}</div></div>
       <div><div class="k">Average valid lap</div><div class="v">${STATS.avg}</div><div class="s">${STATS.avgNote}</div></div>
       <div><div class="k">Personal record</div><div class="v rec">${STATS.pr}</div><div class="s">${STATS.prNote}</div></div>
       <div><div class="k">Track-eligible best</div><div class="v rec">${STATS.tb}</div><div class="s">${STATS.tbNote}</div></div>
       <div><div class="k">Consistency · std dev</div><div class="v">${STATS.sd}</div><div class="s">${STATS.sdNote}</div></div>
-      <div><div class="k">Classification wins</div><div class="v">7 · 3</div><div class="s">Overall · class · adjusted</div></div>
+      <div><div class="k">Classification wins</div><div class="v">${wins()} · 3</div><div class="s">Overall · class · adjusted</div></div>
     </div>
-    <div class="b-fine">Shared racing history: accepted Timing results and historical evidence, attached to the car that raced. ${NOTE} Wins use the adjusted classification; no added distance.</div>
+    <div class="b-fine">Shared racing history (${S.updated}): accepted Timing results and historical evidence, attached to the car that raced. ${noteText()} Wins use the adjusted classification; no added distance.</div>
     <div class="b-main">
-      <div class="b-chart"><div class="b-chart-h"><h3>Lap time over the season</h3><span class="tiny muted">Best track-eligible lap per race day · higher on the chart is faster · click a dot to open its session</span><span class="grow"></span>${seg(['Best lap', 'Median lap'], 'Best lap')}</div>
-        <div class="b-key"><span><i class="dot" style="--c:var(--rec)"></i>Track best now</span><span><i class="dia"></i>Manual test (reported)</span><span><i class="dot" style="background:transparent;border:1.5px dashed var(--faint)"></i>Withdrawn / needs correction (not counted)</span></div>
+      <div class="b-chart"><div class="b-chart-h"><h3>Lap time over the season</h3><span class="tiny muted">${S.b.metric === 'best' ? 'Best track-eligible' : 'Median valid'} lap per session · higher on the chart is faster · hover a dot, click to open it</span><span class="grow"></span>${gear('b-metric', [['best', 'Best lap'], ['median', 'Median lap']], S.b.metric)}</div>
+        <div class="b-key"><span><i class="dot" style="--c:var(--rec)"></i>Track best</span><span><i class="dia"></i>Manual test (reported best)</span><span><i class="dot" style="background:transparent;border:1.5px dashed var(--faint)"></i>Withdrawn / needs correction (not counted)</span></div>
         <div class="chart-scroll">${trendChart()}</div>
-        <p class="fine" style="padding:0 0 8px">2 historical sessions from April 2025 sit before this range. Home plank (manual only, 4.82 s) is off the scale.</p></div>
-      <aside class="b-drill"><div class="eye">Session drill-down</div><h3>Thursday practice</h3>
-        <div class="bd"><span class="badge info">Accepted</span><span class="badge">Measured session</span><span class="tiny muted">Revision 1</span></div>
-        <p class="tiny">Garage Raceway · 14 Nov 2026 · Timing · Workshop PC</p>
-        <p class="tiny muted">James · Lanes 1 · Captured configuration 7f3a9c21e0b4</p>
-        ${sessionLapChart()}
-        <div class="b-nums"><div><span>Best</span><b class="rec">6.412</b></div><div><span>Median</span><b>6.842</b></div><div><span>Std dev</span><b>0.214</b></div><div><span>Valid laps</span><b>38 / 40</b></div><div><span>Best 5 avg</span><b>6.532</b></div><div><span>Best 10 avg</span><b>6.611</b></div></div>
-        <p class="fine">The pit lap and the invalid lap (deslot) never set records and are left out of the median.</p>
-        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm">View session</button><button class="btn sm">Set as A · compare…</button></div></aside>
+        <p class="fine" style="padding:0 0 8px">2 historical sessions from 2025 sit before this range (see the session log). Manual-only tracks such as Home plank are not drawn.</p></div>
+      <aside class="b-drill"><div class="eye">Session drill-down</div><h3>${esc(sl.name)}</h3>
+        <div class="bd">${statusBadge(sl)}${provBadge(sl)}<span class="tiny muted">Revision ${sl.rev}</span></div>
+        <p class="tiny">${T(sl.t).name} · ${sl.date} · ${T(sl.t).src}</p>
+        <p class="tiny muted">${sl.drv} · ${laneText(sl)} · ${cfgText(sl)}</p>
+        ${sessionSummary(sl)}
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn sm" data-act="session" data-id="${sl.id}">View session</button>${run ? `<button class="btn sm" data-act="cmp-seta" data-id="${run.id}">Set as A · compare…</button>` : ''}</div></aside>
     </div>
-    <div class="b-sess"><div class="b-pane-h"><h3>Session log</h3><span class="tiny muted">Accepted racing history</span><span class="grow"></span><span class="pager"><button class="btn sm ghost" disabled>‹ Previous sessions</button><span class="n">Page 1</span><button class="btn sm ghost">Next sessions ›</button></span></div>
+    <div class="b-sess"><div class="b-pane-h"><h3>Session log</h3><span class="tiny muted">Accepted racing history · click a row to drill down</span><span class="grow"></span>${sessPager()}</div>
       <div class="tw"><table><thead><tr><th>Date</th><th>Session</th><th class="hide-s">Track</th><th class="hide-s">Drivers · lanes</th><th>Status</th><th class="num">Best</th><th></th></tr></thead><tbody>
-      ${SESS.map(s => `<tr class="${s.rec ? 'sel' : ''} ${s.dim ? 'dim' : ''}"><td class="mono" style="white-space:nowrap">${s.d} ${s.m}</td><td><b>${s.name}</b><span class="sub show-s">${T(s.t).name} · ${s.drv} · ${laneText(s)}</span><span class="sub">${s.prov} · Revision ${s.rev} · ${cfgText(s)}${s.reason ? ' · ' + s.reason + ', no current contribution' : ''}</span></td><td class="hide-s" style="white-space:nowrap"><span class="lane l${T(s.t).s}" style="--lc:var(--s${T(s.t).s});height:12px;vertical-align:middle;margin-right:6px"></span>${T(s.t).name}</td><td class="hide-s">${s.drv}<span class="sub">${laneText(s)}</span></td><td>${statusBadge(s)}</td><td class="num ${s.rec ? 'rec' : ''}"><b>${s.best}</b></td><td><button class="btn sm">View session</button></td></tr>`).join('')}
+      ${sessPageList().map(s => `<tr class="${s.id === S.b.sel ? 'sel' : ''} ${counts(s) ? '' : 'dim'}" data-act="b-sel" data-id="${s.id}"><td class="mono" style="white-space:nowrap">${s.d} ${s.m}</td><td><b>${esc(s.name)}</b><span class="sub show-s">${T(s.t).name} · ${s.drv} · ${laneText(s)}</span><span class="sub">${s.prov} · Revision ${s.rev} · ${cfgText(s)}${s.reason ? ' · ' + esc(s.reason) + ', no current contribution' : ''}</span></td><td class="hide-s" style="white-space:nowrap"><span class="lane" style="--lc:var(--s${T(s.t).s});height:12px;vertical-align:middle;margin-right:6px"></span>${T(s.t).name}</td><td class="hide-s">${s.drv}<span class="sub">${laneText(s)}</span></td><td>${statusBadge(s)}</td><td class="num ${s.best === 6.412 ? 'rec' : ''}"><b>${bestText(s)}</b></td><td><button class="btn sm" data-act="session" data-id="${s.id}">View session</button></td></tr>`).join('')}
       </tbody></table></div></div>
     <div class="b-lower">
       <section><div class="b-pane-h"><h3>Lane matrix</h3><span class="tiny muted">Measured track &amp; lane records</span></div>
         <p class="fine" style="padding:0 16px 8px">${RECNOTE} Darker = closer to the track best. Click a cell to view its session.</p>
         <div class="matrix"><div class="h">Track / source</div>${[1, 2, 3, 4].map(l => `<div class="h"><span class="lane l${l}" style="height:12px"></span>Lane ${l}</div>`).join('')}
-        ${TRACKS.map(t => `<div class="t">${t.name}<small>${t.src}</small></div>${[1, 2, 3, 4].map(l => cellFor(t, l)).join('')}`).join('')}</div>
-        <div class="b-pane-h" style="padding-top:0"><span class="tiny muted">1–11 of 11 records</span><span class="grow"></span><span class="pager"><button class="btn sm ghost" disabled>‹ Previous records</button><button class="btn sm ghost" disabled>Next records ›</button></span></div></section>
-      <section class="bench"><div class="b-pane-h"><h3>Bench log</h3><span class="tiny muted">Manual test records · kept apart from Timing</span><span class="grow"></span><button class="btn sm">${ico.plus}Record test</button></div>
+        ${TRACKS.filter(t => S.b.track === 'all' || t.id === S.b.track).map(t => `<div class="t">${t.name}<small>${t.src}</small></div>${[1, 2, 3, 4].map(l => cellFor(t, l)).join('')}`).join('')}</div>
+        <div class="b-pane-h" style="padding-top:0"><span class="tiny muted">${RECORDS.filter(r => (S.b.track === 'all' || r.t === S.b.track) && (S.b.lane === 'all' || r.lane === +S.b.lane)).length} of ${RECORDS.length} records match the filters</span></div></section>
+      <section class="bench"><div class="b-pane-h"><h3>Bench log</h3><span class="tiny muted">Manual test records · kept apart from Timing · click a row</span><span class="grow"></span><button class="btn sm" data-act="test-new">${ico.plus}Record test</button></div>
         <div class="tw"><table><thead><tr><th>Date</th><th>Track · lane</th><th class="hide-s">Driver</th><th class="hide-s">Conditions</th><th class="num">Laps</th><th class="num">Best</th><th class="num">Avg</th><th class="hide-s">Feel</th></tr></thead><tbody>
-        ${TESTS.map((t, i) => `<tr class="${i === 0 ? 'open' : ''}"><td class="mono">${t.date.replace(' 2026', '')}</td><td><b>${t.track}</b><span class="sub muted tiny" style="display:block">Lane ${t.lane}</span><span class="show-s tiny muted">${t.driver} · ${t.v} · ${t.dir} · ${t.mag}<br><i>“${t.notes}”</i></span></td><td class="hide-s">${t.driver}</td><td class="hide-s tiny">${t.v} · ${t.dir}<br>${t.mag}</td><td class="num">${t.laps}</td><td class="num"><b>${t.best}</b></td><td class="num">${t.avg}</td><td class="wrap tiny hide-s">${t.notes}</td></tr>${i === 0 ? `<tr class="open"><td colspan="8"><div class="snap"><div><span>Configuration</span><br>${t.cfg}</div><div><span>Recorded motor</span><br>${t.motor}</div><div><span>Ratio · rear tyres</span><br>${t.ratio} · ${t.tyres}</div><div><span>Weight · inventory</span><br>${t.weight} · ${t.comps}</div></div><div style="margin-top:8px"><button class="btn sm">View recorded configuration</button></div></td></tr>` : ''}`).join('')}
+        ${S.tests.map(t => `<tr class="${S.b.openTest === t.id ? 'open' : ''} ${S.newTest === t.id ? 'new' : ''}" data-act="b-test" data-id="${t.id}" style="cursor:pointer"><td class="mono">${t.date.replace(' 2026', '')}</td><td><b>${esc(t.track)}</b><span class="sub muted tiny" style="display:block">Lane ${esc(t.lane || '—')}</span><span class="show-s tiny muted">${esc(t.driver)} · ${esc(t.v)} · ${esc(t.dir)} · ${esc(t.mag)}<br><i>“${esc(t.notes)}”</i></span></td><td class="hide-s">${esc(t.driver)}</td><td class="hide-s tiny">${esc(t.v)} · ${esc(t.dir)}<br>${esc(t.mag)}</td><td class="num">${esc(t.laps || '—')}</td><td class="num"><b>${esc(t.best)}</b></td><td class="num">${esc(t.avg || '—')}</td><td class="wrap tiny hide-s">${esc(t.notes)}</td></tr>${S.b.openTest === t.id ? `<tr class="open"><td colspan="8"><div class="snap"><div><span>Configuration</span><br>${esc(t.cfg)}${t.job ? ' · During workshop job' : ''}</div><div><span>Recorded motor</span><br>${esc(t.motor)}</div><div><span>Ratio · rear tyres</span><br>${esc(t.ratio)} · ${esc(t.tyres)}</div><div><span>Weight · inventory</span><br>${esc(t.weight)} · ${esc(t.comps)}</div></div><div style="margin-top:8px"><button class="btn sm" data-act="test-cfg" data-id="${t.id}">View recorded configuration</button></div></td></tr>` : ''}`).join('')}
         </tbody></table></div>
         <div class="b-pane-h"><h3 style="font-size:15px">Reported manual lane records</h3></div>
         <p class="fine" style="padding:0 16px 6px">${manualRecNote}</p>
-        <div class="tw" style="padding:0 6px 10px"><table><tbody>${manualRecRows()}</tbody></table></div></section>
+        <div class="tw" style="padding:0 6px 10px"><table><tbody>${mrows}</tbody></table></div></section>
     </div>
-    <div class="b-fine" style="border-top:1px solid var(--line);border-bottom:0;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b style="color:var(--ink)">Original Timing history</b><span style="flex:1;min-width:200px">${ORIGINAL}</span><button class="btn sm">Browse original sessions</button></div>
+    <div class="b-fine" style="border-top:1px solid var(--line);border-bottom:0;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b style="color:var(--ink)">Original Timing history</b><span style="flex:1;min-width:200px">${ORIGINAL}</span><button class="btn sm" data-act="original">Browse original sessions</button></div>
   </section>
 
-  <div class="linked"><span class="eye">Opens from “Compare pace…” or “Set as A” · Overlay</span>
-  <section class="win"><div class="win-head"><h3>Compare pace · overlay</h3><span class="tiny muted">Two recorded sessions on one chart</span><span class="grow"></span><button class="btn sm ghost">Close</button></div>
+  <div class="linked cmp-anchor" id="cmp"><span class="eye">Opens from “Compare pace…” or “Set as A” · Overlay · change any dropdown</span>
+  <section class="win"><div class="win-head"><h3>Compare pace · overlay</h3><span class="tiny muted">Two recorded sessions on one chart</span><span class="grow"></span></div>
     <div class="ov">
       <div class="ov-pick">
-        <div class="chan a"><div class="h"><b>A</b><span class="tiny">${CMP.a.car}</span></div>${sel('Session', 'Thursday practice · 14 Nov')}${sel('Lane', 'Lane 1')}${sel('Driver', 'James')}<p class="tiny muted">${CMP.a.laps}<br>Revision ${CMP.a.rev} · ${CMP.a.elig}<br>Captured configuration ${CMP.a.cfg}</p></div>
-        <button class="btn sm">⇅ Swap A and B</button>
-        <div class="chan b"><div class="h"><b>B</b><span class="tiny">${CMP.b.car}</span></div>${sel('Session', 'Thursday practice · 14 Nov')}${sel('Lane', 'Lane 2')}${sel('Driver', 'Ruben')}<p class="tiny muted">${CMP.b.laps}<br>Revision ${CMP.b.rev} · ${CMP.b.elig}<br>Captured configuration ${CMP.b.cfg}</p></div>
-        <p class="fine">Find a car with recorded history: type a name, then pick a session for A and for B.</p>
+        <div class="chan a"><div class="h"><b>A</b><span class="tiny">${c.a.car}</span></div>${cmpSelects('a')}<p class="tiny muted">${metrics(c.a.laps).valid} valid / ${c.a.laps.length} selected laps<br>Revision 1 · ${c.a.volt === 'Unknown' ? 'voltage unknown' : c.a.volt}<br>Captured configuration ${c.a.cfg}</p></div>
+        <button class="btn sm" data-act="swap">⇅ Swap A and B</button>
+        <div class="chan b"><div class="h"><b>B</b><span class="tiny">${c.b.car}</span></div>${cmpSelects('b')}<p class="tiny muted">${metrics(c.b.laps).valid} valid / ${c.b.laps.length} selected laps<br>Revision 1 · ${c.b.volt === 'Unknown' ? 'voltage unknown' : c.b.volt}<br>Captured configuration ${c.b.cfg}</p></div>
       </div>
-      <div class="ov-chart"><div class="eye">Garage Raceway · Timing · Workshop PC</div>${overlayChart()}<div style="margin-top:10px">${warnBox()}</div></div>
+      <div class="ov-chart"><div class="eye">${T(c.a.t).name}${c.a.t !== c.b.t ? ' vs ' + T(c.b.t).name : ''} · best 10-lap runs</div>${overlayChart(c)}<div style="margin-top:10px">${warnBox(c)}</div></div>
       <div class="ov-side"><h4 style="font-size:15px">Measured pace</h4><p class="fine" style="margin:4px 0 10px">Difference = B − A. Negative is faster or steadier. Invalid and pit laps are excluded. Sustained runs need explicit consecutive laps in one heat, stint, driver and lane.</p>
-        ${CMP.rows.map(([l, a, b]) => { const d = b - a, w = Math.min(48, Math.abs(d) * 300); return `<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px"><span class="muted">${l}</span><span class="mono" style="font-weight:600">${d3(a, b)}</span></div><div style="display:flex;justify-content:space-between;font:12px var(--mono);color:var(--ink2);margin:2px 0 3px"><span>A ${a.toFixed(3)}</span><span>B ${b.toFixed(3)}</span></div><div class="dbar"><i style="${d > 0 ? `left:50%;width:${w}%;background:var(--cB)` : `right:50%;width:${w}%;background:var(--cA)`}"></i></div></div>`; }).join('')}
-        <p class="fine">Bar points to the side that is slower or less steady.</p></div>
+        ${c.rows.map(([l, a, b]) => { const d = b - a, w = Math.min(48, Math.abs(d) * 300); return `<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px"><span class="muted">${l}</span><span class="mono" style="font-weight:600">${d3(a, b)}</span></div><div style="display:flex;justify-content:space-between;font:12px var(--mono);color:var(--ink2);margin:2px 0 3px"><span>A ${f3(a)}</span><span>B ${f3(b)}</span></div><div class="dbar"><i style="${d > 0 ? `left:50%;width:${w}%;background:var(--cB)` : `right:50%;width:${w}%;background:var(--cA)`}"></i></div></div>`; }).join('')}
+        <p class="fine">The bar points to the side that is slower or less steady.</p></div>
     </div>
-    <div style="padding:0 18px 16px">${setupTable()}</div>
-    ${legacyBlock(false)}
+    <div style="padding:0 18px 16px">${setupTable(c)}</div>
+    ${legacyBlock()}
     ${compareFoot()}
   </section></div>`;
 }
 
-/* ===================== Option C · Track atlas ===================== */
-function trackCard(t, flipped) {
-  const recs = [1, 2, 3, 4].map(l => RECORDS.find(r => r[0] === t.id && r[1] === l));
-  const best = Math.min(...recs.filter(Boolean).map(r => r[2]));
-  const bestR = recs.find(r => r && r[2] === best);
-  const sess = SESS.filter(s => s.t === t.id).slice(0, 3);
-  const tests = TESTS.filter(x => x.track === t.name);
-  return `<div class="flip ${flipped ? 'on' : ''}"><div class="flip-in">
-    <article class="face front">${lanesSVG(t)}
+/* =====================================================================
+   Option C · Track atlas
+   ===================================================================== */
+function testForm(where) {
+  const f = S.form || {};
+  const v = k => esc(f[k] ?? '');
+  const tracks = [...new Set([...TRACKS.map(t => t.name), ...S.tests.map(t => t.track)])];
+  return `<div class="${where === 'card' ? 'qf' : 'form-grid'}" data-form="${where}">
+    <label class="field">Best lap (s)<input name="best" inputmode="decimal" value="${v('best')}" placeholder="6.44"></label><label class="field">Average (s)<input name="avg" inputmode="decimal" value="${v('avg')}" placeholder="6.69"></label><label class="field">Laps<input name="laps" inputmode="numeric" value="${v('laps')}" placeholder="25"></label>
+    <label class="field w2">Track<input name="track" list="track-list" value="${v('track')}" placeholder="Garage Raceway"><datalist id="track-list">${tracks.map(t => `<option value="${esc(t)}">`).join('')}</datalist></label><label class="field">Lane<select name="lane">${['', '1', '2', '3', '4'].map(l => `<option value="${l}" ${f.lane === l ? 'selected' : ''}>${l || '—'}</option>`).join('')}</select></label>
+    <label class="field">Driver<input name="driver" value="${v('driver') || 'James'}"></label><label class="field">Voltage (V)<input name="voltage" inputmode="decimal" value="${v('voltage')}" placeholder="12.0"></label><label class="field">Direction<select name="dir">${['Unknown', 'Clockwise', 'Anticlockwise'].map(o => `<option ${f.dir === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+    <label class="field w2">Car configuration<select name="setup">${SETUPS.map(([id, n, sub]) => `<option value="${id}" ${f.setup === id ? 'selected' : ''}>${n} · ${sub}</option>`).join('')}</select></label><label class="field">Traction magnets<select name="mag">${['Unknown', 'With magnets', 'Without magnets'].map(o => `<option ${f.mag === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+    <label class="field w3">How it felt · notes<textarea name="notes" placeholder="Rear grips better after scuffing the tyres.">${v('notes')}</textarea></label>
+    ${S.formErr ? `<p class="err w3" role="alert">${S.formErr}</p>` : ''}</div>`;
+}
+function trackCard(t) {
+  const recs = [1, 2, 3, 4].map(l => RECORDS.find(r => r.t === t.id && r.lane === l));
+  const best = Math.min(...recs.filter(Boolean).map(r => r.best)), bestR = recs.find(r => r && r.best === best);
+  const ss = SESS.filter(s => s.t === t.id), laps = ss.reduce((a, s) => a + (s.n || 0), 0);
+  const tests = S.tests.filter(x => x.track === t.name);
+  const on = S.c.flipped[t.id];
+  return `<div class="flip ${on ? 'on' : ''}" data-key="${t.id}"><div class="flip-in">
+    <article class="face front" ${on ? 'inert' : ''}>${lanesSVG(t)}
       <div class="hd"><div class="eye">${t.src}</div><h3>${t.name}</h3><p class="tiny muted">${t.kind}</p></div>
-      <div class="recline"><b>${best.toFixed(3)}</b><span>Track best · Lane ${bestR[1]} · ${bestR[3]} · ${bestR[4]}</span></div>
-      <div class="lanechips">${recs.map((r, i) => `<span class="${r && r[2] === best ? 'best' : ''}"><i class="lane l${i + 1}"></i>${r ? r[2].toFixed(3) : '—'}</span>`).join('')}</div>
-      <div class="minis"><div><span>Sessions</span><b>${t.sessions}</b></div><div><span>Timed laps</span><b>${t.laps}</b></div><div><span>Last raced</span><b>${t.last}</b></div></div>
-      ${tests.length ? `<div style="padding:0 14px 12px"><div class="pin">Manual test · ${tests[0].date} · best <b>${tests[0].best}</b> · lane ${tests[0].lane}</div></div>` : ''}
-      <div class="ft"><button class="btn sm" data-flip>${ico.flip}Records &amp; sessions</button><span class="grow"></span><button class="btn sm ghost" data-ghost>Race a ghost ›</button></div></article>
-    <article class="face back"><div class="bk">
-      <div style="display:flex;align-items:baseline;gap:8px"><h3 style="font-size:19px">${t.name}</h3><span class="tiny muted">${t.src}</span></div>
-      <h4>Lane records</h4><div class="tower">${recs.map((r, i) => r ? `<div class="tower-row ${r[2] === best ? 'top' : ''}"><span class="lane l${i + 1}"></span><span class="ln">Lane ${i + 1}</span><span class="who">${r[3]} <small>· ${r[4].replace(' 2026', '')}</small></span><span class="tower-time ${r[2] === best ? 'rec' : ''}">${r[2].toFixed(3)}</span><button class="btn sm icon" title="View session" aria-label="View session">${ico.go}</button></div>` : `<div class="tower-row empty"><span class="lane l${i + 1}" style="opacity:.35"></span><span class="ln">Lane ${i + 1}</span><span class="who muted">No eligible laps</span><span class="tower-time">—</span><span></span></div>`).join('')}</div>
-      <h4>Sessions here</h4><div>${sess.map(s => `<div class="srow"><span class="d">${s.d} ${s.m}</span><span class="x">${s.name} · ${s.st}</span><button class="btn sm">View</button></div>`).join('')}</div>
-      ${tests.map(x => `<h4>Manual test</h4><div class="pin">${x.date} · lane ${x.lane} · ${x.laps} laps · best <b>${x.best}</b> · avg <b>${x.avg}</b><br>${x.v} · ${x.dir} · ${x.mag}<br><i>“${x.notes}”</i><div style="margin-top:6px"><button class="btn sm">View recorded configuration</button></div></div>`).join('')}
-      </div><div class="ft"><button class="btn sm" data-flip>${ico.flip}Map</button><span class="grow"></span><span>All ${t.sessions} sessions ›</span></div></article>
+      <div class="recline"><b>${best.toFixed(3)}</b><span>Track best · Lane ${bestR.lane} · ${bestR.driver} · ${bestR.date}</span></div>
+      <div class="lanechips">${recs.map((r, i) => `<span class="${r && r.best === best ? 'best' : ''}"><i class="lane l${i + 1}"></i>${r ? r.best.toFixed(3) : '—'}</span>`).join('')}</div>
+      <div class="minis"><div><span>Sessions</span><b>${ss.length}</b></div><div><span>Timed laps</span><b>${laps}</b></div><div><span>Last raced</span><b>${ss[0].date.split(' ').slice(0, 2).join(' ')}</b></div></div>
+      ${tests.length ? `<div style="padding:0 14px 12px"><div class="pin ${S.newTest === tests[0].id ? 'new' : ''}">${tests.length > 1 ? tests.length + ' manual tests · latest ' : 'Manual test · '}${tests[0].date} · best <b>${esc(tests[0].best)}</b> · lane ${esc(tests[0].lane || '—')}</div></div>` : ''}
+      <div class="ft"><button class="btn sm" data-act="flip" data-key="${t.id}">${ico.flip}Records &amp; sessions</button><span class="grow"></span><button class="btn sm ghost" data-act="ghost-track" data-v="${t.id}">Race a ghost ›</button></div></article>
+    <article class="face back" ${on ? '' : 'inert'}><div class="bk">
+      <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h3 style="font-size:19px">${t.name}</h3><span class="tiny muted">${t.src}</span></div>
+      <h4>Lane records</h4><div class="tower">${recs.map((r, i) => r ? `<div class="tower-row ${r.best === best ? 'top' : ''}" data-act="session" data-id="${r.sid}" data-tip="Open ${esc(r.session)}"><span class="lane l${i + 1}"></span><span class="ln">Lane ${i + 1}</span><span class="who">${r.driver} <small>· ${r.date.replace(' 2026', '')}</small></span><span class="tower-time ${r.best === best ? 'rec' : ''}">${r.best.toFixed(3)}</span><span class="btn sm icon" aria-hidden="true">${ico.go}</span></div>` : `<div class="tower-row empty"><span class="lane l${i + 1}" style="opacity:.35"></span><span class="ln">Lane ${i + 1}</span><span class="who muted">No eligible laps</span><span class="tower-time">—</span><span></span></div>`).join('')}</div>
+      <h4>Latest sessions here</h4><div>${ss.slice(0, 3).map(s => `<div class="srow"><span class="d">${s.d} ${s.m}</span><span class="x">${esc(s.name)} · ${s.st}</span><button class="btn sm" data-act="session" data-id="${s.id}">View</button></div>`).join('')}</div>
+      ${tests.map(x => `<h4>Manual test</h4><div class="pin">${x.date} · lane ${esc(x.lane || '—')} · ${esc(x.laps || '—')} laps · best <b>${esc(x.best)}</b> · avg <b>${esc(x.avg || '—')}</b><br>${esc(x.v)} · ${esc(x.dir)} · ${esc(x.mag)}${x.notes ? `<br><i>“${esc(x.notes)}”</i>` : ''}<div style="margin-top:6px"><button class="btn sm" data-act="test-cfg" data-id="${x.id}">View recorded configuration</button></div></div>`).join('')}
+      </div><div class="ft"><button class="btn sm" data-act="flip" data-key="${t.id}">${ico.flip}Back to map</button><span class="grow"></span><button class="btn sm ghost" data-act="c-track-sessions" data-v="${t.id}">All ${ss.length} sessions ›</button></div></article>
   </div></div>`;
 }
-function manualTrackCard() {
-  const x = TESTS[2];
-  return `<div class="flip"><div class="flip-in">
-    <article class="face front"><svg class="map" viewBox="0 0 240 140" aria-hidden="true"><rect x="20" y="52" width="200" height="36" rx="4" fill="none" stroke="color-mix(in srgb,var(--ink) 10%,var(--panel))" stroke-width="2"/><line x1="26" x2="214" y1="64" y2="64" stroke="var(--s1)" stroke-width="2"/><line x1="26" x2="214" y1="76" y2="76" stroke="var(--s2)" stroke-width="2"/><text x="120" y="112" text-anchor="middle" class="mut-t">Straight plank · manual only</text></svg>
-      <div class="hd"><div class="eye">Manual track · matched by name</div><h3>Home plank</h3><p class="tiny muted">Not a Timing track identity; reported figures only</p></div>
-      <div class="recline"><b style="color:var(--ink)">4.82</b><span>Reported best · Lane ${x.lane} · ${x.driver} · ${x.date}</span></div>
-      <div class="minis"><div><span>Tests</span><b>1</b></div><div><span>Laps</span><b>${x.laps}</b></div><div><span>Average</span><b>${x.avg}</b></div></div>
-      <div style="padding:0 14px 12px"><div class="pin">${x.v} voltage · direction ${x.dir} · magnets ${x.mag}<br>${x.cfg} · ${x.comps}<br><i>“${x.notes}”</i></div></div>
-      <div class="ft"><button class="btn sm">View recorded configuration</button><span class="grow"></span><button class="btn sm ghost">View record</button></div></article>
-  </div></div>`;
+function manualTrackCards() {
+  const names = [...new Set(S.tests.map(t => t.track))].filter(n => !TRACKS.some(t => t.name === n));
+  return names.map(n => {
+    const tests = S.tests.filter(t => t.track === n), x = tests.reduce((a, b) => parseFloat(a.best) <= parseFloat(b.best) ? a : b);
+    return `<div class="flip"><div class="flip-in">
+    <article class="face front ${S.newTest && tests.some(t => t.id === S.newTest) ? 'new' : ''}"><svg class="map" viewBox="0 0 240 140" aria-hidden="true"><rect x="20" y="52" width="200" height="36" rx="4" fill="none" stroke="color-mix(in srgb,var(--ink) 10%,var(--panel))" stroke-width="2"/><line x1="26" x2="214" y1="64" y2="64" stroke="var(--s1)" stroke-width="2"/><line x1="26" x2="214" y1="76" y2="76" stroke="var(--s2)" stroke-width="2"/><text x="120" y="112" text-anchor="middle" class="mut-t">Manual-only track · no map from Timing</text></svg>
+      <div class="hd"><div class="eye">Manual track · matched by name</div><h3>${esc(n)}</h3><p class="tiny muted">Not a Timing track identity; reported figures only</p></div>
+      <div class="recline"><b style="color:var(--ink)">${esc(x.best)}</b><span>Reported best · Lane ${esc(x.lane || '—')} · ${esc(x.driver)} · ${x.date}</span></div>
+      <div class="minis"><div><span>Tests</span><b>${tests.length}</b></div><div><span>Laps</span><b>${esc(x.laps || '—')}</b></div><div><span>Average</span><b>${esc(x.avg || '—')}</b></div></div>
+      <div style="padding:0 14px 12px"><div class="pin">${esc(x.v)} voltage · direction ${esc(x.dir)} · magnets ${esc(x.mag)}<br>${esc(x.cfg)} · ${esc(x.comps)}${x.notes ? `<br><i>“${esc(x.notes)}”</i>` : ''}</div></div>
+      <div class="ft"><button class="btn sm" data-act="test-cfg" data-id="${x.id}">View recorded configuration</button><span class="grow"></span><button class="btn sm ghost" data-act="manual-rec" data-id="${x.id}">View record</button></div></article>
+    </div></div>`;
+  }).join('');
 }
 function addCard() {
-  return `<div class="flip addcard"><div class="flip-in">
-    <article class="face front"><div class="plus">+</div><h3 style="font-size:22px">Record a test</h3><p class="tiny muted" style="max-width:260px">Record the setup, conditions, figures and how the car felt. It lands on its track’s card, kept apart from Timing results.</p><button class="btn primary" data-flip>${ico.plus}Record test</button></article>
-    <article class="face back"><div class="bk"><div class="eye">New manual test</div>
-      <div class="qf"><label class="field">Best lap (s)<input value="6.44"></label><label class="field">Average (s)<input value="6.69"></label><label class="field">Laps<input value="25"></label>
-      <label class="field w2">Track<input value="Garage Raceway"></label><label class="field">Lane<input value="1"></label>
-      <label class="field">Driver<input value="James"></label><label class="field">Voltage<input value="12.0 V"></label><label class="field">Direction<select><option>Clockwise</option></select></label>
-      <label class="field w2">Car configuration<select><option>The car as it is now · including unfinished work</option><option>Saved snapshot · Sprint 11/32</option></select></label><label class="field">Magnets<select><option>Without</option></select></label>
-      <label class="field w3">How it felt<textarea>Rear grips better after scuffing the tyres.</textarea></label></div>
-      </div><div class="ft"><button class="btn sm ghost" data-flip>Cancel</button><span class="grow"></span><button class="btn sm primary">Save test</button></div></article>
+  const on = S.c.flipped.add;
+  return `<div class="flip addcard ${on ? 'on' : ''}" data-key="add"><div class="flip-in">
+    <article class="face front" ${on ? 'inert' : ''}><div class="plus">+</div><h3 style="font-size:22px">Record a test</h3><p class="tiny muted" style="max-width:260px">Record the setup, conditions, figures and how the car felt. It lands on its track’s card, kept apart from Timing results.</p><button class="btn primary" data-act="flip" data-key="add">${ico.plus}Record test</button></article>
+    <article class="face back" ${on ? '' : 'inert'}><div class="bk"><div class="eye">New manual test · ${'7 Dec 2026'}</div>${testForm('card')}</div><div class="ft"><button class="btn sm ghost" data-act="form-cancel" data-v="card">Cancel</button><span class="grow"></span><button class="btn sm primary" data-act="form-save" data-v="card">Save test</button></div></article>
   </div></div>`;
 }
-function ghostSVG() {
-  const t = TRACKS[0];
-  return `<svg id="ghost" viewBox="0 0 240 140" role="img" aria-label="Ghost replay on Garage Raceway: A on lane 1 and B on lane 2, best 10-lap runs."><path d="${t.path}" fill="none" stroke="color-mix(in srgb,var(--ink) 9%,var(--panel))" stroke-width="16" transform="translate(120 70) scale(.97) translate(-120 -70)"/>
-    <path id="gA" d="${t.path}" fill="none" stroke="var(--cA)" stroke-width="2" vector-effect="non-scaling-stroke" transform="translate(120 70) scale(${1.06 * .97}) translate(-120 -70)" opacity=".55"/>
-    <path id="gB" d="${t.path}" fill="none" stroke="var(--cB)" stroke-width="2" vector-effect="non-scaling-stroke" transform="translate(120 70) scale(${1.0 * .97}) translate(-120 -70)" opacity=".55"/>
-    <line x1="48" x2="48" y1="20" y2="38" stroke="var(--ink)" stroke-width="1.5" transform="translate(120 70) scale(.97) translate(-120 -70)"/><text x="52" y="16" class="mut-t" style="font-size:5.5px">START / FINISH</text>
-    <g id="dA"><circle r="5" fill="var(--cA)" stroke="var(--panel)" stroke-width="1.5"/><text y="-8" text-anchor="middle" class="ink-t" style="font-size:7px;font-weight:700">A</text></g>
-    <g id="dB"><circle r="5" fill="var(--cB)" stroke="var(--panel)" stroke-width="1.5"/><text y="-8" text-anchor="middle" class="ink-t" style="font-size:7px;font-weight:700">B</text></g></svg>`;
+function ledgerCard() {
+  const size = 5, pages = Math.ceil(RECORDS.length / size); S.recPage = Math.min(S.recPage, pages - 1);
+  const rows = RECORDS.slice().sort((a, b) => TRACKS.indexOf(T(a.t)) - TRACKS.indexOf(T(b.t)) || a.lane - b.lane).slice(S.recPage * size, S.recPage * size + size);
+  return `<div class="flip"><div class="flip-in"><article class="face front" style="padding:16px;gap:10px"><div class="eye">All lane records · list</div><h3 style="font-size:19px">Records ledger</h3><p class="fine">Every measured record across sources in one list, plus manual reported bests. Click a row for its session.</p>
+    <div class="tower">${rows.map(r => `<div class="tower-row" style="grid-template-columns:4px minmax(0,1fr) auto 26px" data-act="session" data-id="${r.sid}" data-tip="${esc(r.session)} · ${r.driver} · ${r.date}"><span class="lane l${r.lane}"></span><span class="who">${T(r.t).name} · Lane ${r.lane}</span><span class="tower-time">${r.best.toFixed(3)}</span><span class="btn sm icon" aria-hidden="true">${ico.go}</span></div>`).join('')}</div>
+    <div class="pager" style="margin-top:auto"><span class="n">${S.recPage * size + 1}–${S.recPage * size + rows.length} of ${RECORDS.length}</span><span style="flex:1"></span><button class="btn sm ghost" data-act="rec-page" data-v="-1" ${S.recPage ? '' : 'disabled'}>‹ Previous</button><button class="btn sm ghost" data-act="rec-page" data-v="1" ${S.recPage >= pages - 1 ? 'disabled' : ''}>Next ›</button></div>
+    <div class="fine"><b style="color:var(--ink)">Manual reported bests</b> · ${manualRecords().map(t => `<span class="${S.newTest === t.id ? 'new' : ''}">${esc(t.track)} L${esc(t.lane || '—')} <b class="mono">${esc(t.best)}</b> <button class="btn sm" data-act="manual-rec" data-id="${t.id}" style="min-height:24px;padding:0 7px">View</button></span>`).join(' · ')}</div></article></div></div>`;
+}
+function ghostSVG(c) {
+  const t = T(c.a.t);
+  const ka = LANE_SCALE[c.a.lane - 1], kb = LANE_SCALE[c.b.lane - 1] + (c.a.lane === c.b.lane ? -0.03 : 0);
+  return `<svg id="ghost" viewBox="0 0 240 140" role="img" aria-label="Ghost replay on ${t.name}: A on lane ${c.a.lane}, B on lane ${c.b.lane}, best 10-lap runs."><path d="${t.path}" fill="none" stroke="color-mix(in srgb,var(--ink) 9%,var(--panel))" stroke-width="16" transform="translate(120 70) scale(.97) translate(-120 -70)"/>
+    <path id="gA" d="${t.path}" data-k="${ka}" fill="none" stroke="var(--cA)" stroke-width="2" vector-effect="non-scaling-stroke" transform="translate(120 70) scale(${ka * .97}) translate(-120 -70)" opacity=".6"/>
+    <path id="gB" d="${t.path}" data-k="${kb}" fill="none" stroke="var(--cB)" stroke-width="2" vector-effect="non-scaling-stroke" transform="translate(120 70) scale(${kb * .97}) translate(-120 -70)" opacity=".6"/>
+    <text x="120" y="76" text-anchor="middle" class="mut-t" style="font-size:6px;opacity:.7">${t.name.toUpperCase()}${c.a.t !== c.b.t ? ' · B RAN ' + T(c.b.t).name.toUpperCase() : ''}</text>
+    <g id="sf"><line x1="0" x2="0" y1="-9" y2="9" stroke="var(--ink)" stroke-width="1.5"/><text x="3" y="-11" class="mut-t" style="font-size:5.5px">START / FINISH</text></g>
+    <g id="dB"><circle r="5" fill="var(--cB)" stroke="var(--panel)" stroke-width="1.5"/><text y="-8" text-anchor="middle" class="ink-t" style="font-size:7px;font-weight:700">B</text></g>
+    <g id="dA"><circle r="5" fill="var(--cA)" stroke="var(--panel)" stroke-width="1.5"/><text y="-8" text-anchor="middle" class="ink-t" style="font-size:7px;font-weight:700">A</text></g></svg>`;
 }
 function C() {
+  const c = cmpData();
+  const size = PAGE, pages = sessPages();
+  const sortKey = S.c.sort;
+  const tracks = TRACKS.slice().sort((a, b) => sortKey === 'az' ? a.name.localeCompare(b.name) : sortKey === 'rec' ? Math.min(...RECORDS.filter(r => r.t === a.id).map(r => r.best)) - Math.min(...RECORDS.filter(r => r.t === b.id).map(r => r.best)) : SESS.find(s => s.t === b.id).ts - SESS.find(s => s.t === a.id).ts);
   return `
   <section class="c-dash" aria-label="Career instruments">
     <div class="c-odo"><div class="eye">Physical distance</div><div class="odo">${'41286'.split('').map(d => `<i>${d}</i>`).join('')}<i class="u">m</i></div><small>${STATS.distanceNote}</small></div>
@@ -830,101 +1090,245 @@ function C() {
       <div><div class="eye">Personal record</div><b class="rec">${STATS.pr}</b><small>${STATS.prNote}</small></div>
       <div><div class="eye">Average valid lap</div><b>${STATS.avg}</b><small>${STATS.avgNote}</small></div>
       <div><div class="eye">Consistency · std dev</div><b>${STATS.sd}</b><small>${STATS.sdNote}</small></div>
-      <div><div class="eye">Classification wins</div><b>7 · 3</b><small>Overall · class · ${STATS.winsNote.toLowerCase()}</small></div>
+      <div><div class="eye">Classification wins</div><b>${wins()} · 3</b><small>Overall · class · ${STATS.winsNote.toLowerCase()}</small></div>
     </div>
   </section>
-  <p class="fine" style="margin-top:8px">${NOTE}</p>
-  <div class="c-sky"><div><div class="eye">06 · Performance · shared racing history from Timing</div><h2>Where it has raced</h2><p class="tiny muted" style="margin-top:4px">One card per track. Flip a card for its lane records, sessions and tests; race a ghost to compare two runs.</p></div>
-    <div class="acts"><button class="btn sm ghost">${ico.refresh}Refresh</button>${seg(['By last raced', 'By record', 'A–Z'], 'By last raced')}<button class="btn">${ico.pace}Compare pace…</button></div></div>
+  <p class="fine" style="margin-top:8px">${noteText()}</p>
+  <div class="c-sky"><div><div class="eye">06 · Performance · shared racing history from Timing · ${S.updated}</div><h2>Where it has raced</h2><p class="tiny muted" style="margin-top:4px">One card per track. Flip a card for its lane records, sessions and tests; race a ghost to compare two runs.</p></div>
+    <div class="acts">${refreshBtn()}${gear('c-sort', [['last', 'By last raced'], ['rec', 'By record'], ['az', 'A–Z']], S.c.sort)}<button class="btn" data-act="goto-cmp">${ico.pace}Compare pace…</button></div></div>
   <p class="fine" style="margin-bottom:10px">${RECNOTE}</p>
-  <div class="atlas">${trackCard(TRACKS[0], true)}${trackCard(TRACKS[1])}${trackCard(TRACKS[2])}${manualTrackCard()}${addCard()}
-    <div class="flip"><div class="flip-in"><article class="face front" style="padding:16px;gap:10px"><div class="eye">All lane records · list</div><h3 style="font-size:19px">Records ledger</h3><p class="fine">Every measured record across sources in one list, plus manual reported bests.</p>
-      <div class="tower">${RECORDS.slice(0, 5).map(r => `<div class="tower-row" style="grid-template-columns:4px minmax(0,1fr) auto 26px"><span class="lane l${r[1]}"></span><span class="who">${T(r[0]).name} · Lane ${r[1]}</span><span class="tower-time">${r[2].toFixed(3)}</span><button class="btn sm icon" aria-label="View session" title="View session">${ico.go}</button></div>`).join('')}</div>
-      <div class="pager" style="margin-top:auto"><span class="n">1–5 of 11</span><span style="flex:1"></span><button class="btn sm ghost" disabled>‹ Previous records</button><button class="btn sm ghost">Next records ›</button></div>
-      <p class="fine">Manual reported bests: ${MANUAL_RECORDS.map(r => `${r[0]} L${r[1]} <b class="mono">${r[2]}</b>`).join(' · ')} <button class="btn sm">View record</button></p></article></div></div>
-  </div>
-  <div class="tickets-h"><div><div class="eye">Accepted racing history · newest first</div><h2>Race tickets</h2></div><span class="pager"><button class="btn sm ghost" disabled>‹ Previous sessions</button><span class="n">Page 1</span><button class="btn sm ghost">Next sessions ›</button></span></div>
-  <div class="tickets">${SESS.map(s => `<article class="ticket ${s.st === 'Withdrawn' ? 'void' : ''}"><div class="stub"><span class="lane" style="--lc:var(--s${T(s.t).s})"></span><div><b>${s.d} ${s.m}</b><small>${s.date.slice(-4)}</small></div><div class="t"><small>Best</small><b class="${s.rec ? 'rec' : ''}">${s.best}</b></div></div>
-    <div class="tb"><h4>${s.name}</h4><div class="bd">${statusBadge(s)}${provBadge(s)}</div><span class="muted">${T(s.t).name}</span><span>${s.drv}</span><span class="tiny muted">${laneText(s)} · Revision ${s.rev}</span><span class="tiny muted">${cfgText(s)}</span>${s.reason ? `<span class="tiny">${s.reason} · No current contribution.</span>` : ''}</div>
-    <div class="ft"><button class="btn sm">View session</button></div></article>`).join('')}</div>
-  <div class="orig"><b class="cond" style="font-size:16px">Original Timing history</b><span class="grow">${ORIGINAL}</span><button class="btn sm">Browse original sessions</button></div>
+  <div class="atlas">${tracks.map(trackCard).join('')}${manualTrackCards()}${addCard()}${ledgerCard()}</div>
+  <div class="tickets-h" id="tickets"><div><div class="eye">Accepted racing history · newest first · scroll sideways, click a ticket</div><h2>Race tickets</h2></div>${sessPager()}</div>
+  <div class="tickets" id="ticket-row">${sessPageList().map(s => `<article class="ticket ${s.st === 'Withdrawn' ? 'void' : ''}" data-act="session" data-id="${s.id}"><div class="stub"><span class="lane" style="--lc:var(--s${T(s.t).s})"></span><div><b>${s.d} ${s.m}</b><small>${s.date.slice(-4)}</small></div><div class="t"><small>Best</small><b class="${s.best === 6.412 ? 'rec' : ''}">${bestText(s)}</b></div></div>
+    <div class="tb"><h4>${esc(s.name)}</h4><div class="bd">${statusBadge(s)}${provBadge(s)}</div><span class="muted">${T(s.t).name}</span><span>${s.drv}</span><span class="tiny muted">${laneText(s)} · Revision ${s.rev}</span><span class="tiny muted">${cfgText(s)}</span>${s.reason ? `<span class="tiny">${esc(s.reason)} · No current contribution.</span>` : ''}</div>
+    <div class="ft"><span class="btn sm">View session</span></div></article>`).join('')}</div>
+  ${origStrip()}
 
-  <div class="linked"><span class="eye">Opens from “Race a ghost” or “Compare pace…” · Ghost race</span>
-  <section class="win"><div class="win-head"><h3>Ghost race</h3><span class="tiny muted">Compare pace by replaying two recorded runs on the track</span><span class="grow"></span><button class="btn sm ghost">Close</button></div>
+  <div class="linked cmp-anchor" id="cmp"><span class="eye">Opens from “Race a ghost” or “Compare pace…” · Ghost race</span>
+  <section class="win"><div class="win-head"><h3>Ghost race</h3><span class="tiny muted">Compare pace by replaying two recorded runs on the track</span><span class="grow"></span></div>
     <div class="gr">
-      <div class="gr-stage"><div class="eye" style="margin-bottom:8px">Garage Raceway · Timing · Workshop PC · best uninterrupted 10-lap runs</div>${ghostSVG()}
-        <div class="gr-ctrl"><button class="btn sm" id="gplay">${ico.play}Play</button><input type="range" id="gt" min="0" max="1000" value="430" aria-label="Replay time"><span class="mono tiny" id="glap">Lap 5 of 10</span></div>
-        <div class="gap"><span class="eye">Gap</span><b id="ggap">+0.351</b><span class="tiny muted" id="gwho">B is behind A at this moment · A finishes the 10 laps 0.77 s ahead</span></div>
-        <p class="fine" style="margin-top:8px">The dots move by the recorded lap times; position within a lap is spread evenly, since Timing records laps, not sector times.</p></div>
+      <div class="gr-stage"><div class="eye" style="margin-bottom:8px">${T(c.a.t).name} · ${T(c.a.t).src} · best uninterrupted 10-lap runs</div>${ghostSVG(c)}
+        <div class="gr-ctrl"><button class="btn sm" id="gplay" data-act="ghost-play">${S.c.ghost.playing ? ico.pause + 'Pause' : ico.play + 'Play'}</button><input type="range" id="gt" min="0" max="1000" value="${Math.round(S.c.ghost.t * 1000)}" aria-label="Replay time"><span class="mono tiny" id="glap">Lap 1 of 10</span><span class="mono tiny muted" id="gclock">0.0 s</span></div>
+        <div class="gap"><span class="eye">Gap</span><b id="ggap">+0.000</b><span class="tiny muted" id="gwho"></span></div>
+        <p class="fine" style="margin-top:8px">The dots move at the recorded lap pace (replayed 4× faster); position within a lap is spread evenly, since Timing records laps, not sector times.</p></div>
       <div class="gr-side">
         <div class="slots">
-          <div class="slot a"><div class="eye"><span class="lane" style="--lc:var(--cA);height:12px"></span>Ghost A</div><b>${CMP.a.car}</b>${sel('Session', 'Thursday practice · 14 Nov')}<div class="qf" style="grid-template-columns:1fr 1fr">${sel('Lane', 'Lane 1')}${sel('Driver', 'James')}</div><p class="tiny muted">${CMP.a.laps} · Revision ${CMP.a.rev}<br>${CMP.a.elig}<br>Configuration ${CMP.a.cfg}</p></div>
-          <div class="slot b"><div class="eye"><span class="lane" style="--lc:var(--cB);height:12px"></span>Ghost B</div><b>${CMP.b.car}</b>${sel('Session', 'Thursday practice · 14 Nov')}<div class="qf" style="grid-template-columns:1fr 1fr">${sel('Lane', 'Lane 2')}${sel('Driver', 'Ruben')}</div><p class="tiny muted">${CMP.b.laps} · Revision ${CMP.b.rev}<br>${CMP.b.elig}<br>Configuration ${CMP.b.cfg}</p></div>
+          <div class="slot a"><div class="eye"><span class="lane" style="--lc:var(--cA);height:12px"></span>Ghost A</div>${cmpSelects('a')}<p class="tiny muted">${metrics(c.a.laps).valid} valid / ${c.a.laps.length} selected laps · Revision 1<br>${c.a.volt === 'Unknown' ? 'Voltage unknown' : c.a.volt} · Configuration ${c.a.cfg}</p></div>
+          <div class="slot b"><div class="eye"><span class="lane" style="--lc:var(--cB);height:12px"></span>Ghost B</div>${cmpSelects('b')}<p class="tiny muted">${metrics(c.b.laps).valid} valid / ${c.b.laps.length} selected laps · Revision 1<br>${c.b.volt === 'Unknown' ? 'Voltage unknown' : c.b.volt} · Configuration ${c.b.cfg}</p></div>
         </div>
-        <button class="btn sm" style="align-self:flex-start">⇅ Swap A and B</button>
+        <button class="btn sm" style="align-self:flex-start" data-act="swap">⇅ Swap A and B</button>
         <div><h4 style="font-size:15px;margin-bottom:6px">Split by measure</h4><p class="fine" style="margin-bottom:8px">Difference = B − A; negative is faster or steadier. Invalid and pit laps excluded; sustained runs need consecutive laps in one heat, stint, driver and lane.</p>
-          <div class="split">${CMP.rows.map(([l, a, b]) => `<span class="m">${l}</span><span class="v"><i class="lane" style="--lc:var(--cA);height:10px;margin-right:5px;vertical-align:-1px"></i>${a.toFixed(3)}</span><span class="v"><i class="lane" style="--lc:var(--cB);height:10px;margin-right:5px;vertical-align:-1px"></i>${b.toFixed(3)}</span><span class="v"><span class="chip ${b - a > 0 ? 'down' : 'up'}">${d3(a, b)}</span></span>`).join('')}</div>
+          <div class="split">${c.rows.map(([l, a, b]) => `<span class="m">${l}</span><span class="v"><i class="lane" style="--lc:var(--cA);height:10px;margin-right:5px;vertical-align:-1px"></i>${f3(a)}</span><span class="v"><i class="lane" style="--lc:var(--cB);height:10px;margin-right:5px;vertical-align:-1px"></i>${f3(b)}</span><span class="v"><span class="chip ${b - a > 0 ? 'down' : 'up'}">${d3(a, b)}</span></span>`).join('')}</div>
           <p class="fine">A, B, then B − A. Red: B slower or less steady; green: B quicker or steadier.</p></div>
-        ${warnBox()}
+        ${warnBox(c)}
       </div>
     </div>
-    <div style="padding:16px 18px">${setupTable()}</div>
-    ${legacyBlock(false)}
+    <div style="padding:16px 18px">${setupTable(c)}</div>
+    ${legacyBlock()}
     ${compareFoot()}
   </section></div>`;
 }
+const TODAY = () => `<div class="today"><img src="today.png" alt="Today's Performance section with test data: Compare pace button, shared racing history with six stat cards, lane records, racing history list and manual test records."></div>`;
 
-function TODAY() {
-  return `<div class="today"><img src="today.png" alt="Today's Performance section with test data: Compare pace button, shared racing history with six stat cards, lane records, racing history list and manual test records."></div>`;
-}
-
-/* ===================== ghost race animation ===================== */
+/* =====================================================================
+   Ghost race engine
+   ===================================================================== */
+let raf = 0, ghost = null;
 function ghostSetup() {
+  cancelAnimationFrame(raf); raf = 0; ghost = null;
   const svg = document.getElementById('ghost'); if (!svg) return;
-  const A = laps(11, 10, 6.61, 0.05, null), Bl = laps(23, 10, 6.69, 0.05, null);
+  const c = cmpData(), A = c.ma.stint, B = c.mb.stint;
+  if (!A || !B) return;
   const cum = L => L.reduce((o, v) => (o.push((o[o.length - 1] || 0) + v), o), []);
-  const cA = cum(A), cB = cum(Bl), total = Math.max(cA[9], cB[9]);
-  const pos = (c, L, t) => { let i = c.findIndex(x => x >= t); if (i < 0) return 10; const start = i ? c[i - 1] : 0; return i + (t - start) / L[i]; };
-  const pA = svg.querySelector('#gA'), pB = svg.querySelector('#gB'), len = pA.getTotalLength();
-  const place = (path, g, k, f) => { const p = path.getPointAtLength((f % 1) * len); const x = 120 + (p.x - 120) * k * .97, y = 70 + (p.y - 70) * k * .97; g.setAttribute('transform', `translate(${x} ${y})`); };
-  const range = document.getElementById('gt');
-  const draw = () => {
-    const t = total * range.value / 1000, fa = pos(cA, A, t), fb = pos(cB, Bl, t);
-    place(pA, svg.querySelector('#dA'), 1.06, fa >= 10 ? 0 : fa); place(pB, svg.querySelector('#dB'), 1.0, fb >= 10 ? 0 : fb);
-    // gap: time B needs to reach A's distance
-    const lapA = Math.min(9, Math.floor(fa)), tB = lapA < 10 ? (lapA ? cB[lapA - 1] : 0) + (fa - lapA) * Bl[lapA] : cB[9];
-    const gap = Math.max(0, tB - t);
-    document.getElementById('ggap').textContent = '+' + gap.toFixed(3);
-    document.getElementById('glap').textContent = 'Lap ' + Math.min(10, Math.floor(fa) + 1) + ' of 10';
-    document.getElementById('gwho').textContent = `B is behind A at this moment · A finishes the 10 laps ${(cB[9] - cA[9]).toFixed(2)} s ahead`;
+  const pA = svg.querySelector('#gA'), pB = svg.querySelector('#gB');
+  ghost = { A, B, cA: cum(A), cB: cum(B), pA, pB, kA: +pA.dataset.k, kB: +pB.dataset.k, lenA: pA.getTotalLength(), lenB: pB.getTotalLength() };
+  ghost.total = Math.max(ghost.cA[9], ghost.cB[9]);
+  const p0 = pA.getPointAtLength(0), k = ghost.kA * .97; svg.querySelector('#sf').setAttribute('transform', `translate(${120 + (p0.x - 120) * k} ${70 + (p0.y - 70) * k})`);
+  ghostDraw();
+  if (S.c.ghost.playing) ghostLoop();
+}
+function dist(c, L, t) { const i = c.findIndex(x => x >= t); if (i < 0) return 10; const start = i ? c[i - 1] : 0; return i + (t - start) / L[i]; }
+function timeAt(c, L, d) { if (d >= 10) return c[9]; const i = Math.floor(d); return (i ? c[i - 1] : 0) + (d - i) * L[i]; }
+function ghostDraw() {
+  if (!ghost) return;
+  const g = ghost, t = g.total * S.c.ghost.t, fa = dist(g.cA, g.A, t), fb = dist(g.cB, g.B, t);
+  const place = (path, len, el, k, f) => { const p = path.getPointAtLength(((f % 1) + (f >= 10 ? 0 : 0)) * len); const kk = k * .97; el.setAttribute('transform', `translate(${120 + (p.x - 120) * kk} ${70 + (p.y - 70) * kk})`); };
+  place(g.pA, g.lenA, document.getElementById('dA'), g.kA, fa >= 10 ? 0 : fa);
+  place(g.pB, g.lenB, document.getElementById('dB'), g.kB, fb >= 10 ? 0 : fb);
+  const lead = fa >= fb ? 'A' : 'B', ld = Math.max(fa, fb);
+  const trailTime = lead === 'A' ? timeAt(g.cB, g.B, ld) : timeAt(g.cA, g.A, ld);
+  const leadTime = lead === 'A' ? timeAt(g.cA, g.A, ld) : timeAt(g.cB, g.B, ld);
+  const gap = Math.max(0, trailTime - leadTime);
+  const fin = Math.abs(g.cB[9] - g.cA[9]), winner = g.cA[9] <= g.cB[9] ? 'A' : 'B';
+  document.getElementById('ggap').textContent = (lead === 'A' ? '+' : '−') + gap.toFixed(3);
+  document.getElementById('glap').textContent = 'Lap ' + Math.min(10, Math.floor(ld) + 1) + ' of 10';
+  document.getElementById('gclock').textContent = t.toFixed(1) + ' s';
+  document.getElementById('gwho').textContent = S.c.ghost.t >= 1 ? `Finished · ${winner} completes the 10 laps ${fin.toFixed(3)} s ahead` : gap < 0.0005 ? 'Level at this moment' : `${lead === 'A' ? 'B' : 'A'} is ${gap.toFixed(3)} s behind ${lead} at this moment · ${winner} finishes ${fin.toFixed(2)} s ahead`;
+  const r = document.getElementById('gt'); if (r && document.activeElement !== r) r.value = Math.round(S.c.ghost.t * 1000);
+}
+function ghostLoop() {
+  let last = performance.now();
+  const step = now => {
+    const dt = (now - last) / 1000; last = now;
+    S.c.ghost.t = Math.min(1, S.c.ghost.t + dt * 4 / ghost.total);
+    ghostDraw();
+    if (S.c.ghost.t >= 1) { S.c.ghost.playing = false; setPlayBtn(); raf = 0; return; }
+    raf = requestAnimationFrame(step);
   };
-  range.oninput = draw; draw();
-  let raf = 0;
-  document.getElementById('gplay').onclick = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; return; } let last = performance.now();
-    const step = now => { range.value = (+range.value + (now - last) / 30) % 1000; last = now; draw(); raf = requestAnimationFrame(step); }; raf = requestAnimationFrame(step); };
+  raf = requestAnimationFrame(step);
+}
+function setPlayBtn() { const b = document.getElementById('gplay'); if (b) b.innerHTML = S.c.ghost.playing ? ico.pause + 'Pause' : ico.play + 'Play'; }
+
+/* =====================================================================
+   Modal windows
+   ===================================================================== */
+function modalHtml() {
+  const m = S.modal; if (!m) return '';
+  let title = '', body = '', foot = '';
+  if (m.kind === 'session') {
+    const s = S_(m.id), run = RUNS.find(r => r.sid === s.id);
+    title = s.name;
+    body = `<div class="bd" style="display:flex;gap:6px;flex-wrap:wrap">${statusBadge(s)}${provBadge(s)}<span class="tiny muted">Revision ${s.rev}</span>${s.win ? '<span class="badge">Win · overall</span>' : ''}</div>
+      <dl class="kv"><div><dt>Track</dt><dd>${T(s.t).name} · ${T(s.t).src}</dd></div><div><dt>Date</dt><dd>${s.date}</dd></div><div><dt>Drivers</dt><dd>${s.drv}</dd></div><div><dt>Lanes</dt><dd>${laneText(s)}</dd></div><div><dt>Configuration</dt><dd>${cfgText(s)}</dd></div><div><dt>Laps in session</dt><dd>${s.n || 'Not supplied'}</dd></div></dl>${sessionSummary(s, 720)}`;
+    foot = `${run ? `<button class="btn" data-act="cmp-seta" data-id="${run.id}">${ico.pace}Compare from this session</button>` : ''}<button class="btn" data-act="toast" data-v="Would open the full Timing session (laps, heats, classification).">Open Timing session</button>`;
+  } else if (m.kind === 'test-new') {
+    title = 'Record a manual test';
+    body = `<p class="fine">Recorded separately from Timing sessions. Best lap and track are needed; everything else is optional.</p>${testForm('modal')}`;
+    foot = `<button class="btn primary" data-act="form-save" data-v="modal">Save test</button>`;
+  } else if (m.kind === 'test-cfg') {
+    const t = S.tests.find(x => x.id === m.id); title = 'Recorded test configuration';
+    body = `<p class="fine">${t.track} · ${t.date}. This is the configuration saved with the test, not the car’s current setup.</p><dl class="kv"><div><dt>Configuration</dt><dd>${esc(t.cfg)}${t.job ? ' · During workshop job' : ''}</dd></div><div><dt>Recorded motor</dt><dd>${esc(t.motor)}</dd></div><div><dt>Ratio</dt><dd>${esc(t.ratio)}</dd></div><div><dt>Recorded rear tyres</dt><dd>${esc(t.tyres)}</dd></div><div><dt>Recorded weight</dt><dd>${esc(t.weight)}</dd></div><div><dt>Inventory</dt><dd>${esc(t.comps)}</dd></div><div><dt>Driver · lane</dt><dd>${esc(t.driver)} · ${esc(t.lane || '—')}</dd></div><div><dt>Voltage · direction · magnets</dt><dd>${esc(t.v)} · ${esc(t.dir)} · ${esc(t.mag)}</dd></div><div><dt>Laps · best · average</dt><dd class="mono">${esc(t.laps || '—')} · ${esc(t.best)} · ${esc(t.avg || '—')}</dd></div></dl>${t.notes ? `<p class="a-feel">“${esc(t.notes)}”</p>` : ''}`;
+  } else if (m.kind === 'manual-rec') {
+    const t = S.tests.find(x => x.id === m.id); title = 'Lane ' + (t.lane || '—') + ' · ' + t.track;
+    body = `<span class="badge info" style="align-self:flex-start">Reported manual best</span><dl class="kv"><div><dt>Best lap</dt><dd class="mono">${esc(t.best)} s</dd></div><div><dt>Driver</dt><dd>${esc(t.driver)}</dd></div><div><dt>Recorded</dt><dd>${t.date}</dd></div><div><dt>Session</dt><dd>Manual test</dd></div><div><dt>Lap number</dt><dd>Not recorded</dd></div><div><dt>Direction</dt><dd>${esc(t.dir)}</dd></div><div><dt>Voltage</dt><dd>${esc(t.v)}</dd></div><div><dt>Magnets</dt><dd>${esc(t.mag)}</dd></div><div><dt>Configuration</dt><dd>${esc(t.cfg)}</dd></div></dl><p class="fine">Current car edits do not rewrite this record’s configuration. A manual best has no individual-lap validity evidence.</p>`;
+    foot = `<button class="btn" data-act="test-cfg" data-id="${t.id}">Open manual configuration</button>`;
+  } else if (m.kind === 'run') {
+    const r = R_(m.id), mm = metrics(r.laps, r.pIdx); title = 'Recorded evidence';
+    body = `<p class="fine">${r.car} · ${r.session} · ${r.date}</p><dl class="kv"><div><dt>Source</dt><dd>SlotForge Timing</dd></div><div><dt>Track · lane · driver</dt><dd>${T(r.t).name} · ${r.lane} · ${r.driver}</dd></div><div><dt>Voltage</dt><dd>${r.volt}</dd></div><div><dt>Traction magnets</dt><dd>${r.setup['Traction magnet']}</dd></div><div><dt>Best lap</dt><dd class="mono">${f3(mm.bt)}</dd></div><div><dt>Median</dt><dd class="mono">${f3(mm.med)}</dd></div><div><dt>Best 5-lap average</dt><dd class="mono">${f3(mm.s5)}</dd></div><div><dt>Best 10-lap average</dt><dd class="mono">${f3(mm.s10)}</dd></div></dl><h4 style="font-size:15px">Captured specifications</h4><dl class="kv">${Object.entries(r.setup).map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl><p class="fine">This is the configuration saved with the run, not the car’s current setup. Missing conditions stay unknown.</p>`;
+  } else if (m.kind === 'original') {
+    title = 'Original Timing history';
+    body = `<p class="fine">${ORIGINAL}</p>${ORIGINAL_LIST.map(o => `<div class="srow" style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line2)"><span><b>${o[0]}</b><br><span class="tiny muted">${o[1]} · ${o[2]} · ${o[3]}</span></span><button class="btn sm" data-act="toast" data-v="Would open the original laps of ${o[0]}.">Open original laps</button></div>`).join('')}`;
+  }
+  return `<div class="modal-back" data-act="modal-close-bg"><section class="win" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="win-head"><h3>${esc(title)}</h3><span class="grow"></span><button class="btn sm ghost" data-act="modal-close">Close</button></div><div class="win-body">${body}</div>${foot || m.kind === 'test-new' ? `<div class="win-foot"><span class="grow"></span>${m.kind === 'test-new' ? '<button class="btn ghost" data-act="modal-close">Cancel</button>' : ''}${foot}</div>` : ''}</section></div>`;
 }
 
-/* ===================== switcher ===================== */
+/* =====================================================================
+   Render and events
+   ===================================================================== */
 const NOTES = {
-  a: ['Option A · Record to beat', 'The page opens on the one number this car is chasing: its track-eligible best, with how the record fell and the personal record beside it. Lane records become a timing tower per track with gap chips, sessions a race log, and Compare pace a tale-of-the-tape scoreboard where each row marks the quicker side.'],
-  b: ['Option B · Pit wall', 'A telemetry board: the season’s lap-time trend is the way in. Click a dot (or a log row) and the drill-down shows that session’s laps, with pit and invalid laps marked; lane records become a track × lane matrix and manual tests a bench log. Compare pace overlays two runs lap by lap.'],
-  c: ['Option C · Track atlas', 'The car’s racing life laid out as places, not tables: every track is a map card you flip for its lane records, sessions and tests, and Record test is a card that flips into the form. Sessions are race tickets, and Compare pace becomes a ghost race where two recorded runs replay on the track with the live gap.'],
+  a: ['Option A · Record to beat', 'The page opens on the one number this car is chasing. Track tabs switch the hero, its record-progression chart (hover a step, click for the session) and the timing towers; race-log rows and tower rows open their session; Compare pace is a tale-of-the-tape that recomputes from the dropdowns.'],
+  b: ['Option B · Pit wall', 'A telemetry board. Track and lane filters and Best/Median drive the season chart and lane matrix; hover a dot for its figures and click it (or a log row) to load the drill-down and its lap chart. Compare pace overlays two runs lap by lap and redraws as you pick.'],
+  c: ['Option C · Track atlas', 'Every track is a map card that flips for its lane records, sessions and tests; the Record test card flips into a form that adds the test to the cards and the ledger. Race tickets scroll sideways and open, and Compare pace is a ghost race: press Play or drag the slider.'],
   today: ['Today', 'The current Performance section (test library, so mostly empty): Compare pace, shared racing history with six stat cards and a notes line, measured lane records, the racing history list with paging, and manual test records with Record test.']
 };
-const q = new URLSearchParams(location.search);
-const st = { o: q.get('o') || 'a', theme: q.get('theme') || 'dark' };
 function render() {
-  document.documentElement.dataset.theme = st.theme;
-  document.getElementById('view').innerHTML = { a: A, b: B, c: C, today: TODAY }[st.o]();
-  document.getElementById('note').innerHTML = `<div><b>${NOTES[st.o][0]}</b><span>${NOTES[st.o][1]}</span></div>`;
-  for (const [id, key] of [['opt', 'o'], ['theme', 'theme']])
-    document.querySelectorAll('#' + id + ' button').forEach(b => b.classList.toggle('on', b.dataset.v === st[key]));
-  document.querySelectorAll('[data-flip]').forEach(b => b.onclick = () => b.closest('.flip').classList.toggle('on'));
-  document.querySelectorAll('[data-ghost]').forEach(b => b.onclick = () => document.querySelector('.linked').scrollIntoView({ behavior: 'smooth' }));
+  document.getElementById('tip').style.display = 'none';
+  document.documentElement.dataset.theme = S.theme;
+  document.getElementById('view').innerHTML = { a: A, b: B, c: C, today: TODAY }[S.o]();
+  document.getElementById('note').innerHTML = `<div><b>${NOTES[S.o][0]}</b><span>${NOTES[S.o][1]}</span></div>`;
+  document.getElementById('modal').innerHTML = modalHtml();
+  document.getElementById('perf-count').textContent = SESS.length + S.tests.length;
+  for (const [id, key] of [['opt', 'o'], ['theme', 'theme']]) document.querySelectorAll('#' + id + ' button').forEach(b => b.classList.toggle('on', b.dataset.v === S[key]));
   ghostSetup();
 }
+let toastTimer = 0;
+function toast(msg) { const el = document.getElementById('toast'); el.innerHTML = `<div class="toast" role="status">${msg}</div>`; clearTimeout(toastTimer); toastTimer = setTimeout(() => el.innerHTML = '', 2600); }
+function readForm(where) {
+  const root = document.querySelector(`[data-form="${where}"]`); if (!root) return {};
+  const f = {}; root.querySelectorAll('input,select,textarea').forEach(el => f[el.name] = el.value); return f;
+}
+function saveTest(where) {
+  const f = readForm(where); S.form = f;
+  const best = parseFloat(String(f.best).replace(',', '.'));
+  if (!(best > 0)) { S.formErr = 'Enter a positive best lap time in seconds.'; render(); return; }
+  if (!f.track.trim()) { S.formErr = 'Enter the track the test was run on.'; render(); return; }
+  const setup = SETUPS.find(s => s[0] === f.setup) || SETUPS[0];
+  const t = { id: 't' + S.nextTest++, date: '7 Dec 2026', track: f.track.trim(), lane: f.lane, driver: f.driver.trim() || 'Unknown', v: f.voltage ? f.voltage.replace(/\s*V$/i, '') + ' V' : 'Unknown', dir: f.dir, mag: f.mag,
+    laps: f.laps ? parseInt(f.laps, 10) || '' : '', best: String(+best.toFixed(3)), avg: f.avg ? String(+parseFloat(f.avg).toFixed(3)) : '',
+    cfg: setup[0] ? 'Saved historical snapshot: ' + setup[1] : 'Actual current configuration', job: false, motor: 'Slot.it V12/4 21.5k', ratio: setup[0] === 'sprint' ? '11 / 32 · 2.909:1' : '12 / 32 · 2.667:1', tyres: 'Slot.it urethane 19.5 × 10', weight: setup[0] === 'sprint' ? '78 g' : '80 g', comps: '11 tracked component records captured', notes: f.notes.trim() };
+  S.tests.unshift(t); S.newTest = t.id; S.form = null; S.formErr = '';
+  if (where === 'card') S.c.flipped.add = false; else S.modal = null;
+  if (S.o === 'b') S.b.openTest = t.id;
+  render(); toast(`Test saved · ${esc(t.track)}${t.lane ? ' lane ' + esc(t.lane) : ''} · best ${esc(t.best)} s`);
+  setTimeout(() => { if (S.newTest === t.id) S.newTest = null; }, 1700);
+}
+function scrollToCmp() { const el = document.getElementById('cmp'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+function flipCard(key) {
+  S.c.flipped[key] = !S.c.flipped[key];
+  const card = document.querySelector(`.flip[data-key="${key}"]`); if (!card) return;
+  card.classList.toggle('on', S.c.flipped[key]);
+  const [front, back] = card.querySelectorAll('.face');
+  front.toggleAttribute('inert', S.c.flipped[key]); back.toggleAttribute('inert', !S.c.flipped[key]);
+  if (key === 'add' && S.c.flipped.add) setTimeout(() => back.querySelector('input')?.focus({ preventScroll: true }), 400);
+}
+const ACT = {
+  'refresh': () => { S.refreshing = true; render(); setTimeout(() => { S.refreshing = false; S.updated = 'updated just now'; render(); toast('Shared racing history is up to date · no new sessions'); }, 900); },
+  'sess-page': el => { S.sessPage = Math.max(0, Math.min(sessPages() - 1, S.sessPage + +el.dataset.v)); render(); if (S.o === 'c') document.getElementById('ticket-row').scrollLeft = 0; },
+  'rec-page': el => { S.recPage = Math.max(0, S.recPage + +el.dataset.v); render(); },
+  'session': el => { S.modal = { kind: 'session', id: el.dataset.id }; render(); },
+  'test-new': () => { S.modal = { kind: 'test-new' }; S.form = null; S.formErr = ''; render(); setTimeout(() => document.querySelector('[data-form="modal"] input')?.focus(), 30); },
+  'test-cfg': el => { S.modal = { kind: 'test-cfg', id: el.dataset.id }; render(); },
+  'manual-rec': el => { S.modal = { kind: 'manual-rec', id: el.dataset.id }; render(); },
+  'run-evidence': el => { S.modal = { kind: 'run', id: el.dataset.id }; render(); },
+  'original': () => { S.modal = { kind: 'original' }; render(); },
+  'modal-close': () => { S.modal = null; S.formErr = ''; render(); },
+  'modal-close-bg': (el, e) => { if (e.target === el) ACT['modal-close'](); },
+  'form-save': el => saveTest(el.dataset.v),
+  'form-cancel': el => { S.form = null; S.formErr = ''; if (el.dataset.v === 'card') flipCard('add'); },
+  'toast': el => toast(esc(el.dataset.v)),
+  'swap': () => { S.cmp = { a: S.cmp.b, b: S.cmp.a }; render(); },
+  'goto-cmp': () => scrollToCmp(),
+  'cmp-go': () => { scrollToCmp(); const s = document.getElementById('cmp-status'); if (s) s.textContent = 'Compared · figures are current'; if (S.o === 'c' && !S.c.ghost.playing) ACT['ghost-play'](); },
+  'cmp-refresh': () => { render(); toast('Selections refreshed from the current history'); },
+  'cmp-seta': el => { const r = R_(el.dataset.id); S.cmp.a = r.id; if (R_(S.cmp.b).t !== r.t || S.cmp.b === r.id) { const b = RUNS.find(x => x.t === r.t && x.car !== r.car); if (b) S.cmp.b = b.id; } S.modal = null; render(); setTimeout(scrollToCmp, 30); },
+  'cmp-setb': el => { S.cmp.b = el.dataset.id; render(); },
+  'cmp-track': el => { const t = el.dataset.v, mine = RUNS.filter(r => r.t === t && r.car === 'Audi R8 LMP').sort((a, b) => metrics(a.laps, a.pIdx).bt - metrics(b.laps, b.pIdx).bt)[0], other = RUNS.filter(r => r.t === t && r.car !== 'Audi R8 LMP').sort((a, b) => metrics(a.laps).bt - metrics(b.laps).bt)[0]; S.cmp = { a: mine.id, b: other.id }; S.c.ghost = { t: 0, playing: S.o === 'c' }; render(); setTimeout(scrollToCmp, 30); },
+  'legacy-open': () => { S.legacy.open = true; render(); setTimeout(() => document.getElementById('legacy')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 30); },
+  'a-track': el => { S.a.track = el.dataset.v; S.recPage = 0; render(); },
+  'a-alltests': () => { S.a.allTests = !S.a.allTests; render(); },
+  'b-track': el => { S.b.track = el.dataset.v; render(); },
+  'b-lane': el => { S.b.lane = el.dataset.v; render(); },
+  'b-metric': el => { S.b.metric = el.dataset.v; render(); },
+  'b-sel': (el, e) => { if (e.target.closest('button') && e.target.closest('button') !== el) return; S.b.sel = el.dataset.id; const i = SESS.findIndex(s => s.id === el.dataset.id); S.sessPage = Math.floor(i / PAGE); render(); },
+  'b-test': (el, e) => { if (e.target.closest('button')) return; S.b.openTest = S.b.openTest === el.dataset.id ? null : el.dataset.id; render(); },
+  'c-sort': el => { S.c.sort = el.dataset.v; render(); },
+  'flip': el => flipCard(el.dataset.key),
+  'ghost-track': el => ACT['cmp-track'](el),
+  'c-track-sessions': el => { const i = SESS.findIndex(s => s.t === el.dataset.v); S.sessPage = Math.floor(i / PAGE); render(); document.getElementById('tickets').scrollIntoView({ behavior: 'smooth' }); },
+  'ghost-play': () => { if (!ghost) return; S.c.ghost.playing = !S.c.ghost.playing; if (S.c.ghost.playing) { if (S.c.ghost.t >= 1) S.c.ghost.t = 0; ghostLoop(); } else { cancelAnimationFrame(raf); raf = 0; } setPlayBtn(); }
+};
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
+  // a button inside a clickable row wins over the row
+  const inner = e.target.closest('button[data-act]');
+  const target = inner && el.contains(inner) ? inner : el;
+  const fn = ACT[target.dataset.act]; if (fn) { e.preventDefault(); fn(target, e); }
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.cmp) { const [side, field] = el.dataset.cmp.split(':'); setCmp(side, field, el.value); render(); return; }
+  if (el.dataset.legacyRun) { S.cmp.a = el.value; render(); return; }
+  if (el.dataset.legacy) { const k = el.dataset.legacy; S.legacy[k] = el.type === 'checkbox' ? el.checked : k === 'tol' ? Math.max(0, Math.min(60, parseFloat(el.value) || 0)) : el.value; render(); return; }
+  if (el.closest('[data-form]')) S.form = readForm(el.closest('[data-form]').dataset.form);
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'gt') { S.c.ghost.t = e.target.value / 1000; ghostDraw(); }
+  else if (e.target.closest('[data-form]')) S.form = readForm(e.target.closest('[data-form]').dataset.form);
+});
+document.addEventListener('toggle', e => { if (e.target.id === 'legacy') S.legacy.open = e.target.open; }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.modal) ACT['modal-close'](); });
+// tooltips for anything with data-tip
+const tip = document.getElementById('tip');
+document.addEventListener('mouseover', e => { const el = e.target.closest('[data-tip]'); if (!el) { tip.style.display = 'none'; return; } tip.innerHTML = el.dataset.tip; tip.style.display = 'block'; });
+document.addEventListener('mousemove', e => { if (tip.style.display !== 'block') return; const w = tip.offsetWidth; tip.style.left = Math.min(innerWidth - w - 8, e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 16) + 'px'; });
+document.addEventListener('mouseleave', () => tip.style.display = 'none');
+addEventListener('scroll', () => tip.style.display = 'none', { passive: true });
 for (const [id, key] of [['opt', 'o'], ['theme', 'theme']])
-  document.getElementById(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st[key] = b.dataset.v; render(); });
+  document.getElementById(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S[key] = b.dataset.v;
+    if (key === 'theme') { document.documentElement.dataset.theme = S.theme; document.querySelectorAll('#theme button').forEach(x => x.classList.toggle('on', x.dataset.v === S.theme)); }
+    else { S.modal = null; render(); scrollTo(0, 0); } });
+document.getElementById('reset').addEventListener('click', () => { const o = S.o, theme = S.theme; S = initialState(); S.o = o; S.theme = theme; render(); toast('Demo reset to the sample data'); });
+window.__perf = { get S() { return S; }, render, ACT };
 render();
 </script>
 </body>

@@ -325,6 +325,48 @@ svg.i{width:16px;height:16px;flex:none}
   .c-insp .themes{grid-template-columns:repeat(2,minmax(0,1fr))}
   .c-drive .db{width:70px}
 }
+
+/* ---------- prototype pieces: dialog, toasts, progress ---------- */
+.v .page{zoom:var(--z,1)}
+.a-sec{scroll-margin-top:64px}
+.row.off>.c,.row.off>.t{opacity:.45}
+select.dd{min-width:150px;height:30px;padding:0 8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:400 13px var(--ui)}
+select.dd::after{display:none}
+.sw{cursor:pointer;border:0;padding:0}
+.ss>span{cursor:pointer}.ss>span:not(.on):hover{color:var(--ink)}
+.step>i{cursor:pointer}.step>i:hover{color:var(--ink)}
+.dlg-back{position:fixed;inset:0;z-index:100;display:none;place-items:center;padding:16px;background:rgba(8,10,14,.55)}
+.dlg-back.on{display:grid}
+.dlg{width:min(500px,100%);max-height:calc(100vh - 32px);overflow:auto;border:1px solid var(--line);border-radius:14px;background:var(--panel);box-shadow:0 24px 70px rgba(0,0,0,.45);animation:drop .14s ease-out}
+.dlg>header{padding:16px 18px 4px}.dlg>header .h{font-size:24px}
+.dlg .db{display:flex;flex-direction:column;gap:12px;padding:8px 18px 16px;font-size:13px}
+.dlg .db>p{color:color-mix(in srgb,var(--ink) 85%,var(--muted))}
+.dlg>footer{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--line);background:var(--sunk)}
+.fld{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:600}
+.fld input,.fld select{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:400 13px var(--ui)}
+.fld input:focus,.fld select:focus,select.dd:focus{outline:3px solid #4c9aff;outline-offset:1px}
+.chk{display:flex;gap:9px;align-items:center;font-size:13px}
+.pick{display:flex;flex-direction:column;gap:6px}
+.pick label{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border:1px solid var(--line);border-radius:9px;cursor:pointer;font-weight:600}
+.pick label input{margin-top:3px}
+.pick label:has(input:checked){border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%,transparent)}
+.pick label:has(input:disabled){opacity:.5;cursor:not-allowed}
+.pick small{display:block;color:var(--muted);font-weight:400}
+.pick code{font:500 12px var(--mono);overflow-wrap:anywhere}
+.accents{display:flex;flex-wrap:wrap;gap:8px}
+.accents label{position:relative;width:34px;height:34px;border-radius:9px;background:var(--c);cursor:pointer;border:2px solid transparent}
+.accents input{position:absolute;opacity:0}
+.accents label:has(input:checked){border-color:var(--ink)}
+#toasts{position:fixed;right:16px;bottom:16px;z-index:120;display:flex;flex-direction:column;gap:8px;align-items:flex-end;max-width:calc(100vw - 32px);pointer-events:none}
+.toast{max-width:440px;padding:10px 14px;border:1px solid var(--line);border-left:3px solid var(--muted);border-radius:10px;background:var(--panel);box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:13px;animation:drop .16s ease-out}
+.toast.ok{border-left-color:var(--ok)}.toast.warn{border-left-color:var(--warn)}
+.prog{display:inline-block;vertical-align:middle;width:140px;height:6px;border-radius:3px;background:var(--bg);border:1px solid var(--line);overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--accent-fill);transition:width .14s}
+.run{display:inline-flex;align-items:center;gap:9px;font-size:12.5px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid color-mix(in srgb,var(--ink) 22%,transparent);border-top-color:var(--ink);border-radius:50%;animation:sp .8s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.lrow .acts{flex-wrap:nowrap;gap:4px}
+.switch .reset{height:28px}
 </style>
 </head>
 <body>
@@ -333,204 +375,35 @@ svg.i{width:16px;height:16px;flex:none}
   <b>Settings redesign</b>
   <div class="seg" id="pick"><button data-v="A" class="on">Option A</button><button data-v="B">Option B</button><button data-v="C">Option C</button><button data-v="T">Today</button></div>
   <div class="seg" id="theme"><button data-t="dark" class="on">Dark</button><button data-t="light">Light</button></div>
-  <p>Preview only. Sample data; nothing here is wired to Paddock.</p>
+  <button class="btn small outline reset" data-act="demo-reset" title="Put all sample data back as it was">Reset demo</button>
+  <p>Clickable prototype. Sample data; nothing here touches Paddock.</p>
 </div>
 
 <div class="chrome">
   <div class="logo"><i>&#9889;</i>Paddock</div>
   <div class="nav"><span>Overview</span><span>Showroom</span><span>Cars</span><span>Parts</span><span>Shopping List</span><span>Build from Scratch</span><span>Workshop</span><span>Library</span><span>Connections</span><span>Import &amp; Export</span><span class="on">Settings</span></div>
-  <button class="review">Review</button>
+  <button class="review" data-act="toast" data-arg="In the real app this opens Review.">Review</button>
 </div>
-<div class="dbstrip"><span>Database</span><span class="sel">My collection</span><span class="loc">Local database</span><span class="saved">Saved on this computer</span></div>
+<div class="dbstrip"><span>Database</span><span class="sel" id="dbname">My collection</span><span class="loc">Local database</span><span class="saved">Saved on this computer</span></div>
 
-<!-- ============================ OPTION A ============================ -->
 <section class="v on" id="v-A"><div class="page">
   <div class="idea"><div class="tile">A</div><div class="eb">Option A · Safety check first</div>
     <p>The page opens by answering the questions people come here with: is my collection saved, are my backups working, is there a copy somewhere else, am I up to date. Each answer has its fix right beside it. Below that, the familiar side list is grouped by task, and every setting is one slim row instead of a table plus a paragraph.</p></div>
-
-  <div class="phead"><div class="ptile" data-ic="gear"></div><div><h1 class="h">Settings</h1><p>Make SlotForge feel like your own workshop.</p></div></div>
-
-  <div class="a-check">
-    <header><h2 class="h">Is my data safe?</h2><span class="pill warn">2 things need you</span><span class="when">Checked just now</span></header>
-    <div class="a-qs">
-      <div class="a-q"><div class="qh"><span class="mark" data-ic="check"></span>Your collection is saved</div>
-        <p>Every change goes straight into <b class="mono">library.sqlite</b>, the file Timing shares. Last saved 2 minutes ago.</p>
-        <div class="acts"><button class="btn small outline" data-ic-l="folder">Show the file</button></div></div>
-      <div class="a-q warn"><div class="qh"><span class="mark" data-ic="alert"></span>The last backup failed</div>
-        <p>30 Nov: not enough free space on C:. Paddock keeps 20 GB free. Your newest good backup is from 23 Nov.</p>
-        <div class="acts"><button class="btn small primary">Choose another folder…</button><button class="btn small">Back up now</button></div></div>
-      <div class="a-q warn"><div class="qh"><span class="mark" data-ic="alert"></span>No copy on another drive</div>
-        <p>Your backups sit on C:, the same disk as the collection. A USB disk or second drive survives a broken disk.</p>
-        <div class="acts"><button class="btn small">Back up to a USB disk…</button></div></div>
-      <div class="a-q"><div class="qh"><span class="mark" data-ic="check"></span>Paddock is up to date</div>
-        <p>You have 1.9.2, the newest version. Checked 6 Dec 2026, 21:40.</p>
-        <div class="acts"><button class="btn small outline">Check now</button></div></div>
-    </div>
-    <footer><span>Collection <b>My collection</b></span><span>File <b class="mono">486 MiB</b></span><span>Free on C: <b class="mono">18.6 GiB</b></span><span>Backups <b class="mono">4 kept · every week</b></span></footer>
-  </div>
-
-  <div class="a-shell">
-    <nav class="a-rail" id="a-rail">
-      <div class="lab">Your data</div>
-      <button class="on" data-p="data" data-ic-l="shield">Backups<span class="dot"></span></button>
-      <button data-p="data" data-ic-l="db">Library file</button>
-      <button data-p="data" data-ic-l="drive">Storage</button>
-      <button data-p="data" data-ic-l="refresh">Updates</button>
-      <div class="lab">Look and feel</div>
-      <button data-p="look" data-ic-l="palette">Theme</button>
-      <button data-p="look" data-ic-l="size">Interface size</button>
-      <button data-p="look" data-ic-l="banner">Welcome banner</button>
-      <div class="lab">Your collection</div>
-      <button data-p="coll" data-ic-l="list">Custom fields</button>
-      <button data-p="coll" data-ic-l="bookmark">Saved views</button>
-      <div class="lab">Only if you need it</div>
-      <button data-p="more" data-ic-l="monitor">Background mode</button>
-      <button data-p="more" data-ic-l="plug">Integration services</button>
-      <button data-p="more" data-ic-l="trash">Reset and recovery</button>
-    </nav>
-    <div>
-      <div class="a-page on" id="a-data">
-        <div class="a-sec"><div class="st"><h2 class="h">Backups</h2><p>A complete copy of everything, made while you are away.</p><span class="tag">This computer only</span></div>
-          <div class="a-two"><div data-blk="backups"></div><div class="sheet pad"><div class="gh" style="margin-top:8px">Recent backups</div><div data-blk="history"></div></div></div>
-          <p class="small-print" data-blk="backupNote"></p></div>
-        <div class="a-sec"><div class="st"><h2 class="h">Library file</h2><p>The one file that is your collection.</p><span class="tag">Shared with Timing</span></div><div data-blk="library"></div></div>
-        <div class="a-sec"><div class="st"><h2 class="h">Storage</h2><p>What the file holds and how much room is left.</p></div><div class="sheet" style="padding:14px 16px 4px" data-blk="storageBar"></div><div class="mt" data-blk="storage"></div><p class="small-print" data-blk="storageNote"></p></div>
-        <div class="a-sec"><div class="st"><h2 class="h">Updates</h2><p>Only asks GitHub for the newest version number.</p></div><div data-blk="updates"></div></div>
-      </div>
-      <div class="a-page" id="a-look">
-        <div class="a-sec"><div class="st"><h2 class="h">Theme</h2><p>The same colour choices as SlotForge Timing.</p><span class="tag">Saved with this collection</span></div><div data-blk="theme"></div></div>
-        <div class="a-sec"><div class="st"><h2 class="h">Interface size</h2><p>Text, buttons and menus together.</p><span class="tag">This computer, all collections</span></div><div data-blk="size"></div></div>
-        <div class="a-sec"><div class="st"><h2 class="h">Welcome banner</h2><p>The three lines on Overview.</p></div><div data-blk="banner"></div></div>
-      </div>
-      <div class="a-page" id="a-coll">
-        <div class="a-sec"><div class="st"><h2 class="h">Custom car fields</h2><p>Private, and included in complete backups.</p></div><div data-blk="fields"></div></div>
-        <div class="a-sec"><div class="st"><h2 class="h">Saved views</h2><p>Searches, filters, columns and layout from Cars.</p></div><div data-blk="views"></div></div>
-      </div>
-      <div class="a-page" id="a-more">
-        <div class="a-sec"><div class="st"><h2 class="h">Keep Paddock available</h2><p>What happens when you close the window.</p></div><div data-blk="background"></div></div>
-        <div class="a-sec"><div class="st"><h2 class="h">Advanced integration services</h2><p>Older tools and recovering a submission.</p></div><div data-blk="integration"></div></div>
-        <div class="a-sec"><div class="st"><h2 class="h">Reset</h2><p>Start this collection again from empty.</p></div><div data-blk="reset"></div></div>
-      </div>
-    </div>
-  </div>
+  <div id="A-root"></div>
 </div></section>
 
-<!-- ============================ OPTION B ============================ -->
 <section class="v" id="v-B"><div class="page">
   <div class="idea"><div class="tile">B</div><div class="eb">Option B · Pit wall</div>
     <p>Every setting is a tile that shows its state at a glance, like the screens on a pit wall: a lamp turns amber where something needs you and stays green where it is fine. Click a tile and its controls drop open right underneath it, in place. There are no sections to visit and nothing long to scroll past.</p></div>
-
-  <div class="phead"><div class="ptile" data-ic="gear"></div><div><h1 class="h">Settings</h1><p>Everything at a glance. Click a tile to change it.</p></div>
-    <div class="right"><span class="pill ok">11 fine</span><span class="pill warn">2 need you</span></div></div>
-
-  <div class="b-alert"><span data-ic="alert"></span><span><b>The last automatic backup failed</b> on 30 Nov 2026: not enough free space on C:.</span><button class="btn small" data-open="backups">Open Backups</button></div>
-
-  <div class="b-band"><div class="eb">Your data</div><div class="b-grid">
-    <button class="b-tile" data-tile="backups"><div class="top"><span data-ic="shield"></span><span class="eb">Backups</span><span class="lamp warn"></span></div>
-      <div class="big">Last one failed</div><div class="sub">Good backup 23 Nov · every week · keep 5</div>
-      <div class="vis"><div class="slots"><i></i><i></i><i></i><i></i><i class="f"></i></div></div></button>
-    <button class="b-tile" data-tile="library"><div class="top"><span data-ic="db"></span><span class="eb">Library file</span><span class="lamp"></span></div>
-      <div class="big">Shared with Timing</div><div class="sub mono" style="font-size:11.5px">…\SlotForge Library\library.sqlite</div>
-      <div class="vis sub">Saved 2 min ago · My collection</div></button>
-    <button class="b-tile" data-tile="storage"><div class="top"><span data-ic="drive"></span><span class="eb">Storage</span><span class="lamp warn"></span></div>
-      <div class="big num">486 MiB</div><div class="sub">18.6 GiB free on C: · below the 20 GB backups need</div>
-      <div class="vis"><div class="sbar"><i style="width:47%;background:var(--blue)"></i><i style="width:3%;background:var(--muted)"></i><i style="width:8%;background:var(--ok)"></i></div></div></button>
-    <button class="b-tile" data-tile="updates"><div class="top"><span data-ic="refresh"></span><span class="eb">Updates</span><span class="lamp"></span></div>
-      <div class="big num">1.9.2</div><div class="sub">The newest version · checked 6 Dec, 21:40</div>
-      <div class="vis sub">Checks only when you ask</div></button>
-  </div></div>
-
-  <div class="b-band"><div class="eb">Look and feel</div><div class="b-grid">
-    <button class="b-tile" data-tile="theme"><div class="top"><span data-ic="palette"></span><span class="eb">Theme</span></div>
-      <div class="big">Dark</div><div class="sub">Saved with this collection</div>
-      <div class="vis"><div class="mini-sw"><i style="background:#171b21"></i><i style="background:#222831"></i><i style="background:#e8e6e1"></i><i style="background:#e5484d"></i></div></div></button>
-    <button class="b-tile" data-tile="size"><div class="top"><span data-ic="size"></span><span class="eb">Interface size</span></div>
-      <div class="big num">100%</div><div class="sub">Standard · this computer, all collections</div>
-      <div class="vis"><div class="ss"><span>90</span><span class="on">100</span><span>110</span><span>125</span></div></div></button>
-    <button class="b-tile" data-tile="banner"><div class="top"><span data-ic="banner"></span><span class="eb">Welcome banner</span></div>
-      <div class="big">My collection</div><div class="sub">Your collection, your workshop</div>
-      <div class="vis sub">Keep every car organised…</div></button>
-    <button class="b-tile" data-tile="background"><div class="top"><span data-ic="monitor"></span><span class="eb">Background mode</span><span class="lamp off"></span></div>
-      <div class="big">Off</div><div class="sub">Paddock quits when you close the window</div>
-      <div class="vis"><span class="sw"></span></div></button>
-  </div></div>
-
-  <div class="b-band"><div class="eb">Your collection</div><div class="b-grid">
-    <button class="b-tile wide2" data-tile="fields"><div class="top"><span data-ic="list"></span><span class="eb">Custom car fields</span></div>
-      <div class="big num">4</div><div class="sub">Chassis number · Receipt no. · Magnet removed · Box condition</div>
-      <div class="vis"><span class="tag">Text</span> <span class="tag">Text</span> <span class="tag">Yes / no</span> <span class="tag">Choice</span></div></button>
-    <button class="b-tile wide2" data-tile="views"><div class="top"><span data-ic="bookmark"></span><span class="eb">Saved views</span></div>
-      <div class="big num">3</div><div class="sub">Scalextric F1, boxed · Needs work · 1970s Le Mans grid</div>
-      <div class="vis sub">Save a view from Cars to add one</div></button>
-  </div></div>
-
-  <div class="b-band"><div class="eb">Only if you need it</div><div class="b-grid">
-    <button class="b-tile wide2" data-tile="integration"><div class="top"><span data-ic="plug"></span><span class="eb">Integration services</span><span class="lamp"></span></div>
-      <div class="big">Local service ready</div><div class="sub">For older Timing workflows on this computer · recovery files · older connections</div></button>
-    <button class="b-tile" data-tile="collection"><div class="top"><span data-ic="edit"></span><span class="eb">This collection</span></div>
-      <div class="big">My collection</div><div class="sub">Version 1.9.2 · saves after every change · manual backup</div></button>
-    <button class="b-tile danger" data-tile="reset"><div class="top"><span data-ic="trash"></span><span class="eb">Reset</span></div>
-      <div class="big">Start over</div><div class="sub">Empty this collection. A backup is offered first.</div><div class="dz">Reset database…</div></button>
-  </div></div>
+  <div id="B-root"></div>
 </div></section>
 
-<!-- ============================ OPTION C ============================ -->
 <section class="v" id="v-C"><div class="page">
   <div class="idea"><div class="tile">C</div><div class="eb">Option C · The data map</div>
     <p>Settings draws where your collection really lives: the library file on this drive, Timing sharing it, the backup folder beside it, and the one line out to the internet. Click anything on the map to change it in the panel on the right. The map also shows which settings travel inside the collection and its backups (solid) and which belong to this computer only (dashed).</p></div>
-
-  <div class="phead"><div class="ptile" data-ic="gear"></div><div><h1 class="h">Settings</h1><p>Where your SlotForge lives, and how it is looked after.</p></div></div>
-
-  <div class="c-shell">
-    <div class="c-mapbox">
-      <header><h2 class="h">Your collection on this computer</h2>
-        <div class="c-legend"><span><i class="chipdemo"></i>Inside the collection, goes into every backup</span><span><i class="chipdemo pc"></i>This computer only</span></div></header>
-      <div class="c-map" id="c-map">
-        <svg class="c-wires" id="c-wires"></svg>
-        <div class="c-zone pc"></div><div class="c-zone out"></div>
-        <div class="c-zl pc"><span class="eb">This computer · drive C:</span>
-          <button class="c-drive c-hit" data-n="storage"><span class="mono">18.6 GiB free</span><span class="db"><i></i></span><span class="pill warn">Low</span></button></div>
-        <div class="c-zl out"><span class="eb">Outside this computer</span></div>
-
-        <button class="c-node c-hit" id="n-app" data-n="app" style="grid-column:1;grid-row:2">
-          <div class="nh"><span class="ico" data-ic="monitor"></span><div><div class="nt">Paddock 1.9.2</div><div class="ns">This window</div></div></div>
-          <div class="c-chips"><span class="c-chip pc c-hit" data-n="size">Size <b>100%</b></span><span class="c-chip pc c-hit" data-n="background">Closes fully</span></div></button>
-        <button class="c-node c-hit" id="n-tim" data-n="timing" style="grid-column:2;grid-row:2">
-          <div class="nh"><span class="ico" data-ic="timer"></span><div><div class="nt">SlotForge Timing</div><div class="ns">Opens the same file directly</div></div><span class="nstate pill ok">Shared</span></div>
-          <div class="ns">No connection code, no Dealership Mode.</div></button>
-        <button class="c-node c-hit" id="n-gh" data-n="updates" style="grid-column:3;grid-row:2">
-          <div class="nh"><span class="ico" data-ic="cloud"></span><div><div class="nt">GitHub</div><div class="ns">Newest version: 1.9.2</div></div></div>
-          <div class="ns">Asked only when you click Check now.</div></button>
-
-        <button class="c-node lib c-hit" id="n-lib" data-n="library" style="grid-row:3">
-          <div class="nh"><span class="ico" data-ic="db"></span><div style="min-width:0"><div class="nt">library.sqlite</div><div class="ns mono" style="overflow-wrap:anywhere">C:\Users\Sam\Documents\SlotForge Library</div></div><span class="nstate pill ok">Saved 2 min ago</span></div>
-          <div class="eb" style="margin-top:6px">Saved inside this file</div>
-          <div class="c-chips"><span class="c-chip c-hit" data-n="collection">Name <b>My collection</b></span><span class="c-chip c-hit" data-n="theme"><span class="sws"><i style="background:#171b21;border:1px solid #555"></i><i style="background:#e5484d"></i></span>Theme <b>Dark</b></span><span class="c-chip c-hit" data-n="banner">Welcome banner</span><span class="c-chip c-hit" data-n="fields">Custom fields <b class="mono">4</b></span><span class="c-chip c-hit" data-n="views">Saved views <b class="mono">3</b></span><span class="c-chip c-hit" data-n="storage"><b class="mono">486 MiB</b> · 1,284 photos</span></div></button>
-
-        <button class="c-node c-hit" id="n-bak" data-n="backups" style="grid-column:1;grid-row:4">
-          <div class="nh"><span class="ico" data-ic="shield"></span><div><div class="nt">Automatic backups</div><div class="ns">Every week · keep 5 · on C:</div></div><span class="nstate pill warn">Failed</span></div>
-          <div class="c-stack"><i class="f" title="30 Nov failed"></i><i title="23 Nov"></i><i title="16 Nov"></i><i title="9 Nov"></i><i title="2 Nov"></i></div>
-          <div class="ns">30 Nov: not enough space on C:</div></button>
-        <button class="c-node c-hit" id="n-svc" data-n="integration" style="grid-column:2;grid-row:4">
-          <div class="nh"><span class="ico" data-ic="plug"></span><div><div class="nt">Local service</div><div class="ns">Same-computer HTTP for older tools</div></div><span class="nstate pill ok">Ready</span></div>
-          <div class="c-chips"><span class="c-chip pc">Recovery files</span><span class="c-chip pc">Older connections</span></div></button>
-        <button class="c-node ghost c-hit" id="n-usb" data-n="usb" style="grid-column:3;grid-row:4">
-          <div class="nh"><span class="ico" data-ic="usb"></span><div><div class="nt">Another drive</div><div class="ns">USB disk or second drive</div></div></div>
-          <div class="ns" style="color:var(--warn)">No backup lives here yet.</div></button>
-      </div>
-      <div class="c-log"><span class="eb">Logbook</span>
-        <div><b>Today 21:52</b>Saved 3 changes</div>
-        <div class="w"><b>30 Nov 21:12</b>Automatic backup failed</div>
-        <div><b>6 Dec 21:40</b>Checked for updates</div>
-        <div><b>23 Nov 21:04</b>Backup made · 412 MiB</div>
-        <div><b>12 Nov 18:20</b>Library moved, Timing followed</div>
-      </div>
-    </div>
-    <aside class="c-insp" id="c-insp"></aside>
-  </div>
+  <div id="C-root"></div>
 </div></section>
 
-<!-- ============================ TODAY ============================ -->
 <section class="v" id="v-T"><div class="page">
   <div class="idea"><div class="tile">&#8212;</div><div class="eb">Today</div>
     <p>Settings as it is in Paddock 1.9.2: a side list of five sections. Database is a 2300px column of key / value tables and long paths, and the failed backup warning sits halfway down it.</p></div>
@@ -543,8 +416,14 @@ svg.i{width:16px;height:16px;flex:none}
   </div>
 </div></section>
 
+<div class="dlg-back" id="dlg"></div>
+<div id="toasts"></div>
+
 <script>
-/* ---------- icons ---------- */
+'use strict';
+/* =====================================================================
+   Icons and small builders
+   ===================================================================== */
 const IC = {
   gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
@@ -572,221 +451,768 @@ const IC = {
   library:'<path d="M5 4v16M9 4v16M13 4l5 15.5"/>',
   download:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'
 };
-const ic = n => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[n]||''}</svg>`;
-
-/* ---------- small builders ---------- */
-const btn = (t, k = '', i = '') => `<button class="btn ${k}"${k.includes('disabled') ? ' disabled' : ''}>${i ? ic(i) : ''}${t}</button>`;
+const ic = n => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[n] || ''}</svg>`;
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const A = (act, arg) => ` data-act="${act}"${arg !== undefined ? ` data-arg="${esc(arg)}"` : ''}`;
+const btn = (t, k = '', i = '', act = 'toast', arg) => `<button class="btn ${k}"${k.includes('disabled') ? ' disabled' : ''}${A(act, arg)}>${i ? ic(i) : ''}${t}</button>`;
+const ibtn = (i, title, act, arg) => `<button class="btn small ghost icon" title="${title}" aria-label="${title}"${A(act, arg)}>${ic(i)}</button>`;
 const row = (t, d, c, cls = '') => `<div class="row ${cls}"><div class="t"><b>${t}</b>${d ? `<span>${d}</span>` : ''}</div><div class="c">${c}</div></div>`;
 const val = v => `<span class="val">${v}</span>`;
-const sw = on => `<span class="sw${on ? ' on' : ''}"></span>`;
-const ss = (opts, on) => `<span class="ss">${opts.map((o, i) => `<span class="${i === on ? 'on' : ''}">${o}</span>`).join('')}</span>`;
-const step = (v, u) => `<span class="step"><i>&minus;</i><b>${v}</b><i>+</i></span><span class="unit">${u}</span>`;
+const txt = v => `<span class="txt">${v}</span>`;
+const sw = (on, act, label) => `<button class="sw${on ? ' on' : ''}" role="switch" aria-checked="${on}" aria-label="${label || ''}"${A(act)}></button>`;
+const ss = (opts, on, act) => `<span class="ss" role="radiogroup">${opts.map(([k, t]) => `<span role="radio" aria-checked="${k === on}" class="${k === on ? 'on' : ''}"${A(act, k)}>${t}</span>`).join('')}</span>`;
+const step = (v, u, act) => `<span class="step"><i${A(act, -1)} title="Fewer">&minus;</i><b>${v}</b><i${A(act, 1)} title="More">+</i></span><span class="unit">${u}</span>`;
 const pill = (t, k = '') => `<span class="pill ${k}">${t}</span>`;
-const path = (dir, file = '') => `<span class="path"><code><em>${dir}</em>${file}</code><button class="btn small ghost icon" title="Copy">${ic('copy')}</button></span>`;
-const more = '<button class="more">More</button>';
+const path = (dir, file = '') => `<span class="path"><code><em>${esc(dir)}</em>${esc(file)}</code>${ibtn('copy', 'Copy', 'copy', dir + file)}</span>`;
+const more = k => `<button class="more"${A('more', k)}>More</button>`;
+const spin = t => `<span class="run"><span class="spin"></span>${t}</span>`;
 
-const LIB = 'C:\\Users\\Sam\\Documents\\SlotForge Library', BAK = 'C:\\Users\\Sam\\AppData\\Roaming\\SlotForge Paddock\\Automatic backups';
-
-const THEMES = [['Dark','#171b21','#222831','#e8e6e1','#e5484d',1],['Light','#f1efea','#ffffff','#1d2229','#d62828'],['Midnight blue','#0f1830','#18223f','#e6ecf7','#4c8dff'],
-  ['Forest green','#0f1a14','#17261d','#e3efe6','#34c77b'],['Sunset orange','#24150f','#321e15','#f5e9e1','#ff7a2f'],['Violet','#18121f','#231a2e','#ece4f6','#a46bff'],
-  ['Carbon and yellow','#141414','#1f1f1f','#ececec','#ffd21a'],['Ocean (light)','#e7f0f7','#ffffff','#13202b','#1478c8'],['Custom (your own colours)','#1a1d24','#262a33','#e8e6e1','#e5484d']];
-
-/* ---------- content blocks: every setting and action Settings has today ---------- */
-const BLK = {
-  problem: `<div class="warnbox">${ic('alert')}<div><b>The last automatic backup did not work.</b> Not enough free disk space in ${BAK}. Paddock keeps at least 20 GB free on the drive. Free up space or choose another folder.<div class="acts">${btn('Choose folder…','small')}${btn('Open folder','small outline')}</div></div></div>`,
-  backups: `<div class="sheet">` +
-    row('Automatic backups', 'A complete copy, made when you are not using Paddock. It stops at once when you start working again.', sw(true)) +
-    row('How often', '', ss(['Every day','Every week','Every month'], 1), 'sub') +
-    row('Keep the newest', 'Each backup holds every photo, so many take a lot of space.', step(5, 'backups'), 'sub') +
-    row('Backup folder', 'The standard folder, inside Paddock’s profile on C:. Another drive or a USB disk protects against a broken disk.',
-      path(BAK + '\\') + btn('Choose folder…','small') + btn('Open folder','small outline') + btn('Use standard folder','small outline disabled'), 'stack') +
-    row('Last backup', '30 Nov attempt failed: not enough free space', val('23 Nov 2026, 21:04 · 412 MiB')) +
-    row('Next backup', '', '<span class="txt">Soon, the next time Paddock is not in use</span>') +
-    row('Back up now', 'Make a complete backup into the folder straight away.', btn('Back up now','', 'shield')) + `</div>`,
-  history: `<div class="hist">
-    <div><span class="d">30 Nov 2026 21:12</span><span class="k f"><i></i>Failed</span><span class="muted">Not enough space on C:</span><span class="s">&mdash;</span></div>
-    <div><span class="d">23 Nov 2026 21:04</span><span class="k"><i></i>Automatic</span><span class="muted">Newest good backup</span><span class="s">412 MiB</span></div>
-    <div><span class="d">16 Nov 2026 22:31</span><span class="k"><i></i>Automatic</span><span class="muted"></span><span class="s">409 MiB</span></div>
-    <div><span class="d">09 Nov 2026 20:47</span><span class="k"><i></i>Automatic</span><span class="muted"></span><span class="s">401 MiB</span></div>
-    <div><span class="d">02 Nov 2026 21:55</span><span class="k"><i></i>Automatic</span><span class="muted">Oldest kept</span><span class="s">398 MiB</span></div></div>`,
-  backupNote: 'Only automatic backups of this collection are removed when there are more than you keep. Your own backups and other files in the folder are never touched. Backup settings apply to this computer only.',
-  library: `<div class="sheet">` +
-    row('Shared with Timing', 'Paddock and Timing on this computer use this same file. No connection code or Dealership Mode needed; either app works while the other is closed.', pill('Shared file in use','ok')) +
-    row('Library folder', '', path(LIB), 'stack') +
-    row('Database file', 'Paddock restarts to move it. Timing follows automatically.', path(LIB + '\\', 'library.sqlite') + btn('Move library…','small'), 'stack') +
-    row('Database identity', 'Identifies the opened library, not whether Timing is running.', val('10921dcb-438b-420c-9dbf-a64d459f75a0')) + `</div>`,
-  collection: `<div class="sheet">` +
-    row('Database name', 'Also shown in the Database list at the top.', val('My collection') + btn('Edit preferences…','small','edit')) +
-    row('Version', '', val('1.9.2')) +
-    row('Autosave', '', '<span class="txt">After every change</span>') +
-    row('Back up by hand', 'A portable .sfpbackup file, wherever you like. ' + more, btn('Back up database…','small','db') + btn('Export previous revision','small outline')) +
-    row('Data location', '', path(LIB + '\\', 'library.sqlite'), 'stack') + `</div>` +
-    `<p class="small-print">Portable .sfpbackup files stream records and original media separately. Legacy JSON backups remain supported. SQLite keeps the preceding committed revision internally. Original JSON collections stay untouched after migration; restoring a backup also creates a separate recovery backup.</p>`,
-  storageBar: `<div class="sbar"><i style="width:47%;background:var(--blue)"></i><i style="width:1.3%;background:var(--warn)"></i><i style="width:4%;background:var(--muted)"></i><i style="width:47.7%;background:var(--ok);opacity:.55"></i></div>
-    <div class="slegend"><span style="--c:var(--blue)">Photos &amp; documents 452 MiB</span><span style="--c:var(--warn)">Kept for recovery &amp; sync 12 MiB</span><span style="--c:var(--muted)">Records &amp; indexes 22 MiB</span><span style="--c:var(--ok)">Free on C: 18.6 GiB</span></div>`,
-  storage: `<div class="sheet">` +
-    row('Database file', 'Records, indexes, recovery data and reusable space', val('486 MiB')) +
-    row('Unique photos &amp; documents (encoded)', 'Shared images are stored once', val('452 MiB · 1,284 assets')) +
-    row('Media retained for recovery &amp; sync', '', val('12 MiB')) +
-    row('Logical collection', '', val('471 MiB')) +
-    row('Working metadata / limit', 'A separate memory safeguard', val('38 MiB / 1 GiB')) +
-    row('Free space on this drive', 'Automatic backups need 20 GB free', val('18.6 GiB') + pill('Low','warn')) + `</div>`,
-  storageNote: 'Photos and documents have no collection-wide size cap; individual file limits and free disk space still apply. Keep portable backups on another drive.',
-  updates: `<div class="sheet">` +
-    row('This version', '', val('1.9.2')) +
-    row('Newest version', 'When a newer one is out, Download appears here.', pill('You have the latest version','ok')) +
-    row('Last checked', '', val('6 Dec 2026, 21:40') + btn('Check now','small','refresh')) +
-    row('Check by itself', 'Only in builds that offer it.', sw(false)) + `</div>` +
-    `<p class="small-print">Paddock only asks GitHub for the newest version number; nothing about you or your collection is sent. Paddock never installs anything by itself.</p>`,
-  theme: `<div class="themes">${THEMES.map(t => `<button class="tt${t[5] ? ' on' : ''}" style="--t0:${t[1]};--t2:${t[3]}"><span><i style="background:${t[1]}"></i><i style="background:${t[2]}"></i><i style="background:${t[3]}"></i><i style="background:${t[4]}"></i></span>${t[5] ? '&#10003; ' : ''}${t[0]}</button>`).join('')}</div>
-    <div class="acts mt">${btn('Edit custom colours','small','palette')}</div><p class="small-print">Saved with this collection, so a backup brings your theme back too.</p>`,
-  size: `<div class="sheet">` + row('Interface size', 'Text, buttons and menus together. This computer, all your collections.', '<span class="dd">100% (standard)</span>' + btn('Reset to 100%','small outline')) + `</div>`,
-  sizeLevels: '<p class="small-print">Sizes: 80% · 90% · 100% · 110% · 125% · 150% · 175% · 200%</p>',
-  background: `<div class="sheet">` +
-    row('Keep running when the window closes', 'Timing and Telemetry can keep using enabled connections. This does not turn on LAN sharing. ' + more, sw(false) + pill('Background mode off')) + `</div>` +
-    `<p class="small-print">Reopen Paddock from its tray icon, or launch it again. “Quit Paddock completely” in the icon’s menu stops it. Timing can use the shared file without Paddock running; network and local HTTP clients and Paddock Portal need the service. Your computer can still sleep. Compatible service clients can also start Paddock through its local service registration.</p>`,
-  banner: `<div class="banner"><div class="eb">Your collection, your workshop</div><div class="h">My collection</div><p>Keep every car organised. Preserve the parts, work and setups that make it yours.</p></div><div class="acts mt">${btn('Edit banner text','small','edit')}</div>`,
-  fields: `<div class="sheet">
-    <div class="lrow"><div><b>Chassis number</b><div class="muted">Identity</div></div><span class="tag">Text</span><span></span></div>
-    <div class="lrow"><div><b>Purchase receipt no.</b><div class="muted">Purchase</div></div><span class="tag">Text</span><span></span></div>
-    <div class="lrow"><div><b>Magnet removed</b><div class="muted">Technical</div></div><span class="tag">Yes / no</span><span></span></div>
-    <div class="lrow"><div><b>Box condition</b><div class="muted">Condition</div></div><span class="tag">Choice</span><span></span></div></div>
-    <div class="acts mt">${btn('Add custom field','primary small','plus')}${btn('Open in Library','small','library')}</div>
-    <p class="small-print">Private, and included in complete backups. Rename, reorder, move or delete them under Library › Custom fields.</p>`,
-  views: `<div class="sheet">
-    <div class="lrow"><div><b>Scalextric F1, boxed</b><div class="muted mono">maker:Scalextric class:F1 boxed · grid</div></div>${btn('Open','small')}<button class="btn small ghost icon" title="Remove saved view">${ic('trash')}</button></div>
-    <div class="lrow"><div><b>Needs work</b><div class="muted mono">status:repair · table</div></div>${btn('Open','small')}<button class="btn small ghost icon" title="Remove saved view">${ic('trash')}</button></div>
-    <div class="lrow"><div><b>1970s Le Mans grid</b><div class="muted mono">All cars · list</div></div>${btn('Open','small')}<button class="btn small ghost icon" title="Remove saved view">${ic('trash')}</button></div></div>
-    <p class="small-print">Save a view from Cars to remember your search, usage filters, columns and layout.</p>`,
-  integration: `<div class="sheet">` +
-    row('Local integration service', 'Same-computer HTTP for compatible clients, including older Timing workflows. Separate from the shared file; no LAN sharing. ' + more,
-      pill('Local service ready','ok') + btn('Disable local service','small') + btn('Retry local service','small outline')) +
-    row('Recover a pending submission', 'Open a saved recovery file to retry its exact package to its original host. It does not import cars.', btn('Open recovery file…','small')) +
-    row('Older sharing connections', 'Only for an existing public sharing connection. Use Dealership Mode for new ones.', btn('Recover an older connection…','small outline')) + `</div>` +
-    `<p class="small-print">Turning the service off does not stop Paddock and Timing sharing the file. When a submission is waiting for acknowledgement, a card appears here first with Save recovery file…, Retry same submission and Discard retry copy…</p>`,
-  reset: `<div class="sheet">` + row('Reset database', 'Empties this collection. A backup is offered first; restoring one later is always possible.', btn('Reset database…','danger')) + `</div>`
+/* =====================================================================
+   Sample data: one state object shared by all three options
+   ===================================================================== */
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const D = (y, m, d, h, mi) => new Date(y, m - 1, d, h, mi);
+const f2 = n => String(n).padStart(2, '0');
+const fShort = d => `${f2(d.getDate())} ${MON[d.getMonth()]} ${d.getFullYear()} ${f2(d.getHours())}:${f2(d.getMinutes())}`;
+const fLong = d => `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}, ${f2(d.getHours())}:${f2(d.getMinutes())}`;
+const fDay = d => `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`;
+const STD = 'C:\\Users\\Sam\\AppData\\Roaming\\SlotForge Paddock\\Automatic backups';
+const LIB0 = 'C:\\Users\\Sam\\Documents\\SlotForge Library';
+const EVERY = { day: 'Every day', week: 'Every week', month: 'Every month' };
+const LEVELS = [80, 90, 100, 110, 125, 150, 175, 200];
+const SECTIONS = ['Identity', 'Purchase', 'Condition', 'Technical', 'Racing', 'Notes'];
+const TYPES = ['Text', 'Number', 'Yes / no', 'Choice', 'Date'];
+const THEMES = [
+  { k: 'dark', n: 'Dark', bg: '#171b21', panel: '#222831', ink: '#e8e6e1', accent: '#e5484d' },
+  { k: 'light', n: 'Light', bg: '#f1efea', panel: '#ffffff', ink: '#1d2229', accent: '#d62828', light: 1 },
+  { k: 'midnight', n: 'Midnight blue', bg: '#0f1830', panel: '#18223f', ink: '#e6ecf7', accent: '#4c8dff' },
+  { k: 'forest', n: 'Forest green', bg: '#0f1a14', panel: '#17261d', ink: '#e3efe6', accent: '#34c77b' },
+  { k: 'sunset', n: 'Sunset orange', bg: '#24150f', panel: '#321e15', ink: '#f5e9e1', accent: '#ff7a2f' },
+  { k: 'violet', n: 'Violet', bg: '#18121f', panel: '#231a2e', ink: '#ece4f6', accent: '#a46bff' },
+  { k: 'carbon', n: 'Carbon and yellow', bg: '#141414', panel: '#1f1f1f', ink: '#ececec', accent: '#ffd21a' },
+  { k: 'ocean', n: 'Ocean (light)', bg: '#e7f0f7', panel: '#ffffff', ink: '#13202b', accent: '#1478c8', light: 1 },
+  { k: 'custom', n: 'Custom (your own colours)' }
+];
+const ACCENTS = ['#e5484d', '#ff7a2f', '#ffd21a', '#34c77b', '#1fb5ad', '#4c8dff', '#a46bff', '#ec5f9a'];
+const FOLDERS = [
+  { p: 'E:\\SlotForge backups', d: 'USB drive “SAM-USB” (E:)' },
+  { p: 'D:\\Backups\\SlotForge', d: 'Second drive “Data” (D:)' },
+  { p: 'C:\\Users\\Sam\\OneDrive\\SlotForge backups', d: 'OneDrive folder, on C: like your collection' },
+  { p: STD, d: 'The standard folder, inside Paddock’s profile on C:' }
+];
+let clock;
+const tick = () => (clock = new Date(clock.getTime() + 60000));
+const init = () => {
+  clock = D(2026, 12, 7, 21, 52);
+  return {
+    name: 'My collection', theme: 'dark', custom: { base: 'dark', accent: '#4c8dff' }, size: 100,
+    banner: { eb: 'Your collection, your workshop', title: 'My collection', sub: 'Keep every car organised. Preserve the parts, work and setups that make it yours.' },
+    lib: { folder: LIB0, saved: '2 min ago', moving: false, id: '10921dcb-438b-420c-9dbf-a64d459f75a0' },
+    drv: { C: 18.6, D: 312.4, E: 58.2 },
+    bk: { on: true, every: 'week', keep: 5, folder: STD, running: false, pct: 0, failed: true, lastOk: D(2026, 11, 23, 21, 4), lastSize: 412, manual: null },
+    hist: [
+      { at: D(2026, 11, 30, 21, 12), kind: 'fail', note: 'Not enough space on C:' },
+      { at: D(2026, 11, 23, 21, 4), kind: 'auto', size: 412 },
+      { at: D(2026, 11, 16, 22, 31), kind: 'auto', size: 409 },
+      { at: D(2026, 11, 9, 20, 47), kind: 'auto', size: 401 },
+      { at: D(2026, 11, 2, 21, 55), kind: 'auto', size: 398 }
+    ],
+    up: { newest: null, checked: D(2026, 12, 6, 21, 40), checking: false, auto: false },
+    bg: false, svc: 'ready',
+    fields: [
+      { id: 1, label: 'Chassis number', section: 'Identity', type: 'Text' },
+      { id: 2, label: 'Purchase receipt no.', section: 'Purchase', type: 'Text' },
+      { id: 3, label: 'Magnet removed', section: 'Technical', type: 'Yes / no' },
+      { id: 4, label: 'Box condition', section: 'Condition', type: 'Choice' }
+    ],
+    views: [
+      { id: 1, name: 'Scalextric F1, boxed', query: 'maker:Scalextric class:F1 boxed', mode: 'Grid' },
+      { id: 2, name: 'Needs work', query: 'status:repair', mode: 'Table' },
+      { id: 3, name: '1970s Le Mans grid', query: 'All cars', mode: 'List' }
+    ],
+    st: { photos: 452, assets: 1284, retained: 12, records: 22, meta: 38 },
+    log: [
+      { at: D(2026, 12, 7, 21, 52), t: 'Saved 3 changes' },
+      { at: D(2026, 12, 6, 21, 40), t: 'Checked for updates' },
+      { at: D(2026, 11, 30, 21, 12), t: 'Automatic backup failed', w: 1 },
+      { at: D(2026, 11, 23, 21, 4), t: 'Backup made · 412 MiB' },
+      { at: D(2026, 11, 12, 18, 20), t: 'Library moved, Timing followed' }
+    ],
+    nextId: 10
+  };
 };
-const fill = root => root.querySelectorAll('[data-blk]').forEach(el => { el.innerHTML = BLK[el.dataset.blk]; });
-const icons = root => {
-  root.querySelectorAll('[data-ic]').forEach(el => { el.innerHTML = ic(el.dataset.ic); });
-  root.querySelectorAll('[data-ic-l]').forEach(el => { el.insertAdjacentHTML('afterbegin', ic(el.dataset.icL)); el.removeAttribute('data-ic-l'); });
-};
+let S = init();
+const UI = { opt: 'A', aPage: 'data', aSec: 'backups', bOpen: 'backups', cSel: 'backups' };
+let timers = [];
+const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.push(t); return t; };
 
-/* ---------- Option A ---------- */
-BLK.backupsA = BLK.backups;
-document.querySelector('#a-data .a-two').insertAdjacentHTML('beforebegin', '<div style="margin-bottom:12px" data-blk="problem"></div>');
-document.querySelector('#a-data .a-sec:nth-child(2)').insertAdjacentHTML('beforeend', '<div class="gh">This collection</div><div data-blk="collection"></div>');
-document.querySelector('#a-look [data-blk=size]').insertAdjacentHTML('afterend', '<div data-blk="sizeLevels"></div>');
-fill(document.getElementById('v-A'));
-document.getElementById('a-rail').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  document.querySelectorAll('#a-rail button').forEach(x => x.classList.toggle('on', x === b));
-  document.querySelectorAll('.a-page').forEach(p => p.classList.toggle('on', p.id === 'a-' + b.dataset.p));
-});
-
-/* ---------- Option B: a tile opens its detail in place, under its row ---------- */
-const BD = {
-  backups: ['Backups', 'This computer only', 2, ['problem','backups'], ['history','backupNote']],
-  library: ['Library file', 'Shared with Timing', 2, ['library'], ['collection']],
-  storage: ['Storage', 'What the file holds', 2, ['storageBar','storage'], ['storageNote']],
-  updates: ['Updates', 'GitHub, version number only', 1, ['updates']],
-  theme: ['Theme', 'Saved with this collection', 1, ['theme']],
-  size: ['Interface size', 'This computer, all collections', 1, ['size','sizeLevels']],
-  banner: ['Welcome banner', 'Shown on Overview', 1, ['banner']],
-  background: ['Keep Paddock available', 'This computer only', 1, ['background']],
-  fields: ['Custom car fields', 'Saved with this collection', 1, ['fields']],
-  views: ['Saved views', 'Saved with this collection', 1, ['views']],
-  integration: ['Advanced integration services', 'Only if you need it', 1, ['integration']],
-  collection: ['This collection', 'Name, version and manual backups', 1, ['collection']],
-  reset: ['Reset', 'Only if you need it', 1, ['reset']]
+/* ---------- derived ---------- */
+const drv = p => p.slice(0, 1).toUpperCase();
+const freeOn = p => S.drv[drv(p)] ?? 50;
+const H = () => {
+  const spaceOk = freeOn(S.bk.folder) >= 20;
+  return {
+    bkOk: S.bk.on && !S.bk.failed,
+    offOk: drv(S.bk.folder) !== drv(S.lib.folder) || !!S.bk.manual,
+    upOk: !S.up.newest,
+    spaceOk
+  };
 };
-const wrap = list => list.map(k => k === 'backupNote' || k === 'storageNote' ? `<p class="small-print">${BLK[k]}</p>` : k === 'storageBar' ? `<div class="sheet" style="padding:14px 16px 6px;margin-bottom:12px">${BLK[k]}</div>` : k === 'history' ? `<div class="gh">Recent backups</div><div class="sheet" style="padding:4px 16px">${BLK[k]}</div>` : k === 'problem' ? `<div style="margin-bottom:12px">${BLK[k]}</div>` : BLK[k]).join('');
-function openTile(id) {
-  document.querySelectorAll('.b-drawer').forEach(d => d.remove());
-  const t = document.querySelector(`.b-tile[data-tile=${id}]`);
-  const was = t.classList.contains('open');
-  document.querySelectorAll('.b-tile').forEach(x => x.classList.remove('open'));
-  if (was) return;
-  t.classList.add('open');
-  const [title, where, n, a, b] = BD[id];
-  const cols = n === 2 ? `<div>${wrap(a)}</div><div>${wrap(b)}</div>` : `<div>${wrap(a)}</div>`;
-  t.insertAdjacentHTML('afterend', `<div class="b-drawer"><header><h3 class="h">${title}</h3><span class="where">${where}</span><button class="btn small ghost icon x" title="Close">${ic('x')}</button></header><div class="b-cols" style="--n:${n}">${cols}</div></div>`);
+const fileMiB = () => S.st.photos + S.st.retained + S.st.records;
+const bkSize = () => Math.max(1, Math.round((S.st.photos + S.st.records) * 0.87));
+function nextText() {
+  const b = S.bk;
+  if (!b.on) return 'Off: turn automatic backups on';
+  if (b.running) return 'Running now';
+  if (b.failed || !b.lastOk) return `Soon, the next time Paddock is not in use · then ${EVERY[b.every].toLowerCase()}`;
+  const d = new Date(b.lastOk);
+  if (b.every === 'day') d.setDate(d.getDate() + 1); else if (b.every === 'week') d.setDate(d.getDate() + 7); else d.setMonth(d.getMonth() + 1);
+  return d <= clock ? 'Soon, the next time Paddock is not in use' : `Around ${fDay(d)}, when Paddock is not in use`;
 }
-document.getElementById('v-B').addEventListener('click', e => {
-  const t = e.target.closest('.b-tile'); if (t) return openTile(t.dataset.tile);
-  const o = e.target.closest('[data-open]'); if (o) { if (!document.querySelector(`.b-tile[data-tile=${o.dataset.open}].open`)) openTile(o.dataset.open); return; }
-  if (e.target.closest('.b-drawer .x')) { document.querySelectorAll('.b-drawer').forEach(d => d.remove()); document.querySelectorAll('.b-tile').forEach(x => x.classList.remove('open')); }
-});
-openTile('backups');
+const themeOf = k => THEMES.find(t => t.k === k) || THEMES[0];
+const themeColours = k => {
+  const t = themeOf(k);
+  if (k !== 'custom') return t;
+  const base = themeOf(S.custom.base);
+  return { ...base, accent: S.custom.accent, light: base.light };
+};
+const log = (t, w) => S.log.unshift({ at: new Date(clock), t, w });
 
-/* ---------- Option C: the map and its inspector ---------- */
+/* =====================================================================
+   Content blocks: every setting and action Settings has today, built from S
+   ===================================================================== */
+const BLK = {
+  problem() {
+    if (!S.bk.failed || !S.bk.on || S.bk.running) return '';
+    const f = S.hist.find(h => h.kind === 'fail');
+    return `<div class="warnbox">${ic('alert')}<div><b>The last automatic backup did not work.</b> ${esc(f ? f.note : 'Not enough space')} (${f ? fLong(f.at) : ''}) in ${esc(f?.folder || STD)}. Paddock keeps at least 20 GB free on the drive. Free up space or choose another folder.<div class="acts">${btn('Choose folder…', 'small', 'folder', 'bk-folder')}${btn('Open folder', 'small outline', '', 'bk-open')}</div></div></div>`;
+  },
+  backups() {
+    const b = S.bk, off = b.on ? '' : ' off', f = S.hist.find(h => h.kind === 'fail');
+    const folderDesc = b.folder === STD ? 'The standard folder, inside Paddock’s profile on C:. Another drive or a USB disk protects against a broken disk.'
+      : drv(b.folder) === drv(S.lib.folder) ? `On ${drv(b.folder)}:, the same drive as your collection. A broken disk would take both.` : `On ${drv(b.folder)}:, away from your collection on ${drv(S.lib.folder)}:. Safe from a broken disk.`;
+    return `<div class="sheet">` +
+      row('Automatic backups', 'A complete copy, made when you are not using Paddock. It stops at once when you start working again.', sw(b.on, 'bk-toggle', 'Automatic backups')) +
+      row('How often', '', ss([['day', 'Every day'], ['week', 'Every week'], ['month', 'Every month']], b.every, 'bk-every'), 'sub' + off) +
+      row('Keep the newest', 'Each backup holds every photo, so many take a lot of space.', step(b.keep, b.keep === 1 ? 'backup' : 'backups', 'bk-keep'), 'sub' + off) +
+      row('Backup folder', folderDesc + ` <b class="mono">${freeOn(b.folder).toFixed(1)} GiB free</b>`,
+        path(b.folder + '\\') + btn('Choose folder…', 'small', '', 'bk-folder') + btn('Open folder', 'small outline', '', 'bk-open') + btn('Use standard folder', 'small outline' + (b.folder === STD ? ' disabled' : ''), '', 'bk-std'), 'stack') +
+      row('Last backup', b.failed && f ? `${fLong(f.at)} attempt failed: ${esc(f.note.replace(/^N/, 'n'))}` : '', val(b.lastOk ? `${fLong(b.lastOk)} · ${b.lastSize} MiB` : 'None yet')) +
+      row('Next backup', '', txt(nextText())) +
+      row('Back up now', 'Make a complete backup into the folder straight away.', b.running ? runBar() : btn('Back up now', '', 'shield', 'bk-now')) + `</div>`;
+  },
+  history() {
+    const succ = S.hist.filter(h => h.kind !== 'fail');
+    return `<div class="hist">` + S.hist.map(h => {
+      const note = h.kind === 'fail' ? esc(h.note) : h === succ[0] ? 'Newest good backup' : h === succ[succ.length - 1] && succ.length > 1 ? 'Oldest kept' : '';
+      const k = h.kind === 'fail' ? '<span class="k f"><i></i>Failed</span>' : h.kind === 'now' ? '<span class="k"><i></i>Back up now</span>' : '<span class="k"><i></i>Automatic</span>';
+      return `<div><span class="d">${fShort(h.at)}</span>${k}<span class="muted">${note}</span><span class="s">${h.kind === 'fail' ? '&mdash;' : h.size + ' MiB'}</span></div>`;
+    }).join('') + (S.hist.length ? '' : '<div><span class="muted">No backups yet</span><span></span><span></span><span></span></div>') + `</div>`;
+  },
+  backupNote: () => 'Only automatic backups of this collection are removed when there are more than you keep. Your own backups and other files in the folder are never touched. Backup settings apply to this computer only.',
+  library() {
+    const l = S.lib;
+    return `<div class="sheet">` +
+      row('Shared with Timing', 'Paddock and Timing on this computer use this same file. No connection code or Dealership Mode needed; either app works while the other is closed.', pill('Shared file in use', 'ok')) +
+      row('Library folder', '', path(l.folder), 'stack') +
+      row('Database file', 'Paddock restarts to move it. Timing follows automatically.', path(l.folder + '\\', 'library.sqlite') + (l.moving ? spin('Moving… Paddock restarts') : btn('Move library…', 'small', '', 'lib-move')), 'stack') +
+      row('Database identity', 'Identifies the opened library, not whether Timing is running.', val(l.id)) + `</div>`;
+  },
+  collection() {
+    return `<div class="sheet">` +
+      row('Database name', 'Also shown in the Database list at the top.', val(esc(S.name)) + btn('Edit preferences…', 'small', 'edit', 'prefs')) +
+      row('Version', '', val('1.9.2')) +
+      row('Autosave', `Last saved ${esc(S.lib.saved)}`, txt('After every change')) +
+      row('Back up by hand', 'A portable .sfpbackup file, wherever you like. ' + more('formats'), btn('Back up database…', 'small', 'db', 'bk-manual') + btn('Export previous revision', 'small outline', '', 'export-prev')) +
+      row('Data location', '', path(S.lib.folder + '\\', 'library.sqlite'), 'stack') + `</div>`;
+  },
+  storageBar() {
+    const free = freeOn(S.lib.folder), tot = fileMiB() / 1024 + free, pc = v => (v / 1024 / tot * 100).toFixed(2) + '%';
+    return `<div class="sbar"><i style="width:${pc(S.st.photos)};background:var(--blue)"></i><i style="width:${pc(S.st.retained)};background:var(--warn)"></i><i style="width:${pc(S.st.records)};background:var(--muted)"></i><i style="width:${(free / tot * 100).toFixed(2)}%;background:var(--ok);opacity:.55"></i></div>
+      <div class="slegend"><span style="--c:var(--blue)">Photos &amp; documents ${S.st.photos} MiB</span><span style="--c:var(--warn)">Kept for recovery &amp; sync ${S.st.retained} MiB</span><span style="--c:var(--muted)">Records &amp; indexes ${S.st.records} MiB</span><span style="--c:var(--ok)">Free on ${drv(S.lib.folder)}: ${free.toFixed(1)} GiB</span></div>`;
+  },
+  storage() {
+    const free = freeOn(S.lib.folder), low = free < 20 && drv(S.bk.folder) === drv(S.lib.folder);
+    return `<div class="sheet">` +
+      row('Database file', 'Records, indexes, recovery data and reusable space', val(fileMiB() + ' MiB')) +
+      row('Unique photos &amp; documents (encoded)', 'Shared images are stored once', val(`${S.st.photos} MiB · ${S.st.assets.toLocaleString('en-GB')} ${S.st.assets === 1 ? 'asset' : 'assets'}`)) +
+      row('Media retained for recovery &amp; sync', '', val(S.st.retained + ' MiB')) +
+      row('Logical collection', '', val(Math.max(0, S.st.photos + S.st.records - 3) + ' MiB')) +
+      row('Working metadata / limit', 'A separate memory safeguard', val(S.st.meta + ' MiB / 1 GiB')) +
+      row('Free space on this drive', low ? 'Automatic backups on this drive need 20 GB free' : '', val(free.toFixed(1) + ' GiB') + (low ? pill('Low', 'warn') : '')) + `</div>`;
+  },
+  storageNote: () => 'Photos and documents have no collection-wide size cap; individual file limits and free disk space still apply. Keep portable backups on another drive.',
+  updates() {
+    const u = S.up;
+    const newest = u.checking ? spin('Asking GitHub…') : u.newest ? pill(`${u.newest} is out`, 'warn') + btn('Download ' + u.newest, 'small primary', 'download', 'up-download') : pill('You have the latest version', 'ok');
+    return `<div class="sheet">` +
+      row('This version', '', val('1.9.2')) +
+      row('Newest version', u.newest ? 'Download opens the release page. Paddock never installs anything by itself.' : 'When a newer one is out, Download appears here.', newest) +
+      row('Last checked', '', val(fLong(u.checked)) + btn(u.checking ? 'Checking…' : 'Check now', 'small' + (u.checking ? ' disabled' : ''), 'refresh', 'up-check')) +
+      row('Check by itself', 'Once a day, only the version number. Only in builds that offer it.', sw(u.auto, 'up-auto', 'Automatic update checks')) + `</div>` +
+      `<p class="small-print">Paddock only asks GitHub for the newest version number; nothing about you or your collection is sent.</p>`;
+  },
+  theme() {
+    return `<div class="themes">${THEMES.map(t => { const c = themeColours(t.k); const on = S.theme === t.k;
+      return `<button class="tt${on ? ' on' : ''}" style="--t0:${c.bg};--t2:${c.ink}"${A('theme', t.k)} aria-pressed="${on}"><span><i style="background:${c.bg}"></i><i style="background:${c.panel}"></i><i style="background:${c.ink}"></i><i style="background:${c.accent}"></i></span>${on ? '&#10003; ' : ''}${t.n}</button>`; }).join('')}</div>
+      <div class="acts mt">${btn('Edit custom colours', 'small', 'palette', 'custom-colours')}</div><p class="small-print">Saved with this collection, so a backup brings your theme back too.</p>`;
+  },
+  size() {
+    return `<div class="sheet">` + row('Interface size', 'Text, buttons and menus together. This computer, all your collections.',
+      `<select class="dd" data-chg="size" aria-label="Interface size">${LEVELS.map(n => `<option value="${n}"${n === S.size ? ' selected' : ''}>${n}%${n === 100 ? ' (standard)' : ''}</option>`).join('')}</select>` + btn('Reset to 100%', 'small outline' + (S.size === 100 ? ' disabled' : ''), '', 'size-reset')) + `</div>`;
+  },
+  background() {
+    return `<div class="sheet">` +
+      row('Keep running when the window closes', 'Timing and Telemetry can keep using enabled connections. This does not turn on LAN sharing. ' + more('background'), sw(S.bg, 'bg-toggle', 'Background mode') + pill(S.bg ? 'Background mode on' : 'Background mode off', S.bg ? 'ok' : '')) + `</div>` +
+      `<p class="small-print">Reopen Paddock from its tray icon, or launch it again. “Quit Paddock completely” in the icon’s menu stops it. Your computer can still sleep.</p>`;
+  },
+  banner() {
+    const b = S.banner;
+    return `<div class="banner"><div class="eb">${esc(b.eb)}</div><div class="h">${esc(b.title)}</div><p>${esc(b.sub)}</p></div><div class="acts mt">${btn('Edit banner text', 'small', 'edit', 'banner-edit')}</div>`;
+  },
+  fields() {
+    return `<div class="sheet">${S.fields.map(f => `<div class="lrow"><div><b>${esc(f.label)}</b><div class="muted">${esc(f.section)}</div></div><span class="tag">${esc(f.type)}</span><span class="acts">${ibtn('edit', 'Rename', 'field-rename', f.id)}${ibtn('trash', 'Delete', 'field-del', f.id)}</span></div>`).join('') || '<div class="lrow"><span class="muted">No custom fields yet.</span></div>'}</div>
+      <div class="acts mt">${btn('Add custom field', 'primary small', 'plus', 'field-add')}${btn('Open in Library', 'small', 'library', 'toast', 'In the real app this opens Library › Custom fields, where you can also reorder fields.')}</div>
+      <p class="small-print">Private, and included in complete backups. Reorder or move them to another car section under Library › Custom fields.</p>`;
+  },
+  views() {
+    return `<div class="sheet">${S.views.map(v => `<div class="lrow"><div><b>${esc(v.name)}</b><div class="muted mono">${esc(v.query)}</div></div><span class="tag">${esc(v.mode)}</span><span class="acts">${btn('Open', 'small', '', 'view-open', v.id)}${ibtn('edit', 'Rename', 'view-rename', v.id)}${ibtn('trash', 'Remove saved view', 'view-del', v.id)}</span></div>`).join('') || '<div class="lrow"><span class="muted">Save a view from Cars to remember your search, usage filters, columns and layout.</span></div>'}</div>
+      <div class="acts mt">${btn('Save the current Cars view…', 'small', 'plus', 'view-add')}</div>
+      <p class="small-print">A saved view remembers your search, usage filters, columns and layout from Cars.</p>`;
+  },
+  integration() {
+    const st = S.svc === 'ready' ? pill('Local service ready', 'ok') : S.svc === 'starting' ? spin('Starting local service…') : pill('Local service disabled');
+    return `<div class="sheet">` +
+      row('Local integration service', 'Same-computer HTTP for compatible clients, including older Timing workflows. Separate from the shared file; no LAN sharing. ' + more('service'),
+        st + btn(S.svc === 'off' ? 'Enable local service' : 'Disable local service', 'small' + (S.svc === 'starting' ? ' disabled' : ''), '', 'svc-toggle') + (S.svc !== 'off' ? btn('Retry local service', 'small outline' + (S.svc === 'starting' ? ' disabled' : ''), '', 'svc-retry') : '')) +
+      row('Recover a pending submission', 'Open a saved recovery file to retry its exact package to its original host. It does not import cars.', btn('Open recovery file…', 'small', '', 'recover-file')) +
+      row('Older sharing connections', 'Only for an existing public sharing connection. Use Dealership Mode for new ones.', btn('Recover an older connection…', 'small outline', '', 'legacy')) + `</div>` +
+      `<p class="small-print">Turning the service off does not stop Paddock and Timing sharing the file. When a submission is waiting for acknowledgement, a card appears here first with Save recovery file…, Retry same submission and Discard retry copy…</p>`;
+  },
+  reset: () => `<div class="sheet">` + row('Reset database', 'Empties this collection. A backup is offered first; restoring one later is always possible.', btn('Reset database…', 'danger', '', 'reset-db')) + `</div>`,
+  usb() {
+    const h = H();
+    if (h.offOk) return `<p style="margin-bottom:12px">${S.bk.manual && drv(S.bk.folder) === drv(S.lib.folder) ? `Your hand-made backup of ${fLong(S.bk.manual.at)} is on ${esc(S.bk.manual.p)}. Automatic backups still go to ${drv(S.bk.folder)}:.` : `Automatic backups go to <b class="mono">${esc(S.bk.folder)}</b>, away from the collection on ${drv(S.lib.folder)}:. A broken disk can no longer take both.`}</p><div class="acts">${btn('Choose folder…', '', 'folder', 'bk-folder')}${btn('Open folder', 'outline', '', 'bk-open')}</div>`;
+    return `<p style="margin-bottom:12px">All your backups are on ${drv(S.bk.folder)}:, the same disk as the collection. If that disk breaks, both go. Point automatic backups at a USB disk or a second drive, or make one portable backup there now.</p><div class="acts">${btn('Choose folder…', 'primary', 'folder', 'bk-folder')}${btn('Back up database…', '', 'db', 'bk-manual')}</div><p class="small-print">Paddock skips a backup when the drive has less than 20 GB free, and says so here.</p>`;
+  }
+};
+const runBar = () => `<span class="run"><span class="spin"></span>Backing up… <b class="bk-pct mono">${Math.round(S.bk.pct)}%</b><span class="prog"><i class="bk-bar" style="width:${S.bk.pct}%"></i></span></span>`;
+const small = k => `<p class="small-print">${BLK[k]()}</p>`;
+
+/* =====================================================================
+   Option A: safety check, then the sheet
+   ===================================================================== */
+const A_RAIL = [
+  ['Your data', [['data', 'backups', 'shield', 'Backups'], ['data', 'library', 'db', 'Library file'], ['data', 'storage', 'drive', 'Storage'], ['data', 'updates', 'refresh', 'Updates']]],
+  ['Look and feel', [['look', 'theme', 'palette', 'Theme'], ['look', 'size', 'size', 'Interface size'], ['look', 'banner', 'banner', 'Welcome banner']]],
+  ['Your collection', [['coll', 'fields', 'list', 'Custom fields'], ['coll', 'views', 'bookmark', 'Saved views']]],
+  ['Only if you need it', [['more', 'background', 'monitor', 'Background mode'], ['more', 'integration', 'plug', 'Integration services'], ['more', 'reset', 'trash', 'Reset and recovery']]]
+];
+const aSec = (id, title, line, tag, body) => `<div class="a-sec" id="a-sec-${id}"><div class="st"><h2 class="h">${title}</h2><p>${line}</p>${tag ? `<span class="tag">${tag}</span>` : ''}</div>${body}</div>`;
+function renderA() {
+  const h = H(), b = S.bk, u = S.up;
+  const needs = [h.bkOk || b.running, h.offOk, h.upOk].filter(x => !x).length;
+  const q = (ok, title, p, acts, busy) => `<div class="a-q${ok || busy ? '' : ' warn'}"><div class="qh">${busy ? '<span class="spin"></span>' : `<span class="mark">${ic(ok ? 'check' : 'alert')}</span>`}${title}</div><p>${p}</p><div class="acts">${acts}</div></div>`;
+  const qBackup = b.running ? q(true, 'Backing up now', 'Making a complete copy into ' + esc(b.folder) + '.', runBar(), true)
+    : !b.on ? q(false, 'Automatic backups are off', 'Nothing is copied by itself. Turn them on to keep recent complete backups without having to remember.', btn('Turn on', 'small primary', '', 'bk-toggle'))
+    : b.failed ? q(false, 'The last backup failed', `${fDay(S.hist.find(x => x.kind === 'fail')?.at || clock)}: not enough free space on ${drv(S.hist.find(x => x.kind === 'fail')?.folder || STD)}:. Paddock keeps 20 GB free. Your newest good backup is from ${fDay(b.lastOk)}.`, btn('Choose another folder…', 'small primary', '', 'bk-folder') + btn('Back up now', 'small', '', 'bk-now'))
+    : q(true, 'Backups are working', `Last one ${fLong(b.lastOk)} · ${b.lastSize} MiB. ${nextText()}.`, btn('Back up now', 'small outline', '', 'bk-now'));
+  const qOff = h.offOk ? q(true, 'A copy is on another drive', S.bk.manual && drv(b.folder) === drv(S.lib.folder) ? `A hand-made backup is on ${esc(S.bk.manual.p)}.` : `Automatic backups go to ${drv(b.folder)}:, away from the collection on ${drv(S.lib.folder)}:.`, btn('Open folder', 'small outline', '', 'bk-open'))
+    : q(false, 'No copy on another drive', `Your backups sit on ${drv(b.folder)}:, the same disk as the collection. A USB disk or second drive survives a broken disk.`, btn('Back up to a USB disk…', 'small', '', 'bk-folder'));
+  const qUp = u.checking ? q(true, 'Checking for updates', 'Asking GitHub for the newest version number…', '', true)
+    : u.newest ? q(false, `Paddock ${u.newest} is out`, `You have 1.9.2. Checked ${fLong(u.checked)}. Paddock never installs anything by itself.`, btn('Download ' + u.newest, 'small primary', 'download', 'up-download'))
+    : q(true, 'Paddock is up to date', `You have 1.9.2, the newest version. Checked ${fLong(u.checked)}.`, btn('Check now', 'small outline', '', 'up-check'));
+  const dot = id => (id === 'backups' && !(h.bkOk && h.offOk)) || (id === 'storage' && !h.spaceOk) || (id === 'updates' && !h.upOk);
+  const rail = A_RAIL.map(([lab, items]) => `<div class="lab">${lab}</div>` + items.map(([p, id, i, t]) => `<button class="${UI.aSec === id ? 'on' : ''}"${A('a-nav', p + ':' + id)}>${ic(i)}${t}${dot(id) ? '<span class="dot"></span>' : ''}</button>`).join('')).join('');
+  const pages = {
+    data: aSec('backups', 'Backups', 'A complete copy of everything, made while you are away.', 'This computer only',
+        `<div style="margin-bottom:12px">${BLK.problem()}</div><div class="a-two"><div>${BLK.backups()}</div><div class="sheet pad"><div class="gh" style="margin-top:8px">Recent backups</div>${BLK.history()}</div></div>${small('backupNote')}`) +
+      aSec('library', 'Library file', 'The one file that is your collection.', 'Shared with Timing', BLK.library() + '<div class="gh">This collection</div>' + BLK.collection()) +
+      aSec('storage', 'Storage', 'What the file holds and how much room is left.', '', `<div class="sheet" style="padding:14px 16px 6px">${BLK.storageBar()}</div><div class="mt">${BLK.storage()}</div>${small('storageNote')}`) +
+      aSec('updates', 'Updates', 'Only asks GitHub for the newest version number.', '', BLK.updates()),
+    look: aSec('theme', 'Theme', 'The same colour choices as SlotForge Timing.', 'Saved with this collection', BLK.theme()) +
+      aSec('size', 'Interface size', 'Text, buttons and menus together.', 'This computer, all collections', BLK.size()) +
+      aSec('banner', 'Welcome banner', 'The three lines on Overview.', '', BLK.banner()),
+    coll: aSec('fields', 'Custom car fields', 'Private, and included in complete backups.', '', BLK.fields()) +
+      aSec('views', 'Saved views', 'Searches, filters, columns and layout from Cars.', '', BLK.views()),
+    more: aSec('background', 'Keep Paddock available', 'What happens when you close the window.', 'This computer only', BLK.background()) +
+      aSec('integration', 'Advanced integration services', 'Older tools and recovering a submission.', '', BLK.integration()) +
+      aSec('reset', 'Reset', 'Start this collection again from empty.', '', BLK.reset())
+  };
+  $('#A-root').innerHTML = `
+  <div class="phead"><div class="ptile">${ic('gear')}</div><div><h1 class="h">Settings</h1><p>Make SlotForge feel like your own workshop.</p></div></div>
+  <div class="a-check">
+    <header><h2 class="h">Is my data safe?</h2>${needs ? pill(`${needs} ${needs === 1 ? 'thing needs' : 'things need'} you`, 'warn') : pill('All good', 'ok')}<span class="when">Checked ${fLong(clock)}</span></header>
+    <div class="a-qs">
+      ${q(true, 'Your collection is saved', `Every change goes straight into <b class="mono">library.sqlite</b>, the file Timing shares. Last saved ${esc(S.lib.saved)}.`, btn('Show the file', 'small outline', 'folder', 'toast', 'In the real app this opens File Explorer with library.sqlite selected.'))}
+      ${qBackup}${qOff}${qUp}
+    </div>
+    <footer><span>Collection <b>${esc(S.name)}</b></span><span>File <b class="mono">${fileMiB()} MiB</b></span><span>Free on ${drv(S.lib.folder)}: <b class="mono">${freeOn(S.lib.folder).toFixed(1)} GiB</b></span><span>Backups <b class="mono">${S.hist.filter(x => x.kind !== 'fail').length} kept · ${EVERY[b.every].toLowerCase()}</b></span></footer>
+  </div>
+  <div class="a-shell"><nav class="a-rail" id="a-rail" aria-label="Settings sections">${rail}</nav><div>${Object.entries(pages).map(([k, v]) => `<div class="a-page${UI.aPage === k ? ' on' : ''}" id="a-${k}">${v}</div>`).join('')}</div></div>`;
+}
+
+/* =====================================================================
+   Option B: pit wall of tiles, each opening in place
+   ===================================================================== */
+const BD = {
+  backups: ['Backups', 'This computer only', [['problem', 'backups'], ['historyBox', 'backupNote']]],
+  library: ['Library file', 'Shared with Timing', [['library'], ['collection']]],
+  storage: ['Storage', 'What the file holds', [['storageBarBox', 'storage'], ['storageNote']]],
+  updates: ['Updates', 'GitHub, version number only', [['updates']]],
+  theme: ['Theme', 'Saved with this collection', [['theme']]],
+  size: ['Interface size', 'This computer, all collections', [['size']]],
+  banner: ['Welcome banner', 'Shown on Overview', [['banner']]],
+  background: ['Keep Paddock available', 'This computer only', [['background']]],
+  fields: ['Custom car fields', 'Saved with this collection', [['fields']]],
+  views: ['Saved views', 'Saved with this collection', [['views']]],
+  integration: ['Advanced integration services', 'Only if you need it', [['integration']]],
+  collection: ['This collection', 'Name, version and manual backups', [['collection']]],
+  reset: ['Reset', 'Only if you need it', [['reset']]]
+};
+const piece = k => k === 'backupNote' || k === 'storageNote' ? small(k)
+  : k === 'storageBarBox' ? `<div class="sheet" style="padding:14px 16px 6px;margin-bottom:12px">${BLK.storageBar()}</div>`
+  : k === 'historyBox' ? `<div class="gh">Recent backups</div><div class="sheet" style="padding:4px 16px">${BLK.history()}</div>`
+  : k === 'problem' ? (BLK.problem() ? `<div style="margin-bottom:12px">${BLK.problem()}</div>` : '')
+  : BLK[k]();
+function bTiles() {
+  const h = H(), b = S.bk, u = S.up, th = themeColours(S.theme);
+  const slots = S.hist.slice(0, 5).reverse().map(x => `<i class="${x.kind === 'fail' ? 'f' : ''}"></i>`).join('') + '<i class="e"></i>'.repeat(Math.max(0, 5 - Math.min(5, S.hist.length)));
+  const T = (id, icon, eb, lamp, big, sub, vis = '', cls = '') => `<button class="b-tile ${cls}${UI.bOpen === id ? ' open' : ''}"${A('b-tile', id)} aria-expanded="${UI.bOpen === id}"><div class="top">${ic(icon)}<span class="eb">${eb}</span>${lamp ? `<span class="lamp ${lamp === 'ok' ? '' : lamp}"></span>` : ''}</div><div class="big${/^[\d.]/.test(big) ? ' num' : ''}">${big}</div><div class="sub">${sub}</div>${vis ? `<div class="vis">${vis}</div>` : ''}</button>`;
+  return {
+    data: [
+      T('backups', 'shield', 'Backups', h.bkOk && h.offOk ? 'ok' : 'warn', b.running ? 'Backing up' : !b.on ? 'Off' : b.failed ? 'Last one failed' : h.offOk ? 'Working' : 'Same drive',
+        b.running ? `<span class="bk-pct">${Math.round(b.pct)}%</span> · into ${drv(b.folder)}:` : `Good backup ${fDay(b.lastOk)} · ${EVERY[b.every].toLowerCase()} · keep ${b.keep}`,
+        b.running ? `<span class="prog" style="display:block;width:100%"><i class="bk-bar" style="width:${b.pct}%"></i></span>` : `<div class="slots">${slots}</div>`),
+      T('library', 'db', 'Library file', 'ok', 'Shared with Timing', `<span class="mono" style="font-size:11.5px">…\\${esc(S.lib.folder.split('\\').pop())}\\library.sqlite</span>`, `<span class="sub">${S.lib.moving ? 'Moving…' : 'Saved ' + esc(S.lib.saved)} · ${esc(S.name)}</span>`),
+      T('storage', 'drive', 'Storage', h.spaceOk || drv(b.folder) !== drv(S.lib.folder) ? 'ok' : 'warn', fileMiB() + ' MiB', `${freeOn(S.lib.folder).toFixed(1)} GiB free on ${drv(S.lib.folder)}:${h.spaceOk || drv(b.folder) !== drv(S.lib.folder) ? '' : ' · below the 20 GB backups need'}`,
+        `<div class="sbar"><i style="width:${Math.min(100, S.st.photos / 10)}%;background:var(--blue)"></i><i style="width:${S.st.retained / 10}%;background:var(--muted)"></i><i style="width:8%;background:var(--ok)"></i></div>`),
+      T('updates', 'refresh', 'Updates', u.newest ? 'warn' : 'ok', '1.9.2', u.checking ? 'Asking GitHub…' : u.newest ? `${u.newest} is out · checked ${fLong(u.checked)}` : `The newest version · checked ${fLong(u.checked)}`, `<span class="sub">${u.auto ? 'Checks once a day' : 'Checks only when you ask'}</span>`)
+    ],
+    look: [
+      T('theme', 'palette', 'Theme', '', themeOf(S.theme).n.replace(' (your own colours)', ''), 'Saved with this collection', `<div class="mini-sw"><i style="background:${th.bg}"></i><i style="background:${th.panel}"></i><i style="background:${th.ink}"></i><i style="background:${th.accent}"></i></div>`),
+      T('size', 'size', 'Interface size', '', S.size + '%', (S.size === 100 ? 'Standard' : 'Changed') + ' · this computer, all collections', `<div class="ss">${[90, 100, 110, 125].map(n => `<span class="${n === S.size ? 'on' : ''}">${n}</span>`).join('')}</div>`),
+      T('banner', 'banner', 'Welcome banner', '', esc(S.banner.title), esc(S.banner.eb), `<span class="sub">${esc(S.banner.sub.slice(0, 32))}…</span>`),
+      T('background', 'monitor', 'Background mode', S.bg ? 'ok' : 'off', S.bg ? 'On' : 'Off', S.bg ? 'Paddock stays in the tray when the window closes' : 'Paddock quits when you close the window', `<span class="sw${S.bg ? ' on' : ''}"></span>`)
+    ],
+    coll: [
+      T('fields', 'list', 'Custom car fields', '', String(S.fields.length), esc(S.fields.map(f => f.label).join(' · ')) || 'No custom fields yet', S.fields.map(f => `<span class="tag">${esc(f.type)}</span>`).join(' '), 'wide2'),
+      T('views', 'bookmark', 'Saved views', '', String(S.views.length), esc(S.views.map(v => v.name).join(' · ')) || 'None yet', '<span class="sub">Save a view from Cars to add one</span>', 'wide2')
+    ],
+    more: [
+      T('integration', 'plug', 'Integration services', S.svc === 'ready' ? 'ok' : 'off', S.svc === 'ready' ? 'Local service ready' : S.svc === 'starting' ? 'Starting…' : 'Local service off', 'For older Timing workflows on this computer · recovery files · older connections', '', 'wide2'),
+      T('collection', 'edit', 'This collection', '', esc(S.name), 'Version 1.9.2 · saves after every change · manual backup'),
+      T('reset', 'trash', 'Reset', '', 'Start over', 'Empty this collection. A backup is offered first.', '', 'danger').replace('</button>', '<div class="dz">Reset database…</div></button>')
+    ]
+  };
+}
+function renderB() {
+  const tiles = bTiles(), all = Object.values(tiles).flat().join('');
+  const warn = (all.match(/class="lamp warn"/g) || []).length;
+  const drawer = id => { const [title, where, cols] = BD[id];
+    return `<div class="b-drawer" id="b-drawer"><header><h3 class="h">${title}</h3><span class="where">${where}</span><button class="btn small ghost icon x" title="Close" aria-label="Close"${A('b-close')}>${ic('x')}</button></header><div class="b-cols" style="--n:${cols.length}">${cols.map(c => `<div>${c.map(piece).join('')}</div>`).join('')}</div></div>`; };
+  const band = (eb, key) => `<div class="b-band"><div class="eb">${eb}</div><div class="b-grid">${tiles[key].map(t => t.includes(`data-arg="${UI.bOpen}"`) ? t + drawer(UI.bOpen) : t).join('')}</div></div>`;
+  const f = S.hist.find(x => x.kind === 'fail');
+  $('#B-root').innerHTML = `
+  <div class="phead"><div class="ptile">${ic('gear')}</div><div><h1 class="h">Settings</h1><p>Everything at a glance. Click a tile to change it.</p></div>
+    <div class="right">${pill((13 - warn) + ' fine', 'ok')}${warn ? pill(warn + (warn === 1 ? ' needs' : ' need') + ' you', 'warn') : ''}</div></div>
+  ${S.bk.failed && S.bk.on && f ? `<div class="b-alert">${ic('alert')}<span><b>The last automatic backup failed</b> on ${fLong(f.at)}: ${esc(f.note.replace(/^N/, 'n'))}.</span>${btn('Open Backups', 'small', '', 'b-open', 'backups')}</div>` : ''}
+  ${band('Your data', 'data')}${band('Look and feel', 'look')}${band('Your collection', 'coll')}${band('Only if you need it', 'more')}`;
+}
+
+/* =====================================================================
+   Option C: the data map with an inspector
+   ===================================================================== */
 const CD = {
-  backups: ['The backup folder', 'Automatic backups', 'pc', ['problem','backups','history','backupNote'], 'n-bak'],
-  library: ['The library file', 'library.sqlite', 'in', ['library','collection'], 'n-lib'],
-  collection: ['Inside the file', 'This collection', 'in', ['collection'], 'n-lib'],
-  storage: ['Drive C:', 'Storage', 'in', ['storageBar','storage','storageNote'], 'n-lib'],
+  backups: ['The backup folder', 'Automatic backups', 'pc', ['problem', 'backups', 'historyC', 'backupNote'], 'n-bak'],
+  library: ['The library file', 'library.sqlite', 'in', ['library', 'collection'], 'n-lib'],
+  collection: ['Inside the file', 'This collection', 'in', ['collection', 'reset'], 'n-lib'],
+  storage: ['The drive', 'Storage', 'in', ['storageBarC', 'storage', 'storageNote'], 'n-lib'],
   timing: ['SlotForge Timing', 'Sharing the file', 'pc', ['library'], 'n-tim'],
   updates: ['The line to GitHub', 'Updates', 'pc', ['updates'], 'n-gh'],
-  app: ['This window', 'Paddock on this computer', 'pc', ['size','sizeLevels','background'], 'n-app'],
-  size: ['This window', 'Interface size', 'pc', ['size','sizeLevels'], 'n-app'],
+  app: ['This window', 'Paddock on this computer', 'pc', ['size', 'background'], 'n-app'],
+  size: ['This window', 'Interface size', 'pc', ['size'], 'n-app'],
   background: ['This window', 'Keep Paddock available', 'pc', ['background'], 'n-app'],
   theme: ['Inside the file', 'Theme', 'in', ['theme'], 'n-lib'],
   banner: ['Inside the file', 'Welcome banner', 'in', ['banner'], 'n-lib'],
   fields: ['Inside the file', 'Custom car fields', 'in', ['fields'], 'n-lib'],
   views: ['Inside the file', 'Saved views', 'in', ['views'], 'n-lib'],
-  integration: ['Next to the file', 'Integration services', 'pc', ['integration','reset'], 'n-svc'],
+  integration: ['Next to the file', 'Integration services', 'pc', ['integration', 'reset'], 'n-svc'],
   usb: ['A safer place', 'Another drive', 'pc', ['usb'], 'n-usb']
 };
-BLK.usb = `<p style="margin-bottom:12px">All your backups are on C:, the same disk as the collection. If that disk breaks, both go. Point automatic backups at a USB disk or a second drive, or make one portable backup there now.</p><div class="acts">${btn('Choose folder…','primary','folder')}${btn('Back up database…','','db')}</div><p class="small-print">Paddock skips a backup when the drive has less than 20 GB free, and tells you here.</p>`;
-const cwrap = list => list.map(k => k === 'backupNote' || k === 'storageNote' ? `<p class="small-print">${BLK[k]}</p>` : k === 'storageBar' ? `<div style="margin-bottom:12px">${BLK[k]}</div>` : k === 'history' ? `<div class="gh">Recent backups</div>${BLK[k]}` : k === 'problem' ? `<div style="margin-bottom:12px">${BLK[k]}</div>` : `<div style="margin-bottom:12px">${BLK[k]}</div>`).join('');
-let cSel = 'backups';
-function inspect(id) {
-  cSel = id;
-  const [eb, title, kept, list, node] = CD[id];
-  document.querySelectorAll('#c-map .c-node, #c-map .c-chip, #c-map .c-drive').forEach(x => x.classList.remove('sel'));
-  const hit = document.querySelector(`#c-map .c-chip[data-n=${id}]`) || document.querySelector(`#c-map .c-drive[data-n=${id}]`);
-  (hit || document.getElementById(node)).classList.add('sel');
-  document.getElementById('c-insp').innerHTML = `<header><div class="eb">${eb}</div><h2 class="h">${title}</h2><div class="kept">${kept === 'in' ? '<span class="c-chip" style="height:22px">Inside the collection</span> travels with every backup and copy' : '<span class="c-chip pc" style="height:22px">This computer only</span> not inside the collection'}</div></header><div class="body">${cwrap(list)}</div><footer>Click anything on the map to change it here.</footer>`;
-  wires();
-}
-document.getElementById('c-map').addEventListener('click', e => { const h = e.target.closest('.c-hit'); if (h) { e.stopPropagation(); inspect(h.dataset.n); } });
-function wires() {
-  const map = document.getElementById('c-map'), svg = document.getElementById('c-wires');
-  if (getComputedStyle(svg).display === 'none') return;
-  const m = map.getBoundingClientRect(), r = id => { const b = document.getElementById(id).getBoundingClientRect(); return { l: b.left - m.left, r: b.right - m.left, t: b.top - m.top, b: b.bottom - m.top, cx: (b.left + b.right) / 2 - m.left, cy: (b.top + b.bottom) / 2 - m.top }; };
-  const A = r('n-app'), T = r('n-tim'), G = r('n-gh'), L = r('n-lib'), B = r('n-bak'), S = r('n-svc'), U = r('n-usb');
-  const sel = CD[cSel][4], hot = (...ids) => ids.includes(sel) ? ' hot' : '';
-  const v = (x, y1, y2, cls, label) => `<path class="${cls}" d="M${x} ${y1} V${y2}"/>` + (label ? `<text x="${x + 8}" y="${(y1 + y2) / 2 + 4}">${label}</text>` : '');
-  const h = (y, x1, x2, cls, label) => `<path class="${cls}" d="M${x1} ${y} H${x2}"/>` + (label ? `<text x="${(x1 + x2) / 2 - 40}" y="${y - 7}">${label}</text>` : '');
-  svg.setAttribute('viewBox', `0 0 ${m.width} ${m.height}`);
-  svg.innerHTML =
-    v(A.cx, A.b, L.t, hot('n-app','n-lib').trim(), 'saves every change') +
-    v(T.cx, T.b, L.t, hot('n-tim','n-lib').trim(), 'reads and writes') +
-    `<path class="dash${hot('n-gh','n-app')}" d="M${A.cx + 40} ${A.t} V${A.t - 18} H${G.cx} V${G.t}"/><text x="${A.cx + 48}" y="${A.t - 24}">version number only</text>` +
-    v(B.cx, L.b, B.t, hot('n-bak','n-lib').trim(), 'copies, weekly') +
-    v(S.cx, L.b, S.t, 'dash' + hot('n-svc'), 'local HTTP') +
-    `<path class="dash warn${hot('n-usb','n-bak')}" d="M${B.cx + 40} ${B.b} V${B.b + 11} H${U.cx} V${U.b}"/><text x="${B.cx + 48}" y="${B.b + 7}">no copy there yet</text>`;
-}
-icons(document.body);
-inspect('backups');
-addEventListener('resize', wires);
+const cpiece = k => k === 'backupNote' || k === 'storageNote' ? small(k)
+  : k === 'storageBarC' ? `<div style="margin-bottom:12px">${BLK.storageBar()}</div>`
+  : k === 'historyC' ? `<div class="gh">Recent backups</div>${BLK.history()}`
+  : k === 'problem' ? (BLK.problem() ? `<div style="margin-bottom:12px">${BLK.problem()}</div>` : '')
+  : `<div style="margin-bottom:12px">${BLK[k]()}</div>`;
+function renderC() {
+  const h = H(), b = S.bk, u = S.up, th = themeColours(S.theme), sel = UI.cSel;
+  const insp = $('#c-insp .body'), keep = insp ? insp.scrollTop : 0;
+  const S_ = id => sel === id ? ' sel' : '';
+  const nodeSel = id => (CD[sel][4] === id && !['theme', 'banner', 'fields', 'views', 'collection', 'storage', 'size', 'background'].includes(sel)) ? ' sel' : '';
+  const libFree = freeOn(S.lib.folder), lowLib = libFree < 20 && drv(b.folder) === drv(S.lib.folder);
+  const bkState = b.running ? spin(`<span class="bk-pct">${Math.round(b.pct)}%</span>`) : !b.on ? pill('Off') : b.failed ? pill('Failed', 'warn') : h.offOk ? pill('Working', 'ok') : pill('Same drive', 'warn');
+  const stack = S.hist.slice(0, 5).map(x => `<i class="${x.kind === 'fail' ? 'f' : ''}" title="${fShort(x.at)}"></i>`).join('');
+  const [eb, title, kept, list] = CD[sel];
+  $('#C-root').innerHTML = `
+  <div class="phead"><div class="ptile">${ic('gear')}</div><div><h1 class="h">Settings</h1><p>Where your SlotForge lives, and how it is looked after.</p></div></div>
+  <div class="c-shell">
+    <div class="c-mapbox">
+      <header><h2 class="h">Your collection on this computer</h2>
+        <div class="c-legend"><span><i class="chipdemo"></i>Inside the collection, goes into every backup</span><span><i class="chipdemo pc"></i>This computer only</span></div></header>
+      <div class="c-map" id="c-map">
+        <svg class="c-wires" id="c-wires"></svg>
+        <div class="c-zone pc"></div><div class="c-zone out"></div>
+        <div class="c-zl pc"><span class="eb">This computer · drive ${drv(S.lib.folder)}:</span>
+          <button class="c-drive${S_('storage')}"${A('insp', 'storage')}><span class="mono">${libFree.toFixed(1)} GiB free</span><span class="db"><i style="width:${Math.max(4, 100 - libFree / 5)}%;background:${lowLib ? 'var(--warn)' : 'var(--ok)'}"></i></span>${lowLib ? pill('Low', 'warn') : pill('Fine', 'ok')}</button></div>
+        <div class="c-zl out"><span class="eb">Outside this computer</span></div>
 
-/* ---------- switcher ---------- */
+        <button class="c-node${nodeSel('n-app')}" id="n-app"${A('insp', 'app')} style="grid-column:1;grid-row:2">
+          <div class="nh"><span class="ico">${ic('monitor')}</span><div><div class="nt">Paddock 1.9.2</div><div class="ns">This window</div></div></div>
+          <div class="c-chips"><span class="c-chip pc${S_('size')}"${A('insp', 'size')}>Size <b>${S.size}%</b></span><span class="c-chip pc${S_('background')}"${A('insp', 'background')}>${S.bg ? 'Stays in the tray' : 'Closes fully'}</span></div></button>
+        <button class="c-node${nodeSel('n-tim')}" id="n-tim"${A('insp', 'timing')} style="grid-column:2;grid-row:2">
+          <div class="nh"><span class="ico">${ic('timer')}</span><div><div class="nt">SlotForge Timing</div><div class="ns">Opens the same file directly</div></div><span class="nstate pill ok">Shared</span></div>
+          <div class="ns">No connection code, no Dealership Mode.</div></button>
+        <button class="c-node${nodeSel('n-gh')}" id="n-gh"${A('insp', 'updates')} style="grid-column:3;grid-row:2">
+          <div class="nh"><span class="ico">${ic('cloud')}</span><div><div class="nt">GitHub</div><div class="ns">${u.checking ? 'Asking…' : 'Newest version: ' + (u.newest || '1.9.2')}</div></div>${u.newest ? '<span class="nstate pill warn">New</span>' : ''}</div>
+          <div class="ns">${u.auto ? 'Asked once a day, version number only.' : 'Asked only when you click Check now.'}</div></button>
+
+        <button class="c-node lib${nodeSel('n-lib')}" id="n-lib"${A('insp', 'library')} style="grid-row:3">
+          <div class="nh"><span class="ico">${ic('db')}</span><div style="min-width:0"><div class="nt">library.sqlite</div><div class="ns mono" style="overflow-wrap:anywhere">${esc(S.lib.folder)}</div></div><span class="nstate pill ok">${S.lib.moving ? 'Moving…' : 'Saved ' + esc(S.lib.saved)}</span></div>
+          <div class="eb" style="margin-top:6px">Saved inside this file</div>
+          <div class="c-chips"><span class="c-chip${S_('collection')}"${A('insp', 'collection')}>Name <b>${esc(S.name)}</b></span><span class="c-chip${S_('theme')}"${A('insp', 'theme')}><span class="sws"><i style="background:${th.bg};border:1px solid #777"></i><i style="background:${th.accent}"></i></span>Theme <b>${themeOf(S.theme).n.replace(' (your own colours)', '')}</b></span><span class="c-chip${S_('banner')}"${A('insp', 'banner')}>Welcome banner</span><span class="c-chip${S_('fields')}"${A('insp', 'fields')}>Custom fields <b class="mono">${S.fields.length}</b></span><span class="c-chip${S_('views')}"${A('insp', 'views')}>Saved views <b class="mono">${S.views.length}</b></span><span class="c-chip${S_('storage')}"${A('insp', 'storage')}><b class="mono">${fileMiB()} MiB</b> · ${S.st.assets.toLocaleString('en-GB')} photos</span></div></button>
+
+        <button class="c-node${nodeSel('n-bak')}" id="n-bak"${A('insp', 'backups')} style="grid-column:1;grid-row:4">
+          <div class="nh"><span class="ico">${ic('shield')}</span><div><div class="nt">Automatic backups</div><div class="ns">${b.on ? EVERY[b.every] + ' · keep ' + b.keep : 'Off'} · on ${drv(b.folder)}:</div></div><span class="nstate">${bkState}</span></div>
+          <div class="c-stack">${stack}</div>
+          <div class="ns">${b.failed ? fDay(S.hist.find(x => x.kind === 'fail').at) + ': not enough space on ' + drv(S.hist.find(x => x.kind === 'fail').folder || STD) + ':' : 'Last ' + fLong(b.lastOk)}</div></button>
+        <button class="c-node${nodeSel('n-svc')}" id="n-svc"${A('insp', 'integration')} style="grid-column:2;grid-row:4">
+          <div class="nh"><span class="ico">${ic('plug')}</span><div><div class="nt">Local service</div><div class="ns">Same-computer HTTP for older tools</div></div><span class="nstate">${S.svc === 'ready' ? pill('Ready', 'ok') : S.svc === 'starting' ? spin('') : pill('Off')}</span></div>
+          <div class="c-chips"><span class="c-chip pc">Recovery files</span><span class="c-chip pc">Older connections</span></div></button>
+        <button class="c-node${h.offOk ? '' : ' ghost'}${nodeSel('n-usb')}" id="n-usb"${A('insp', 'usb')} style="grid-column:3;grid-row:4">
+          <div class="nh"><span class="ico">${ic('usb')}</span><div><div class="nt">Another drive</div><div class="ns">USB disk or second drive</div></div>${h.offOk ? '<span class="nstate pill ok">Copy here</span>' : ''}</div>
+          <div class="ns"${h.offOk ? '' : ' style="color:var(--warn)"'}>${h.offOk ? esc(drv(b.folder) !== drv(S.lib.folder) ? b.folder : S.bk.manual.p) : 'No backup lives here yet.'}</div></button>
+      </div>
+      <div class="c-log"><span class="eb">Logbook</span>${S.log.slice(0, 5).map(l => `<div class="${l.w ? 'w' : ''}"><b>${fShort(l.at)}</b>${esc(l.t)}</div>`).join('')}</div>
+    </div>
+    <aside class="c-insp" id="c-insp" aria-live="polite"><header><div class="eb">${eb}</div><h2 class="h">${title}</h2><div class="kept">${kept === 'in' ? '<span class="c-chip" style="height:22px">Inside the collection</span> travels with every backup and copy' : '<span class="c-chip pc" style="height:22px">This computer only</span> not inside the collection'}</div></header><div class="body">${list.map(cpiece).join('')}</div><footer>Click anything on the map to change it here.</footer></aside>
+  </div>`;
+  const nb = $('#c-insp .body'); if (nb) nb.scrollTop = keep;
+  requestAnimationFrame(wires);
+}
+function wires() {
+  const map = $('#c-map'), svg = $('#c-wires');
+  if (!map || !svg || UI.opt !== 'C' || getComputedStyle(svg).display === 'none') return;
+  const m = map.getBoundingClientRect(), z = m.width / map.offsetWidth || 1;
+  const r = id => { const b = document.getElementById(id).getBoundingClientRect(); const o = { l: (b.left - m.left) / z, r: (b.right - m.left) / z, t: (b.top - m.top) / z, b: (b.bottom - m.top) / z }; o.cx = (o.l + o.r) / 2; o.cy = (o.t + o.b) / 2; return o; };
+  const Ap = r('n-app'), T = r('n-tim'), G = r('n-gh'), L = r('n-lib'), B = r('n-bak'), Sv = r('n-svc'), U = r('n-usb');
+  const sel = CD[UI.cSel][4], hot = (...ids) => ids.includes(sel) ? ' hot' : '';
+  const v = (x, y1, y2, cls, label) => `<path class="${cls}" d="M${x} ${y1} V${y2}"/>` + (label ? `<text x="${x + 8}" y="${(y1 + y2) / 2 + 4}">${label}</text>` : '');
+  const off = H().offOk;
+  svg.setAttribute('viewBox', `0 0 ${map.offsetWidth} ${map.offsetHeight}`);
+  svg.innerHTML =
+    v(Ap.cx, Ap.b, L.t, hot('n-app', 'n-lib'), 'saves every change') +
+    v(T.cx, T.b, L.t, hot('n-tim', 'n-lib'), 'reads and writes') +
+    `<path class="dash${hot('n-gh', 'n-app')}" d="M${Ap.cx + 40} ${Ap.t} V${Ap.t - 18} H${G.cx} V${G.t}"/><text x="${Ap.cx + 48}" y="${Ap.t - 24}">version number only</text>` +
+    v(B.cx, L.b, B.t, hot('n-bak', 'n-lib'), 'copies, ' + (S.bk.on ? EVERY[S.bk.every].replace('Every ', '') + 'ly' : 'off').replace('dayly', 'daily')) +
+    v(Sv.cx, L.b, Sv.t, 'dash' + hot('n-svc') + (S.svc === 'off' ? ' off' : ''), S.svc === 'off' ? 'local HTTP off' : 'local HTTP') +
+    `<path class="${off ? '' : 'dash warn'}${hot('n-usb', 'n-bak')}" d="M${B.cx + 40} ${B.b} V${B.b + 11} H${U.cx} V${U.b}"/><text x="${B.cx + 48}" y="${B.b + 7}">${off ? (drv(S.bk.folder) !== drv(S.lib.folder) ? 'backups go here' : 'one copy by hand') : 'no copy there yet'}</text>`;
+}
+
+/* =====================================================================
+   Render, theme, toasts, dialogs
+   ===================================================================== */
+function render() {
+  renderA(); renderB(); renderC();
+  $('#dbname').textContent = S.name;
+}
+function applyTheme() {
+  const t = themeColours(S.theme), root = document.documentElement, st = root.style;
+  root.dataset.theme = t.light ? 'light' : 'dark';
+  const vars = ['--bg', '--panel', '--ink', '--accent', '--accent-fill', '--accent-text', '--line', '--muted', '--faint'];
+  if (S.theme === 'dark' || S.theme === 'light') vars.forEach(v => st.removeProperty(v));
+  else {
+    st.setProperty('--bg', t.bg); st.setProperty('--panel', t.panel); st.setProperty('--ink', t.ink);
+    st.setProperty('--accent', t.accent); st.setProperty('--accent-fill', t.accent);
+    st.setProperty('--accent-text', `color-mix(in srgb,${t.accent} ${t.light ? 80 : 75}%,${t.light ? '#000' : '#fff'})`);
+    st.setProperty('--line', `color-mix(in srgb,${t.ink} 15%,${t.panel})`);
+    st.setProperty('--muted', `color-mix(in srgb,${t.ink} 60%,${t.panel})`);
+    st.setProperty('--faint', `color-mix(in srgb,${t.ink} 40%,${t.panel})`);
+  }
+  st.setProperty('--on-accent', t.k === 'carbon' || (S.theme === 'custom' && S.custom.accent === '#ffd21a') ? '#141414' : '#fff');
+  $$('#theme button').forEach(b => b.classList.toggle('on', b.dataset.t === S.theme));
+  st.setProperty('--z', S.size / 100);
+}
+function toast(msg, kind = '') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind; el.setAttribute('role', 'status'); el.innerHTML = msg;
+  $('#toasts').appendChild(el);
+  while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove();
+  setTimeout(() => el.remove(), 4200);
+}
+let DLG = null;
+function dialog(o) {
+  DLG = o;
+  $('#dlg').innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-label="${esc(o.title)}"><header><h2 class="h">${o.title}</h2></header><div class="db">${o.body}</div><footer>${o.cancel === false ? '' : `<button class="btn"${A('dlg-cancel')}>${o.cancel || 'Cancel'}</button>`}<button class="btn ${o.kind || 'primary'}" id="dlg-ok"${A('dlg-ok')}${o.okDisabled ? ' disabled' : ''}>${o.ok || 'OK'}</button></footer></div>`;
+  $('#dlg').classList.add('on');
+  setTimeout(() => ($('#dlg input:not([type=radio]):not([type=checkbox])') || $('#dlg-ok')).focus(), 20);
+}
+const closeDlg = () => { $('#dlg').classList.remove('on'); $('#dlg').innerHTML = ''; DLG = null; };
+const dvals = () => { const o = {}; $$('#dlg input, #dlg select').forEach(i => { if (i.type === 'radio') { if (i.checked) o[i.name] = i.value; } else o[i.name] = i.type === 'checkbox' ? i.checked : i.value; }); return o; };
+const fld = (label, name, value = '', attrs = '') => `<label class="fld">${label}<input name="${name}" value="${esc(value)}" ${attrs}></label>`;
+const sel = (label, name, opts, value) => `<label class="fld">${label}<select name="${name}">${opts.map(o => `<option${o === value ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+const MORE = {
+  formats: ['Backups and formats', 'Portable .sfpbackup files stream records and original media separately. Legacy JSON backups remain supported. SQLite keeps the preceding committed revision internally. Original JSON collections stay untouched after migration; restoring a backup also creates a separate recovery backup.'],
+  background: ['Keep Paddock available', 'Optionally keep this same Paddock process running when you close its window. Timing and Telemetry can continue using enabled connections. This does not enable LAN sharing. Compatible service clients can also start Paddock through its enabled local service registration. Timing can read and write the shared local file without Paddock running. Network and local HTTP clients, and Paddock Portal, need their Paddock service running.'],
+  service: ['Local integration service', 'Retains same-computer HTTP access for compatible integration clients, including older Timing workflows. It is separate from the shared database file and does not enable LAN sharing. Turning it off removes the service’s automatic background-start registration and stops clients using this HTTP connection.']
+};
+const folderPick = (current, name = 'p', extra = []) => `<div class="pick">${[...extra, ...FOLDERS].map(f => `<label><input type="radio" name="${name}" value="${esc(f.p)}"${f.p === current ? ' checked' : ''}${f.disabled ? ' disabled' : ''}><span><code>${esc(f.p)}</code><small>${f.d}${f.p.startsWith('C') || f.p.startsWith('D') || f.p.startsWith('E') ? ` · ${freeOn(f.p).toFixed(1)} GiB free` : ''}</small></span></label>`).join('')}</div>`;
+
+/* =====================================================================
+   Actions
+   ===================================================================== */
+let runTimer = null;
+function backupNow() {
+  const b = S.bk;
+  if (b.running) return;
+  b.running = true; b.pct = 0; render();
+  runTimer = setInterval(() => {
+    b.pct = Math.min(100, b.pct + 6 + Math.random() * 7);
+    $$('.bk-bar').forEach(x => x.style.width = b.pct + '%');
+    $$('.bk-pct').forEach(x => x.textContent = Math.round(b.pct) + '%');
+    if (b.pct >= 100) { clearInterval(runTimer); runTimer = null; finishBackup(); }
+  }, 160);
+}
+function finishBackup() {
+  const b = S.bk, at = new Date(tick()), d = drv(b.folder);
+  b.running = false; b.pct = 0;
+  if (freeOn(b.folder) < 20) {
+    S.hist.unshift({ at, kind: 'fail', note: `Not enough space on ${d}:`, folder: b.folder });
+    b.failed = true; log('Backup failed: not enough space on ' + d + ':', 1);
+    toast(`<b>The backup did not work.</b> ${d}: has ${freeOn(b.folder).toFixed(1)} GiB free and Paddock keeps 20 GB free. Choose another folder, such as a USB disk.`, 'warn');
+  } else {
+    const size = bkSize();
+    S.hist = S.hist.filter(h => h.kind !== 'fail');
+    S.hist.unshift({ at, kind: 'now', size });
+    const succ = S.hist.filter(h => h.kind !== 'fail');
+    if (succ.length > b.keep) S.hist = S.hist.filter(h => h.kind === 'fail' || succ.indexOf(h) < b.keep);
+    b.failed = false; b.lastOk = at; b.lastSize = size;
+    S.drv[d] = Math.max(0, S.drv[d] - size / 1024);
+    log(`Backup made · ${size} MiB`);
+    toast(`<b>Backup made</b> · ${size} MiB in ${esc(b.folder)}.`, 'ok');
+  }
+  render();
+}
+function chooseFolder() {
+  dialog({
+    title: 'Choose a backup folder', ok: 'Use this folder',
+    body: `<p>Where should automatic backups go? A folder on another drive or a USB disk protects against a broken disk.</p>${folderPick(S.bk.folder)}<p class="small-print">In the real app this is the Windows folder picker; these are sample folders.</p>`,
+    onOk: v => {
+      if (!v.p || v.p === S.bk.folder) return;
+      S.bk.folder = v.p; tick(); log('Backup folder changed to ' + drv(v.p) + ':'); render();
+      toast(drv(v.p) !== drv(S.lib.folder) ? `Backups now go to <b>${esc(v.p)}</b>, away from your collection. Use Back up now to make the first one there.` : `Backups now go to ${esc(v.p)}. That is still on ${drv(v.p)}:, the same drive as the collection.`, drv(v.p) !== drv(S.lib.folder) ? 'ok' : 'warn');
+    }
+  });
+}
+function act(a, arg, el) {
+  switch (a) {
+    case 'toast': return toast(arg || 'In the real app this does its job here.');
+    case 'copy': return toast(`Copied <span class="mono">${esc(arg)}</span>`);
+    case 'more': return dialog({ title: MORE[arg][0], body: `<p>${MORE[arg][1]}</p>`, ok: 'Close', cancel: false, kind: '' });
+    case 'demo-reset':
+      timers.forEach(clearTimeout); timers = []; if (runTimer) clearInterval(runTimer); runTimer = null;
+      S = init(); Object.assign(UI, { aPage: 'data', aSec: 'backups', bOpen: 'backups', cSel: 'backups' });
+      closeDlg(); applyTheme(); render(); return toast('Demo reset: all sample data is back as it was.');
+    /* option navigation */
+    case 'a-nav': {
+      const [p, id] = arg.split(':'); UI.aPage = p; UI.aSec = id; render();
+      const t = document.getElementById('a-sec-' + id); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); return;
+    }
+    case 'b-tile': UI.bOpen = UI.bOpen === arg ? null : arg; render(); return;
+    case 'b-open': UI.bOpen = arg; render(); document.getElementById('b-drawer')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return;
+    case 'b-close': UI.bOpen = null; render(); return;
+    case 'insp': UI.cSel = arg; render(); if (innerWidth <= 1180) $('#c-insp').scrollIntoView({ block: 'start', behavior: 'smooth' }); return;
+    /* backups */
+    case 'bk-toggle': S.bk.on = !S.bk.on; tick(); log('Automatic backups turned ' + (S.bk.on ? 'on' : 'off'), !S.bk.on); render(); return toast(S.bk.on ? 'Automatic backups are on.' : 'Automatic backups are off. Nothing is copied by itself now.', S.bk.on ? 'ok' : 'warn');
+    case 'bk-every': if (!S.bk.on) return toast('Turn automatic backups on first.'); S.bk.every = arg; render(); return toast(`${EVERY[arg]}. Next backup: ${nextText()}.`);
+    case 'bk-keep': {
+      if (!S.bk.on) return toast('Turn automatic backups on first.');
+      const n = Math.min(50, Math.max(1, S.bk.keep + Number(arg)));
+      if (n === S.bk.keep) return toast(n === 1 ? 'At least one backup is kept.' : 'Paddock keeps at most 50.');
+      S.bk.keep = n; render();
+      if (n < S.hist.filter(h => h.kind !== 'fail').length) toast('The oldest automatic backups are removed after the next backup.');
+      return;
+    }
+    case 'bk-folder': return chooseFolder();
+    case 'bk-std': if (S.bk.folder === STD) return; S.bk.folder = STD; log('Backups back in the standard folder'); render(); return toast('Backups go to the standard folder again, on C:.', 'warn');
+    case 'bk-open': return toast(`In the real app this opens <span class="mono">${esc(S.bk.folder)}</span> in File Explorer.`);
+    case 'bk-now': return backupNow();
+    case 'bk-manual':
+      return dialog({
+        title: 'Back up database', ok: 'Save backup',
+        body: `<p>Save one portable .sfpbackup file with every record and photo. Pick where it goes.</p>${folderPick('E:\\SlotForge backups', 'p', [{ p: 'C:\\Users\\Sam\\Desktop', d: 'Desktop, on C:' }])}`,
+        onOk: v => {
+          const p = v.p; toast(spin('Saving <span class="mono">My collection 2026-12-07.sfpbackup</span>…'));
+          later(() => { tick(); if (drv(p) !== drv(S.lib.folder)) S.bk.manual = { p, at: new Date(clock) }; log('Backup by hand saved to ' + drv(p) + ':'); toast(`<b>Backup saved</b> to ${esc(p)} · ${bkSize()} MiB.`, 'ok'); render(); }, 1400);
+        }
+      });
+    case 'export-prev': return toast('In the real app this saves the previous committed revision (before your last change) as a .sfpbackup file.');
+    /* library */
+    case 'lib-move':
+      return dialog({
+        title: 'Move library', ok: 'Move and restart', kind: 'primary',
+        body: `<p>Paddock closes the library, moves <b class="mono">library.sqlite</b> and its photos, then restarts. Timing follows automatically the next time it opens.</p><div class="pick">${[
+          { p: S.lib.folder, d: 'Where it is now', disabled: 1 }, { p: 'D:\\SlotForge Library', d: 'Second drive “Data” (D:), always connected' }, { p: 'C:\\SlotForge\\Library', d: 'A short path on C:' }
+        ].map((f, i) => `<label><input type="radio" name="p" value="${esc(f.p)}"${i === 1 ? ' checked' : ''}${f.disabled ? ' disabled' : ''}><span><code>${esc(f.p)}</code><small>${f.d}</small></span></label>`).join('')}</div><p class="small-print">Keep the library on a drive that is always connected, not a USB stick.</p>`,
+        onOk: v => {
+          if (!v.p) return false;
+          S.lib.moving = true; render();
+          later(() => { S.lib.folder = v.p; S.lib.moving = false; S.lib.saved = 'just now'; tick(); log('Library moved to ' + drv(v.p) + ':, Timing followed'); render(); toast(`<b>Library moved</b> to ${esc(v.p)}. Paddock restarted; Timing follows next time it opens.`, 'ok'); }, 1800);
+        }
+      });
+    case 'prefs':
+      return dialog({
+        title: 'Database preferences', ok: 'Save',
+        body: fld('Database name', 'name', S.name, 'maxlength="60"') + sel('Theme', 'theme', THEMES.map(t => t.n), themeOf(S.theme).n),
+        onOk: v => {
+          if (!v.name.trim()) { toast('Give the database a name.', 'warn'); return false; }
+          S.name = v.name.trim(); S.theme = THEMES.find(t => t.n === v.theme).k; S.lib.saved = 'just now'; applyTheme(); render(); toast('Preferences saved.', 'ok');
+        }
+      });
+    case 'reset-db':
+      return dialog({
+        title: 'Reset database?', ok: 'Reset database', kind: 'danger', okDisabled: true,
+        body: `<p>This empties <b>${esc(S.name)}</b>: every car, part, photo, custom field and saved view. Settings on this computer stay.</p><label class="chk"><input type="checkbox" name="backup" checked> Make a complete backup first (recommended)</label>${fld(`Type <b>${esc(S.name)}</b> to confirm`, 'confirm', '', 'autocomplete="off"')}`,
+        onInput: v => { $('#dlg-ok').disabled = v.confirm !== S.name; },
+        onOk: v => {
+          if (v.confirm !== S.name) return false;
+          tick();
+          if (v.backup) { const size = bkSize(); S.hist.unshift({ at: new Date(clock), kind: 'now', size }); log(`Backup before reset · ${size} MiB`); }
+          S.fields = []; S.views = []; S.st = { photos: 0, assets: 0, retained: 0, records: 1, meta: 2 };
+          log('Collection reset', 1); render();
+          toast(`<b>Collection reset.</b> ${v.backup ? 'A backup was made first; restore it from Import &amp; Export to undo.' : 'No backup was made.'} Use Reset demo to get the sample back.`, 'warn');
+        }
+      });
+    /* updates */
+    case 'up-check':
+      if (S.up.checking) return;
+      S.up.checking = true; render();
+      later(() => { S.up.checking = false; S.up.checked = new Date(tick()); S.up.newest = '1.9.3'; log('Checked for updates: 1.9.3 is out'); render(); toast('Paddock 1.9.3 is out. Download opens its release page; nothing is installed by itself.'); }, 1500);
+      return;
+    case 'up-download': return toast(`In the real app this opens the ${S.up.newest} release page on GitHub in your browser.`);
+    case 'up-auto': S.up.auto = !S.up.auto; render(); return toast(S.up.auto ? 'Paddock now asks GitHub for the newest version number once a day.' : 'Paddock only checks when you click Check now.');
+    /* look and feel */
+    case 'theme': S.theme = arg; applyTheme(); render(); return;
+    case 'custom-colours': {
+      const before = { theme: S.theme, custom: { ...S.custom } };
+      return dialog({
+        title: 'Custom colours', ok: 'Use these colours',
+        body: `<p>Pick a base and one accent. The page changes as you choose.</p><div class="pick" style="flex-direction:row">${['dark', 'light'].map(k => `<label style="flex:1"><input type="radio" name="base" value="${k}"${S.custom.base === k ? ' checked' : ''}><span>${k === 'dark' ? 'Dark base' : 'Light base'}</span></label>`).join('')}</div><div class="fld">Accent<div class="accents">${ACCENTS.map(c => `<label style="--c:${c}" title="${c}"><input type="radio" name="accent" value="${c}"${S.custom.accent === c ? ' checked' : ''}></label>`).join('')}</div></div>`,
+        onInput: v => { S.custom = { base: v.base, accent: v.accent }; S.theme = 'custom'; applyTheme(); render(); },
+        onCancel: () => { S.theme = before.theme; S.custom = before.custom; applyTheme(); render(); },
+        onOk: v => { S.custom = { base: v.base, accent: v.accent }; S.theme = 'custom'; applyTheme(); render(); toast('Custom colours saved with this collection.', 'ok'); }
+      });
+    }
+    case 'size-reset': S.size = 100; applyTheme(); render(); return toast('Interface size back to 100%.');
+    case 'banner-edit': {
+      const before = { ...S.banner };
+      return dialog({
+        title: 'Welcome banner', ok: 'Save banner',
+        body: `<p>The three lines on Overview. The banner on this page follows as you type.</p>${fld('Small line above', 'eb', S.banner.eb, 'maxlength="60"')}${fld('Title', 'title', S.banner.title, 'maxlength="40"')}${fld('Line under', 'sub', S.banner.sub, 'maxlength="140"')}`,
+        onInput: v => { S.banner = { eb: v.eb, title: v.title, sub: v.sub }; render(); },
+        onCancel: () => { S.banner = before; render(); },
+        onOk: v => { if (!v.title.trim()) { toast('The title cannot be empty.', 'warn'); return false; } S.banner = { eb: v.eb, title: v.title.trim(), sub: v.sub }; render(); toast('Banner saved.', 'ok'); }
+      });
+    }
+    case 'bg-toggle': S.bg = !S.bg; render(); return toast(S.bg ? 'Paddock now keeps running in the tray when you close the window.' : 'Paddock quits completely when you close the window.');
+    /* collection */
+    case 'field-add':
+      return dialog({
+        title: 'Add custom field', ok: 'Add field',
+        body: fld('Name', 'label', '', 'maxlength="40" placeholder="e.g. Track test notes"') + sel('Shows in car section', 'section', SECTIONS, 'Identity') + sel('Type', 'type', TYPES, 'Text'),
+        onOk: v => { const l = v.label.trim(); if (!l) { toast('Give the field a name.', 'warn'); return false; } if (S.fields.some(f => f.label.toLowerCase() === l.toLowerCase())) { toast('There is already a field called ' + esc(l) + '.', 'warn'); return false; } S.fields.push({ id: S.nextId++, label: l, section: v.section, type: v.type }); render(); toast(`Added <b>${esc(l)}</b>. It shows under ${esc(v.section)} on every car.`, 'ok'); }
+      });
+    case 'field-rename': {
+      const f = S.fields.find(x => x.id == arg); if (!f) return;
+      return dialog({ title: 'Rename field', ok: 'Rename', body: fld('Name', 'label', f.label, 'maxlength="40"') + sel('Shows in car section', 'section', SECTIONS, f.section),
+        onOk: v => { if (!v.label.trim()) return false; f.label = v.label.trim(); f.section = v.section; render(); toast('Field renamed. Values on your cars are kept.', 'ok'); } });
+    }
+    case 'field-del': {
+      const f = S.fields.find(x => x.id == arg); if (!f) return;
+      return dialog({ title: `Delete “${esc(f.label)}”?`, ok: 'Delete field', kind: 'danger', body: `<p>The field and what you filled in on every car are removed. A complete backup still holds them.</p>`,
+        onOk: () => { S.fields = S.fields.filter(x => x !== f); render(); toast(`Deleted ${esc(f.label)}.`); } });
+    }
+    case 'view-open': { const v = S.views.find(x => x.id == arg); return toast(`In the real app this opens Cars with <b>${esc(v.name)}</b>: ${esc(v.query)}, ${esc(v.mode.toLowerCase())} layout.`); }
+    case 'view-rename': {
+      const v = S.views.find(x => x.id == arg); if (!v) return;
+      return dialog({ title: 'Rename saved view', ok: 'Rename', body: fld('Name', 'name', v.name, 'maxlength="50"'), onOk: x => { if (!x.name.trim()) return false; v.name = x.name.trim(); render(); toast('Saved view renamed.', 'ok'); } });
+    }
+    case 'view-del': { const v = S.views.find(x => x.id == arg); S.views = S.views.filter(x => x !== v); render(); return toast(`Removed the saved view <b>${esc(v.name)}</b>. Your cars are not touched.`); }
+    case 'view-add':
+      return dialog({
+        title: 'Save the current Cars view', ok: 'Save view',
+        body: `<p>Cars is showing <span class="mono">maker:Carrera year:&lt;1980</span> as a grid, sorted by year.</p>${fld('Name', 'name', 'Carrera classics', 'maxlength="50"')}`,
+        onOk: v => { if (!v.name.trim()) return false; S.views.push({ id: S.nextId++, name: v.name.trim(), query: 'maker:Carrera year:<1980', mode: 'Grid' }); render(); toast(`Saved view <b>${esc(v.name.trim())}</b> added.`, 'ok'); }
+      });
+    /* integration */
+    case 'svc-toggle':
+      if (S.svc === 'off') { S.svc = 'starting'; render(); later(() => { S.svc = 'ready'; render(); toast('Local service ready.', 'ok'); }, 1200); return; }
+      return dialog({ title: 'Disable local service?', ok: 'Disable', kind: 'danger', body: '<p>Clients using this computer’s HTTP connection, such as older Timing workflows, stop working. Paddock and Timing keep sharing the library file as before.</p>',
+        onOk: () => { S.svc = 'off'; render(); toast('Local service disabled. The shared file still works.'); } });
+    case 'svc-retry': S.svc = 'starting'; render(); later(() => { S.svc = 'ready'; render(); toast('Local service restarted and ready.', 'ok'); }, 1200); return;
+    case 'recover-file':
+      return dialog({
+        title: 'Open recovery file', ok: 'Retry submission',
+        body: `<p>Pick a saved recovery file. Paddock retries the exact same package to its original host; nothing is imported into your collection.</p><div class="pick"><label><input type="radio" name="f" value="1" checked><span><code>Club Oval submission 2026-11-28.sfprecovery</code><small>3 cars for “Club Oval” · saved 28 Nov 2026</small></span></label></div>`,
+        onOk: () => { toast(spin('Retrying the package to Club Oval…')); later(() => toast('Club Oval acknowledged the 3 cars. You can delete the recovery file.', 'ok'), 1600); }
+      });
+    case 'legacy':
+      return dialog({ title: 'Recover an older connection', ok: 'Look for one', body: '<p>Only needed for an existing public sharing connection from before Dealership Mode. Its access stays as it was; migrating is a separate step.</p>',
+        onOk: () => later(() => toast('No older sharing connection was found on this computer.'), 700) });
+    /* dialog buttons */
+    case 'dlg-cancel': DLG?.onCancel?.(); return closeDlg();
+    case 'dlg-ok': { if (!DLG) return; const r = DLG.onOk ? DLG.onOk(dvals()) : undefined; if (r !== false) closeDlg(); return; }
+  }
+}
+
+/* =====================================================================
+   Wiring
+   ===================================================================== */
+document.addEventListener('click', e => {
+  if (e.target.id === 'dlg') { DLG?.onCancel?.(); return closeDlg(); }
+  const el = e.target.closest('[data-act]');
+  if (!el || el.disabled) return;
+  e.preventDefault();
+  act(el.dataset.act, el.dataset.arg, el);
+});
+document.addEventListener('change', e => {
+  const el = e.target.closest('[data-chg]');
+  if (el && el.dataset.chg === 'size') { S.size = Number(el.value); applyTheme(); render(); toast(`Interface size ${S.size}%. Saved on this computer for all your collections.`); }
+});
+$('#dlg').addEventListener('input', () => DLG?.onInput?.(dvals()));
+$('#dlg').addEventListener('change', () => DLG?.onInput?.(dvals()));
+document.addEventListener('keydown', e => {
+  if (!DLG) return;
+  if (e.key === 'Escape') { DLG.onCancel?.(); closeDlg(); }
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') { e.preventDefault(); if (!$('#dlg-ok').disabled) act('dlg-ok'); }
+});
 function show(v) {
-  document.querySelectorAll('#pick button').forEach(x => x.classList.toggle('on', x.dataset.v === v));
-  document.querySelectorAll('.v').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  UI.opt = v;
+  $$('#pick button').forEach(x => x.classList.toggle('on', x.dataset.v === v));
+  $$('.v').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   if (v === 'C') requestAnimationFrame(wires);
 }
-function theme(t) {
-  document.querySelectorAll('#theme button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
-  document.documentElement.dataset.theme = t;
-}
-document.getElementById('pick').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); });
-document.getElementById('theme').addEventListener('click', e => { const b = e.target.closest('button'); if (b) theme(b.dataset.t); });
+$('#pick').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); });
+$('#theme').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { S.theme = b.dataset.t; applyTheme(); render(); } });
+addEventListener('resize', wires);
+
 const q = new URLSearchParams(location.search || location.hash.slice(1));
 const o = (q.get('opt') || q.get('v') || '').toUpperCase();
-if (['A','B','C','T','TODAY'].includes(o)) show(o === 'TODAY' ? 'T' : o);
-if (q.get('theme') || q.get('t')) theme(q.get('theme') || q.get('t'));
+if (q.get('theme') || q.get('t')) S.theme = q.get('theme') || q.get('t');
+applyTheme(); render();
+show(['A', 'B', 'C', 'T'].includes(o) ? o : o === 'TODAY' ? 'T' : 'A');
 document.fonts && document.fonts.ready.then(wires);
 </script>
 </body>
