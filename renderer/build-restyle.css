@@ -120,3 +120,22 @@
 @media(max-width:820px){.build-workbench{grid-template-columns:1fr}.build-sheet{height:auto;max-height:420px}.build-canvas{height:clamp(380px,70vw,620px)}}
 #main[data-page="Build from Scratch"] .page-head{flex-wrap:wrap}
 #main[data-page="Build from Scratch"] .page-head>.actions{flex-wrap:wrap;justify-content:flex-end;min-width:0;max-width:100%}
+
+/* Build diagram colours (SlotForge, 2026-12, option A in docs/ui-reference/build-diagram-colours-2026-12):
+   a graphite chassis; motor pod, guide flag, crown gear, pinion and one motor lead in the accent; steel,
+   copper and bronze-grey for the rest. build-diagram.svg keeps its own colours; each one is mapped to a
+   role here, and the roles follow the light or dark tone of the theme. */
+.build-diagram{--bd-chassis:#2b3036;--bd-chassis-detail:#5d6772;--bd-chassis-edge:#15181c;--bd-line:#1d2229;--bd-dark:#1d2229;--bd-metal:#dfe3e7;--bd-metal-line:#8d97a1;--bd-tread:#4b535d;--bd-bush:#a99a86;--bd-red:var(--accent);--bd-red-detail:color-mix(in srgb,var(--accent) 45%,#fff);--bd-braid:#c59266;--bd-braid-line:#8c5f3c;color:var(--bd-line)}
+[data-tone="dark"] .build-diagram{--bd-chassis:#3a414b;--bd-chassis-detail:#6f7a87;--bd-chassis-edge:#0d1014;--bd-line:#0f1216;--bd-dark:#14181d;--bd-metal:#c9d0d7;--bd-metal-line:#7d8792;--bd-tread:#59626d;--bd-bush:#9c8f7c;--bd-red-detail:color-mix(in srgb,var(--accent) 50%,#fff);--bd-braid:#b8875e;--bd-braid-line:#7a5233}
+.build-diagram [fill="#49ABA5"]{fill:var(--bd-chassis)}
+.build-diagram [fill="#A1D7CF"]{fill:var(--bd-chassis-detail)}.build-diagram [stroke="#A1D7CF"]{stroke:var(--bd-chassis-detail)}
+.build-diagram [stroke="#243442"]{stroke:var(--bd-line)}.build-diagram #chassis[stroke="#243442"]{stroke:var(--bd-chassis-edge)}
+.build-diagram [fill="#243442"]{fill:var(--bd-dark)}
+.build-diagram [fill="#D6E0E4"]{fill:var(--bd-metal)}.build-diagram [stroke="#8C9DA7"]{stroke:var(--bd-metal-line)}
+.build-diagram [stroke="#4B5C68"]{stroke:var(--bd-tread)}
+.build-diagram [fill="#BC8A52"]{fill:var(--bd-bush)}
+.build-diagram [fill="#F3AB57"],.build-diagram [fill="#E8BF6A"]{fill:var(--bd-red)}
+.build-diagram [fill="#F5DCA6"]{fill:var(--bd-red-detail)}.build-diagram [stroke="#F5DCA6"]{stroke:var(--bd-red-detail)}
+.build-diagram [fill="#EAAF68"]{fill:var(--bd-braid)}.build-diagram [stroke="#BE7E40"]{stroke:var(--bd-braid-line)}
+.build-diagram [stroke="#E37B55"]{stroke:var(--bd-red)}
+.build-diagram .build-diagram-labels{fill:var(--ink)}
