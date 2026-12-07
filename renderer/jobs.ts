@@ -127,15 +127,14 @@ function snapshotDetails(snap: JobSnapshot) {
     ...ratioRows(snap.technical)
   ])}<h3 class="mt">Fitted inventory at this point</h3>${(snap.installations || []).map(i => `<p>${esc(i.name)} · ${i.quantity} piece(s) · ${esc(techLabels[i.field] || i.position)}</p>`).join('') || '<p class="muted">' + (snap.installations ? 'No tracked inventory fitted.' : 'This earlier record has no inventory snapshot.') + '</p>'}`;
 }
+/** The job page: the inside of the car's box (renderer/pit-lane.ts draws the box around it). */
 function renderJob() {
+  return pitBoxInside(workshopJob!, renderJobBody());
+}
+function renderJobBody() {
   const m = workshopJob!,
     j = m.job;
-  let head = heading(
-    j.name,
-    `${m.carName} · ${JobTypes.get(j.category).label} · ${j.status}`,
-    (j.status === 'active' ? btn(icon('edit') + ' Edit details', 'edit-job', '', j.id) : '') +
-      btn('All workshop jobs', 'jobs-back', 'outline')
-  );
+  let head = '';
   if (m.revision !== db.revision)
     return (
       head +

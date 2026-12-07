@@ -1,0 +1,125 @@
+/* Workshop › Jobs as a pit lane (renderer/pit-lane.ts; docs/ui-reference/workshop-2026-12, option C).
+   Garage boxes along a pit lane: a pegboard with the job's tag, the car on the floor with its service gauge,
+   a lamp (green ready, amber waiting for parts). Opening a box shows the job inside it. */
+.pit-lane{--pit-peg:color-mix(in srgb,var(--bg) 55%,var(--panel));--pit-ok:var(--green);--pit-asphalt:color-mix(in srgb,var(--ink) 6%,var(--bg))}
+.pit-eye{font:700 11px/1.2 'Segoe UI',system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+
+/* pit wall: the counts and the controls */
+.pit-wall{display:flex;flex-wrap:wrap;align-items:stretch;border:1px solid var(--line);border-radius:12px;background:var(--panel);margin-bottom:10px;overflow:hidden}
+.pit-cell{display:grid;align-content:center;gap:4px;padding:10px 18px;border-right:1px solid var(--line)}
+.pit-cell b{font:600 24px/1 var(--font-mono)}
+.pit-cell.warn b{color:var(--amber)}
+.pit-cell.bad b{color:var(--accent)}
+.pit-wall-controls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin-left:auto;padding:8px 14px}
+.pit-wall-controls .job-category-filter{min-width:200px}
+.pit-intro{margin:0 0 12px}
+
+/* the boxes */
+.pit-boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+.pit-box{--pit-lamp:var(--pit-ok);display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.pit-box.waiting{--pit-lamp:var(--amber);border-color:color-mix(in srgb,var(--amber) 40%,var(--line))}
+.pit-box-head{display:flex;align-items:center;gap:8px;min-width:0;padding:9px 12px;border-bottom:1px solid var(--line)}
+.pit-box-head h3{margin:0;font:italic 700 17px/1 var(--font-cond);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap}
+.pit-box-car{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--muted)}
+.pit-box-state{margin-left:auto;flex:none;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.pit-box.waiting .pit-box-state{color:var(--amber);font-weight:600}
+.pit-lamp{flex:none;width:9px;height:9px;border-radius:50%;background:var(--pit-lamp,var(--green));box-shadow:0 0 0 3px color-mix(in srgb,var(--pit-lamp,var(--green)) 22%,transparent)}
+.pit-box.waiting .pit-lamp{animation:pit-lamp 1.6s ease-in-out infinite}
+@keyframes pit-lamp{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--pit-lamp) 8%,transparent)}}
+
+/* pegboard with the job tag */
+.pit-peg{display:flex;padding:18px 12px 12px;min-height:130px;background:radial-gradient(circle,color-mix(in srgb,var(--ink) 15%,transparent) 1.2px,transparent 1.7px) 0 0/14px 14px,var(--pit-peg)}
+.pit-tag{position:relative;display:flex;flex-direction:column;gap:5px;width:100%;min-width:0;padding:13px 12px 10px;border:1px solid var(--line);border-left:3px solid var(--job-tone,var(--amber));border-radius:4px 8px 8px 4px;background:var(--panel);color:var(--ink);text-align:left;box-shadow:0 6px 14px rgba(0,0,0,.18);transform:rotate(-.8deg);transition:transform .15s,box-shadow .15s}
+.pit-tag:hover,.pit-tag:focus-visible{transform:rotate(0) translateY(-2px);box-shadow:0 10px 20px rgba(0,0,0,.24)}
+.pit-tag::before{content:'';position:absolute;top:-7px;left:50%;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--pit-peg);border:2px solid color-mix(in srgb,var(--ink) 35%,var(--panel))}
+.pit-tag .job-kind{align-self:flex-start}
+.pit-tag strong{font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+.pit-tag-note{font-size:12px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pit-tag-progress{display:flex;align-items:center;gap:8px;font:12px var(--font-mono);color:var(--muted)}
+.pit-tag-progress progress{flex:1;height:5px}
+.pit-tag .planning-badges .badge{font-size:11px;padding:1px 7px}
+
+/* the floor: the car and its service gauge */
+.pit-floor{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px 12px 22px;background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 70%,var(--panel)),color-mix(in srgb,var(--bg) 88%,var(--panel)));border-top:3px solid color-mix(in srgb,var(--ink) 12%,var(--panel))}
+.pit-spot{display:grid;place-items:center;height:92px;border:1.5px dashed color-mix(in srgb,var(--ink) 16%,transparent);border-radius:10px;overflow:hidden}
+.pit-spot img{width:100%;height:100%;object-fit:cover}
+.pit-car-placeholder{display:grid;place-items:center;color:var(--muted)}
+.pit-car-placeholder svg{width:70px;height:46px;opacity:.6}
+.pit-plate{position:absolute;left:12px;bottom:4px;right:12px;font:500 10.5px var(--font-mono);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pit-crate{position:absolute;right:12px;top:-14px;z-index:1;display:flex;align-items:center;gap:6px;padding:3px 9px;border-radius:6px;background:color-mix(in srgb,var(--amber) 16%,var(--panel));border:1px solid color-mix(in srgb,var(--amber) 45%,var(--line));color:var(--amber);font-size:11.5px;font-weight:600;white-space:nowrap}
+.pit-crate svg{width:13px;height:13px}
+.pit-gauge{display:grid;justify-items:center;gap:3px;width:96px;text-align:center}
+.pit-gauge small{display:grid;font-size:10.5px;line-height:1.25;color:var(--muted)}
+.pit-gauge small strong{color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+.pit-gauge.due small{color:var(--accent);font-weight:700}
+.pit-gauge.none small{font-size:11px}
+.pit-gauge-track{fill:none;stroke:color-mix(in srgb,var(--ink) 12%,transparent);stroke-width:5}
+.pit-gauge-fill{fill:none;stroke:var(--green);stroke-width:5;stroke-linecap:round;transition:stroke-dasharray .8s ease}
+.pit-gauge.due .pit-gauge-fill{stroke:var(--accent)}
+.pit-gauge text{fill:var(--ink);font:600 15px var(--font-mono)}
+.pit-box-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg) 50%,var(--panel))}
+.pit-box-foot>.btn:last-child{margin-left:auto}
+.pit-box.empty{align-items:center;justify-content:center;gap:10px;min-height:220px;padding:20px;border-style:dashed;background:transparent;text-align:center}
+.pit-empty-plus{font-size:28px;line-height:1;color:var(--muted)}
+.pit-more{display:flex;justify-content:center;margin-top:12px}
+
+/* the road: pit entry and pit exit */
+.pit-lane-road{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin:18px 0;padding:16px 16px 22px;border:1px solid var(--line);border-radius:12px;background:var(--pit-asphalt)}
+.pit-lane-road::after{content:'';position:absolute;left:0;right:0;bottom:8px;height:2px;background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--ink) 20%,transparent) 0 26px,transparent 26px 46px);pointer-events:none}
+.pit-lane-road>div{min-width:0}
+.pit-road-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.pit-road-head h3{margin:0;font:italic 700 19px/1 var(--font-cond);text-transform:uppercase;letter-spacing:.02em}
+.pit-road-head .pit-arrow{font:600 16px var(--font-mono);color:var(--muted)}
+.pit-road-head .pit-arrow:last-child{margin-left:auto}
+.pit-arrivals{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.pit-arrival{display:grid;grid-template-columns:64px minmax(0,1fr);gap:6px 10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.pit-arrival.due{border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.pit-arrival-car{display:grid;place-items:center;width:64px;height:42px;border-radius:7px;overflow:hidden;background:var(--raised)}
+.pit-arrival-car img{width:100%;height:100%;object-fit:cover}
+.pit-arrival-car svg{width:40px;height:28px}
+.pit-arrival progress{width:100%;height:5px;margin-top:5px}
+.pit-arrival .actions{grid-column:1/-1}
+.pit-service-book{margin-top:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.pit-service-book>summary{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;font-weight:600}
+.pit-service-book[open]>summary{border-bottom:1px solid var(--line)}
+.pit-service-book .pit-arrival{margin:8px 10px;border-color:transparent;background:transparent;padding:6px 0;border-bottom:1px solid var(--line);border-radius:0}
+.pit-exit-log{padding:6px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.pit-history{margin-top:14px}
+
+/* inside a box: the job page */
+.pit-inside{display:grid;gap:14px}
+.pit-inside-head{--pit-lamp:var(--green);display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-areas:"back lamp eye lift" "title title title lift" "acts acts acts lift";align-items:center;gap:8px 12px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.pit-inside-head.waiting{--pit-lamp:var(--amber)}
+.pit-inside-head.closed{--pit-lamp:var(--muted)}
+.pit-inside-head>.btn{grid-area:back;justify-self:start}
+.pit-inside-head>.pit-lamp{grid-area:lamp}
+.pit-inside-head>.pit-eye{grid-area:eye}
+.pit-inside-title,.pit-inside-title.page-head{grid-area:title;display:grid;justify-content:stretch;gap:4px;min-width:0;margin:0}
+.pit-inside-title .job-kind{justify-self:start}
+.pit-inside-title h1{margin:0;overflow-wrap:anywhere}
+.pit-inside-head>.actions{grid-area:acts}
+.pit-inside-lift{grid-area:lift;position:relative;display:flex;align-items:center;gap:12px;padding:10px;border:2px dashed color-mix(in srgb,var(--amber) 35%,transparent);border-radius:12px;background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 65%,var(--panel)),color-mix(in srgb,var(--bg) 85%,var(--panel)))}
+.pit-inside-lift>img,.pit-inside-lift>.pit-car-placeholder{width:220px;height:130px;border-radius:8px;object-fit:cover}
+.pit-room{display:grid;gap:14px;padding:16px;border:1px solid var(--line);border-radius:14px;background:radial-gradient(circle,color-mix(in srgb,var(--ink) 12%,transparent) 1.2px,transparent 1.7px) 0 0/14px 14px,color-mix(in srgb,var(--bg) 55%,var(--panel))}
+.pit-room>*{margin-top:0!important}
+.pit-room .job-plan-panel,.pit-room>.panel,.pit-room .general-job-layout .panel,.pit-room>.two-col>.panel,.pit-room>.mt>.panel{box-shadow:0 8px 18px rgba(0,0,0,.14)}
+/* the checklist as a clipboard, photos as prints pinned up, the shopping list as the parts crate */
+.pit-room .plan-checklist-section{position:relative;padding:24px 14px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.pit-room .plan-checklist-section::before{content:'';position:absolute;top:-6px;left:50%;width:70px;height:14px;margin-left:-35px;border-radius:5px;background:color-mix(in srgb,var(--ink) 30%,var(--panel))}
+.pit-room .job-photo-grid figure{padding:8px 8px 10px;background:var(--panel);border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 18px rgba(0,0,0,.2);transform:rotate(-1.2deg)}
+.pit-room .job-photo-grid figure:nth-child(even){transform:rotate(1.2deg)}
+.pit-room .general-job-layout .hero-photo{min-height:0;max-height:260px}
+.pit-room .general-job-layout .hero-photo img{max-height:260px;object-fit:cover}
+.pit-room .shopping-section.is-embedded{border:1px solid color-mix(in srgb,var(--amber) 35%,var(--line));border-radius:10px;padding:12px 14px;background:var(--panel)}
+
+@media (max-width:900px){
+  .pit-lane-road{grid-template-columns:minmax(0,1fr)}
+  .pit-inside-head{grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:"back lamp eye" "title title title" "lift lift lift" "acts acts acts"}
+  .pit-inside-lift>img,.pit-inside-lift>.pit-car-placeholder{width:100%;max-width:260px}
+}
+@media (max-width:560px){
+  .pit-cell{flex:1 1 45%;border-bottom:1px solid var(--line)}
+  .pit-wall-controls{margin-left:0;width:100%}
+  .pit-boxes{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){.pit-box.waiting .pit-lamp{animation:none}.pit-tag{transition:none}}

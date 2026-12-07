@@ -683,7 +683,12 @@ function renderWorkshopJobs() {
       btn(icon('plus') + ' New workshop job', 'new-job', 'primary')
     ) +
     toolboxTabs() +
-    jobOverview() +
+    (db._view?.jobCounts && closedJobs ? jobOverview() + workshopPanels(due) : renderPitLane())
+  );
+}
+/** Upcoming maintenance and recent work as two panels (the list of completed & cancelled jobs). */
+function workshopPanels(due: AppCarEvent[]) {
+  return (
     `<div class="two-col workshop-panels mt">${panel('Upcoming maintenance', (due.length ? due.map((e: AppCarEvent) => `<div class="list-row"><div><strong>${esc(e.task)}</strong><div class="tiny muted">${esc(db.cars.find((c) => c.id === e.carId)?.name)} · ${slotforgeDomain.reminderDue(e) ? '<strong class="reminder-due">Due</strong> · ' : ''}${esc(slotforgeDomain.reminderText(e))}</div></div>${btn('Open car', 'open-car', 'small', e.carId)}</div>`).join('') : '<p class="muted">Record maintenance on a car and set a next due date or a number of laps to create a reminder.</p>') + viewPager(db._view?.reminders))}${panel('Recent work', '<div id="recent-work-content">' + renderRecentWork() + '</div>')}</div>`
   );
 }
@@ -1223,6 +1228,7 @@ document.addEventListener('click', async event => {
       useFactorySpecifications(id);
       return;
     }
+    if (pitLaneAction(action, id)) return;
     if (await rebuildAction(action, id)) return;
     if (await slotcarResearchAction(action, id)) return;
     if (await carComparisonAction(action, id)) return;
