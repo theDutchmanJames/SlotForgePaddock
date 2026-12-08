@@ -102,10 +102,8 @@ function renderTickerHeader(remote: typeof db | null) {
   const header = $('#header');
   header.className = 'ticker-header';
   header.innerHTML =
-    `<div class="tk-top"><div class="brand"><span class="brand-mark" aria-hidden="true"><span class="paddock-brand-symbol"></span></span><div class="brand-copy"><span class="brand-wordmark" role="img" aria-label="SlotForge Paddock"><img class="brand-wordmark-light" src="../assets/paddock-wordmark-light.svg" alt="" width="600" height="90"><img class="brand-wordmark-dark" src="../assets/paddock-wordmark-dark.svg" alt="" width="600" height="90"></span></div></div>` +
+    `<div class="tk-top"><div class="brand"><span class="brand-mark" aria-hidden="true"><span class="paddock-brand-symbol"></span></span><div class="brand-copy"><span class="brand-wordmark" role="img" aria-label="SlotForge Paddock"><img class="brand-wordmark-light" src="../assets/paddock-wordmark-light.svg" alt="" width="600" height="90"><img class="brand-wordmark-dark" src="../assets/paddock-wordmark-dark.svg" alt="" width="600" height="90"></span><small>Collection & workshop</small></div></div>` +
     tickerCollectionPill(remote) +
-    `<span class="tk-status">${net.sharing ? badge(net.hostingMode === 'dealership' ? 'Dealership online' : 'Sharing enabled', 'good') : ''}${updateNoticeHtml()}</span>` +
-    `<div class="header-tools">${paletteButtonHtml()}${reviewButton()}</div></div>` +
     `<nav class="main-nav tk-nav" aria-label="Main navigation">${navGroups
       .map(
         (group) =>
@@ -119,7 +117,10 @@ function renderTickerHeader(remote: typeof db | null) {
             )
             .join('')}</span>`
       )
-      .join('')}</nav>`;
+      .join('')}</nav>` +
+    `<span class="tk-status">${net.sharing ? badge(net.hostingMode === 'dealership' ? 'Dealership online' : 'Sharing enabled', 'good') : ''}${updateNoticeHtml()}</span>` +
+    `<div class="header-tools">${paletteButtonHtml()}${reviewButton()}</div></div>`;
+
   $('#database-bar').innerHTML = '';
 }
 
