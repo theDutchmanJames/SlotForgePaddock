@@ -9,7 +9,7 @@ interface AutoBackupStatus {
   defaultFolder: string;
   customFolder: boolean;
   lastSuccess: { at: number; size: number } | null;
-  lastError: { message: string } | null;
+  lastError: { message: string; at?: number; code?: string } | null;
   nextDue: number | null;
   running: boolean;
   keepRange: [number, number];
@@ -24,6 +24,30 @@ const AUTO_BACKUP_EVERY = { day: 'Every day', week: 'Every week', month: 'Every 
 
 function autoBackupWhen(ms: number) {
   return new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+/**
+ * Says when and why the last automatic backup failed, and for a full drive whether there is room again
+ * now. The status keeps the failure until the next backup works, so without the date it reads as current.
+ */
+function autoBackupMissed(s: AutoBackupStatus) {
+  const e = s.lastError!,
+    storage = db._view?.storage,
+    libDrive = settingsDrive(net.sharedFile?.folder || dataPath),
+    sameDrive = !s.customFolder || settingsDrive(s.folder) === libDrive,
+    full = e.code === 'NO_SPACE',
+    // Main keeps 5% of the drive free, at most 20 GiB, plus the file with a margin: check against the most.
+    room =
+      full &&
+      sameDrive &&
+      storage?.freeBytes != null &&
+      storage.fileBytes != null &&
+      storage.freeBytes > storage.fileBytes * 1.2 + 20 * 1073741824;
+  const when = e.at ? `On ${esc(autoBackupWhen(e.at))}` : 'Last time';
+  const text = full
+    ? `${when} the drive was too full.${room ? ` There is room again now (<span class="mono">${esc(settingsSize(storage!.freeBytes))}</span> free).` : ' Free up space or choose a folder on another drive.'}`
+    : `${when} it stopped: ${esc(e.message)}`;
+  return { text, room };
 }
 
 function autoBackupSize(bytes: number) {
@@ -64,10 +88,9 @@ function autoBackupSettingsBody() {
   const last = s.lastSuccess
     ? `${autoBackupWhen(s.lastSuccess.at)} · ${autoBackupSize(s.lastSuccess.size)}`
     : 'None yet';
+  const missed = s.lastError ? autoBackupMissed(s) : null;
   const problem =
-    s.lastError && s.enabled
-      ? `<p class="note warning auto-backup-problem"><strong>The last automatic backup did not work.</strong> ${esc(s.lastError.message)}</p>`
-      : '';
+    missed && s.enabled ? `<p class="note warning auto-backup-problem"><strong>A backup was missed.</strong> ${missed.text}</p>` : '';
   const intro = s.enabled
     ? `<p class="muted">Paddock makes a complete backup ${esc(AUTO_BACKUP_EVERY[s.every].toLowerCase())} and keeps the newest ${s.keep}. It waits until you are not using Paddock and stops at once when you start working again.</p>`
     : '<p class="muted">Automatic backups are off. Turn them on to keep recent complete backups without having to remember.</p>';
@@ -89,6 +112,8 @@ function autoBackupSettingsBody() {
     `${s.customFolder ? btn('Use standard folder', 'auto-backup-default-folder') : ''}` +
     `${btn('Open folder', 'auto-backup-open', 'outline')}` +
     `${btn(icon('database') + ' Back up now', 'auto-backup-run')}</div>` +
+    `<h3 class="mt">Your own backup files</h3><p class="tiny muted">Save a complete backup anywhere you like, or replace this collection from one. Paddock asks before replacing anything and keeps the current file as a recovery copy.</p>` +
+    `<div class="actions">${btn('Save a backup as…', 'backup')}${btn('Restore a backup…', 'restore-backup', 'danger')}</div>` +
     '<p class="tiny muted mt">Only automatic backups of this collection are removed when there are more than you keep. Your own backups and other files in the folder are never touched. Settings here apply to this computer only.</p>';
   return body;
 }

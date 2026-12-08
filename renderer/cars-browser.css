@@ -5,3 +5,11 @@
 .cars-menu{position:relative}.cars-menu summary{list-style:none;color:var(--muted);font-size:12px;cursor:pointer;padding:6px 0}.cars-menu summary::-webkit-details-marker{display:none}.cars-menu-items{position:absolute;left:0;top:100%;z-index:20;width:max-content;max-width:min(280px,calc(100vw - 36px));padding:6px;border:1px solid var(--line);border-radius:8px;background:var(--panel);box-shadow:var(--shadow)}.cars-menu-items .btn{display:flex;width:100%;justify-content:flex-start;border:0;background:transparent;white-space:normal;text-align:left}.cars-menu-items .btn:hover{background:var(--raised)}
 @media(max-width:760px){.cars-heading{gap:12px}.cars-heading .car-membership-tabs{order:3;width:100%}.cars-toolbar .cars-search{flex-basis:75%}.cars-heading .page-heading>.section-icon{display:grid}.cars-results-tools{gap:12px}.cars-pagination{margin-left:auto}.cars-menu:last-child .cars-menu-items{left:auto;right:0}}
 @media(max-width:440px){.cars-heading{gap:10px}.cars-heading h1{font-size:25px}.cars-heading .section-icon{display:none!important}.cars-toolbar .cars-search{flex-basis:65%}.cars-sort{flex:1}.cars-sort select{min-width:0;width:100%}.cars-results-tools{width:100%}.cars-pagination .btn{padding:6px 8px}}
+
+/* A car card's ⋯ menu: Archive and Delete, away from Open. */
+.car-card-more{position:relative;display:inline-flex}
+.car-card-more>summary{list-style:none;cursor:pointer}
+.car-card-more>summary::-webkit-details-marker{display:none}
+.car-card-more[open]>summary{background:color-mix(in srgb,var(--ink) 10%,var(--panel))}
+.car-card-menu{position:absolute;right:0;bottom:calc(100% + 6px);z-index:20;display:flex;flex-direction:column;align-items:stretch;gap:2px;min-width:150px;padding:6px;border:1px solid color-mix(in srgb,var(--ink) 16%,var(--line));border-radius:10px;background:var(--panel);box-shadow:0 14px 34px rgba(0,0,0,.4)}
+.car-card-menu .btn{justify-content:flex-start}

@@ -58,7 +58,7 @@ function renderCarSide(c: import('../types/domain.js').Car, wish: boolean) {
         : btn('Mark purchased', 'purchase-car', 'primary car-side-main', c.id)
       : '';
   const actions = local()
-    ? `${wish ? purchase : btn(icon('tool') + ' Record work', 'add-work', 'primary car-side-main', c.id)}<div class="car-side-actions">${btn(icon('edit') + ' Edit details', 'edit-car', '', c.id)}${btn(icon('plus') + ' Add setup', 'save-setup', '', c.id)}${!wish && !c.archived && !(c.rebuild as RebuildLinks | undefined)?.to ? btn(icon('restore') + ' Rebuild', 'rebuild-start', '', c.id) : ''}${btn('Compare', 'car-compare', '', c.id)}${btn(icon('search') + ' Google', 'google-car', '', c.id)}${btn('More', 'car-more', '', c.id)}</div>`
+    ? `${wish ? purchase : btn(icon('tool') + ' Record work', 'add-work', 'primary car-side-main', c.id)}<div class="car-side-actions">${btn(icon('edit') + ' Edit details', 'edit-car', '', c.id)}${btn('More', 'car-more', '', c.id)}</div>`
     : badge('Shared · Read only');
   const list = sections
     .filter(s => !wish || !['Maintenance', 'Performance'].includes(s))

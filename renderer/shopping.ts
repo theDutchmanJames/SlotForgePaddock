@@ -158,25 +158,63 @@ function shoppingCompactRow(s: ShoppingLine, readOnly: boolean) {
   const visual = free ? icon('box') : itemIcon({ category, partType: types[0] || item.partType || '' });
   return `<article class="shopping-compact-row ${done ? 'is-done' : ''}" data-shopping-row="${esc(s.id)}"><button class="shopping-tick" type="button" data-action="${done ? 'shop-reopen' : 'shop-done'}" data-id="${esc(s.id)}" aria-label="${done ? 'Reopen' : 'Mark done'}: ${name}" aria-pressed="${done}" ${readOnly ? 'disabled' : ''}>${done ? icon('check') : ''}</button><span class="shopping-category-icon" title="${esc(category || 'Free-text item')}" aria-hidden="true">${visual}</span><div class="shopping-compact-copy">${readOnly ? `<strong title="${name}">${name}</strong>` : `<button type="button" class="shopping-item-name" data-action="shop-edit" data-id="${esc(s.id)}" title="${name}" aria-label="Edit shopping item: ${name}">${name}</button>`}${readOnly && (s.received || purchaseHasHistory(s)) ? btn('Stock history', 'shop-history', 'small ghost', s.id) : ''}</div><span class="shopping-reference" title="${esc(item.reference || 'No product reference')}">${esc(item.reference || '—')}</span><div class="shopping-quantity"><button type="button" class="btn small" data-action="shop-minus" data-id="${esc(s.id)}" aria-label="Decrease quantity for ${name}" ${readOnly || n <= 1 ? 'disabled' : ''}>−</button><input type="number" min="1" max="1000000" step="1" value="${n}" data-shop-quantity="${esc(s.id)}" aria-label="Quantity for ${name}" ${readOnly ? 'disabled' : ''}><button type="button" class="btn small" data-action="shop-plus" data-id="${esc(s.id)}" aria-label="Increase quantity for ${name}" ${readOnly ? 'disabled' : ''}>+</button></div>${readOnly ? '' : `<button type="button" class="btn small ghost shopping-delete" data-action="shop-delete" data-id="${esc(s.id)}" aria-label="Delete ${name}">${icon('trash')}</button>`}</article>`;
 }
+uiIcons.more = '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>';
 function shoppingRows(lines: ShoppingLine[], readOnly = false, compact = false) {
   return lines
     .filter(s => !shopDeleted(s))
-    .map(s => {
-      if (compact) return shoppingCompactRow(s, readOnly);
-      const item = shoppingItem(s),
-        done = shopDone(s),
-        name = esc(item.name),
-        n = shopQuantity(s);
-      return `<article class="shopping-check-row ${done ? 'is-done' : ''}" data-shopping-row="${esc(s.id)}"><button class="shopping-tick" type="button" data-action="${done ? 'shop-reopen' : 'shop-done'}" data-id="${esc(s.id)}" aria-label="${done ? 'Reopen' : 'Mark done'}: ${name}" aria-pressed="${done}" ${readOnly ? 'disabled' : ''}>${done ? icon('check') : ''}</button>${s.purchase?.item.kind === 'free' ? uiTile('box', 'shopping') : itemVisual(item)}<div class="shopping-row-copy"><strong>${name}</strong><p class="tiny muted">${esc([item.maker, item.reference, s.purchase?.item.kind === 'free' ? 'Free-text item' : ''].filter(Boolean).join(' · '))}</p>${shoppingSource(s)}${s.notes ? '<p class="tiny muted">' + esc(s.notes) + '</p>' : ''}<div class="actions">${readOnly ? '' : btn('Details', 'shop-edit', 'small ghost', s.id)}${s.received || purchaseHasHistory(s) ? btn('Stock history', 'shop-history', 'small ghost', s.id) : ''}</div></div><div class="shopping-quantity"><button type="button" class="btn small" data-action="shop-minus" data-id="${esc(s.id)}" aria-label="Decrease quantity for ${name}" ${readOnly || n <= 1 ? 'disabled' : ''}>−</button><input type="number" min="1" max="1000000" step="1" value="${n}" data-shop-quantity="${esc(s.id)}" aria-label="Quantity for ${name}" ${readOnly ? 'disabled' : ''}><button type="button" class="btn small" data-action="shop-plus" data-id="${esc(s.id)}" aria-label="Increase quantity for ${name}" ${readOnly ? 'disabled' : ''}>+</button></div><label class="shopping-assignment"><span class="tiny muted">Shopping list</span><select data-shop-list="${esc(s.id)}" aria-label="Shopping list for ${name}" ${readOnly ? 'disabled' : ''}>${shoppingLists()
-        .map(
-          l =>
-            `<option value="${esc(l.id)}" ${l.id === (s.purchase?.listId || 'general') ? 'selected' : ''}>${esc(l.name)}</option>`
-        )
-        .join(
-          ''
-        )}</select></label>${readOnly ? '' : `<button type="button" class="btn small ghost shopping-delete" data-action="shop-delete" data-id="${esc(s.id)}" aria-label="Delete ${name}">${icon('trash')}</button>`}</article>`;
-    })
+    .map(s => (compact ? shoppingCompactRow(s, readOnly) : shoppingCheckRow(s, readOnly)))
     .join('');
+}
+/**
+ * One line of the list, after docs/ui-reference/app-critique-2026-12 (Shopping List option A): tick, part,
+ * reference and quantity; the quantity stepper, the list it is on, stock history and Delete are in the ⋯ menu.
+ * Every control keeps its data-action or data attribute, so each works exactly as before.
+ */
+function shoppingCheckRow(s: ShoppingLine, readOnly: boolean) {
+  const item = shoppingItem(s),
+    done = shopDone(s),
+    name = esc(item.name),
+    n = shopQuantity(s),
+    free = s.purchase?.item.kind === 'free',
+    meta = [item.maker, item.reference, free ? 'Free-text item' : ''].filter(Boolean).join(' · '),
+    build = s.buildId
+      ? s.buildAvailable
+        ? btn('Build · ' + esc(s.buildName || 'Saved build'), 'build-load-draft', 'small ghost', s.buildId)
+        : `<span class="tiny muted">Build · ${esc(s.buildName || 'Saved build')}</span>`
+      : '';
+  const menu = `<details class="shop-more"><summary class="btn small ghost" aria-label="More for ${name}">${icon('more')}</summary><div class="shop-more-menu" role="group" aria-label="More for ${name}">${readOnly ? '' : btn(icon('edit') + ' Details…', 'shop-edit', 'small ghost', s.id)}<div class="shop-more-row"><span class="tiny muted">Quantity</span><div class="shopping-quantity"><button type="button" class="btn small" data-action="shop-minus" data-id="${esc(s.id)}" aria-label="Decrease quantity for ${name}" ${readOnly || n <= 1 ? 'disabled' : ''}>−</button><input type="number" min="1" max="1000000" step="1" value="${n}" data-shop-quantity="${esc(s.id)}" aria-label="Quantity for ${name}" ${readOnly ? 'disabled' : ''}><button type="button" class="btn small" data-action="shop-plus" data-id="${esc(s.id)}" aria-label="Increase quantity for ${name}" ${readOnly ? 'disabled' : ''}>+</button></div></div><label class="shop-more-row shopping-assignment"><span class="tiny muted">Move to list</span><select data-shop-list="${esc(s.id)}" aria-label="Shopping list for ${name}" ${readOnly ? 'disabled' : ''}>${shoppingLists()
+    .map(l => `<option value="${esc(l.id)}" ${l.id === (s.purchase?.listId || 'general') ? 'selected' : ''}>${esc(l.name)}</option>`)
+    .join('')}</select></label>${s.received || purchaseHasHistory(s) ? btn('Stock history', 'shop-history', 'small ghost', s.id) : ''}${readOnly ? '' : `<button type="button" class="btn small danger shopping-delete" data-action="shop-delete" data-id="${esc(s.id)}" aria-label="Delete ${name}">${icon('trash')} Delete</button>`}</div></details>`;
+  return `<article class="shopping-check-row ${done ? 'is-done' : ''}" data-shopping-row="${esc(s.id)}"><button class="shopping-tick" type="button" data-action="${done ? 'shop-reopen' : 'shop-done'}" data-id="${esc(s.id)}" aria-label="${done ? 'Reopen' : 'Mark done'}: ${name}" aria-pressed="${done}" ${readOnly ? 'disabled' : ''}>${done ? icon('check') : ''}</button>${free ? uiTile('box', 'shopping') : itemVisual(item)}<div class="shopping-row-copy">${readOnly ? `<strong>${name}</strong>` : `<button type="button" class="shopping-item-name" data-action="shop-edit" data-id="${esc(s.id)}" title="Details for ${name}">${name}</button>`}${meta ? `<p class="tiny muted mono-ref">${esc(meta)}</p>` : ''}${build}${s.notes ? '<p class="tiny muted">' + esc(s.notes) + '</p>' : ''}</div><span class="shop-qty mono" title="Quantity">× ${n}</span>${menu}</article>`;
+}
+/** The open and bought lines of one list, under a header: a job's list shows its car's photo. */
+function shoppingGroup(list: ShoppingListRecord | undefined, lines: ShoppingLine[], readOnly = false) {
+  const open = lines.filter(l => !shopDone(l)),
+    done = lines.filter(shopDone),
+    job = list?.source?.kind === 'job' ? db.jobs.find(j => j.id === list.source.id) : undefined,
+    car = job ? db.cars.find(c => c.id === job.carId) : undefined,
+    visual = car
+      ? `<span class="shop-group-photo">${pitCarPicture(car)}</span>`
+      : `<span class="shop-group-icon">${icon(list?.source?.kind === 'build' ? uiPageIcons['Build from Scratch'] : 'shopping')}</span>`,
+    title = job ? job.name : list?.name || 'General shopping',
+    sub = job ? [car?.name, car?.maker].filter(Boolean).join(' · ') : list?.source?.kind === 'build' ? 'For a build' : 'Shopping list';
+  return `<section class="shop-group" data-shop-group="${esc(list?.id || 'general')}"><header class="shop-group-head">${visual}<div class="shop-group-copy"><h3>${esc(title)}</h3><span class="tiny muted">${esc(sub)}</span></div>${job ? btn('Open job', 'open-job', 'small ghost', job.id) : ''}<span class="shop-group-count mono">${open.length ? `${open.length} to buy` : 'All bought'}</span></header>${shoppingRows(open, readOnly)}${done.length ? `<details class="shop-group-done"${open.length ? '' : ' open'}><summary>${icon('check')} ${done.length} bought</summary>${shoppingRows(done, readOnly)}</details>` : ''}</section>`;
+}
+/** All Items: the lines grouped by the list they are on, in the order the lists first appear. */
+function shoppingGrouped(lines: ShoppingLine[], lists: ShoppingListRecord[]) {
+  const order: string[] = [],
+    byList = new Map<string, ShoppingLine[]>();
+  for (const l of lines) {
+    const id = l.purchase?.listId || 'general';
+    if (!byList.has(id)) {
+      byList.set(id, []);
+      order.push(id);
+    }
+    byList.get(id)!.push(l);
+  }
+  // Lists with something still to buy first; fully bought lists after them.
+  order.sort((a, b) => Number(byList.get(a)!.every(shopDone)) - Number(byList.get(b)!.every(shopDone)));
+  return order.map(id => shoppingGroup(lists.find(l => l.id === id), byList.get(id)!)).join('');
 }
 function shoppingFinderMarkup(modalPicker = false, kind = 'part') {
   const f = modalPicker ? { query: '', maker: '', category: '', partType: '', kind } : shoppingFinder,
@@ -237,7 +275,7 @@ function renderShoppingPage() {
     const el = $('#main [data-shopping-finder]');
     if (el) void loadShoppingMatches(el, shoppingFinder.open);
   });
-  return `<div class="shopping-page">${heading('Shopping List', 'Find it. List it. Tick it off.', btn(icon('plus') + ' Add shopping item', 'shop-add', 'primary'))}<div class="purchasing-layout"><aside class="purchasing-lists"><h2>Your lists</h2>${shoppingListRail(lists, active, counts, open.length)}${btn(icon('plus') + ' New list', 'shop-new-list', 'small')}${active?.source.kind === 'manual' ? btn('Rename list', 'shop-rename-list', 'small', active.id) : ''}</aside><section class="purchasing-main"><section class="shopping-search-panel"><div class="shopping-search-heading"><h2>Find a Part</h2><span class="tiny muted shop-finder-hint">Searches the whole catalogue; your list below stays as it is.</span><span class="tiny muted">Adding to <strong>${esc(active?.name || 'General shopping')}</strong></span></div>${shoppingFinderMarkup()}</section>${requirementSource ? `<div class="shopping-build-update"><span>Changed your ${requirementSource.kind === 'build' ? 'build' : 'job'}? Check its latest parts requirements.</span>${btn('Review ' + (requirementSource.kind === 'build' ? 'build' : 'job') + ' changes', 'shop-requirements', '', requirementSource.kind + ':' + requirementSource.id)}</div>` : ''}<div class="shopping-list-heading"><h2>${esc(active?.name || 'All Items')}</h2><span class="tiny muted">${counts[active?.id || ''] ?? open.length} to do</span></div>${shoppingConflicts(info.conflicts)}${shoppingUndo ? `<div class="note shopping-undo" role="status">Item deleted. Stock and history are unchanged. ${btn('Undo', 'shop-undo', 'small', shoppingUndo)}</div>` : ''}<div class="shopping-checklist">${shoppingRows(open)}${done.length ? '<h3 class="shopping-completed-heading">' + icon('check') + ' Done</h3>' + shoppingRows(done) : ''}${!lines.length ? empty('Your list is ready', 'Find a part above, or add a free-text item.') : ''}</div>${viewPager(db._view?.list as unknown as ShoppingListPage | undefined)}</section></div></div>`;
+  return `<div class="shopping-page">${heading('Shopping List', 'Find it. List it. Tick it off.', btn(icon('plus') + ' Add item', 'shop-add', 'primary'))}<div class="purchasing-layout"><aside class="purchasing-lists"><h2>Your lists</h2>${shoppingListRail(lists, active, counts, open.length)}${btn(icon('plus') + ' New list', 'shop-new-list', 'small')}${active?.source.kind === 'manual' ? btn('Rename list', 'shop-rename-list', 'small', active.id) : ''}</aside><section class="purchasing-main"><section class="shopping-search-panel"><div class="shopping-search-heading"><h2>Find a Part</h2><span class="tiny muted shop-finder-hint">Searches the whole catalogue; your list below stays as it is.</span><span class="tiny muted">Adding to <strong>${esc(active?.name || 'General shopping')}</strong></span></div>${shoppingFinderMarkup()}</section>${requirementSource ? `<div class="shopping-build-update"><span>Changed your ${requirementSource.kind === 'build' ? 'build' : 'job'}? Check its latest parts requirements.</span>${btn('Review ' + (requirementSource.kind === 'build' ? 'build' : 'job') + ' changes', 'shop-requirements', '', requirementSource.kind + ':' + requirementSource.id)}</div>` : ''}<div class="shopping-list-heading"><h2>${esc(active?.name || 'All Items')}</h2><span class="tiny muted">${counts[active?.id || ''] ?? open.length} to do</span></div>${shoppingConflicts(info.conflicts)}${shoppingUndo ? `<div class="note shopping-undo" role="status">Item deleted. Stock and history are unchanged. ${btn('Undo', 'shop-undo', 'small', shoppingUndo)}</div>` : ''}<div class="shopping-checklist">${active ? shoppingRows(open) + (done.length ? '<h3 class="shopping-completed-heading">' + icon('check') + ' Done</h3>' + shoppingRows(done) : '') : shoppingGrouped(lines, lists)}${!lines.length ? empty('Your list is ready', 'Find a part above, or add a free-text item.') : ''}</div>${viewPager(db._view?.list as unknown as ShoppingListPage | undefined)}</section></div></div>`;
 }
 async function loadShoppingMatches(root: HTMLElement | null, expand = true) {
   if (!root?.isConnected) return;

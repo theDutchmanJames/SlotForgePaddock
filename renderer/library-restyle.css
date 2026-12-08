@@ -10,7 +10,7 @@
 #main[data-page="Library"] .library-rail button.active{background:color-mix(in srgb,var(--ink) 10%,var(--panel));border:0;box-shadow:none;color:var(--ink);font-weight:600}
 #main[data-page="Library"] .library-rail button svg{width:17px;height:17px;color:var(--muted)}
 #main[data-page="Library"] .library-rail button.active svg{color:var(--accent)}
-#main[data-page="Library"] .note.info{padding:6px 0 6px 12px;border:0;border-left:2px solid color-mix(in srgb,var(--accent) 55%,var(--line));border-radius:0;background:none;box-shadow:none;color:var(--muted);font-size:12.5px}
+#main[data-page="Library"] .note.info{padding:6px 0 6px 12px;border:0;border-left:2px solid color-mix(in srgb,var(--ink) 26%,var(--line));border-radius:0;background:none;box-shadow:none;color:var(--muted);font-size:12.5px}
 #main[data-page="Library"] .table-wrap{border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:none;overflow:auto}
 #main[data-page="Library"] table{width:100%;border-collapse:collapse;font-size:13px}
 #main[data-page="Library"] th{padding:9px 12px;border-bottom:1px solid var(--line);background:none;color:var(--muted);font:600 10px "Segoe UI",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;text-align:left;white-space:nowrap}
@@ -23,3 +23,13 @@
 #main[data-page="Library"] .custom-field-row{gap:12px}
 #main[data-page="Library"] .custom-field-row .actions{flex-wrap:nowrap;gap:6px}
 #main[data-page="Library"] .custom-field-row .btn.icon svg{width:15px;height:15px}
+
+/* Names & lists: the value is the button; the hint shows on hover (house rules, docs/ui-reference/app-critique-2026-12) */
+.choice-table .choice-name{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.choice-table .choice-name:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:4px}
+.choice-table tr.choice-row:hover td{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.choice-table .choice-hint{width:1%;white-space:nowrap;text-align:right;color:var(--muted);font-size:12.5px;opacity:0;transition:opacity .15s}
+.choice-table .choice-hint svg{width:13px;height:13px;vertical-align:-2px}
+.choice-table tr.choice-row:hover .choice-hint,.choice-table tr.choice-row:focus-within .choice-hint{opacity:1}
+.choice-table tr.is-unused strong{color:var(--muted);font-weight:600}
+.choice-table .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

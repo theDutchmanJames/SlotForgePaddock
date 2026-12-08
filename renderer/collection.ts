@@ -143,7 +143,7 @@ function renderChoiceRows() {
     [row.value, ...row.aliases].join(' ').toLowerCase().includes(choiceQuery.toLowerCase())
   );
   return rows.length
-    ? `<div class="table-wrap"><table><thead><tr><th>Reusable value</th><th>Current car records</th><th></th></tr></thead><tbody>${rows.map(row => `<tr><td><strong>${esc(row.value)}</strong>${row.aliases.length ? `<div class="tiny muted">Previous spellings: ${row.aliases.map(esc).join(', ')}</div>` : ''}</td><td>${row.cars}</td><td>${btn('Rename / merge…', 'rename-choice', 'small', row.value)}</td></tr>`).join('')}</tbody></table></div>`
+    ? `<div class="table-wrap"><table class="choice-table"><thead><tr><th>Reusable value</th><th>Cars</th><th><span class="sr-only">Rename or merge</span></th></tr></thead><tbody>${rows.map(row => `<tr class="choice-row ${row.cars ? '' : 'is-unused'}"><td><button type="button" class="choice-name" data-action="rename-choice" data-id="${esc(row.value)}" title="Rename or merge ${esc(row.value)}"><strong>${esc(row.value)}</strong>${row.aliases.length ? `<span class="tiny muted">Previous spellings: ${row.aliases.map(esc).join(', ')}</span>` : ''}</button></td><td class="mono">${row.cars || '<span class="muted">not used</span>'}</td><td class="choice-hint" aria-hidden="true">Rename or merge ${icon('next')}</td></tr>`).join('')}</tbody></table></div>`
     : empty(
         'No saved values in this field',
         'Values appear as you enter cars. You can also add an option now.',
@@ -169,8 +169,8 @@ function renderLibrary() {
     );
   return (
     heading(
-      'Library',
-      'Correct spellings and merge duplicates while preserving historical snapshots.',
+      'Names & lists',
+      'Correct spellings and merge duplicates. Click a value to rename or merge it; history keeps the old spelling.',
       btn('Add option', 'add-choice', 'primary') + btn('Refresh', 'reload-choices', 'outline')
     ) +
     libraryTabs() +

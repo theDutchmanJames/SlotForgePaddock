@@ -8,7 +8,7 @@
 #main[data-page="Review"] .review-tabs button.active svg{color:var(--accent)}
 #main[data-page="Review"] .review-tabs .review-count{min-width:20px;padding:0 6px;border:0;border-radius:999px;background:color-mix(in srgb,var(--ink) 8%,var(--panel));color:var(--muted);font:500 11px var(--font-mono);text-align:center}
 #main[data-page="Review"] .review-tabs .review-count.has-items{background:var(--amber);color:#1a1205;font-weight:700}
-#main[data-page="Review"] .note.info{border:0;border-left:2px solid color-mix(in srgb,var(--accent) 55%,var(--line));border-radius:0;background:none;box-shadow:none;padding:4px 0 4px 12px;color:var(--muted);font-size:12.5px}
+#main[data-page="Review"] .note.info{border:0;border-left:2px solid color-mix(in srgb,var(--ink) 26%,var(--line));border-radius:0;background:none;box-shadow:none;padding:4px 0 4px 12px;color:var(--muted);font-size:12.5px}
 #main[data-page="Review"] .panel{border:1px solid var(--line);border-top:1px solid var(--line);border-radius:12px;box-shadow:none}
 #main[data-page="Review"] .panel+.panel{margin-top:12px}
 #main[data-page="Review"] .panel-heading{padding:14px 18px 4px;border:0;background:none}

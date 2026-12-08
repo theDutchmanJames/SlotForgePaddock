@@ -8,7 +8,7 @@ html body .panel{box-shadow:none}
 html body .panel-heading{background:none}
 
 /* notes: a grey line with a thin accent rule, not a blue box */
-html body .note.info{border:0;border-left:2px solid color-mix(in srgb,var(--accent) 55%,var(--line));border-radius:0;background:none;box-shadow:none;padding:4px 0 4px 12px;color:var(--muted)}
+html body .note.info{border:0;border-left:2px solid color-mix(in srgb,var(--ink) 26%,var(--line));border-radius:0;background:none;box-shadow:none;padding:4px 0 4px 12px;color:var(--muted)}
 html body .note.info strong{color:var(--ink)}
 
 /* tables: small grey capitals over the columns, quiet rows */

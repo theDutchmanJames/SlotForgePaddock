@@ -50,7 +50,7 @@ function showUpdateState() {
     if (!document.querySelector<HTMLDialogElement>('#dialog')?.open && !actionBusy && !modalSaving) render();
     return;
   }
-  const bar = document.querySelector('#database-bar');
+  const bar = document.querySelector('#header .tk-status') || document.querySelector('#database-bar');
   if (!bar) return;
   const html = updateNoticeHtml();
   const old = bar.querySelector('.update-notice');

@@ -18,7 +18,7 @@
 .connections-grid .club-connections .panel-body>.tiny.muted{order:4;margin:8px 0 14px}
 .connections-grid .portal-panel>.portal-foot{display:flex;flex-wrap:wrap;gap:8px;margin:auto 0 -16px;padding:10px 18px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg) 50%,var(--panel))}
 .connections-grid .portal-qr{background:#fff}
-#main[data-page="Connections"] .integration-shortcut{margin-top:16px;padding:8px 4px 8px 14px;border:0;border-left:2px solid color-mix(in srgb,var(--accent) 55%,var(--line));border-radius:0;background:none;box-shadow:none}
+#main[data-page="Connections"] .integration-shortcut{margin-top:16px;padding:8px 4px 8px 14px;border:0;border-left:2px solid color-mix(in srgb,var(--ink) 26%,var(--line));border-radius:0;background:none;box-shadow:none}
 #main[data-page="Connections"] .integration-shortcut strong{font-weight:600}
 #main[data-page="Connections"] .integration-shortcut p{color:var(--muted);font-size:12.5px}
 @media(max-width:900px){.connections-grid{grid-template-columns:1fr}}

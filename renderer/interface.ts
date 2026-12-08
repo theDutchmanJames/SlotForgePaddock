@@ -235,32 +235,12 @@ function renderExchangeDesign(): string {
       'choose-export-cars',
       '',
       ''
-    ],
-    [
-      'Back up this database',
-      'database',
-      'green',
-      'Keep a complete copy of cars, stock, jobs, photos, history and settings. Portable backups include original photos and private information. Progress and cancellation are available.',
-      'Create backup',
-      'backup',
-      'primary',
-      ''
-    ],
-    [
-      'Restore a backup',
-      'history',
-      'amber',
-      'Replace this database from a saved backup. Review and confirm before replacing it; the previous file is kept as a recovery copy.',
-      'Choose backup',
-      'restore-backup',
-      'danger',
-      ''
     ]
   ];
   return (
     heading('Import & Export', 'Bring cars and manufacturer information in, take cars out, and keep backups.') +
     exchangeGroup('Cars', 'Spreadsheets, Paddock car files and Timing exports', cards.slice(0, 3)) +
-    exchangeGroup('Backups', 'A complete copy of this database, and restoring one', cards.slice(3)) +
+    `<div class="exchange-group"><div class="exchange-group-head"><h2>Backups</h2><span class="muted">Making and restoring backups now lives in one place</span></div><div class="note info exchange-backups-moved"><div><strong>Backups are in Settings</strong><p class="muted">Back up now, restore a backup and choose where copies go, all under Settings › Backups.</p></div>${btn('Open Backups ' + icon('next'), 'settings-section', '', 'Backups')}</div></div>` +
     `<div class="exchange-group"><div class="exchange-group-head"><h2>Catalogue</h2><span class="muted">Product information and pictures, researched with your own AI</span></div><div class="exchange-catalogue">${catalogueImportCard()}</div></div>` +
     uiSectionHeading(
       'Review inbox',

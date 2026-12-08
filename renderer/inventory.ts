@@ -515,6 +515,7 @@ function renderStock() {
       shoppingList() +
       viewPager(db._view?.list as unknown as ShoppingListPage | undefined)
     );
+  if (stockTakeActive()) return renderStockTake();
   const searching = !!partQuery.trim(),
     folders = !partCategory && !searching && !partTypeFilter && !partMakerFilter,
     list = stockItems().filter(
@@ -563,6 +564,8 @@ function renderStock() {
     makerFilter +
     '</div></div>';
   const total = db._view?.groups?.reduce((n: number, g: InventoryGroupFigures) => n + g.count, 0) ?? stockItems().length;
+  if (folders && stockScope === 'owned' && !total && stockTakeOffer())
+    return partsHeading() + strip + '<p class="muted">Opening the stock-take…</p>';
   if (folders)
     return (
       partsHeading() +
@@ -935,6 +938,7 @@ function editSupply(id?: string) {
 }
 async function inventoryAction(action: string, id: string | undefined) {
   if (partSheetAction(action, id!)) return true;
+  if (await stockTakeAction(action, id)) return true;
   switch (action) {
     case 'parts-layout':
       partsLayout = id === 'grid' || id === 'list' ? id : 'tray';

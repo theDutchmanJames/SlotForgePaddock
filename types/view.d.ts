@@ -45,6 +45,8 @@ export interface View {
   viewerTiming?: unknown;
   history?: unknown;
   review?: { incoming: number; jobs: number; due: number; maintenance: number; club: number };
+  /** The header's timing ticker, on every page (src/view-query.cjs ViewInfo.ticker). */
+  ticker?: { cars: number; jobs: number; parts: number; due: number; shopping: number };
   resultInbox?: unknown;
   historyImports?: unknown;
   timingCollection?: unknown;

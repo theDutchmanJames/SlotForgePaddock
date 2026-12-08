@@ -26,7 +26,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/
  await click('[data-action="report-pick"][data-id="cards"]');await wait(`!!document.querySelector('.report-qr')`);
  await capture('touch-print.png');await click('[data-action="close-modal"]');
  // Start a rebuild from the car shows that car; Change car… opens the picker.
- await click('[data-action="rebuild-start"]');await wait('!!document.querySelector(".tu-rebuild")');
+ await js(`document.querySelector('[data-action="rebuild-start"]')||document.querySelector('.car-side [data-action="car-more"]')?.click()`);await click('[data-action="rebuild-start"]');await wait('!!document.querySelector(".tu-rebuild")');
  assert.match(await js('document.querySelector("#tu-rebuild-car").textContent'),/Touch QA BMW Z4/);assert.equal(await js('document.querySelector("#tu-rebuild-pick").hidden'),true);
  await capture('touch-rebuild.png');
  await click('[data-action="tu-rebuild-change"]');assert.equal(await js('document.querySelector("#tu-rebuild-pick").hidden'),false);await click('[data-action="close-modal"]');

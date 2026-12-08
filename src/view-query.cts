@@ -135,6 +135,13 @@ function view(store: ViewStore, request: ViewRequest = {} as ViewRequest): ViewC
       maintenance: summary.maintenance,
       club: store.pendingClubReviews()
     };
+    info.ticker = {
+      cars: summary.cars,
+      jobs: summary.jobs,
+      parts: summary.parts,
+      due: summary.due,
+      shopping: openShopping(r)
+    };
     info.resultInbox = store.resultInbox?.read(
       r,
       request.page === 'Review' && request.reviewTab === 'Race results' ? request.offset || 0 : null
@@ -633,6 +640,8 @@ export interface ViewInfo {
   stats?: ViewStats;
   /** Review badges. */
   review?: { incoming: number; jobs: number; due: number; maintenance: number; club: number };
+  /** The figures in the header's timing ticker, on every page: cars, open jobs, part records owned, reminders due, shopping lines to buy. */
+  ticker?: { cars: number; jobs: number; parts: number; due: number; shopping: number };
   resultInbox?: ReturnType<InstanceType<import('./result-inbox.cjs').ResultInboxApi['ResultInbox']>['read']>;
   historyImports?: ReturnType<import('./history-imports.cjs').HistoryImportsApi['inbox']>;
   timingCollection?: ReturnType<import('./timing-collection-review.cjs').TimingCollectionReviewApi['inbox']>;
@@ -691,6 +700,23 @@ export interface ViewInfo {
   carCustomChoices?: Record<string, string[]>;
   /** Compare pace: every measured run. */
   paceRuns?: import('./query-timing.cjs').PaceRun[];
+}
+/**
+ * Shopping lines still to buy: not deleted, and not done. Done is the checklist's own flag when it has one,
+ * otherwise received ≥ quantity (shopping-checklist.cjs). Counted in SQL so no page loads the shopping list.
+ */
+function openShopping(r: Reader): number {
+  const field = (path: string) => `(SELECT f.json FROM record_fields f WHERE f.record=r.key AND f.path='${path}')`;
+  return (
+    r.db
+      .prepare(
+        `SELECT count(*) n FROM records r WHERE r.bucket='["planning","shopping"]'
+         AND coalesce(${field('["purchase","checklist","deleted"]')},'false')<>'true'
+         AND coalesce(${field('["purchase","checklist","done"]')},
+           CASE WHEN coalesce(CAST(${field('["received"]')} AS REAL),0)>=coalesce(CAST(${field('["quantity"]')} AS REAL),1) THEN 'true' ELSE 'false' END)<>'true'`
+      )
+      .get() as { n: number }
+  ).n;
 }
 /** The collection's totals (Reader.summary(); View.stats on Overview, and the Review badges). */
 export interface ViewStats {

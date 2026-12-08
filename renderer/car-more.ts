@@ -17,6 +17,9 @@ const carMoreIcons = {
   framing:
     '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="3"/>',
   research: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  setup: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  compare: '<rect x="3" y="5" width="7" height="14" rx="1.5"/><rect x="14" y="5" width="7" height="14" rx="1.5"/>',
+  web: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   delete: '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>'
 };
 function carMoreItem(action: string, id: string, iconName: keyof typeof carMoreIcons, tone: string, title: string, text: string, cls = '') {
@@ -28,6 +31,13 @@ function carMoreMenu(c: import('../types/domain.js').Car) {
   const id = c.id,
     wish = slotforgeDomain.isWishlist(c),
     groups: [string, string[]][] = [
+      [
+        'Setups & comparison',
+        [
+          carMoreItem('save-setup', id, 'setup', 'amber', 'Add setup…', 'Save how the car is set up today'),
+          carMoreItem('car-compare', id, 'compare', 'amber', 'Compare…', 'Side by side with another car')
+        ]
+      ],
       [
         'Rebuild & life',
         [
@@ -105,6 +115,7 @@ function carMoreMenu(c: import('../types/domain.js').Car) {
       [
         'Photos & research',
         [
+          carMoreItem('google-car', id, 'web', 'blue', 'Search the web', 'Look this car up in your browser'),
           carMoreItem('photo-focus', id, 'framing', 'blue', 'Photo framing…', 'Choose the focus point for Fill views'),
           carMoreItem(
             'slotcar-research',

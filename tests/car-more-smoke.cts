@@ -9,7 +9,7 @@ module.exports=async({win,store,js,wait,click,qa}: import('../types/any-tests-a.
  const open=()=>js('!!document.querySelector("#car-more-menu")');
  await click('[data-action="car-more"]');assert.equal(await open(),true);assert.equal(await js('document.querySelector(\'[data-action="car-more"]\').getAttribute("aria-expanded")'),'true');
  // Groups, explanations and the delete item set apart at the end.
- const groups=await js<string[]>('[...document.querySelectorAll(".car-more-group")].map(g=>g.textContent)');assert.deepEqual(groups.slice(0,2),['Rebuild & life','Copies']);assert.ok(groups.includes('Share & print')&&groups.includes('Photos & research'));
+ const groups=await js<string[]>('[...document.querySelectorAll(".car-more-group")].map(g=>g.textContent)');assert.deepEqual(groups.slice(0,3),['Setups & comparison','Rebuild & life','Copies']);assert.ok(groups.includes('Share & print')&&groups.includes('Photos & research'));
  assert.equal(await js('document.querySelector("#car-more-menu .car-more-item:last-child").dataset.action'),'car-delete');assert.equal(await js('document.querySelector(\'#car-more-menu [data-action="archive-car"] small\').textContent'),'Hide it from your collection; nothing is deleted');
  // The menu sits under the button and inside the window.
  assert.ok(await js('(()=>{const m=document.querySelector("#car-more-menu").getBoundingClientRect(),b=document.querySelector(\'[data-action="car-more"]\').getBoundingClientRect();return m.top>=b.bottom&&m.right<=innerWidth&&m.left>=0;})()'));

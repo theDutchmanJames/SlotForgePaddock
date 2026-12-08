@@ -25,20 +25,18 @@ async function refreshCarsAfterAction() {
   else render();
 }
 const carQuickActionsAvailable = () => local() && !db.club && !clubState?.active;
+/**
+ * Archive and Delete sit in a ⋯ menu on the card, away from Open (house rules in
+ * docs/ui-reference/app-critique-2026-12). The buttons keep their actions and labels.
+ */
 function carCardActions(c: import('../types/domain.js').Car) {
   if (!carQuickActionsAvailable()) return '';
-  const restore = !!c.archived;
-  return (
-    ((c.rebuild as RebuildLinks | undefined)?.to
+  const restore = !!c.archived,
+    name = esc(c.name),
+    archive = (c.rebuild as RebuildLinks | undefined)?.to
       ? ''
-      : iconBtn(
-          restore ? 'restore' : 'archive',
-          (restore ? 'Restore ' : 'Archive ') + c.name,
-          'car-quick-archive',
-          'ghost',
-          c.id
-        )) + binBtn('Delete ' + c.name + '…', 'car-quick-delete', c.id)
-  );
+      : `<button type="button" class="btn small ghost" data-action="car-quick-archive" data-id="${esc(c.id)}" aria-label="${restore ? 'Restore' : 'Archive'} ${name}">${icon(restore ? 'restore' : 'archive')}${restore ? 'Restore' : 'Archive'}</button>`;
+  return `<details class="car-card-more"><summary class="btn small icon ghost" aria-label="More for ${name}" title="More">${icon('more')}</summary><div class="car-card-menu">${archive}<button type="button" class="btn small danger" data-action="car-quick-delete" data-id="${esc(c.id)}" aria-label="Delete ${name}…">${icon('trash')}Delete…</button></div></details>`;
 }
 function carSelectionActions() {
   if (!carQuickActionsAvailable()) return '';

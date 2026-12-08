@@ -56,8 +56,8 @@ function paletteMatches(textValue: unknown, query: string) {
 const PALETTE_COMMANDS: PaletteItem[] = [
   { label: 'Add car', detail: 'New car in your collection', keys: `${MOD} N`, run: () => paletteRunAction('add-car') },
   {
-    label: 'Create backup',
-    detail: 'Import & Export · save a complete backup now',
+    label: 'Save a backup as…',
+    detail: 'Settings › Backups · save a complete backup file now',
     run: () => paletteRunAction('backup')
   },
   {

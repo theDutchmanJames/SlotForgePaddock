@@ -9,7 +9,7 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/
  act('part.save',{data:{name:'King Evo',maker:'NSR',reference:'M21',partType:'Motor',quantity:0,tracking:'quantity'}});
  const guide=act('part.save',{data:{name:'Sheet QA wood guide',maker:'Slot.it',reference:'G9',partType:'Guide',quantity:1,tracking:'quantity'}});
  await js(`(async()=>{source='local';page='Cars';carId=${JSON.stringify(car)};section='Setups';await loadView()})()`);await idle();
- await click('[data-action="save-setup"]');await wait(`!document.querySelector('#dialog [type=submit]').disabled&&!!document.querySelector('.ss-row')`);
+ await js(`document.querySelector('[data-action="save-setup"]')||document.querySelector('.car-side [data-action="car-more"]')?.click()`);await click('[data-action="save-setup"]');await wait(`!document.querySelector('#dialog [type=submit]').disabled&&!!document.querySelector('.ss-row')`);
  assert.equal(await js('document.querySelector(\'[data-action="ss-source"].on\').dataset.id'),'factory');
  assert.equal(await js('document.querySelectorAll("#setup-suggestions .ss-row:not([hidden])").length'),2);
  assert.match(await js('document.querySelector("#ss-sheet").textContent'),/Also kept from the source[\s\S]*12[\s\S]*78/);
@@ -32,6 +32,6 @@ module.exports=async({win,store,js,wait,click,fill,submit,qa}: import('../types/
  const setup=store.data.setups.find((s: import('../types/domain.js').Setup)=>s.name==='Sheet QA plan');assert.ok(setup);assert.equal(setup.technical.motor,'Shark 25K EVO');assert.equal(setup.technical.pinion,'12');assert.equal(setup.technical.weight,'78');assert.equal(setup.technical.guide,'Sheet QA wood guide');
  assert.equal(setup.installations.length,1);assert.equal(setup.installations[0].partId,guide);assert.equal(setup.plan!.source,'factory'); // !: the step created these
  // The snapshot keeps working and shows its own explanation instead of positions.
- await click('[data-action="save-setup"]');await wait('!!document.querySelector(".ss-row")');await click('[data-action="ss-source"][data-id="snapshot"]');assert.equal(await js('document.querySelector("#ss-snapshot").hidden'),false);assert.equal(await js('document.querySelector("#setup-suggestions").textContent'),'');await click('[data-action="close-modal"]');
+ await js(`document.querySelector('[data-action="save-setup"]')||document.querySelector('.car-side [data-action="car-more"]')?.click()`);await click('[data-action="save-setup"]');await wait('!!document.querySelector(".ss-row")');await click('[data-action="ss-source"][data-id="snapshot"]');assert.equal(await js('document.querySelector("#ss-snapshot").hidden'),false);assert.equal(await js('document.querySelector("#setup-suggestions").textContent'),'');await click('[data-action="close-modal"]');
  return ['Specifications can be typed over and are marked as your own','Empty positions can be added','Parts found by search link to a position; Escape closes the search','The sheet lists what will be saved, including values kept from the source','Saving keeps typed values, kept values and the linked part'];
 };

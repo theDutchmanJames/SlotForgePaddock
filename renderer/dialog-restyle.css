@@ -24,7 +24,7 @@ dialog textarea{min-height:76px}
 dialog h3{font-size:17px}
 
 /* notes and tables inside windows */
-dialog .note.info{border:0;border-left:2px solid color-mix(in srgb,var(--accent) 55%,var(--line));border-radius:0;background:none;box-shadow:none;padding:4px 0 4px 12px;color:var(--muted)}
+dialog .note.info{border:0;border-left:2px solid color-mix(in srgb,var(--ink) 26%,var(--line));border-radius:0;background:none;box-shadow:none;padding:4px 0 4px 12px;color:var(--muted)}
 dialog .table-wrap{border:1px solid var(--line);border-radius:10px;box-shadow:none}
 dialog th{background:none;color:var(--muted);font:600 10px "Segoe UI",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
 /* a window that removes something: the "!" badge before its title (Flag Dialog) */

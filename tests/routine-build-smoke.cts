@@ -18,7 +18,7 @@ module.exports=async({win,store,network,js,wait,click,fill,submit,qa}: import('.
  await wait("page==='Build from Scratch'&&buildState.name==='Future GT3 racer'");assert.equal(await js('buildState.parts.length'),1);
  checks.push('Zero-stock catalogue selection creates linked shopping and reopens the same plan');
  await js(`buildDirty=false;page='Cars';carId=${JSON.stringify(car)};section='Overview';loadView()`);
- await click('[data-action="car-more"]');await click('[data-action="rebuild-start"]');await submit();await wait("page==='Workshop'&&!!workshopJob");await click('[data-action="rebuild-resume"]');await wait("page==='Build from Scratch'&&!!buildState.rebuild");
+ await click('[data-action="car-more"]');await js(`document.querySelector('[data-action="rebuild-start"]')||document.querySelector('.car-side [data-action="car-more"]')?.click()`);await click('[data-action="rebuild-start"]');await submit();await wait("page==='Workshop'&&!!workshopJob");await click('[data-action="rebuild-resume"]');await wait("page==='Build from Scratch'&&!!buildState.rebuild");
  const rebuildId=await js('buildDraftId'),job=store.data.jobs[0].id;
  for(let i=0;i<2;i++){
   await click('[data-action="open-job"]');await click(`[data-action="rebuild-resume"][data-id="${car}"]`);await wait("page==='Build from Scratch'&&!!buildState.rebuild");assert.equal(await js('buildDraftId'),rebuildId);

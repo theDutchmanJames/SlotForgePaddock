@@ -29,7 +29,7 @@ function renderCustomFieldLibrary() {
   }).join('');
   return (
     heading(
-      'Library',
+      'Names & lists',
       'Your own car fields. Each one shows in the car section you choose, and on the Cars page as a column and a sort.',
       btn(icon('plus') + ' Add field', 'custom-add', 'primary')
     ) +

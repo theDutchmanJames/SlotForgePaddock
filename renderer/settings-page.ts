@@ -76,7 +76,7 @@ function settingsAnswers(): SettingsAnswer[] {
   const saved: SettingsAnswer = {
     state: 'ok',
     title: 'Your collection is saved',
-    text: `Every change goes straight into <b class="mono">${esc(settingsFileName(file) || 'the library file')}</b>${lib?.shared ? ', the file Timing shares' : ''}. Paddock saves after every change.`,
+    text: `Every change is saved straight away${lib?.shared ? ', in the file Timing shares' : ''}: <b class="mono">${esc(settingsFileName(file) || 'the library file')}</b>.`,
     actions: btn('Library file', 'settings-section', 'small outline', 'Library file')
   };
   let backup: SettingsAnswer;
@@ -89,15 +89,19 @@ function settingsAnswers(): SettingsAnswer[] {
       state: 'warn',
       title: 'Automatic backups are off',
       text: 'Nothing is copied by itself. Turn them on to keep recent complete backups without having to remember.',
-      actions: btn('Turn on…', 'auto-backup-edit', 'small primary') + btn(icon('database') + ' Back up database', 'backup', 'small')
+      actions: btn('Turn on…', 'auto-backup-edit', 'small primary') + btn('Save a backup as…', 'backup', 'small')
     };
-  else if (b.lastError)
+  else if (b.lastError) {
+    const missed = autoBackupMissed(b);
     backup = {
       state: 'warn',
-      title: 'The last backup did not work',
-      text: esc(b.lastError.message) + (b.lastSuccess ? ` Your newest good backup is from ${esc(autoBackupWhen(b.lastSuccess.at))}.` : ''),
-      actions: btn('Choose folder…', 'auto-backup-folder', 'small primary') + btn('Back up now', 'auto-backup-run', 'small')
+      title: 'A backup was missed',
+      text: missed.text + (b.lastSuccess ? ` Your newest good backup is from ${esc(autoBackupWhen(b.lastSuccess.at))}.` : ''),
+      actions: missed.room
+        ? btn('Back up now', 'auto-backup-run', 'small primary') + btn('Choose folder…', 'auto-backup-folder', 'small')
+        : btn('Choose folder…', 'auto-backup-folder', 'small primary') + btn('Back up now', 'auto-backup-run', 'small')
     };
+  }
   else if (!b.lastSuccess)
     backup = {
       state: 'warn',
@@ -183,6 +187,23 @@ function settingsCheck() {
   return `<section class="settings-check" aria-labelledby="settings-check-title"><header><h2 id="settings-check-title">Is my data safe?</h2>${pill}</header><div class="settings-answers">${answers.map((a) => `<div class="settings-answer is-${a.state}"><div class="settings-answer-head">${mark(a)}<strong>${a.title}</strong></div><p>${a.text}</p>${a.actions ? `<div class="actions">${a.actions}</div>` : ''}</div>`).join('')}</div><footer>${facts.map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('')}</footer></section>`;
 }
 
+/** Storage as one bar: photos, records, and the rest of the file (recovery data and reusable room). */
+function settingsStorageBar(storage: NonNullable<NonNullable<typeof db._view>['storage']>) {
+  const file = Math.max(0, storage.fileBytes || 0),
+    media = Math.min(file, Math.max(0, storage.mediaBytes || 0)),
+    records = Math.min(file - media, Math.max(0, storage.metadataBytes || 0)),
+    rest = Math.max(0, file - media - records),
+    drive = settingsDrive(net.sharedFile?.folder || dataPath),
+    part = (cls: string, n: number) => (n > 0 ? `<i class="${cls} s-${Math.max(1, Math.round((n / (file || 1)) * 20))}"></i>` : ''),
+    key = (cls: string, label: string, n: number, extra = '') =>
+      `<span><i class="${cls}"></i>${label} <b class="mono">${esc(settingsSize(n))}</b>${extra}</span>`;
+  return (
+    `<div class="settings-storage"><div class="settings-storage-head"><b class="mono">${esc(settingsSize(file))}</b><span class="muted">${storage.freeBytes != null ? `on ${esc(drive || 'this drive')}, which has <span class="mono">${esc(settingsSize(storage.freeBytes))}</span> free` : 'on this drive'}</span></div>` +
+    `<div class="settings-storage-bar" role="img" aria-label="Photos and documents ${esc(settingsSize(media))}, records ${esc(settingsSize(records))}, recovery and spare room ${esc(settingsSize(rest))}">${part('is-media', media)}${part('is-records', records)}${part('is-rest', rest)}</div>` +
+    `<div class="settings-storage-key">${key('is-media', 'Photos &amp; documents', media, ` · ${storage.mediaCount.toLocaleString()} ${storage.mediaCount === 1 ? 'file' : 'files'}`)}${key('is-records', 'Cars, parts, jobs &amp; history', records)}${key('is-rest', 'Recovery &amp; spare room', rest)}</div></div>`
+  );
+}
+
 /** [heading, one-line description, where it is kept, body] for one section. An empty body hides it. */
 function settingsSectionContent(name: string): [string, string, string, string] {
   const storage = db._view?.storage;
@@ -201,15 +222,18 @@ function settingsSectionContent(name: string): [string, string, string, string] 
             ['Version', version],
             ['Autosave', 'After every change']
           ]) +
-          `<div class="actions mt">${btn(icon('edit') + ' Edit preferences', 'preferences', 'primary')}${btn(icon('database') + ' Back up database', 'backup')}${btn('Export previous revision', 'backup-previous', 'outline')}</div><h3 class="mt">Data location</h3><div class="settings-path">${esc(dataPath)}</div><p class="tiny muted mt">Portable .sfpbackup files stream records and original media separately. Legacy JSON backups remain supported. SQLite keeps the preceding committed revision internally. Original JSON collections remain untouched after migration; restoring a backup also creates a separate recovery backup.</p>`
+          `<div class="actions mt">${btn(icon('edit') + ' Edit preferences', 'preferences')}</div>` +
+          `<details class="settings-more"><summary>Only if you need it</summary><div class="actions mt">${btn('Export previous revision', 'backup-previous', 'outline')}</div>${net.sharedFile?.file ? '' : `<h3 class="mt">Data location</h3><div class="settings-path">${esc(dataPath)}</div>`}<p class="tiny muted mt">Portable .sfpbackup files keep records and original photos separately. Older JSON backups can still be restored. Paddock also keeps the previous saved revision inside the file, so one step back is always possible. Restoring a backup makes a recovery copy first.</p></details>`
       ];
     case 'Storage':
       return [
         'Storage usage',
-        'What the file holds and how much room is left.',
+        'What your collection takes up, and how much room is left.',
         '',
         storage
-          ? dl([
+          ? settingsStorageBar(storage) +
+            `<details class="settings-more"><summary>Only if you need it: engine figures</summary>` +
+            dl([
               ['Database file', settingsSize(storage.fileBytes)],
               [
                 'Unique photos & documents (encoded)',
@@ -220,7 +244,7 @@ function settingsSectionContent(name: string): [string, string, string, string] 
               ['Working metadata / limit', settingsSize(storage.metadataBytes) + ' / ' + settingsSize(storage.metadataLimit)],
               ['Free space on this drive', settingsSize(storage.freeBytes)]
             ]) +
-            '<p class="tiny muted">The file includes records, indexes, recovery data and reusable space. Shared images are stored once. Photos and documents have no collection-wide size cap; individual file limits and available disk space still apply. Working metadata has a separate memory safeguard. Keep portable backups on another drive.</p>'
+            '<p class="tiny muted">The file includes records, indexes, recovery data and reusable space. Shared images are stored once. Photos and documents have no collection-wide size cap; individual file limits and available disk space still apply. Working metadata has a separate memory safeguard. Keep portable backups on another drive.</p></details>'
           : '<p class="muted">Storage details are unavailable.</p>'
       ];
     case 'Updates':
@@ -236,7 +260,7 @@ function settingsSectionContent(name: string): [string, string, string, string] 
         'Custom car fields',
         'Private, and included in complete backups.',
         'Saved with this collection',
-        `<p class="muted">Add the details that matter to your collection. Custom fields are private and included in complete backups. Choose the car section each one shows in, rename, reorder or delete them under Library › Custom fields.</p>${db.customFields.map((f) => `<div class="list-row"><strong>${esc(f.label)}</strong><span class="tiny muted">${esc(CustomFields.section(f))}</span><span class="badge">${esc(CustomFields.TYPES[f.type as keyof typeof CustomFields.TYPES] || f.type)}</span></div>`).join('') || '<p class="muted">No custom fields yet.</p>'}<div class="actions mt">${btn(icon('plus') + ' Add custom field', 'custom-add', 'primary')}${btn(icon('library') + ' Open in Library', 'custom-library')}</div>`
+        `<p class="muted">Add the details that matter to your collection. Custom fields are private and included in complete backups. Choose the car section each one shows in, rename, reorder or delete them under Names &amp; lists › Custom fields.</p>${db.customFields.map((f) => `<div class="list-row"><strong>${esc(f.label)}</strong><span class="tiny muted">${esc(CustomFields.section(f))}</span><span class="badge">${esc(CustomFields.TYPES[f.type as keyof typeof CustomFields.TYPES] || f.type)}</span></div>`).join('') || '<p class="muted">No custom fields yet.</p>'}<div class="actions mt">${btn(icon('plus') + ' Add custom field', 'custom-add', 'primary')}${btn(icon('library') + ' Open in Names &amp; lists', 'custom-library')}</div>`
       ];
     case 'Saved views':
       return [
