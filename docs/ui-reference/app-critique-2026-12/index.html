@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Paddock design critique and elevation</title>
+<!-- Design preview only. Sample cars, parts and figures are made up; nothing here is read from a library. -->
+<style>
+@font-face{font-family:'SF Barlow Condensed';src:url('../../../renderer/fonts/barlowcondensed/BarlowCondensed-BoldItalic.ttf') format('truetype');font-weight:700;font-style:italic}
+@font-face{font-family:'SF Roboto Mono';src:url('../../../renderer/fonts/robotomono/RobotoMono[wght].ttf') format('truetype');font-weight:100 700}
+/* Graphite tokens, as in renderer/themes.css and Timing's SlotForgeRestyle.md */
+:root{--bg:#171b21;--panel:#222831;--raised:#2a313b;--ink:#e8e6e1;--ink2:#c4c8ce;--muted:#98a0ab;--faint:#6b7380;--line:#343b47;--line2:#2b313b;
+  --accent:#e5484d;--accent-fill:#d6383e;--accent-text:#f06b6f;--ok:#3ecf8e;--amber:#edbd6a;--rec:#b48cff;--blue:#79b5ed;
+  --cond:'SF Barlow Condensed','Bahnschrift SemiBold Condensed','Bahnschrift',sans-serif;--mono:'SF Roboto Mono',Consolas,monospace;--ui:'Segoe UI',system-ui,sans-serif;color-scheme:dark}
+[data-theme=light]{--bg:#f1efea;--panel:#fff;--raised:#f0eee9;--ink:#1d2229;--ink2:#3a414c;--muted:#656c76;--faint:#8a929d;--line:#d9d6cf;--line2:#e6e3dd;
+  --accent:#d62828;--accent-fill:#c92424;--accent-text:#c92424;--ok:#1d8a5a;--amber:#a7741c;--rec:#7a4fd6;--blue:#236db4;color-scheme:light}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--ui)}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+h1,h2,h3,h4,.cond{font-family:var(--cond);font-style:italic;font-weight:700;text-transform:uppercase;letter-spacing:.02em;margin:0;line-height:1.05}
+p{margin:0}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.eye{font:700 11px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.muted{color:var(--muted)}.faint{color:var(--faint)}.tiny{font-size:12px}.small{font-size:13px}
+.row{display:flex;align-items:center;gap:10px}.grow{flex:1;min-width:0}.wrap{flex-wrap:wrap}
+.stack>*+*{margin-top:12px}
+
+/* ---------- preview switcher (not part of the design) ---------- */
+.switch{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 18px;background:#0d1014;border-bottom:1px solid #2b313b;color:#c4c8ce;font-size:12.5px}
+.switch b{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#98a0ab}
+.switch .seg{display:inline-flex;gap:2px;padding:3px;border:1px solid #343b47;border-radius:9px;flex-wrap:wrap}
+.switch .seg button{height:26px;padding:0 11px;border:0;border-radius:6px;background:transparent;color:#98a0ab}
+.switch .seg button.on{background:#343b47;color:#fff;font-weight:600}
+.switch .title{font:700 italic 17px var(--cond);text-transform:uppercase;color:#e8e6e1;margin-right:6px}
+.page{max-width:1500px;margin:0 auto;padding:22px 26px 60px}
+.sec{display:none}.sec.on{display:block}
+.intro{display:grid;grid-template-columns:1fr 360px;gap:18px;margin-bottom:18px}
+.intro h2{font-size:34px}
+.intro .lead{margin-top:6px;color:var(--ink2);font-size:15px;max-width:820px}
+.why{border:1px dashed var(--line);border-radius:10px;padding:12px 14px;font-size:13px;color:var(--ink2)}
+.why>b:first-child{display:block;font:700 italic 16px var(--cond);text-transform:uppercase;color:var(--ink);margin-bottom:4px}
+.opts{display:flex;gap:8px;align-items:center;margin:0 0 14px}
+.opts .seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.opts .seg button{height:30px;padding:0 13px;border:0;border-radius:6px;background:transparent;color:var(--muted)}
+.opts .seg button.on{background:color-mix(in srgb,var(--ink) 12%,var(--panel));color:var(--ink);font-weight:600}
+.opt{display:none}.opt.on{display:block}
+.optnote{display:flex;gap:14px;align-items:flex-start;padding:12px 16px;margin-bottom:14px;border-left:3px solid var(--line);background:color-mix(in srgb,var(--ink) 4%,var(--bg));border-radius:0 9px 9px 0;font-size:13.5px;color:var(--ink2)}
+.optnote>b{flex:none;font:700 italic 18px var(--cond);text-transform:uppercase;color:var(--ink)}
+
+/* ---------- house kit: Pit Buttons, cards, chips ---------- */
+.btn{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 13px;border-radius:7px;border:1px solid transparent;background:color-mix(in srgb,var(--ink) 9%,var(--panel));color:var(--ink);font-size:13.5px;white-space:nowrap}
+.btn.sm{height:28px;padding:0 10px;font-size:12.5px}
+.btn.primary{background:var(--accent-fill);color:#fff;font-weight:600}
+.btn.ghost{background:transparent;border-color:var(--line)}
+.btn.bare{background:transparent;padding:0 6px;color:var(--muted)}
+.btn.danger{background:transparent;color:var(--accent-text)}
+.btn svg{width:15px;height:15px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.card>.hd{display:flex;align-items:center;gap:10px;padding:13px 16px 0}
+.card>.hd h3{font-size:19px}
+.card>.bd{padding:12px 16px 14px}
+.card>.ft{display:flex;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--line2);font-size:13px;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:999px;border:1px solid var(--line);font-size:11.5px;color:var(--ink2);white-space:nowrap}
+.chip .d{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.chip.ok .d{background:var(--ok)}.chip.amber{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 45%,var(--line))}.chip.amber .d{background:var(--amber)}
+.sev{display:inline-grid;place-items:center;width:24px;height:22px;border-radius:6px;font:700 12px var(--mono);border:1px solid var(--line);color:var(--ink2)}
+.sev.s3{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 50%,var(--line))}
+.sev.s2{color:var(--ink)}
+.sev.s1{color:var(--faint)}
+.tag{font:700 10.5px var(--ui);letter-spacing:.12em;text-transform:uppercase;padding:3px 7px;border-radius:5px;background:color-mix(in srgb,var(--ink) 10%,var(--panel));color:var(--ink2)}
+.ic{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.field{height:34px;border:1px solid var(--line);border-radius:8px;background:color-mix(in srgb,var(--bg) 55%,var(--panel));display:flex;align-items:center;gap:8px;padding:0 11px;color:var(--muted);font-size:13px}
+kbd{font:600 10.5px var(--mono);padding:2px 5px;border:1px solid var(--line);border-radius:4px;color:var(--muted)}
+
+/* ---------- mock window ---------- */
+.win{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg);box-shadow:0 18px 40px #0005}
+[data-theme=light] .win{box-shadow:0 14px 34px #0001}
+.win-body{padding:20px 22px 24px}
+.phead{display:flex;align-items:flex-start;gap:14px;margin-bottom:16px}
+.phead .ptile{width:42px;height:42px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--ink) 8%,var(--panel));border:1px solid var(--line);color:var(--ink2)}
+.phead h1{font-size:30px}.phead .sub{color:var(--muted);font-size:13.5px;margin-top:3px}
+.phead .acts{margin-left:auto;display:flex;gap:8px}
+.label-today{display:inline-block;margin:0 0 8px;font:700 10.5px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+
+/* ---------- chrome: today ---------- */
+.ch-today .r1{display:flex;align-items:center;gap:16px;padding:10px 18px;background:var(--panel)}
+.ch-today .r2{display:flex;gap:6px;padding:0 14px 10px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ch-today .r2 .grp{display:flex;gap:2px;padding:3px;border-radius:9px;background:color-mix(in srgb,var(--ink) 4%,var(--panel))}
+.ch-today .r2 span{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:7px;font-size:13px;color:var(--ink2)}
+.ch-today .r2 span .ic{color:var(--accent-text)}
+.ch-today .r2 span.on{background:color-mix(in srgb,var(--ink) 12%,var(--panel));color:var(--ink);font-weight:600}
+.ch-today .r3{display:flex;align-items:center;gap:12px;padding:8px 18px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.ch-today .rev{margin-left:auto;display:flex;gap:10px}
+.ch-today .revb{height:36px;padding:0 14px;border:1px solid #b8913c;border-radius:9px;color:var(--amber);display:flex;align-items:center;gap:8px;font:700 italic 16px var(--cond);text-transform:uppercase}
+.logo{display:flex;align-items:center;gap:10px}
+.logo i{width:34px;height:34px;border-radius:9px;background:var(--accent);display:grid;place-items:center}
+.logo i:after{content:'';width:14px;height:16px;border:2.5px solid #fff;border-radius:3px}
+.logo b{font:700 italic 24px var(--cond);letter-spacing:.02em;text-transform:uppercase}
+.logo small{display:block;font:700 9px var(--ui);letter-spacing:.16em;color:var(--muted);text-transform:uppercase;margin-top:-2px}
+.measure{display:flex;align-items:center;gap:8px;margin:8px 0 18px;font:600 11.5px var(--mono);color:var(--faint)}
+.measure:before,.measure:after{content:'';flex:1;height:1px;background:var(--line)}
+
+/* ---------- chrome A: pit wall bar ---------- */
+.ch-a{display:flex;align-items:center;gap:6px;height:56px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.ch-a .logo b{font-size:21px}.ch-a .logo i{width:30px;height:30px}
+.collpill{display:flex;align-items:center;gap:8px;height:30px;padding:0 10px 0 9px;margin:0 14px 0 10px;border:1px solid var(--line);border-radius:8px;font-size:12.5px;color:var(--ink2)}
+.collpill .d{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.ch-a nav{display:flex;gap:2px}
+.ch-a nav span{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 11px;border-radius:7px;font-size:13.5px;color:var(--muted)}
+.ch-a nav span .ic{color:var(--muted)}
+.ch-a nav span.on{color:var(--ink);background:color-mix(in srgb,var(--ink) 10%,var(--panel));font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.ch-a nav span.on .ic{color:var(--accent)}
+.ch-a nav .sep{width:1px;height:20px;background:var(--line);margin:6px 6px;padding:0}
+.ch-a .tools{margin-left:auto;display:flex;gap:8px;align-items:center}
+.menu{position:absolute;top:48px;right:0;width:270px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 14px 30px #0006;padding:6px;z-index:3}
+.menu .it{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:7px}
+.menu .it:hover{background:color-mix(in srgb,var(--ink) 7%,var(--panel))}
+.menu .it small{display:block;color:var(--muted);font-size:12px}
+.menu .eye{padding:6px 10px 4px;display:block}
+
+/* ---------- chrome B: paddock rail ---------- */
+.ch-b{display:grid;grid-template-columns:232px 1fr;min-height:560px}
+.rail{background:var(--panel);border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px}
+.rail .logo{padding:2px 6px 12px}
+.rail .logo b{font-size:21px}.rail .logo i{width:30px;height:30px}
+.rail .eye{padding:12px 10px 5px}
+.rail a{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:7px;color:var(--ink2);font-size:13.5px;text-decoration:none}
+.rail a .ic{color:var(--muted)}
+.rail a .n{margin-left:auto;font:600 11.5px var(--mono);color:var(--faint)}
+.rail a .n.warn{color:var(--amber)}
+.rail a.on{background:color-mix(in srgb,var(--ink) 10%,var(--panel));color:var(--ink);font-weight:600;box-shadow:inset 3px 0 0 var(--accent)}
+.rail a.on .ic{color:var(--accent)}
+.rail .foot{margin-top:auto;padding:10px;border-top:1px solid var(--line2);font-size:12px;color:var(--muted)}
+.rail .collpill{margin:0 4px 10px}
+.ch-b .main{padding:16px 22px}
+.topline{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+
+/* ---------- chrome C: timing ticker ---------- */
+.ch-c{background:var(--panel);border-bottom:1px solid var(--line)}
+.ch-c .top{display:flex;align-items:center;gap:12px;padding:8px 16px 0}
+.ch-c .top .logo b{font-size:19px}.ch-c .top .logo i{width:26px;height:26px}
+.tick{display:grid;grid-template-columns:repeat(9,1fr) auto;gap:0;margin-top:8px;border-top:1px solid var(--line2)}
+.tick .t{padding:8px 12px 9px;border-right:1px solid var(--line2);position:relative;min-width:0}
+.tick .t .nm{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.tick .t .fig{font:600 19px var(--mono);margin-top:1px;color:var(--ink);letter-spacing:-.01em}
+.tick .t .fig small{font:500 11px var(--ui);color:var(--muted);margin-left:4px}
+.tick .t .fig.warn{color:var(--amber)}
+.tick .t .fig.quiet{color:var(--faint)}
+.tick .t.on{background:color-mix(in srgb,var(--ink) 8%,var(--panel))}
+.tick .t.on:after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:3px;background:var(--accent)}
+.tick .t.on .nm{color:var(--ink);font-weight:600}
+.tick .more{display:flex;align-items:center;padding:0 14px;color:var(--muted);font-size:13px;gap:6px}
+
+/* ---------- garage ---------- */
+.ctrl{display:flex;align-items:center;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.gs{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.gs span{height:26px;display:inline-flex;align-items:center;gap:6px;padding:0 10px;border-radius:6px;font-size:12.5px;color:var(--muted)}
+.gs span.on{background:color-mix(in srgb,var(--ink) 12%,var(--panel));color:var(--ink);font-weight:600}
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(4,1fr)}.g5{grid-template-columns:repeat(5,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g2{grid-template-columns:repeat(2,1fr)}
+.ph{position:relative;aspect-ratio:4/3;background:#1c1f24;overflow:hidden}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.gc{background:var(--panel);border:1px solid var(--line);border-radius:11px;overflow:hidden;position:relative}
+.gc .ttl{padding:10px 12px 0;font:700 italic 17px var(--cond);text-transform:uppercase;line-height:1.05}
+.gc .meta{padding:3px 12px 11px;font-size:12.5px;color:var(--muted)}
+.gc .meta b{color:var(--ink2);font-weight:600}
+.gc.today .rows{padding:6px 12px 10px;font-size:11.5px;color:var(--muted)}
+.gc.today .rows div{display:flex;justify-content:space-between}
+.gc.today .rows div b{color:var(--ink2);font-weight:500}
+.gc.today .ft{display:flex;align-items:center;gap:6px;padding:8px 12px;border-top:1px solid var(--line2)}
+.gc.today .ft .bin{margin-left:auto;color:var(--accent-text)}
+.gc .over{position:absolute;inset:0 0 auto 0;display:flex;justify-content:space-between;padding:8px}
+.gc .badge{font:700 10px var(--ui);letter-spacing:.1em;text-transform:uppercase;padding:4px 7px;border-radius:5px;background:#0d1014cc;color:#e8e6e1;backdrop-filter:blur(4px)}
+.gc .badge.amber{color:#f3c97e}
+.gc .hov{position:absolute;right:8px;top:8px;display:flex;gap:6px;opacity:0;transition:opacity .15s}
+.gc:hover .hov{opacity:1}
+.gc .hov span{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;background:#0d1014cc;color:#e8e6e1}
+.gc:hover{border-color:color-mix(in srgb,var(--ink) 22%,var(--line))}
+.mtable{width:100%;border-collapse:collapse;font-size:13px}
+.mtable th{font:700 10.5px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+.mtable td{padding:7px 10px;border-bottom:1px solid var(--line2);vertical-align:middle}
+.mtable tr.sel td{background:color-mix(in srgb,var(--accent) 7%,var(--panel))}
+.mtable .thumb{width:58px;height:38px;border-radius:5px;overflow:hidden}
+.mtable .thumb img{width:100%;height:100%;object-fit:cover}
+.cb{width:17px;height:17px;border:1.5px solid var(--line);border-radius:4px;display:inline-grid;place-items:center;font-size:11px}
+.cb.on{background:var(--accent-fill);border-color:var(--accent-fill);color:#fff}
+.bulkbar{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel);margin-bottom:10px;font-size:13px}
+.spot{display:grid;grid-template-columns:1.5fr 1fr;gap:0;border-radius:12px;overflow:hidden;border:1px solid var(--line);margin-bottom:16px;background:var(--panel)}
+.spot .ph{aspect-ratio:auto;height:250px}
+.spot .txt{padding:20px 22px;display:flex;flex-direction:column;gap:8px}
+.spot .txt h2{font-size:38px}
+/* shelves */
+.shelf{margin-bottom:18px}
+.shelf .sh{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}
+.shelf .sh h3{font-size:22px}
+.shelf .rowc{display:grid;grid-auto-flow:column;grid-auto-columns:200px;gap:12px;overflow:hidden;padding-bottom:14px;position:relative}
+.shelf .rowc:after{content:'';position:absolute;left:0;right:0;bottom:0;height:8px;border-radius:3px;background:linear-gradient(color-mix(in srgb,var(--ink) 14%,var(--panel)),color-mix(in srgb,var(--ink) 6%,var(--panel)));box-shadow:0 4px 10px #0004}
+.shelf .gc .ttl{font-size:15px}
+.twin{display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px dashed color-mix(in srgb,var(--amber) 55%,var(--line));border-radius:10px;margin-bottom:16px;font-size:13px}
+.twin .pair{display:flex;gap:4px}
+.twin .pair div{width:54px;height:36px;border-radius:5px;overflow:hidden}
+.twin .pair img{width:100%;height:100%;object-fit:cover}
+
+/* ---------- empty states ---------- */
+.zero-row{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid var(--line);border-radius:11px;background:var(--panel);overflow:hidden}
+.zero-row>div{padding:14px 16px;border-right:1px solid var(--line2)}
+.zero-row>div:last-child{border-right:0}
+.digits{display:flex;gap:4px;margin:8px 0 4px}
+.digits i{font:700 normal 20px var(--mono);width:22px;height:30px;display:grid;place-items:center;border-radius:4px;background:#0d1014;color:#e8e6e1}
+.statline{display:flex;gap:0;border:1px solid var(--line);border-radius:11px;background:var(--panel);overflow:hidden}
+.statline>div{padding:14px 18px;border-right:1px solid var(--line2)}
+.statline .big{font:600 30px var(--mono);line-height:1}
+.statline .next{flex:1;display:flex;align-items:center;gap:12px;border-right:0;color:var(--ink2);font-size:13px}
+.drawers{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.drw{border:1px solid var(--line);border-radius:9px;padding:10px;background:color-mix(in srgb,var(--ink) 3%,var(--panel));font-size:12.5px}
+.drw b{display:block;font-weight:600;color:var(--ink2)}
+.drw .bar{height:5px;border-radius:3px;background:color-mix(in srgb,var(--ink) 10%,var(--panel));margin-top:9px}
+.stocktake{display:grid;grid-template-columns:240px 1fr;gap:16px}
+.st-list a{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;color:var(--ink2);font-size:13.5px;text-decoration:none}
+.st-list a .n{margin-left:auto;font:600 11.5px var(--mono);color:var(--faint)}
+.st-list a.on{background:color-mix(in srgb,var(--ink) 10%,var(--panel));color:var(--ink);font-weight:600;box-shadow:inset 3px 0 0 var(--accent)}
+.pickrow{display:grid;grid-template-columns:44px 1fr 150px 118px;gap:12px;align-items:center;padding:9px 14px;border-top:1px solid var(--line2)}
+.pickrow:first-child{border-top:0}
+.pickrow .pi{width:44px;height:34px;border-radius:6px;background:#f3f2ee;display:grid;place-items:center;color:#2b2f36}
+.pickrow .nm{font-weight:600;font-size:13.5px}.pickrow .rf{font:500 11.5px var(--mono);color:var(--muted)}
+.step{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:7px;height:30px;overflow:hidden}
+.step span{width:30px;text-align:center;color:var(--muted)}.step b{width:36px;text-align:center;font:600 13px var(--mono);border-left:1px solid var(--line2);border-right:1px solid var(--line2);line-height:28px}
+.pickrow.have{background:color-mix(in srgb,var(--ok) 6%,var(--panel))}
+.bench{display:flex;align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-top:12px;font-size:13px}
+
+/* ---------- shopping ---------- */
+.sl{display:grid;grid-template-columns:240px 1fr;gap:16px}
+.jobh{display:flex;align-items:center;gap:12px;padding:10px 14px;background:color-mix(in srgb,var(--ink) 4%,var(--panel));border-bottom:1px solid var(--line2)}
+.jobh .th{width:52px;height:36px;border-radius:5px;overflow:hidden}.jobh .th img{width:100%;height:100%;object-fit:cover}
+.jobh h4{font-size:16px}
+.si{display:grid;grid-template-columns:22px 38px 1fr 100px 28px;gap:12px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line2)}
+.si:last-child{border-bottom:0}
+.si .pi{width:38px;height:30px;border-radius:5px;background:#f3f2ee;display:grid;place-items:center;color:#2b2f36}
+.si .nm{font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.si .rf{font:500 11.5px var(--mono);color:var(--muted)}
+.si .q{font:600 13px var(--mono);text-align:right;color:var(--ink2)}
+.si.done .nm{text-decoration:line-through;color:var(--muted)}
+.si .more{color:var(--muted);text-align:center}
+.doneline{display:flex;align-items:center;gap:8px;padding:9px 14px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line)}
+.shopcol{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;align-items:start}
+.shopcard .hd{justify-content:space-between}
+.shopcard .tot{font:600 22px var(--mono)}
+.chipjob{font-size:11px;color:var(--muted)}
+.tear{height:10px;background:radial-gradient(circle at 6px -2px,var(--bg) 6px,transparent 6.5px) 0 0/12px 10px repeat-x;margin-top:-1px}
+
+/* ---------- settings ---------- */
+.safe{display:grid;grid-template-columns:repeat(4,1fr)}
+.safe>div{padding:14px 16px;border-right:1px solid var(--line2);display:flex;flex-direction:column;gap:6px}
+.safe>div:last-child{border-right:0}
+.safe h4{font:600 13.5px var(--ui);text-transform:none;font-style:normal;letter-spacing:0;display:flex;gap:8px;align-items:center}
+.safe p{font-size:12.5px;color:var(--muted)}
+.safe .acts{margin-top:auto;padding-top:6px;display:flex;gap:6px}
+.safe .warn{background:color-mix(in srgb,var(--amber) 6%,var(--panel))}
+.ok-i{color:var(--ok)}.warn-i{color:var(--amber)}
+.sheet{border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.sheet .r{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:10px 14px;border-top:1px solid var(--line2)}
+.sheet .r:first-child{border-top:0}
+.sheet .r b{font-weight:600;font-size:13.5px}.sheet .r small{display:block;color:var(--muted);font-size:12px}
+.sheet .r .v{font:600 13px var(--mono);color:var(--ink2);text-align:right}
+.sectt{display:flex;align-items:baseline;gap:10px;margin:18px 0 8px}
+.sectt h3{font-size:22px}
+.sectt h3.red{color:var(--accent)}
+.path{display:flex;align-items:center;gap:8px;font:500 12px var(--mono);color:var(--ink2);padding:8px 10px;border:1px solid var(--line2);border-radius:7px;background:color-mix(in srgb,var(--bg) 50%,var(--panel))}
+.storebar{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:6px 0 8px;gap:2px}
+.storebar i{display:block}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.legend span{display:inline-flex;gap:6px;align-items:center}.legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.before-after{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.ba-col>.label-today{display:block}
+.callout{display:flex;gap:12px;padding:11px 14px;border-radius:9px;font-size:13px}
+.callout.redline{border-left:3px solid var(--accent);background:color-mix(in srgb,var(--ink) 4%,var(--panel))}
+.callout.note{border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 3%,var(--panel))}
+.callout.warn{border:1px solid color-mix(in srgb,var(--amber) 45%,var(--line));background:color-mix(in srgb,var(--amber) 7%,var(--panel))}
+
+/* ---------- findings ---------- */
+.fgrid{display:grid;grid-template-columns:1.35fr 1fr;gap:18px;align-items:start}
+.find{display:grid;grid-template-columns:30px 1fr;gap:12px;padding:13px 16px;border-top:1px solid var(--line2)}
+.find:first-child{border-top:0}
+.find h4{font:600 14px var(--ui);text-transform:none;font-style:normal;letter-spacing:0}
+.find p{font-size:13px;color:var(--ink2);margin-top:3px}
+.find .pr{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.find .pr span{font-size:11px;color:var(--muted);border:1px solid var(--line2);border-radius:5px;padding:1px 6px}
+.find .fix{margin-top:6px;font-size:13px;color:var(--ink)}
+.find .fix b{font-weight:600}
+.find a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--line);cursor:pointer}
+.score td{padding:8px 12px;border-top:1px solid var(--line2);font-size:13px;vertical-align:top}
+.score th{padding:9px 12px;font:700 10.5px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);text-align:left}
+.score{width:100%;border-collapse:collapse}
+.verdict{font:700 10.5px var(--ui);letter-spacing:.1em;text-transform:uppercase;padding:3px 7px;border-radius:5px;white-space:nowrap}
+.verdict.keep{color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--panel))}
+.verdict.small{color:var(--ink2);background:color-mix(in srgb,var(--ink) 10%,var(--panel))}
+.verdict.remake{color:var(--amber);background:color-mix(in srgb,var(--amber) 13%,var(--panel))}
+.good li{margin:6px 0;font-size:13px;color:var(--ink2)}
+.good li b{color:var(--ink);font-weight:600}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid var(--line);border-radius:11px;background:var(--panel);overflow:hidden;margin-bottom:18px}
+.kpis>div{padding:14px 16px;border-right:1px solid var(--line2)}.kpis>div:last-child{border-right:0}
+.kpis .big{font:600 30px var(--mono);line-height:1.05;margin-top:4px}
+.kpis small{color:var(--muted);font-size:12.5px}
+
+/* ---------- house rules ---------- */
+.rules{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+.rule .bd{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.rule .side{border:1px solid var(--line2);border-radius:9px;padding:12px;background:var(--bg);min-height:120px}
+.rule .side .label-today{margin-bottom:10px}
+.wordlist td{padding:7px 10px;border-top:1px solid var(--line2);font-size:13px}
+.wordlist td:first-child{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--faint)}
+.wordlist td:nth-child(2){font-weight:600}
+.wordlist td:last-child{color:var(--muted);font-size:12.5px}
+@media (max-width:1100px){.intro,.fgrid,.rules,.before-after{grid-template-columns:1fr}.g5{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(2,1fr)}.safe{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="switch">
+  <span class="title">Paddock · critique &amp; elevation</span>
+  <b>Show</b>
+  <span class="seg" id="secs">
+    <button data-sec="findings" class="on">Findings</button>
+    <button data-sec="chrome">1 · App bar</button>
+    <button data-sec="garage">2 · Garage</button>
+    <button data-sec="empty">3 · Empty &amp; zero</button>
+    <button data-sec="shop">4 · Shopping List</button>
+    <button data-sec="settings">5 · Settings &amp; data</button>
+    <button data-sec="rules">6 · House rules</button>
+  </span>
+  <b>Theme</b>
+  <span class="seg" id="theme"><button data-t="dark" class="on">Dark</button><button data-t="light">Light</button></span>
+</div>
+<div class="page" id="page"></div>
+
+<script>
+/* ===== sample data (made up) ===== */
+const CARS=[
+ {id:'p917',n:'Porsche 917K',no:'23',m:'Slot.it',s:'1:32',cls:'Group 5',a:'#ecebe6',b:'#c8323a'},
+ {id:'r8',n:'Audi R8 LMS',no:'4',m:'Scalextric',s:'1:32',cls:'GT3',a:'#ecebe6',b:'#2b2f36'},
+ {id:'z4',n:'BMW Z4 GT3',no:'19',m:'Carrera',s:'1:32',cls:'GT3',a:'#2f6fd6',b:'#f1f1f1'},
+ {id:'gt40',n:'Ford GT40 Mk II',no:'2',m:'Fly',s:'1:32',cls:'Group 6',a:'#8fc8e8',b:'#f08a24',ws:1},
+ {id:'str',n:'Lancia Stratos HF',no:'1',m:'Ninco',s:'1:32',cls:'Rally',a:'#f4f4f2',b:'#2f8a48'},
+ {id:'m8d',n:'McLaren M8D',no:'5',m:'Revell',s:'1:32',cls:'Can-Am',a:'#f08a24',b:'#f3f0e8'},
+ {id:'slr',n:'Mercedes 300 SLR',no:'722',m:'Scalextric',s:'1:32',cls:'Classic',a:'#c9ccd1',b:'#8a929c'},
+ {id:'f312',n:'Ferrari 312 PB',no:'3',m:'Slot.it',s:'1:32',cls:'Group 5',a:'#c8323a',b:'#f3f0e8',ws:1},
+ {id:'a33',n:'Alfa Romeo 33/3',no:'36',m:'Policar',s:'1:32',cls:'Group 6',a:'#3a6fb0',b:'#ecebe6'},
+ {id:'c7',n:'Corvette C7.R',no:'3',m:'Carrera',s:'1:32',cls:'GTE',a:'#f1c232',b:'#1d2229'},
+ {id:'p962',n:'Porsche 962C',no:'17',m:'Slot.it',s:'1:32',cls:'Group C',a:'#f3f0e8',b:'#1f5fb0'},
+ {id:'p962b',n:'Slot.it Porsche 962C',no:'17',m:'Slot.it',s:'1:32',cls:'Group C',a:'#f3f0e8',b:'#1f5fb0'}];
+const C=id=>CARS.find(c=>c.id===id);
+const cache={};
+function photo(id,w=480,h=360){const k=id+w;if(cache[k])return cache[k];const c=C(id);
+ const cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d');
+ const g=x.createLinearGradient(0,0,w,h);g.addColorStop(0,'#3a3d43');g.addColorStop(1,'#16181c');x.fillStyle=g;x.fillRect(0,0,w,h);
+ x.strokeStyle='rgba(255,255,255,.06)';for(let i=0;i<w;i+=22){x.beginPath();x.moveTo(i,0);x.lineTo(i-60,h);x.stroke()}
+ x.fillStyle='rgba(255,255,255,.08)';x.fillRect(0,h*.78,w,3);
+ x.save();x.translate(w/2,h*.55);const sc=Math.min(w/480,h/360);x.scale(sc,sc);x.rotate(.1);x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=26;x.shadowOffsetY=12;
+ x.fillStyle='#0c0e12';[[-130,-78],[-130,52],[70,-78],[70,52]].forEach(([a,b])=>{x.beginPath();x.roundRect(a,b,60,26,8);x.fill()});
+ x.fillStyle=c.a;x.beginPath();x.roundRect(-170,-60,340,120,50);x.fill();x.shadowColor='transparent';
+ x.fillStyle=c.b;x.fillRect(-170,-14,340,28);x.fillRect(-172,-66,22,132);
+ x.fillStyle='rgba(12,16,22,.85)';x.beginPath();x.ellipse(40,0,46,38,0,0,Math.PI*2);x.fill();
+ x.fillStyle='#fff';x.beginPath();x.arc(-70,0,26,0,Math.PI*2);x.fill();x.fillStyle='#111';x.font='bold 22px Consolas';x.textAlign='center';x.textBaseline='middle';x.fillText(c.no,-70,1);x.restore();
+ return cache[k]=cv.toDataURL('image/jpeg',.82)}
+const img=(id,w,h)=>`<img src="${photo(id,w,h)}" alt="">`;
+
+/* ===== icons (simple strokes) ===== */
+const P={home:'M3 11l9-7 9 7v9h-6v-6H9v6H3z',car:'M4 15l2-6h12l2 6v4H4zM7 19v1M17 19v1M4 15h16',box:'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
+ cart:'M3 4h2l3 11h10l2-8H7M9 20h.01M17 20h.01',build:'M4 7h16v10H4zM8 7v10M16 7v10',wrench:'M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9a4 4 0 0 0-2-2z',
+ book:'M5 4h10a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4zM9 4v12',link:'M9 15l6-6M8 12l-2 2a3 3 0 0 0 4 4l2-2M16 12l2-2a3 3 0 0 0-4-4l-2 2',
+ swap:'M4 8h14l-3-3M20 16H6l3 3',gear:'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2',
+ search:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',inbox:'M4 13l3-8h10l3 8v6H4zM4 13h5l1 2h4l1-2h5',plus:'M12 5v14M5 12h14',
+ dots:'M5 12h.01M12 12h.01M19 12h.01',star:'M12 3l2.7 5.6 6 .9-4.4 4.2 1 6L12 17l-5.4 2.8 1-6L3.3 9.5l6-.9z',open:'M7 17L17 7M9 7h8v8',
+ check:'M5 12l5 5 9-10',warn:'M12 4l9 16H3zM12 10v4M12 17h.01',bin:'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',chev:'M9 6l6 6-6 6',down:'M6 9l6 6 6-6',
+ eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',grid:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',list:'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+ copy:'M9 9h11v11H9zM5 15V4h11',shelf:'M3 6h18M3 12h18M3 18h18',tag:'M3 12V3h9l9 9-9 9z'};
+const ic=(k,cls='ic')=>`<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[k]}"/></svg>`;
+
+/* ===== shared bits ===== */
+const logo=(small=true)=>`<div class="logo"><i></i><div><b>Paddock</b>${small?'':'<small>Collection &amp; workshop</small>'}</div></div>`;
+const NAV=[['Overview','home'],['Showroom','car'],['Cars','car'],['Parts','box'],['Shopping List','cart'],['Build from Scratch','build'],['Workshop','wrench'],['Library','book'],['Connections','link'],['Import & Export','swap'],['Settings','gear']];
+const opts=(id,list)=>`<div class="opts"><span class="eye">Option</span><span class="seg" data-opts="${id}">${list.map((l,i)=>`<button data-o="${i}" class="${i===1?'on':''}">${l}</button>`).join('')}</span></div>`;
+const optnote=(t,b)=>`<div class="optnote"><b>${t}</b><div>${b}</div></div>`;
+const intro=(h,lead,why)=>`<div class="intro"><div><h2>${h}</h2><p class="lead">${lead}</p></div><div class="why"><b>Grounded in</b>${why}</div></div>`;
+
+/* ===== 0 · Findings ===== */
+const F=[
+ [3,'The same cars live on two pages','Showroom and Cars both open on a grid of every car with the same photos, names and scale. Only the buttons differ, so people have to learn which page does what.',['H4 Consistency','Mental model','Law of Similarity'],'One <b>Garage</b> with a Display / Manage switch.','garage'],
+ [3,'Empty and zero data shown as full structure','Parts with no stock draws 11 drawers, about 60 empty part-type tiles and “0 part records · Ready for your first part” eleven times. Overview gives “0 owned part types” and “0 service reminders” the same weight as real numbers, and the car page has two split-flap counters reading 0000. It is the same problem you saw on the Workshop page.',['Blank-slate pattern','H8 Minimalist','Signal-to-noise'],'Hide zero tiles and turn an empty page into its first task.','empty'],
+ [3,'The backup warning reads as current when the problem is old','Settings says “The last backup did not work · not enough free disk space”, while the strip below shows plenty of free space. The message describes a failure from the past as if it were happening now and doesn’t say the fix may already be there.',['H1 System status','H9 Recover from errors'],'Date the failure, compare it with today’s free space, and offer “Back up now to clear this”.','settings'],
+ [3,'Three bars of chrome before any content','The brand row, an 11-item nav in four unlabelled groups and a database bar together take about 165 px on every page. The database bar is for a choice most people never change. All 11 destinations look equally important.',['Hick’s Law','H8 Minimalist','Sovereign posture'],'One 56 px bar, or a side rail, with the office pages grouped.','chrome'],
+ [2,'“Library” means three different things','The <i>Library</i> page holds reusable spellings and the parts catalogue. Settings › <i>Library file</i> is the database Timing shares, and Connections mentions a <i>shared local library</i>. One word, three meanings.',['IA labelling','H2 Real-world match'],'Rename the page <b>Names &amp; lists</b> and keep “library” for the file.','rules'],
+ [2,'Shopping List repeats a list picker on every row','Every row has a full “Shopping list” dropdown that cuts off the job name (“Rebuild Porscl…”), plus a stepper and a bin. The rows are grouped by job in the side list but not in the main list, so the job name is repeated on every line.',['Law of Proximity','Excise','Common region'],'Group rows under job headers and move “Move to list” into ⋯.','shop'],
+ [2,'Too many red accents','Red is used for a section title (Settings › Automatic backups), for information callouts (Parts, Library, Connections), for four primary buttons on Import &amp; Export and for every nav icon. The Review button is gold-outlined even when nothing is waiting. With so much red and gold, the one thing that matters on each screen no longer stands out.',['Von Restorff','Rule 1: one accent'],'One primary per screen; titles and callouts stay neutral.','rules'],
+ [2,'Delete sits on every card and row','A red bin on each of 48 car cards and on each shopping row puts a dangerous, rare action next to the one you use all the time.',['H5 Error prevention','“Hide the ejector seat”'],'Move it to ⋯ or to the car page; keep undo.','garage'],
+ [2,'Backups live in two places','Import &amp; Export has “Back up this database” and “Restore a backup”. Settings has “Back up now” twice (Backups and Library file). It is the same action under three names.',['H4 Consistency','IA: one home per thing'],'Settings owns backups; Import &amp; Export links there.','settings'],
+ [2,'Engine words on Settings','“Logical collection”, “Working metadata / limit”, “Media retained for recovery &amp; sync”, “SQLite keeps the preceding committed revision internally”.',['H2 Real-world match','Plain words rule'],'Show one storage bar (photos, records, free space); put the rest under “Only if you need it”.','settings'],
+ [1,'Labels repeated on every car card','“Manufacturer” and “Scale” labels appear on all 48 cards, where the values alone (“NSR · 1:32”) say enough.',['Data-ink ratio','H8'],'One meta line per card.','garage'],
+ [1,'Seven buttons on the car page','Record work, Edit details, Add setup, Rebuild, Compare, Google and More. “Google” names a company, not the action.',['Hick’s Law','Labels describe the action'],'Record work + Edit, with the rest in More; rename it “Search the web”.','rules'],
+ [1,'A page with only one car on it','With 48 per page, a 49-car collection leaves one car alone on page 2.',['Excise'],'Let the last page absorb a small overflow, or default to “All”.','garage'],
+ [1,'The welcome card stays forever','“Just for admiring your collection…” keeps the best top-right spot on Overview long after the first day.',['H8','Happy talk'],'Show it only while the collection is new; you can already customise it.','empty']];
+function secFindings(){
+ const sc=[['App bar (every page)','Three bars, 11 equal links','remake','chrome'],['Showroom + Cars','Same grid twice','remake','garage'],['Shopping List','Picker on every row','remake','shop'],['Overview','Zero tiles, permanent welcome','small','empty'],['Parts (empty)','Structure without content','small','empty'],['Car page','Action stack, 0000 counters','small','rules'],['Settings','Stale warning, jargon, red title','small','settings'],['Import & Export','Four red primaries, backups twice','small','rules'],['Library','Name clash, button ×14','small','rules'],['Connections','Fine; thin page','keep',''],['Build from Scratch','Strong diagram','keep',''],['Workshop','Just rebuilt (1.10.1)','keep','']];
+ const sevCount=n=>F.filter(f=>f[0]===n).length;
+ return `${intro('What I found','I went through every page with your real library open, read-only, against Nielsen’s heuristics, the UX laws, an excise and posture check, the information architecture and the wording. The theme isn’t the problem: Barlow titles, mono figures, graphite surfaces and the red accent already feel like one family. Most issues are about <b>what is shown when there is nothing to show</b>, <b>duplication</b> and <b>too much red</b>.','Design-critique skill: Nielsen H1–H10 with severity 0–4, the Laws of UX, the excise audit and IA labelling. Design-elevation skill: hierarchy, data-ink and accent discipline, translated into <b>SlotForge Graphite</b> rather than Tailwind colours, so the theme stays exactly as it is.')}
+ <div class="kpis"><div><span class="eye">Findings</span><div class="big">${F.length}</div><small>across 12 screens</small></div><div><span class="eye">Major · 3</span><div class="big" style="color:var(--amber)">${sevCount(3)}</div><small>cause real friction</small></div><div><span class="eye">Minor · 2</span><div class="big">${sevCount(2)}</div><small>worth fixing in a redesign</small></div><div><span class="eye">Cosmetic · 1</span><div class="big quiet" style="color:var(--muted)">${sevCount(1)}</div><small>polish</small></div></div>
+ <div class="fgrid">
+  <div class="card"><div class="hd"><h3>Ranked findings</h3><span class="muted small">severity · what · why · fix</span></div><div class="bd" style="padding:4px 0 0">
+  ${F.map(f=>`<div class="find"><span class="sev s${f[0]}" title="Severity ${f[0]}">${f[0]}</span><div><h4>${f[1]}</h4><p>${f[2]}</p><div class="pr">${f[3].map(x=>`<span>${x}</span>`).join('')}</div><div class="fix"><span class="muted">Fix:</span> ${f[4]} ${f[5]?`<a data-go="${f[5]}">See preview →</a>`:''}</div></div></div>`).join('')}
+  </div></div>
+  <div class="stack">
+   <div class="card"><div class="hd"><h3>Per screen</h3></div><div class="bd" style="padding:6px 0 4px"><table class="score"><tr><th>Screen</th><th>Main issue</th><th>Verdict</th></tr>
+   ${sc.map(r=>`<tr><td>${r[3]?`<a data-go="${r[3]}" style="color:var(--ink);cursor:pointer">${r[0]}</a>`:r[0]}</td><td class="muted">${r[1]}</td><td><span class="verdict ${r[2]}">${r[2]==='keep'?'Keep':r[2]==='small'?'Small redesign':'Remake'}</span></td></tr>`).join('')}</table></div></div>
+   <div class="card"><div class="hd"><h3>Already working well</h3></div><div class="bd"><ul class="good" style="margin:0;padding-left:18px">
+    <li><b>Car page hero and “Record to beat”:</b> the title states the finding, the figure is in mono, and the next step is one click away.</li>
+    <li><b>Ctrl K palette:</b> it shows the shortcut next to each command, so people learn the shortcuts as they go.</li>
+    <li><b>Settings safety check:</b> it answers the question people actually have, “Is my data safe?”.</li>
+    <li><b>Build from Scratch diagram:</b> you pick parts on the chassis itself, which is quicker than filling in a form.</li>
+    <li><b>Workshop pit lane:</b> the photo leads each box, as you asked. I left it alone.</li>
+    <li><b>Type trio is consistent</b> on every page: Barlow titles, Segoe text, mono numbers.</li></ul></div></div>
+   <div class="why"><b>How to read the previews</b>Each section shows <i>today</i> next to two or three options. A is the smallest change; later options go further. Nothing has been coded into the app. The theme switch at the top re-checks every option in light mode.</div>
+  </div>
+ </div>`}
+
+/* ===== 1 · App bar ===== */
+function chromeToday(){return `<div class="ch-today"><div class="r1">${logo(false)}<div class="rev"><div class="field" style="width:170px">${ic('search')} Search… <kbd style="margin-left:auto">Ctrl K</kbd></div><div class="revb">${ic('inbox')} Review</div></div></div>
+ <div class="r2">${[[0],[1,2,3,4],[5,6,7],[8,9,10]].map(g=>`<div class="grp">${g.map(i=>`<span class="${i===2?'on':''}">${ic(NAV[i][1])}${NAV[i][0]}</span>`).join('')}</div>`).join('')}</div>
+ <div class="r3">Database <span class="field" style="height:26px;width:170px">My collection ${ic('down')}</span> Local database <span style="margin-left:auto;color:var(--ok)">● Saved on this computer</span></div></div>`}
+function pageStub(){return `<div class="win-body" style="padding-top:16px"><div class="phead"><span class="ptile">${ic('car')}</span><div><h1>Garage</h1><p class="sub">49 cars · 2 on the wishlist</p></div></div>
+ <div class="grid g5">${CARS.slice(0,5).map(c=>`<div class="gc"><div class="ph">${img(c.id,320,240)}</div><div class="ttl">${c.n}</div><div class="meta">${c.m} · ${c.s}</div></div>`).join('')}</div></div>`}
+function secChrome(){
+ const A=`${optnote('A · Pit wall bar','One 56 px row. The everyday pages come first, and the four office pages (Names &amp; lists, Connections, Import &amp; Export, Settings) sit behind <b>Office</b>. The database bar becomes a small collection pill, which also opens the switcher. Review shows only when something is waiting. You get about 110 px of every page back.')}
+ <div class="win"><div class="ch-a" style="position:relative">${logo()}<span class="collpill"><span class="d"></span>My collection ${ic('down')}</span>
+ <nav>${[['Overview','home'],['Garage','car',1],['Parts','box'],['Workshop','wrench'],['Build','build'],['Shopping','cart']].map(n=>`<span class="${n[2]?'on':''}">${ic(n[1])}${n[0]}</span>`).join('')}<span class="sep"></span><span>${ic('gear')}Office ${ic('down')}</span></nav>
+ <div class="tools"><div class="field" style="width:200px">${ic('search')} Search… <kbd style="margin-left:auto">Ctrl K</kbd></div></div>
+ <div class="menu" style="right:240px"><span class="eye">Office</span>${[['book','Names &amp; lists','Spellings, catalogue, custom fields'],['link','Connections','Dealership Mode, Paddock Portal'],['swap','Import &amp; Export','Spreadsheets, car files, catalogue kits'],['gear','Settings','Backups, theme, library file','<span class="chip amber" style="margin-left:auto"><span class="d"></span>2</span>']].map(m=>`<div class="it">${ic(m[0])}<div class="grow"><b style="font-weight:600">${m[1]}</b><small>${m[2]}</small></div>${m[3]||''}</div>`).join('')}</div></div>
+ ${pageStub()}</div>`;
+ const B=`${optnote('B · Paddock rail','Timing’s <i>Paddock Rail</i> for the whole app: a left side list with small group headings (<b>Collection · Bench · Office</b>) and a quiet count beside each item. Content starts at the very top of the window, and 1600 px screens finally use their width. It can collapse to icons.')}
+ <div class="win"><div class="ch-b"><aside class="rail">${logo(false)}<span class="collpill"><span class="d"></span>My collection<span class="grow"></span>${ic('down')}</span>
+ <div class="field" style="margin:0 4px 6px">${ic('search')} Search <kbd style="margin-left:auto">Ctrl K</kbd></div>
+ <span class="eye">Collection</span><a>${ic('home')}Overview</a><a class="on">${ic('car')}Garage<span class="n">49</span></a>
+ <span class="eye">Bench</span><a>${ic('wrench')}Workshop<span class="n">5</span></a><a>${ic('box')}Parts<span class="n">0</span></a><a>${ic('build')}Build from Scratch</a><a>${ic('cart')}Shopping List<span class="n">8</span></a>
+ <span class="eye">Office</span><a>${ic('book')}Names &amp; lists</a><a>${ic('link')}Connections</a><a>${ic('swap')}Import &amp; Export</a><a>${ic('gear')}Settings<span class="n warn">⚠ 2</span></a>
+ <div class="foot">● Saved on this computer</div></aside><div class="main">${pageStub().replace('win-body','').replace('padding-top:16px','')}</div></div></div>`;
+ const Cc=`${optnote('C · Timing ticker','The nav becomes a <b>timing screen header</b>. Each destination is a cell with a live figure in mono: cars, open jobs, items to buy, warnings. You see where you are and what needs you without opening Overview, so Overview can be all about the car. Destinations with nothing to report fade back.')}
+ <div class="win"><div class="ch-c"><div class="top">${logo()}<span class="collpill" style="margin-left:4px"><span class="d"></span>My collection ${ic('down')}</span><span class="grow"></span><div class="field" style="width:220px">${ic('search')} Search… <kbd style="margin-left:auto">Ctrl K</kbd></div></div>
+ <div class="tick">${[['Overview','home','—','','quiet'],['Garage','car','49','cars','',1],['Workshop','wrench','5','in boxes'],['Parts','box','0','in stock','quiet'],['Shopping','cart','8','to buy'],['Build','build','1','draft'],['Names &amp; lists','book','14','makers','quiet'],['Connections','link','Off','','quiet'],['Settings','gear','2','need you','warn']].map(t=>`<div class="t ${t[5]?'on':''}"><div class="nm">${ic(t[1])}${t[0]}</div><div class="fig ${t[4]||''}">${t[2]}<small>${t[3]}</small></div></div>`).join('')}<div class="more">${ic('swap')} Import &amp; Export</div></div></div>
+ ${pageStub()}</div>`;
+ return `${intro('1 · App bar','The bar at the top of every page. Today it stacks a brand row, 11 links in four groups and a database bar before anything you came for.','<b>Hick’s Law</b>: 11 equal choices. <b>H8</b>: the database bar is permanent for a rare choice. <b>Sovereign posture</b>: Paddock is used for long sessions, so the chrome should be dense and quiet. <b>IA</b>: “Library” is renamed here as an example.')}
+ <span class="label-today">Today</span><div class="win">${chromeToday()}</div><div class="measure">≈ 165 px before content</div>
+ ${opts('chrome',['A · Pit wall bar','B · Paddock rail','C · Timing ticker'])}<div class="opt" data-for="chrome" data-o="0">${A}</div><div class="opt on" data-for="chrome" data-o="1">${B}</div><div class="opt" data-for="chrome" data-o="2">${Cc}</div>`}
+
+/* ===== 2 · Garage ===== */
+const todayCard=c=>`<div class="gc today"><div class="ph">${img(c.id,320,240)}</div><div class="ttl">${c.n}</div><div class="rows"><div><span>Manufacturer</span><b>${c.m}</b></div><div><span>Scale</span><b>${c.s}</b></div></div><div class="ft"><span class="btn sm">Open</span><span class="bin">${ic('bin')}</span></div></div>`;
+const cleanCard=c=>`<div class="gc"><div class="ph">${img(c.id,320,240)}<div class="over"><span>${c.ws?'<span class="badge amber">In the workshop</span>':''}</span></div><div class="hov"><span title="Favourite">${ic('star')}</span><span title="More">${ic('dots')}</span></div></div><div class="ttl">${c.n}</div><div class="meta"><b>${c.m}</b> · ${c.s} · ${c.cls}</div></div>`;
+function secGarage(){
+ const ctrl=(lens)=>`<div class="ctrl"><div class="field" style="width:300px">${ic('search')} Search name, maker or reference…</div><span class="gs"><span class="on">My cars 49</span><span>Wishlist 2</span></span>${lens?`<span class="gs"><span class="${lens==='d'?'on':''}">${ic('eye')}Display</span><span class="${lens==='m'?'on':''}">${ic('list')}Manage</span></span>`:''}<span class="grow"></span><span class="btn ghost sm">Sort: Name A–Z ${ic('down')}</span><span class="btn primary">${ic('plus')} Add car</span></div>`;
+ const A=`${optnote('A · Clean Garage Card','A small redesign, and both pages keep working as they do now. Each card has the photo, title and <b>one meta line</b> (maker · scale · class). A badge appears only when it means something (“In the workshop”). Favourite and ⋯ show on hover, and Delete moves into ⋯ with undo. Click the card to open it.')}
+ <div class="before-after"><div class="ba-col"><span class="label-today">Today</span><div class="grid g2">${CARS.slice(0,4).map(todayCard).join('')}</div></div>
+ <div class="ba-col"><span class="label-today">Option A · hover a card</span><div class="grid g2">${[CARS[0],CARS[3],CARS[2],CARS[7]].map(cleanCard).join('')}</div></div></div>`;
+ const B=`${optnote('B · One garage, two lenses','Showroom and Cars merge into <b>Garage</b>. <b>Display</b> is the Showroom (spotlight and big photos); <b>Manage</b> is a dense table with checkboxes for bulk edit, export and delete. Search, filters and the selection carry over when you switch, and the page remembers your last lens. It works like today’s Gallery / Table switch, not like a beginner/expert mode.')}
+ <div class="win"><div class="win-body"><div class="phead"><span class="ptile">${ic('car')}</span><div><h1>Garage</h1><p class="sub">Your collection, on display or on the bench.</p></div></div>
+ ${ctrl('m')}
+ <div class="bulkbar"><span class="cb on">✓</span><b>2 selected</b><span class="btn sm">Edit together</span><span class="btn sm">Export</span><span class="btn sm">Add to showroom group</span><span class="grow"></span><span class="btn sm danger">${ic('bin')} Delete…</span></div>
+ <div class="card"><table class="mtable"><tr><th style="width:34px"></th><th style="width:70px"></th><th>Car</th><th>Maker</th><th>Scale</th><th>Class</th><th>Status</th><th style="text-align:right">Best lap</th><th style="width:40px"></th></tr>
+ ${CARS.slice(0,8).map((c,i)=>`<tr class="${i===1||i===4?'sel':''}"><td><span class="cb ${i===1||i===4?'on':''}">${i===1||i===4?'✓':''}</span></td><td><div class="thumb">${img(c.id,116,76)}</div></td><td><b style="font-weight:600">${c.n}</b></td><td>${c.m}</td><td class="mono">${c.s}</td><td class="muted">${c.cls}</td><td>${c.ws?'<span class="chip amber"><span class="d"></span>Workshop</span>':'<span class="muted">—</span>'}</td><td class="mono" style="text-align:right">${['5.211','—','6.084','5.902','—','7.310','—','5.644'][i]}</td><td class="muted">${ic('dots')}</td></tr>`).join('')}</table></div>
+ <p class="muted tiny" style="margin-top:10px">Switch to <b>Display</b> to get today’s Showroom with the same search and filters applied.</p></div></div>`;
+ const Cc=`${optnote('C · Display cabinet','The collection as <b>shelves</b>. You choose what a shelf is: maker, class, era or showroom group. Each shelf scrolls sideways, much like walking past a real cabinet. A quiet strip offers <b>possible twins</b>, cars that look like the same model entered twice, with Merge one click away.')}
+ <div class="win"><div class="win-body"><div class="phead"><span class="ptile">${ic('shelf')}</span><div><h1>Garage</h1><p class="sub">49 cars on 7 shelves</p></div><div class="acts"><span class="gs"><span>By maker</span><span class="on">By class</span><span>By era</span><span>My groups</span></span><span class="btn primary">${ic('plus')} Add car</span></div></div>
+ <div class="twin">${ic('copy')}<div class="pair"><div>${img('p962',108,72)}</div><div>${img('p962b',108,72)}</div></div><div class="grow"><b>Possible twins:</b> “Porsche 962C” and “Slot.it Porsche 962C” share a maker, number and class. <span class="muted">3 more pairs</span></div><span class="btn sm">Compare</span><span class="btn sm bare">Not twins</span></div>
+ ${[['Group C',['p962','p962b','p917','f312','a33','gt40']],['GT3',['r8','z4','c7','str','m8d','slr']]].map(([t,ids])=>`<div class="shelf"><div class="sh"><h3>${t}</h3><span class="muted mono tiny">${ids.length} cars</span><span class="grow"></span><span class="btn bare sm">See all ${ic('chev')}</span></div><div class="rowc">${ids.map(id=>cleanCard(C(id))).join('')}</div></div>`).join('')}
+ </div></div>`;
+ return `${intro('2 · Garage (Showroom + Cars)','Two pages show the same 49-car grid. On Cars every card repeats its field labels and carries a red bin.','<b>H4 / Law of Similarity</b>: same content, two places. <b>H5</b>: delete next to Open. <b>Data-ink</b>: “Manufacturer / Scale” ×48. <b>Excise</b>: the pager leaves one car on page 2.')}
+ ${opts('garage',['A · Clean card','B · Two lenses','C · Display cabinet'])}<div class="opt" data-for="garage" data-o="0">${A}</div><div class="opt on" data-for="garage" data-o="1">${B}</div><div class="opt" data-for="garage" data-o="2">${Cc}</div>`}
+
+/* ===== 3 · Empty & zero ===== */
+function secEmpty(){
+ const drawers=['Body & interior','Chassis & mounting','Motors','Gears','Axles & bearings','Wheels & tyres','Guides & pickups','Wiring','Suspension','Screws & fixings','Other'];
+ const todayZero=`<div class="zero-row"><div><span class="eye">Cars in collection</span><div class="digits"><i>4</i><i>9</i></div><small class="muted">Your collection</small></div><div><span class="eye">Owned part types</span><div class="digits"><i>0</i></div><small class="muted">0 available pieces · 3119 catalogue entries</small></div><div><span class="eye">Open jobs</span><div class="digits"><i>5</i></div><small class="muted">Work in progress</small></div><div><span class="eye">Service reminders</span><div class="digits"><i>0</i></div><small class="muted">Upcoming maintenance</small></div></div>`;
+ const aZero=`<div class="statline"><div><span class="eye">Cars</span><div class="big">49</div></div><div><span class="eye">Open jobs</span><div class="big">5</div></div><div class="next">${ic('box')}<div class="grow"><b>Your parts drawers are empty.</b><br><span class="muted">3,119 parts are in the catalogue. Tick the ones you own.</span></div><span class="btn sm">Stock-take</span></div></div>`;
+ const todayParts=`<div class="callout redline" style="margin-bottom:10px"><div><b>No parts in your stock yet</b><br><span class="muted">Add the parts you own, or find them in the catalogue and choose Add to my stock.</span></div></div><div class="drawers">${drawers.map((d,i)=>`<div class="drw"><span class="muted mono tiny">${i+1}</span><b>${d}</b><span class="muted tiny">0 part records<br>Ready for your first part</span><div class="bar"></div></div>`).join('')}</div>`;
+ const A=`${optnote('A · Hide what is zero','A small redesign. A figure appears only when it has something to say, and the space it frees holds <b>one next step</b>. This applies to Overview tiles, the car page counters (“0000 services”, “0000 saved setups” turn into a single “No services yet · Record work” line) and Parts with empty drawers.')}
+ <div class="before-after"><div class="ba-col"><span class="label-today">Today · Overview tiles</span>${todayZero}</div><div class="ba-col"><span class="label-today">Option A</span>${aZero}</div></div>
+ <div style="height:18px"></div>
+ <div class="before-after"><div class="ba-col"><span class="label-today">Today · car page counters</span><div class="zero-row" style="grid-template-columns:repeat(2,1fr)">${[['laps in Timing','0004'],['races','0001'],['services','0000'],['saved setups','0000']].map(x=>`<div style="border-bottom:1px solid var(--line2)"><div class="digits">${[...x[1]].map(d=>`<i>${d}</i>`).join('')}</div><small class="muted">${x[0]}</small></div>`).join('')}</div></div>
+ <div class="ba-col"><span class="label-today">Option A</span><div class="card"><div class="hd"><h3>Odometer</h3><span class="grow"></span><span class="muted tiny">all time</span></div><div class="bd"><div class="row" style="gap:26px"><div><div class="digits"><i>4</i></div><small class="muted">laps in Timing</small></div><div><div class="digits"><i>1</i></div><small class="muted">race</small></div></div><p class="muted small" style="margin-top:12px">No services or saved setups yet. <a style="color:var(--ink);text-decoration:underline">Record work</a></p></div></div></div></div>`;
+ const B=`${optnote('B · Empty drawer, open catalogue','When your stock is empty, the Parts page becomes a <b>stock-take</b>. Choose a drawer on the left and the catalogue’s parts for that drawer appear with a quantity stepper. You count, it fills. The cabinet comes back once there is something in it. Nothing extra to read, and the empty page is the task itself.')}
+ <div class="before-after" style="grid-template-columns:1fr 1.5fr"><div class="ba-col"><span class="label-today">Today · Parts, nothing in stock</span>${todayParts}</div>
+ <div class="ba-col"><span class="label-today">Option B</span><div class="win"><div class="win-body"><div class="phead" style="margin-bottom:12px"><span class="ptile">${ic('box')}</span><div><h1>Stock-take</h1><p class="sub">Count what is in your drawers. Only parts you give a number are added.</p></div></div>
+ <div class="stocktake"><div class="st-list">${drawers.slice(0,8).map((d,i)=>`<a class="${i===3?'on':''}">${d}<span class="n">${i===3?'2 / 214':i===6?'1 / 188':'—'}</span></a>`).join('')}</div>
+ <div><div class="ctrl" style="margin-bottom:10px"><div class="field grow">${ic('search')} Search gears by maker or reference…</div><span class="gs"><span class="on">All makers</span><span>Slot.it</span><span>NSR</span><span>Sideways</span></span></div>
+ <div class="card">${[['Slot.it 12T pinion, brass','Slot.it · PI12',2],['NSR 28T crown, anglewinder','NSR · 6328',1],['Slot.it 27T crown, inline','Slot.it · GI27',0],['Sideways 13T pinion','Sideways · SWG13',0],['Slot.it spur gear set','Slot.it · GS01',0]].map(p=>`<div class="pickrow ${p[2]?'have':''}"><span class="pi">${ic('gear')}</span><div><div class="nm">${p[0]}</div><div class="rf">${p[1]}</div></div><span class="muted tiny">${p[2]?'In your stock':'From the catalogue'}</span><span class="step"><span>−</span><b>${p[2]}</b><span>+</span></span></div>`).join('')}</div>
+ <div class="bench">${ic('check','ic ok-i')}<b>3 pieces counted</b><span class="muted">in 2 part types · saved as you go</span><span class="grow"></span><span class="btn sm">Add a part that isn’t listed</span><span class="btn primary sm">Done</span></div></div></div></div></div></div></div>`;
+ return `${intro('3 · Empty and zero states','What a page shows when there is nothing to show. You already called this out on the Workshop page (“the top is just pointless if you don’t have that data”); the same pattern appears on Overview, the car page and Parts.','<b>Blank-slate pattern</b>: an empty state should lead to the next action, not draw the full structure. <b>H8</b>: zeros compete with real figures. <b>Signal-to-noise</b>: 11 × “0 part records”.')}
+ ${opts('empty',['A · Hide what is zero','B · Stock-take'])}<div class="opt" data-for="empty" data-o="0">${A}</div><div class="opt on" data-for="empty" data-o="1">${B}</div>`}
+
+/* ===== 4 · Shopping ===== */
+function secShop(){
+ const items=[['Slot.it G25 compound, slick 18 × 10 mm','Slot.it · PT1207G25',1,'p917',0],['NSR Shark 25K EVO motor','NSR · 3043',1,'p917',0],['Motor pod + gears (KK14b)','Free-text item',1,'p917',0],['Slot.it G25 compound, slick 19.5 × 10 mm','Slot.it · PT1171G25',1,'z4',0],['NSR Shark 25K EVO motor','NSR · 3043',1,'z4',0],['Sidewinder motor mount 0.5 mm offset','Slot.it · CH67',1,'z4',0],['Porsche 956C chassis','Slot.it · CS02t-60c',1,'z4',0],['Pickup for wooden track','Slot.it · CH07',1,'gt40',1],['P6B compound, slick 18.8 × 10 mm','Slot.it · PT1027P6B',2,'gt40',1]];
+ const rowT=i=>`<div style="display:grid;grid-template-columns:24px 40px 1fr 110px 190px 22px;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line2);font-size:13px"><span class="cb ${i[4]?'on':''}">${i[4]?'✓':''}</span><span class="pi" style="width:36px;height:28px;border-radius:5px;background:#f3f2ee;display:grid;place-items:center;color:#2b2f36">${ic('tag')}</span><div style="min-width:0"><div style="font-weight:600;${i[4]?'text-decoration:line-through;color:var(--muted)':''};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${i[0]}</div><div class="muted tiny">${i[1]} · Rebuild ${C(i[3]).n} · Details</div></div><span class="step"><span>−</span><b>${i[2]}</b><span>+</span></span><span class="field" style="height:30px;font-size:12px;white-space:nowrap;overflow:hidden">${C(i[3]).n} · Rebuild ${C(i[3]).n.slice(0,6)}${ic('down')}</span><span style="color:var(--muted)">${ic('bin')}</span></div>`;
+ const side=(on)=>`<div class="card st-list" style="padding:8px"><span class="eye" style="display:block;padding:6px 10px">Lists</span><a class="${on==='all'?'on':''}">All items<span class="n">7</span></a><a>General shopping<span class="n">0</span></a><a>Supplies<span class="n">0</span></a><span class="eye" style="display:block;padding:10px 10px 6px">For jobs</span>${['p917','z4','gt40'].map(id=>`<a>${C(id).n}<span class="n">${items.filter(i=>i[3]===id&&!i[4]).length}</span></a>`).join('')}<a class="${on==='shop'?'on':''}" style="margin-top:6px">${ic('cart')} By shop<span class="n">3</span></a></div>`;
+ const groupRow=i=>`<div class="si ${i[4]?'done':''}"><span class="cb ${i[4]?'on':''}">${i[4]?'✓':''}</span><span class="pi">${ic('tag')}</span><div style="min-width:0"><div class="nm">${i[0]}</div><div class="rf">${i[1]}</div></div><span class="q">× ${i[2]}</span><span class="more">${ic('dots')}</span></div>`;
+ const A=`${optnote('A · Grouped by job','Rows sit under the job they are for. The header shows the car’s photo, the job and how many items are left. Each row is just a checkbox, the part, its reference and the quantity. Move to list, Change quantity and Delete live in ⋯, and bought items collapse into one line per job. Finding a part becomes the <b>Add</b> button’s search instead of a permanent panel.')}
+ <div class="win"><div class="win-body"><div class="phead"><span class="ptile">${ic('cart')}</span><div><h1>Shopping List</h1><p class="sub">7 to buy for 2 jobs</p></div><div class="acts"><span class="btn ghost">Quick Links ${ic('down')}</span><span class="btn primary">${ic('plus')} Add item</span></div></div>
+ <div class="sl">${side('all')}<div class="stack">${['p917','z4','gt40'].map(id=>{const its=items.filter(i=>i[3]===id),open=its.filter(i=>!i[4]);return `<div class="card"><div class="jobh"><div class="th">${img(id,104,72)}</div><div class="grow"><h4>Rebuild ${C(id).n}</h4><span class="muted tiny">${C(id).m} · Workshop box ${id==='p917'?'01':id==='z4'?'02':'—'}</span></div><span class="mono small">${open.length} to buy</span></div>${open.map(groupRow).join('')}${its.length-open.length?`<div class="doneline">${ic('check','ic ok-i')} ${its.length-open.length} bought · <a style="color:var(--ink2);text-decoration:underline">show</a></div>`:''}</div>`}).join('')}</div></div></div></div>`;
+ const shops=[['Slot.it','slot.it',items.filter(i=>/Slot\.it/.test(i[1])&&!i[4])],['NSR','nsr-slot.it',items.filter(i=>/NSR/.test(i[1])&&!i[4])],['Anywhere','',items.filter(i=>/Free-text/.test(i[1])&&!i[4])]];
+ const B=`${optnote('B · Shop run','A different way to work: group what you need <b>by where you buy it</b>, across every job. When you place an order with Slot.it, you see everything Slot.it at once, with the job as a small label. Each shop card is a ticket with a mono count and the shop’s Quick Link. Ticking an item shows it as bought in its job too.')}
+ <div class="win"><div class="win-body"><div class="phead"><span class="ptile">${ic('cart')}</span><div><h1>Shop run</h1><p class="sub">7 items from 3 shops · for 2 jobs</p></div><div class="acts"><span class="gs"><span>By job</span><span class="on">By shop</span></span><span class="btn primary">${ic('plus')} Add item</span></div></div>
+ <div class="shopcol">${shops.map(([n,u,its])=>`<div><div class="card shopcard"><div class="hd"><div><span class="eye">${u?'Order from':'Buy'}</span><h3 style="font-size:24px;margin-top:2px">${n}</h3></div><div style="text-align:right"><div class="tot">${its.reduce((a,i)=>a+i[2],0)}</div><span class="muted tiny">pieces</span></div></div><div class="bd" style="padding:8px 0 0">${its.map(i=>`<div class="si" style="grid-template-columns:22px 1fr 44px"><span class="cb"></span><div style="min-width:0"><div class="nm">${i[0]}</div><div class="rf">${i[1].replace(n+' · ','')} <span class="chipjob">· for ${C(i[3]).n}</span></div></div><span class="q">× ${i[2]}</span></div>`).join('')||'<p class="muted small" style="padding:10px 16px">Nothing to buy here.</p>'}</div><div class="ft">${u?`<span class="btn sm">${ic('open')} Open ${u}</span><span class="grow"></span><span class="btn sm bare">Copy list</span>`:'<span class="muted">Free-text items, no shop yet</span>'}</div></div><div class="tear"></div></div>`).join('')}</div></div></div>`;
+ return `${intro('4 · Shopping List','Every row carries a checkbox, a part, a stepper, a full “Shopping list” dropdown and a bin. The dropdown repeats and cuts off the job name on every line.','<b>Law of Proximity / Common region</b>: rows belong to a job, so group them under it. <b>Excise</b>: a picker you rarely change sits on every line. <b>H5</b>: a bin on every row. <b>Tesler</b>: let the app group by shop rather than you scanning for makers.')}
+ <span class="label-today">Today</span><div class="card" style="margin-bottom:18px">${items.slice(0,3).map(rowT).join('')}${rowT(items[7])}</div>
+ ${opts('shop',['A · Grouped by job','B · Shop run'])}<div class="opt" data-for="shop" data-o="0">${A}</div><div class="opt on" data-for="shop" data-o="1">${B}</div>`}
+
+/* ===== 5 · Settings ===== */
+function secSettings(){
+ const todayCheck=`<div class="card"><div class="safe"><div><h4>${ic('check','ic ok-i')}Your collection is saved</h4><p>Every change goes straight into database.sqlite, the file Timing shares.</p></div><div class="warn"><h4>${ic('warn','ic warn-i')}The last backup did not work</h4><p>Not enough free disk space in …\\Automatic backups. Paddock keeps at least 20 GB free on the drive. Your newest good backup is from 29 Nov.</p><div class="acts"><span class="btn sm primary">Choose folder…</span><span class="btn sm bare">Back up now</span></div></div><div class="warn"><h4>${ic('warn','ic warn-i')}No copy on another drive</h4><p>Automatic backups are saved on the same disk as the collection (C:).</p></div><div><h4>${ic('check','ic ok-i')}Paddock is up to date</h4><p>You have 1.10.1.</p></div></div><div class="ft mono tiny">Collection My collection · File 674 MiB · <b style="color:var(--ink)">Free on C: 170 GiB</b> · Backups every week · keep 5</div></div>`;
+ const newCheck=`<div class="card"><div class="safe"><div><h4>${ic('check','ic ok-i')}Your collection is saved</h4><p>Every change is saved straight away, in the file Timing shares.</p></div><div class="warn"><h4>${ic('warn','ic warn-i')}One backup was missed</h4><p>On <b>7 Dec, 19:45</b> the drive was too full. There is room again now (<span class="mono">170 GiB</span> free). Your newest good backup is from <b>29 Nov</b>.</p><div class="acts"><span class="btn sm primary">Back up now</span></div></div><div class="warn"><h4>${ic('warn','ic warn-i')}No copy on another drive</h4><p>A USB disk or second drive survives a broken disk.</p><div class="acts"><span class="btn sm">Choose a drive…</span></div></div><div><h4>${ic('check','ic ok-i')}Paddock is up to date</h4><p>You have 1.10.1.</p></div></div></div>`;
+ const todayStore=`<div class="sectt"><h3 class="red">Automatic backups</h3><span class="muted small">A complete copy of everything</span></div><div class="sheet">${[['Database file','674.1 MiB'],['Unique photos &amp; documents (encoded)','555.3 MiB · 1626 assets'],['Media retained for recovery &amp; sync','0 MiB'],['Logical collection','740 MiB'],['Working metadata / limit','5.4 MiB / 1 GiB'],['Free space on this drive','170.1 GiB']].map(r=>`<div class="r"><b>${r[0]}</b><span class="v">${r[1]}</span></div>`).join('')}</div><p class="muted tiny" style="margin-top:8px">The file includes records, indexes, recovery data and reusable space. Shared images are stored once… SQLite keeps the preceding committed revision internally.</p>`;
+ const newStore=`<div class="sectt"><h3>Storage</h3><span class="muted small">What your collection takes up</span></div><div class="card"><div class="bd"><div class="row"><span class="mono" style="font-size:24px;font-weight:600">674 MiB</span><span class="muted small">on drive C:, which has 170 GiB free</span></div>
+ <div class="storebar"><i style="flex:555;background:var(--blue)"></i><i style="flex:5;background:var(--ink2)"></i><i style="flex:114;background:var(--faint)"></i></div>
+ <div class="legend"><span><i style="background:var(--blue)"></i>Photos &amp; documents <b class="mono" style="color:var(--ink2)">555 MiB</b> · 1,626 files</span><span><i style="background:var(--ink2)"></i>Cars, parts, jobs &amp; history <b class="mono" style="color:var(--ink2)">5 MiB</b></span><span><i style="background:var(--faint)"></i>Recovery &amp; spare room <b class="mono" style="color:var(--ink2)">114 MiB</b></span></div>
+ <div class="path" style="margin-top:12px">${ic('book')}<span class="grow">C:\\Users\\…\\slotforge-database\\database.sqlite</span><span class="btn sm bare">${ic('copy')} Copy</span><span class="btn sm bare">Open folder</span></div></div>
+ <div class="ft"><span>${ic('chev')}</span> Only if you need it: engine figures, revision export, database identity</div></div>`;
+ const todayIE=`<div class="grid g2">${[['Back up this database','Keep a complete copy of cars, stock, jobs, photos…','Create backup','primary'],['Restore a backup','Replace this database from a saved backup…','Choose backup','danger']].map(c=>`<div class="card"><div class="hd"><h3 style="font-size:16px">${c[0]}</h3></div><div class="bd muted small">${c[1]}</div><div class="ft"><span class="btn sm ${c[3]}">${c[2]}</span></div></div>`).join('')}</div><p class="muted tiny" style="margin-top:8px">…and in Settings: <b>Back up now</b> (Backups) and <b>Back up database</b> (Library file).</p>`;
+ const newIE=`<div class="callout note">${ic('inbox')}<div class="grow"><b>Backups have moved to Settings</b><br><span class="muted">Back up, restore and choose where copies go, all in one place.</span></div><span class="btn sm">Open Backups ${ic('chev')}</span></div>`;
+ return `${intro('5 · Settings &amp; your data','A small redesign. The safety check stays the hero; the wording now tells the truth about time, and the engine words step back.','<b>H1</b>: status should reflect now, not a past failure. <b>H9</b>: say what happened, when, and the one fix. <b>H2</b>: plain words over engine words. <b>H4</b>: one home for backups. <b>Rule 1</b>: titles never in red.')}
+ <div class="before-after"><div class="ba-col"><span class="label-today">Today · safety check</span>${todayCheck}</div><div class="ba-col"><span class="label-today">Proposed</span>${newCheck}</div></div>
+ <div style="height:20px"></div>
+ <div class="before-after"><div class="ba-col"><span class="label-today">Today · storage (and a red section title)</span>${todayStore}</div><div class="ba-col"><span class="label-today">Proposed · one bar, plain words, path once</span>${newStore}</div></div>
+ <div style="height:20px"></div>
+ <div class="before-after"><div class="ba-col"><span class="label-today">Today · Import &amp; Export › Backups</span>${todayIE}</div><div class="ba-col"><span class="label-today">Proposed</span>${newIE}</div></div>`}
+
+/* ===== 6 · House rules ===== */
+function secRules(){
+ const r=(t,why,a,b)=>`<div class="card rule"><div class="hd"><h3>${t}</h3></div><div class="bd" style="padding-bottom:6px"><div class="side"><span class="label-today">Today</span>${a}</div><div class="side"><span class="label-today">House rule</span>${b}</div></div><div class="ft">${why}</div></div>`;
+ return `${intro('6 · House rules','Small fixes that apply everywhere. None of them changes the theme; they make the theme’s own rules hold on every page.','<b>SlotForgeRestyle “Rules of the look”</b>: one accent, never for titles; danger as red text; quiet controls. <b>Von Restorff</b>: one thing per screen should stand out. <b>IA labelling</b>: one word per concept.')}
+ <div class="rules">
+ ${r('One red per screen','Import &amp; Export has four red buttons today, so nothing stands out. Keep one primary per screen; the rest become plain buttons.',
+  `<div class="row wrap"><span class="btn sm primary">Choose a JSON file</span><span class="btn sm primary">Create backup</span><span class="btn sm primary">Import catalogue files…</span><span class="btn sm primary">Open completed picture files…</span></div>`,
+  `<div class="row wrap"><span class="btn sm primary">Import cars</span><span class="btn sm">Import catalogue files…</span><span class="btn sm">Open picture files…</span><span class="btn sm">Export cars</span></div>`)}
+ ${r('Titles and notes stay neutral','Red belongs to the main action, the selected thing and focus. An information note gets a neutral frame; a warning gets amber.',
+  `<h3 style="color:var(--accent);font-size:20px">Automatic backups</h3><div class="callout redline" style="margin-top:10px"><span>Renames update suggestions. Saved setups and history stay unchanged.</span></div>`,
+  `<h3 style="font-size:20px">Automatic backups</h3><div class="callout note" style="margin-top:10px">${ic('book')}<span>Renames update suggestions. Saved setups and history stay unchanged.</span></div>`)}
+ ${r('Review speaks only when spoken to','A gold outlined button on every page draws the eye even with nothing waiting. Show it as a quiet icon and light it up only when items arrive.',
+  `<div class="ch-today"><div class="revb" style="display:inline-flex">${ic('inbox')} Review</div></div><p class="muted tiny" style="margin-top:8px">0 items waiting</p>`,
+  `<div class="row"><span class="btn bare">${ic('inbox')}</span><span class="muted tiny">0 waiting: quiet</span></div><div class="row" style="margin-top:10px"><span class="btn sm" style="box-shadow:inset 0 0 0 1px var(--amber);color:var(--amber)">${ic('inbox')} Review <b class="mono">3</b></span><span class="muted tiny">3 waiting: lit</span></div>`)}
+ ${r('Nav icons rest in grey','Every nav icon is tinted red today, which turns the accent into decoration. Icons rest in --muted; only the current page’s icon takes the accent.',
+  `<div class="ch-today"><div class="r2" style="padding:0;background:none;border:0"><div class="grp"><span>${ic('car')}Cars</span><span>${ic('box')}Parts</span><span>${ic('wrench')}Workshop</span></div></div></div>`,
+  `<div class="ch-a" style="height:auto;padding:0;background:none;border:0"><nav><span class="on">${ic('car')}Cars</span><span>${ic('box')}Parts</span><span>${ic('wrench')}Workshop</span></nav></div>`)}
+ ${r('Dangerous actions out of reach','A bin on every car card and every shopping row puts a rare, harmful action next to the one you use all the time. Move it into ⋯, keep it in the detail view, and keep undo.',
+  `<div class="gc today" style="max-width:220px"><div class="ft" style="border:0"><span class="btn sm">Open</span><span class="bin">${ic('bin')}</span></div></div>`,
+  `<div class="menu" style="position:static;width:220px;box-shadow:none"><div class="it">${ic('star')}<span>Favourite</span></div><div class="it">${ic('swap')}<span>Export this car</span></div><div class="it" style="color:var(--accent-text)">${ic('bin','ic')}<span>Delete…</span></div></div>`)}
+ ${r('Car page: two buttons, then More','Seven equal buttons sit under the title today. Keep the two you use most and put the rest in More, which already exists.',
+  `<div class="grid g2" style="gap:6px"><span class="btn sm primary" style="grid-column:span 2;justify-content:center">Record work</span>${['Edit details','Add setup','Rebuild','Compare','Google','More'].map(b=>`<span class="btn sm">${b}</span>`).join('')}</div>`,
+  `<div class="row"><span class="btn sm primary">Record work</span><span class="btn sm">Edit details</span><span class="btn sm">More ${ic('down')}</span></div><p class="muted tiny" style="margin-top:8px">More: Add setup · Rebuild · Compare · Search the web</p>`)}
+ </div>
+ <div class="card" style="margin-top:16px"><div class="hd"><h3>Word list</h3><span class="muted small">one word per idea, used everywhere</span></div><div class="bd" style="padding:6px 0 0"><table class="wordlist" style="width:100%;border-collapse:collapse">
+ ${[['Library (page)','Names & lists','The page holds reusable spellings, the parts catalogue and custom fields. “Library” stays the shared file.'],['Showroom + Cars','Garage','One place for your cars, with a Display or Manage lens.'],['Google','Search the web','Describe the action, not the company.'],['Logical collection · Working metadata','Records · Photos & documents','What it holds, in your words.'],['Create backup · Back up now · Back up database','Back up now','One label for one action, in one place.'],['Add shopping item','Add item','The page title already says “Shopping List”.'],['Rename / merge… (on each row)','Click the row → Rename or merge','One action per row, not one button per row.']].map(w=>`<tr><td>${w[0]}</td><td>${w[1]}</td><td>${w[2]}</td></tr>`).join('')}
+ </table></div></div>`}
+
+/* ===== mount & switching ===== */
+const SECS={findings:secFindings,chrome:secChrome,garage:secGarage,empty:secEmpty,shop:secShop,settings:secSettings,rules:secRules};
+const page=document.getElementById('page');
+page.innerHTML=Object.entries(SECS).map(([k,f])=>`<section class="sec ${k==='findings'?'on':''}" data-sec="${k}">${f()}</section>`).join('');
+function go(k){document.querySelectorAll('#secs button').forEach(b=>b.classList.toggle('on',b.dataset.sec===k));document.querySelectorAll('section.sec').forEach(s=>s.classList.toggle('on',s.dataset.sec===k));history.replaceState(null,'','#'+k);scrollTo(0,0)}
+document.getElementById('secs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.sec)});
+page.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
+ const b=e.target.closest('[data-opts] button');if(!b)return;const id=b.parentElement.dataset.opts;
+ b.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
+ document.querySelectorAll(`.opt[data-for="${id}"]`).forEach(o=>o.classList.toggle('on',o.dataset.o===b.dataset.o))});
+document.getElementById('theme').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;document.documentElement.dataset.theme=b.dataset.t;document.querySelectorAll('#theme button').forEach(x=>x.classList.toggle('on',x===b))});
+const h=location.hash.slice(1);if(SECS[h])go(h);
+const q=new URLSearchParams(location.search);if(q.get('theme'))document.querySelector(`#theme [data-t="${q.get('theme')}"]`)?.click();
+if(q.get('opt')){const[id,o]=q.get('opt').split(':');document.querySelector(`[data-opts="${id}"] [data-o="${o}"]`)?.click()}
+</script>
+</body>
+</html>
