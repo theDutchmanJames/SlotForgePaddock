@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Paddock car brand logos</title>
+<!-- Design preview only. Sample cars, parts and figures are made up; nothing here is read from a library. -->
+<style>
+@font-face{font-family:'SF Barlow Condensed';src:url('../../../renderer/fonts/barlowcondensed/BarlowCondensed-BoldItalic.ttf') format('truetype');font-weight:700;font-style:italic}
+@font-face{font-family:'SF Roboto Mono';src:url('../../../renderer/fonts/robotomono/RobotoMono[wght].ttf') format('truetype');font-weight:100 700}
+/* Graphite tokens, as in renderer/themes.css and Timing's SlotForgeRestyle.md */
+:root{--bg:#171b21;--panel:#222831;--raised:#2a313b;--ink:#e8e6e1;--ink2:#c4c8ce;--muted:#98a0ab;--faint:#6b7380;--line:#343b47;--line2:#2b313b;
+  --accent:#e5484d;--accent-fill:#d6383e;--accent-text:#f06b6f;--ok:#3ecf8e;--amber:#edbd6a;--rec:#b48cff;--blue:#79b5ed;
+  --cond:'SF Barlow Condensed','Bahnschrift SemiBold Condensed','Bahnschrift',sans-serif;--mono:'SF Roboto Mono',Consolas,monospace;--ui:'Segoe UI',system-ui,sans-serif;color-scheme:dark}
+[data-theme=light]{--bg:#f1efea;--panel:#fff;--raised:#f0eee9;--ink:#1d2229;--ink2:#3a414c;--muted:#656c76;--faint:#8a929d;--line:#d9d6cf;--line2:#e6e3dd;
+  --accent:#d62828;--accent-fill:#c92424;--accent-text:#c92424;--ok:#1d8a5a;--amber:#a7741c;--rec:#7a4fd6;--blue:#236db4;color-scheme:light}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--ui)}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+h1,h2,h3,h4,.cond{font-family:var(--cond);font-style:italic;font-weight:700;text-transform:uppercase;letter-spacing:.02em;margin:0;line-height:1.05}
+p{margin:0}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.eye{font:700 11px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.muted{color:var(--muted)}.faint{color:var(--faint)}.tiny{font-size:12px}.small{font-size:13px}
+.row{display:flex;align-items:center;gap:10px}.grow{flex:1;min-width:0}.wrap{flex-wrap:wrap}
+.stack>*+*{margin-top:12px}
+
+/* ---------- preview switcher (not part of the design) ---------- */
+.switch{position:sticky;top:0;z-index:60;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 18px;background:#0d1014;border-bottom:1px solid #2b313b;color:#c4c8ce;font-size:12.5px}
+.switch b{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#98a0ab}
+.switch .seg{display:inline-flex;gap:2px;padding:3px;border:1px solid #343b47;border-radius:9px;flex-wrap:wrap}
+.switch .seg button{height:26px;padding:0 11px;border:0;border-radius:6px;background:transparent;color:#98a0ab}
+.switch .seg button.on{background:#343b47;color:#fff;font-weight:600}
+.switch .title{font:700 italic 17px var(--cond);text-transform:uppercase;color:#e8e6e1;margin-right:6px}
+.page{max-width:1500px;margin:0 auto;padding:22px 26px 60px}
+.sec{display:none}.sec.on{display:block}
+.intro{display:grid;grid-template-columns:1fr 360px;gap:18px;margin-bottom:18px}
+.intro h2{font-size:34px}
+.intro .lead{margin-top:6px;color:var(--ink2);font-size:15px;max-width:820px}
+.why{border:1px dashed var(--line);border-radius:10px;padding:12px 14px;font-size:13px;color:var(--ink2)}
+.why>b:first-child{display:block;font:700 italic 16px var(--cond);text-transform:uppercase;color:var(--ink);margin-bottom:4px}
+.opts{display:flex;gap:8px;align-items:center;margin:0 0 14px}
+.opts .seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.opts .seg button{height:30px;padding:0 13px;border:0;border-radius:6px;background:transparent;color:var(--muted)}
+.opts .seg button.on{background:color-mix(in srgb,var(--ink) 12%,var(--panel));color:var(--ink);font-weight:600}
+.opt{display:none}.opt.on{display:block}
+.optnote{display:flex;gap:14px;align-items:flex-start;padding:12px 16px;margin-bottom:14px;border-left:3px solid var(--line);background:color-mix(in srgb,var(--ink) 4%,var(--bg));border-radius:0 9px 9px 0;font-size:13.5px;color:var(--ink2)}
+.optnote>b{flex:none;font:700 italic 18px var(--cond);text-transform:uppercase;color:var(--ink)}
+
+/* ---------- house kit: Pit Buttons, cards, chips ---------- */
+.btn{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 13px;border-radius:7px;border:1px solid transparent;background:color-mix(in srgb,var(--ink) 9%,var(--panel));color:var(--ink);font-size:13.5px;white-space:nowrap}
+.btn.sm{height:28px;padding:0 10px;font-size:12.5px}
+.btn.primary{background:var(--accent-fill);color:#fff;font-weight:600}
+.btn.ghost{background:transparent;border-color:var(--line)}
+.btn.bare{background:transparent;padding:0 6px;color:var(--muted)}
+.btn.danger{background:transparent;color:var(--accent-text)}
+.btn svg{width:15px;height:15px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.ic{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.field{height:34px;border:1px solid var(--line);border-radius:8px;background:color-mix(in srgb,var(--bg) 55%,var(--panel));display:flex;align-items:center;gap:8px;padding:0 11px;color:var(--muted);font-size:13px}
+.win{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg);box-shadow:0 18px 40px #0005;margin-bottom:22px}
+[data-theme=light] .win{box-shadow:0 14px 34px #0001}
+.win-body{padding:20px 22px 24px}
+.wlabel{display:flex;align-items:center;gap:10px;margin:4px 0 8px;font:700 10.5px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+.wlabel:after{content:'';flex:1;height:1px;background:var(--line2)}
+.phead{display:flex;align-items:flex-start;gap:14px;margin-bottom:16px}
+.phead .ptile{width:42px;height:42px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 14%,var(--panel));border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));color:var(--accent-text)}
+.phead h1{font-size:30px}.phead .sub{color:var(--muted);font-size:13.5px;margin-top:3px}
+.phead .acts{margin-left:auto;display:flex;gap:8px}
+.lens{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:9px;background:var(--panel);margin-left:20px}
+.lens span{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:6px;font-size:13px;color:var(--muted)}
+.lens span.on{background:color-mix(in srgb,var(--ink) 12%,var(--panel));color:var(--ink);font-weight:600}
+.secthead{display:flex;align-items:baseline;gap:10px;margin:18px 0 12px}
+.secthead h2{font-size:22px}
+
+/* ---------- logo emblems: stand-ins for the user's own uploads ---------- */
+/* Sample emblems are invented shapes. Real logos are whatever the user uploads. */
+.emb{display:grid;place-items:center;flex:none;font:700 italic 13px var(--cond);letter-spacing:.04em;text-transform:uppercase;line-height:1}
+.emb svg{width:100%;height:100%;display:block}
+.plate{display:grid;place-items:center;flex:none;border-radius:50%;background:#f4f3ef;box-shadow:0 0 0 1px #0000001a,0 3px 10px #0006}
+[data-theme=light] .plate{box-shadow:0 0 0 1px #0000001f,0 3px 8px #0002}
+.plate .emb{width:70%;height:70%}
+.plate.sq{border-radius:10px}
+.plate.empty{background:transparent;border:1.5px dashed var(--faint);box-shadow:none;color:var(--muted);font:600 11px var(--ui);text-align:center;line-height:1.15}
+
+/* ---------- shared photo cards ---------- */
+.grid{display:grid;gap:16px}
+.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
+.pcard{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.pcard .ph{position:relative;aspect-ratio:4/3;background:#202329}
+.pcard .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.pcard .bd{padding:12px 16px 14px}
+.pcard h3{font-size:22px}
+.pcard .mk{color:var(--muted);font-size:13px;margin-top:3px}
+.pcard .star{position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:50%;background:#0008;display:grid;place-items:center;color:#fff}
+.pcard .ft{display:flex;align-items:center;gap:8px;padding:9px 14px;border-top:1px solid var(--line2)}
+.pcard .chk{position:absolute;top:12px;left:12px;width:22px;height:22px;border-radius:6px;border:1.5px solid #ffffff99;background:#0006}
+
+/* ---------- car page hero ---------- */
+.carpage{display:grid;grid-template-columns:300px 1fr;gap:24px}
+.side .back{color:var(--muted);font-size:13px;margin-bottom:14px}
+.side .eyeb{font:700 11px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.side h1{font-size:36px;margin:6px 0 14px}
+.side .rec{display:flex;justify-content:center;width:100%;height:40px}
+.side .two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.side .secs{margin-top:12px;border:1px solid var(--line);border-radius:11px;background:var(--panel);padding:12px 10px}
+.side .secs div{display:flex;gap:12px;padding:8px 10px;border-radius:7px;color:var(--ink2);font-size:13.5px}
+.side .secs div i{font:600 11px var(--mono);color:var(--faint);font-style:normal;width:18px}
+.side .secs div.on{background:color-mix(in srgb,var(--ink) 9%,var(--panel));color:var(--ink);box-shadow:inset 3px 0 0 var(--accent)}
+.hero{position:relative;height:360px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#14171b}
+.hero img{width:100%;height:100%;object-fit:cover}
+.hero .shade{position:absolute;inset:0;background:linear-gradient(90deg,#0b0d10e6 0%,#0b0d1088 38%,#0b0d1000 70%),linear-gradient(0deg,#0b0d10cc,#0000 55%)}
+.hero .flag{position:absolute;top:18px;left:22px;background:var(--accent-fill);color:#fff;font:700 11px var(--ui);letter-spacing:.14em;text-transform:uppercase;padding:6px 10px;border-radius:5px}
+.hero .ttl{position:absolute;left:26px;bottom:24px;color:#fff}
+.hero .ttl h2{font-size:72px;line-height:.9}
+.hero .ttl p{color:#d8dadd;margin-top:8px;font-size:15px}
+.hero .tools{position:absolute;right:18px;bottom:18px;display:flex;gap:8px}
+.hero .tools .btn{background:#0b0d10cc;color:#fff;border-color:#ffffff22}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
+.tile{height:120px;border:1px solid var(--line);border-radius:11px;background:var(--panel);padding:14px 16px}
+.tile h4{font-size:18px}
+
+/* ---------- logo dialog (all options share it) ---------- */
+.dlg{display:grid;grid-template-columns:1fr 1fr;gap:0;max-width:880px;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden;box-shadow:0 24px 60px #0007}
+.dlg .l{padding:22px 24px;border-right:1px solid var(--line2)}
+.dlg .r{padding:22px 24px;background:color-mix(in srgb,var(--ink) 3%,var(--panel))}
+.dlg h3{font-size:24px}
+.drop{margin-top:14px;height:170px;border:1.5px dashed var(--line);border-radius:12px;display:grid;place-items:center;text-align:center;color:var(--muted);font-size:13px;background:color-mix(in srgb,var(--bg) 40%,var(--panel))}
+.drop .plate{margin:0 auto 10px}
+.scope{margin-top:14px;padding:12px 14px;border-radius:10px;border:1px solid color-mix(in srgb,var(--ok) 35%,var(--line));background:color-mix(in srgb,var(--ok) 7%,var(--panel));font-size:13px;color:var(--ink2)}
+.scope b{color:var(--ink)}
+.swatches{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.sw{border-radius:10px;padding:14px;display:flex;align-items:center;gap:12px;font-size:12.5px}
+.sw.dk{background:#171b21;color:#c4c8ce;border:1px solid #343b47}
+.sw.lt{background:#f1efea;color:#3a414c;border:1px solid #d9d6cf}
+.radio{display:flex;gap:10px;align-items:flex-start;margin-top:10px;font-size:13px;color:var(--ink2)}
+.radio i{flex:none;width:16px;height:16px;border-radius:50%;border:1.5px solid var(--faint);margin-top:2px}
+.radio i.on{border:5px solid var(--accent)}
+.dlg .ft{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line2)}
+
+/* ---------- names & lists row ---------- */
+.nl{border:1px solid var(--line);border-radius:11px;background:var(--panel);overflow:hidden}
+.nl .r{display:flex;align-items:center;gap:14px;padding:10px 16px;border-top:1px solid var(--line2);font-size:13.5px}
+.nl .r:first-child{border-top:0}
+.nl .r .c{margin-left:auto;font:600 12px var(--mono);color:var(--faint);width:70px;text-align:right}
+
+/* ========== OPTION A: bonnet badge ========== */
+.A-badge{position:absolute;left:16px;bottom:-22px;z-index:2}
+.A-card .bd{padding-top:28px}
+.A-row{display:flex;align-items:center;gap:10px}
+.A-hero-badge{position:absolute;left:26px;top:auto;bottom:146px}
+.A-side{display:flex;align-items:center;gap:10px}
+
+/* ========== OPTION B: marque rail ========== */
+.B-rail{display:flex;gap:10px;overflow:hidden;padding-bottom:2px}
+.B-m{flex:none;width:118px;border:1px solid var(--line);border-radius:11px;background:var(--panel);padding:12px 10px 10px;text-align:center}
+.B-m .plate{margin:0 auto 9px}
+.B-m b{display:block;font:700 italic 15px var(--cond);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.B-m small{font:600 11px var(--mono);color:var(--faint)}
+.B-m.on{border-color:var(--accent);box-shadow:inset 0 -3px 0 var(--accent)}
+.B-m.all{display:grid;place-items:center;align-content:center}
+.B-m.all .n{font:700 italic 30px var(--cond);margin-bottom:4px}
+.B-m.add{border-style:dashed;color:var(--muted)}
+.B-title{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.B-title .mono-logo{width:34px;height:34px;opacity:.85;filter:grayscale(1)}
+.B-title .mono-logo .emb{width:100%;height:100%}
+.B-eyeb{display:flex;align-items:center;gap:8px}
+.B-sidecard{margin-top:12px;display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}
+.B-sidecard small{display:block;color:var(--muted);font-size:12px}
+
+/* ========== OPTION C: team garages ========== */
+.C-team{position:relative;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden;margin-bottom:16px}
+.C-banner{position:relative;display:flex;align-items:center;gap:18px;height:118px;padding:0 24px;border-bottom:1px solid var(--line2);overflow:hidden;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--tc) 30%,var(--panel)) 0%,var(--panel) 62%)}
+.C-ghost{position:absolute;left:-30px;top:50%;width:250px;height:250px;transform:translateY(-50%);opacity:.12;filter:grayscale(1) brightness(2.2)}
+[data-theme=light] .C-ghost{filter:grayscale(1);opacity:.1}
+.C-ghost .emb{width:100%;height:100%}
+.C-banner .plate{position:relative;z-index:1}
+.C-banner h2{position:relative;font-size:46px;line-height:.9}
+.C-banner .meta{position:relative;color:var(--muted);font-size:13px;margin-top:6px}
+.C-banner .meta .mono{color:var(--ink2)}
+.C-banner .acts{position:relative;margin-left:auto;display:flex;gap:8px}
+.C-stripe{position:absolute;top:0;bottom:0;right:0;width:8px;background:var(--tc)}
+.C-cars{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:14px}
+.C-car{border:1px solid var(--line2);border-radius:10px;overflow:hidden;background:color-mix(in srgb,var(--bg) 35%,var(--panel))}
+.C-car img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}
+.C-car div{padding:8px 11px 10px}
+.C-car b{font:700 italic 17px var(--cond);text-transform:uppercase}
+.C-car small{display:block;color:var(--muted);font-size:12px}
+.C-team.nologo .C-banner{background:var(--panel)}
+.C-team.nologo .plate{background:transparent}
+.C-drop{position:relative;display:flex;align-items:center;gap:8px;height:30px;padding:0 12px;border:1.5px dashed var(--faint);border-radius:8px;font-size:12.5px;color:var(--muted)}
+.C-hero-ghost{position:absolute;right:-40px;top:-40px;width:440px;height:440px;opacity:.16;filter:grayscale(1) brightness(2.4);mix-blend-mode:screen}
+.C-hero-ghost .emb{width:100%;height:100%}
+.C-stamp{display:inline-flex;align-items:center;gap:10px;margin-bottom:12px;padding:6px 14px 6px 6px;border-radius:999px;background:#0b0d10aa;border:1px solid #ffffff26;color:#fff;font:700 11px var(--ui);letter-spacing:.14em;text-transform:uppercase}
+.C-manage .rowl{display:flex;align-items:center;gap:12px;padding:9px 14px;border-top:1px solid var(--line2);font-size:13.5px}
+.C-manage .grp{display:flex;align-items:center;gap:12px;padding:10px 14px;background:color-mix(in srgb,var(--ink) 5%,var(--panel));font:700 italic 17px var(--cond);text-transform:uppercase}
+.C-manage .grp .mono{font:600 11.5px var(--mono);color:var(--faint);font-style:normal;margin-left:auto}
+
+.note2{margin-top:10px;font-size:12.5px;color:var(--muted)}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+.qs{border:1px solid var(--line);border-radius:11px;background:var(--panel);padding:14px 18px}
+.qs h3{font-size:19px;margin-bottom:8px}
+.qs li{margin:6px 0;color:var(--ink2);font-size:13.5px}
+@media(max-width:900px){.g4,.C-cars{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:1fr 1fr}.carpage,.dlg,.cols2,.intro{grid-template-columns:1fr}.hero .ttl h2{font-size:44px}.tiles{grid-template-columns:1fr}.side{display:none}.B-rail{overflow-x:auto}.C-banner h2{font-size:30px}.C-banner .acts{display:none}}
+</style>
+</head>
+<body>
+<div class="switch">
+  <span class="title">Car brand logos</span>
+  <b>Option</b><span class="seg" id="optsw"><button data-o="A" class="on">A · Bonnet badge</button><button data-o="B">B · Marque rail</button><button data-o="C">C · Team garages</button><button data-o="S">How a logo is added</button></span>
+  <b>Theme</b><span class="seg" id="thsw"><button data-t="dark" class="on">Dark</button><button data-t="light">Light</button></span>
+</div>
+<div class="page">
+  <div class="intro">
+    <div>
+      <h2>A logo for every car brand</h2>
+      <p class="lead">You upload a logo once for a car brand (the <b>Car brand / marque</b> field, so the Mercedes in an NSR Mercedes-AMG GT3), and every car of that brand shows it. Three ideas for where it lives in the Garage and on the car page; the upload works the same in all three.</p>
+    </div>
+    <div class="why"><b>Sample logos</b>The round emblems here are made-up stand-ins. In the app they are whatever you upload: a PNG, SVG, JPG or WebP. A logo with a transparent background looks best; others sit on a small white plate.</div>
+  </div>
+
+  <!-- ===================== A ===================== -->
+  <section class="opt on" data-opt="A">
+    <div class="optnote"><b>A · Bonnet badge</b><span>The logo is a round enamel badge pinned where the photo meets the name, like the badge on a bonnet. It sits on every Display and Manage card and next to the big title on the car page. It's the quietest option: the Garage keeps its layout and only gains a badge. A car without a logo gets no empty badge in the Garage; the car page offers “Add logo” in its place.</span></div>
+    <div class="wlabel">Garage · Display</div>
+    <div class="win"><div class="win-body">
+      <div class="phead"><div class="ptile">${I('img')}</div><div><h1>Garage</h1><div class="sub">Your collection, on display.</div></div><span class="lens"><span class="on">Display</span><span>Manage</span></span></div>
+      <div class="secthead"><h2>The collection</h2><span class="mono muted tiny">11 cars</span></div>
+      <div class="grid g3" id="A-display"></div>
+    </div></div>
+    <div class="wlabel">Garage · Manage</div>
+    <div class="win"><div class="win-body"><div class="grid g4" id="A-manage"></div></div></div>
+    <div class="wlabel">Car page</div>
+    <div class="win"><div class="win-body" id="A-car"></div></div>
+  </section>
+
+  <!-- ===================== B ===================== -->
+  <section class="opt" data-opt="B" hidden>
+    <div class="optnote"><b>B · Marque rail</b><span>The Garage gets a row of logo tiles above the collection: one per brand, with how many cars you have of it. Clicking a tile shows only that brand, so the logos are also a quick filter. On the cards the logo is small and in grey, at the end of the name line, so a page of photos isn't covered in colour. A brand without a logo shows its name in the tile and a “+” to add one.</span></div>
+    <div class="wlabel">Garage · Display</div>
+    <div class="win"><div class="win-body">
+      <div class="phead"><div class="ptile">${I('img')}</div><div><h1>Garage</h1><div class="sub">Your collection, on display.</div></div><span class="lens"><span class="on">Display</span><span>Manage</span></span></div>
+      <div class="B-rail" id="B-rail"></div>
+      <div class="secthead"><h2>Porsche</h2><span class="mono muted tiny">3 cars</span><span class="btn sm bare" style="margin-left:auto">Show all brands</span></div>
+      <div class="grid g3" id="B-display"></div>
+    </div></div>
+    <div class="wlabel">Car page</div>
+    <div class="win"><div class="win-body" id="B-car"></div></div>
+  </section>
+
+  <!-- ===================== C ===================== -->
+  <section class="opt" data-opt="C" hidden>
+    <div class="optnote"><b>C · Team garages</b><span>The bold one: the Display view is grouped by brand, and each brand gets its own garage with a banner. A big faded copy of the logo sits behind the brand name, like a team's pit garage, with the cars parked underneath. A brand without a logo has a dashed “Drop a logo here” spot in its banner. On the car page the same faded logo sits large behind the title, like a decal on the hero photo, with a small badge above the name. The grouping is a choice in Display, next to the current sort, so “All cars” stays one click away.</span></div>
+    <div class="wlabel">Garage · Display, grouped by brand</div>
+    <div class="win"><div class="win-body">
+      <div class="phead"><div class="ptile">${I('img')}</div><div><h1>Garage</h1><div class="sub">Your collection, on display.</div></div><span class="lens"><span class="on">Display</span><span>Manage</span></span><div class="acts"><span class="field">Group: <b style="color:var(--ink)">By car brand</b> ${I('down')}</span></div></div>
+      <div id="C-teams"></div>
+    </div></div>
+    <div class="wlabel">Garage · Manage, grouped by brand (table)</div>
+    <div class="win"><div class="win-body"><div class="card C-manage" id="C-manage"></div></div></div>
+    <div class="wlabel">Car page</div>
+    <div class="win"><div class="win-body" id="C-car"></div></div>
+  </section>
+
+  <!-- ===================== shared: adding ===================== -->
+  <section class="opt" data-opt="S" hidden>
+    <div class="optnote"><b>Adding a logo</b><span>The same in every option. Click the logo spot on a car page (or a brand tile in B, or the banner in C) and pick, drop or paste an image. It's saved for the <b>brand</b>, not the car, so every car with that brand gets it straight away, including cars you add later. The logo is stored in the library like a car photo, so it would go into your backups like the photos do.</span></div>
+    <div class="dlg" id="S-dlg"></div>
+    <div class="cols2" style="margin-top:26px">
+      <div>
+        <div class="wlabel">Names &amp; lists · Car brand</div>
+        <div class="nl" id="S-nl"></div>
+        <p class="note2">Every brand already has a row in Names &amp; lists. Each row gets a logo spot, so you can add, replace or remove all your logos in one place. Renaming or merging a brand there would keep its logo.</p>
+      </div>
+      <div class="qs">
+        <h3>To decide with the option</h3>
+        <ul>
+          <li><b>Slotcar makers too?</b> The same thing works for the Manufacturer field (NSR, Slot.it, Scalextric), for example as a small second badge. I'd start with car brands only, as you asked, and add makers later if you want them.</li>
+          <li><b>Spelling.</b> “Mercedes-AMG”, “Mercedes” and “Mercedes-Benz” are different brands to the app. Names &amp; lists can already merge spellings, and merging would keep the logo.</li>
+          <li><b>Timing.</b> Logos stay in Paddock. Timing's export carries the car's brand name, not the picture.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+/* ===== sample data (made up) ===== */
+const BR={
+ Porsche:{c:'#c8a24a',shape:'shield',t:'P'},
+ Audi:{c:'#9aa1aa',shape:'rings',t:'A'},
+ 'Mercedes-AMG':{c:'#b9c0c8',shape:'star',t:'M'},
+ Ferrari:{c:'#e5c228',shape:'shield',t:'F'},
+ Ford:{c:'#2f6fd6',shape:'oval',t:'F'},
+ BMW:{c:'#3d8ee0',shape:'round',t:'B'},
+ Lancia:{c:'#2a62b8',shape:'round',t:'L'},
+ Mazda:{c:'#8a929c',shape:'oval',t:'MZ',none:1}};
+const CARS=[
+ {id:'p917',n:'Porsche 917K Gulf',no:'2',m:'Slot.it',b:'Porsche',a:'#8fc8e8',s:'#f08a24'},
+ {id:'p962',n:'Porsche 962C',no:'17',m:'Slot.it',b:'Porsche',a:'#f3f0e8',s:'#1f5fb0'},
+ {id:'p935',n:'Porsche 935/78',no:'1',m:'NSR',b:'Porsche',a:'#f4f4f2',s:'#c8323a'},
+ {id:'amg',n:'Mercedes-AMG GT3',no:'4',m:'NSR',b:'Mercedes-AMG',a:'#c9ccd1',s:'#1d2229'},
+ {id:'amg2',n:'Mercedes-AMG GT3 Evo',no:'88',m:'NSR',b:'Mercedes-AMG',a:'#1d2229',s:'#3ecf8e'},
+ {id:'r8',n:'Audi R8 LMP',no:'1',m:'Slot.it',b:'Audi',a:'#ecebe6',s:'#c8323a'},
+ {id:'f333',n:'Ferrari 333SP',no:'3',m:'Slot.it',b:'Ferrari',a:'#c8323a',s:'#f3f0e8'},
+ {id:'gt40',n:'Ford GT40 Mk II',no:'2',m:'Slot.it',b:'Ford',a:'#2b2f36',s:'#f3f0e8'},
+ {id:'m1',n:'BMW M1 Procar',no:'5',m:'Slot.it',b:'BMW',a:'#f4f4f2',s:'#3d8ee0'},
+ {id:'str',n:'Lancia Stratos',no:'1',m:'Slot.it',b:'Lancia',a:'#f4f4f2',s:'#2f8a48'},
+ {id:'787',n:'Mazda 787B',no:'55',m:'Slot.it',b:'Mazda',a:'#2fa86a',s:'#f08a24'}];
+const C=id=>CARS.find(c=>c.id===id);
+const cache={};
+function photo(id,w=480,h=360){const k=id+w+'x'+h;if(cache[k])return cache[k];const c=C(id);
+ const cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d');
+ const g=x.createLinearGradient(0,0,w,h);g.addColorStop(0,'#3a3d43');g.addColorStop(1,'#16181c');x.fillStyle=g;x.fillRect(0,0,w,h);
+ x.strokeStyle='rgba(255,255,255,.06)';for(let i=0;i<w+80;i+=22){x.beginPath();x.moveTo(i,0);x.lineTo(i-60,h);x.stroke()}
+ x.fillStyle='rgba(255,255,255,.08)';x.fillRect(0,h*.78,w,3);
+ x.save();x.translate(w*.56,h*.55);const sc=Math.min(w/480,h/360);x.scale(sc,sc);x.rotate(.1);x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=26;x.shadowOffsetY=12;
+ x.fillStyle='#0c0e12';[[-130,-78],[-130,52],[70,-78],[70,52]].forEach(([a,b])=>{x.beginPath();x.roundRect(a,b,60,26,8);x.fill()});
+ x.fillStyle=c.a;x.beginPath();x.roundRect(-170,-60,340,120,50);x.fill();x.shadowColor='transparent';
+ x.fillStyle=c.s;x.fillRect(-170,-14,340,28);x.fillRect(-172,-66,22,132);
+ x.fillStyle='rgba(12,16,22,.85)';x.beginPath();x.ellipse(40,0,46,38,0,0,Math.PI*2);x.fill();
+ x.fillStyle='#fff';x.beginPath();x.arc(-70,0,26,0,Math.PI*2);x.fill();x.fillStyle='#111';x.font='bold 22px Consolas';x.textAlign='center';x.textBaseline='middle';x.fillText(c.no,-70,1);x.restore();
+ return cache[k]=cv.toDataURL('image/jpeg',.82)}
+const img=(id,w,h)=>`<img src="${photo(id,w,h)}" alt="">`;
+
+/* invented emblems: stand-ins for uploaded logos */
+function emblem(name){const b=BR[name];const c=b.c,t=b.t;let s='';
+ if(b.shape==='shield')s=`<path d="M50 6 88 18v30c0 24-17 38-38 46C29 86 12 72 12 48V18z" fill="${c}"/><path d="M50 14 80 24v24c0 19-13 31-30 38C33 79 20 67 20 48V24z" fill="#1d2229"/><text x="50" y="62" text-anchor="middle" font-size="34" font-weight="700" font-style="italic" fill="${c}" font-family="Bahnschrift,sans-serif">${t}</text>`;
+ else if(b.shape==='rings')s=[18,38,58,78].map(x=>`<circle cx="${x}" cy="50" r="15" fill="none" stroke="${c}" stroke-width="5"/>`).join('');
+ else if(b.shape==='star')s=`<circle cx="50" cy="50" r="42" fill="none" stroke="${c}" stroke-width="5"/><path d="M50 10 57 46 86 64 50 54 14 64 43 46z" fill="${c}"/>`;
+ else if(b.shape==='oval')s=`<ellipse cx="50" cy="50" rx="46" ry="28" fill="${c}"/><ellipse cx="50" cy="50" rx="40" ry="22" fill="none" stroke="#fff" stroke-width="2.5"/><text x="50" y="60" text-anchor="middle" font-size="26" font-weight="700" font-style="italic" fill="#fff" font-family="Bahnschrift,sans-serif">${t}</text>`;
+ else s=`<circle cx="50" cy="50" r="44" fill="#1d2229"/><circle cx="50" cy="50" r="30" fill="${c}"/><path d="M50 20v60M20 50h60" stroke="#f4f3ef" stroke-width="6"/><text x="50" y="98" font-size="0">${t}</text>`;
+ return `<span class="emb"><svg viewBox="0 0 100 100">${s}</svg></span>`}
+const plate=(name,px,cls='')=>BR[name].none?`<span class="plate empty ${cls}" style="width:${px}px;height:${px}px">${px>50?'+ Add<br>logo':'+'}</span>`:`<span class="plate ${cls}" style="width:${px}px;height:${px}px">${emblem(name)}</span>`;
+
+/* icons */
+const P={img:'M4 5h16v14H4zM4 15l4-4 4 4 3-3 5 5M15 9h.01',car:'M4 15l2-6h12l2 6v4H4zM7 19v1M17 19v1M4 15h16',star:'M12 3l2.7 5.6 6 .9-4.4 4.2 1 6L12 17l-5.4 2.8 1-6L3.3 9.5l6-.9z',
+ dots:'M5 12h.01M12 12h.01M19 12h.01',down:'M6 9l6 6 6-6',plus:'M12 5v14M5 12h14',wrench:'M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9a4 4 0 0 0-2-2z',pen:'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+ up:'M12 19V5M6 11l6-6 6 6',swap:'M4 8h14l-3-3M20 16H6l3 3',bin:'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',back:'M19 12H5M11 6l-6 6 6 6',grid:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'};
+function I(n){return `<svg class="ic" viewBox="0 0 24 24"><path d="${P[n]}"/></svg>`}
+document.querySelectorAll('.phead .ptile').forEach(e=>e.innerHTML=I('img'));
+document.querySelectorAll('.acts .field').forEach(e=>e.innerHTML=e.innerHTML.replace('${I(\'down\')}',I('down')));
+
+const show=['p917','amg','r8','f333','gt40','787'];
+const side=(c,extra='',eyeb)=>`<div class="side"><div class="back">← Cars</div><div class="eyeb">${eyeb||c.m}</div><h1>${c.n}</h1>${extra}
+ <span class="btn primary rec">${I('wrench')} Record work</span><div class="two"><span class="btn">${I('pen')} Edit details</span><span class="btn">More</span></div>
+ <div class="secs">${['Overview','Identity & ownership','Technical & parts','Real Car History','Setups','Maintenance','Performance'].map((s,i)=>`<div class="${i?'':'on'}"><i>0${i}</i>${s}</div>`).join('')}</div></div>`;
+const tiles=`<div class="tiles"><div class="tile"><h4>Record to beat</h4></div><div class="tile"><h4>Odometer</h4></div><div class="tile"><h4>Service</h4></div></div>`;
+
+/* ----- A ----- */
+document.getElementById('A-display').innerHTML=show.map(id=>{const c=C(id);return `<div class="pcard A-card"><div class="ph">${img(id,520,390)}<span class="star">${I('star')}</span>${BR[c.b].none?'':`<span class="A-badge">${plate(c.b,48)}</span>`}</div><div class="bd"><h3>${c.n}</h3><div class="mk">${c.b} · ${c.m}</div></div></div>`}).join('');
+document.getElementById('A-manage').innerHTML=['amg','amg2','p962','787'].map(id=>{const c=C(id);return `<div class="pcard"><div class="ph">${img(id,400,300)}<span class="chk"></span></div><div class="bd"><div class="A-row">${BR[c.b].none?'':plate(c.b,30)}<div class="grow"><h3 style="font-size:19px">${c.n}</h3><div class="mk">${c.m}</div></div></div></div><div class="ft"><span class="btn sm">Open</span><span class="btn sm bare" style="margin-left:auto">${I('dots')}</span></div></div>`}).join('');
+{const c=C('amg');document.getElementById('A-car').innerHTML=`<div class="carpage">${side(c,'',`<span class="A-side">${plate('Mercedes-AMG',22)}<span>Mercedes-AMG · NSR</span></span>`)}<div><div class="hero">${img('amg',1100,360)}<div class="shade"></div><span class="flag">In the garage</span><span class="A-hero-badge">${plate('Mercedes-AMG',64)}</span><div class="ttl"><h2>Mercedes-AMG GT3</h2><p>NSR · 1:32</p></div><div class="tools"><span class="btn sm">Photos &amp; documents</span></div></div>${tiles}
+ <p class="note2">No logo yet? The badge spot on the hero shows a dashed “+ Add logo” circle; clicking it opens the logo window. Right-click or ⋯ on the badge: Replace logo, Remove logo.</p></div></div>`}
+
+/* ----- B ----- */
+const brands=Object.keys(BR);const count=b=>CARS.filter(c=>c.b===b).length;
+document.getElementById('B-rail').innerHTML=`<div class="B-m all"><div class="n">${CARS.length}</div><small>ALL CARS</small></div>`+brands.map(b=>`<div class="B-m ${b==='Porsche'?'on':''}">${plate(b,54)}<b>${b}</b><small>${count(b)} car${count(b)>1?'s':''}</small></div>`).join('');
+document.getElementById('B-display').innerHTML=['p917','p962','p935'].map(id=>{const c=C(id);return `<div class="pcard"><div class="ph">${img(id,520,390)}<span class="star">${I('star')}</span></div><div class="bd"><div class="B-title"><h3>${c.n}</h3><span class="mono-logo">${emblem(c.b)}</span></div><div class="mk">${c.m}</div></div></div>`}).join('');
+{const c=C('amg');document.getElementById('B-car').innerHTML=`<div class="carpage">${side(c,`<div class="B-sidecard" style="margin:-4px 0 14px">${plate('Mercedes-AMG',44)}<div class="grow"><b>Mercedes-AMG</b><small>2 cars in your garage · see them all</small></div></div>`,'NSR')}<div><div class="hero">${img('amg',1100,360)}<div class="shade"></div><span class="flag">In the garage</span><div class="ttl"><h2>Mercedes-AMG GT3</h2><p>NSR · 1:32</p></div><div class="tools"><span class="btn sm">Photos &amp; documents</span></div></div>${tiles}
+ <p class="note2">The brand card under the name links to the Garage, filtered to this brand. Without a logo it reads “+ Add a Mercedes-AMG logo”.</p></div></div>`}
+
+/* ----- C ----- */
+const team=(b,ids)=>{const n=BR[b].none;return `<div class="C-team ${n?'nologo':''}" style="--tc:${BR[b].c}"><div class="C-banner">${n?'':`<span class="C-ghost">${emblem(b)}</span>`}${n?'':plate(b,64)}<div><h2>${b}</h2><div class="meta"><span class="mono">${ids.length}</span> car${ids.length>1?'s':''} · ${[...new Set(ids.map(i=>C(i).m))].join(', ')}</div></div><div class="acts">${n?`<span class="C-drop">${I('up')} Drop a logo here</span>`:''}<span class="btn sm ghost">Show only ${b}</span></div><span class="C-stripe"></span></div>
+ <div class="C-cars">${ids.map(id=>{const c=C(id);return `<div class="C-car">${img(id,360,225)}<div><b>${c.n}</b><small>${c.m}</small></div></div>`}).join('')}</div></div>`};
+document.getElementById('C-teams').innerHTML=team('Porsche',['p917','p962','p935'])+team('Mercedes-AMG',['amg','amg2'])+team('Mazda',['787']);
+document.getElementById('C-manage').innerHTML=[['Mercedes-AMG',['amg','amg2']],['Porsche',['p917','p962','p935']]].map(([b,ids])=>`<div class="grp">${plate(b,28)}${b}<span class="mono">${ids.length} cars</span></div>`+ids.map(id=>{const c=C(id);return `<div class="rowl"><span class="chk" style="width:16px;height:16px;border:1.5px solid var(--faint);border-radius:4px"></span><b class="grow">${c.n}</b><span class="muted" style="width:120px">${c.m}</span><span class="muted" style="width:80px">1:32</span><span class="muted" style="width:100px">Available</span></div>`}).join('')).join('');
+{const c=C('amg');document.getElementById('C-car').innerHTML=`<div class="carpage">${side(c)}<div><div class="hero">${img('amg',1100,360)}<div class="shade"></div><span class="C-hero-ghost">${emblem('Mercedes-AMG')}</span><span class="flag">In the garage</span><div class="ttl"><span class="C-stamp">${plate('Mercedes-AMG',30)}Mercedes-AMG</span><h2>Mercedes-AMG GT3</h2><p>NSR · 1:32</p></div><div class="tools"><span class="btn sm">Photos &amp; documents</span></div></div>${tiles}
+ <p class="note2">The big faded logo is drawn in one shade so it never fights the photo; a setting can turn it off. The badge above the name opens the brand's garage.</p></div></div>`}
+
+/* ----- shared: logo window ----- */
+document.getElementById('S-dlg').innerHTML=`<div class="l"><div class="eye">Car brand logo</div><h3>Mercedes-AMG</h3>
+ <div class="drop"><div>${plate('Mercedes-AMG',72)}<b style="color:var(--ink)">mercedes-amg.png</b><br>Drop, paste or <u>choose a file</u> to replace</div></div>
+ <div class="scope">Used by <b>every car with the brand Mercedes-AMG</b>: 2 cars now, and any you add later.</div></div>
+ <div class="r"><div class="eye">How it looks</div><div class="swatches"><div class="sw dk">${plate('Mercedes-AMG',40)} Dark theme</div><div class="sw lt">${plate('Mercedes-AMG',40)} Light theme</div></div>
+ <div class="eye" style="margin-top:18px">Background</div>
+ <div class="radio"><i class="on"></i><span><b>White plate</b><br><span class="muted">For logos with a dark or solid background. Always readable.</span></span></div>
+ <div class="radio"><i></i><span><b>No plate</b><br><span class="muted">For a logo with a transparent background, shown as it is.</span></span></div>
+ <p class="note2">The image is trimmed and kept square. Large files are shrunk to 512 px, like car photos.</p></div>
+ <div class="ft"><span class="btn danger">${I('bin')} Remove logo</span><span style="flex:1"></span><span class="btn">Cancel</span><span class="btn primary">Save logo</span></div>`;
+document.getElementById('S-nl').innerHTML=brands.map(b=>`<div class="r">${plate(b,34)}<b>${b}</b><span class="c">${count(b)} car${count(b)>1?'s':''}</span><span class="btn sm ghost">${BR[b].none?'Add logo':'Replace'}</span></div>`).join('');
+
+/* switchers */
+const os=document.getElementById('optsw');os.onclick=e=>{const o=e.target.dataset.o;if(!o)return;os.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===e.target));document.querySelectorAll('.opt').forEach(s=>{const on=s.dataset.opt===o;s.classList.toggle('on',on);s.hidden=!on})};
+const ts=document.getElementById('thsw');ts.onclick=e=>{const t=e.target.dataset.t;if(!t)return;ts.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===e.target));document.documentElement.dataset.theme=t};
+const q=new URLSearchParams(location.search);if(q.get('o'))os.querySelector(`[data-o="${q.get('o')}"]`)?.click();if(q.get('t'))ts.querySelector(`[data-t="${q.get('t')}"]`)?.click();
+</script>
+</body>
+</html>
