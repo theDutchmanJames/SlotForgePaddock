@@ -13,6 +13,7 @@ type Column = { key: string };
 type OverviewLayoutModel = { validate(layout: unknown, columns: Column[]): void };
 const Theme: ThemeModel = require('../renderer/theme.js');
 const OverviewLayout: OverviewLayoutModel = require('../renderer/overview-layout.js');
+const brandLogos: import('./brand-logos.cjs').BrandLogosApi = require('./brand-logos.cjs');
 const check = (ok: unknown, message: string): void => {
   if (!ok) throw Error(message);
 };
@@ -34,6 +35,7 @@ function validate(settings: Settings, columns: Column[] = []) {
     for (const [key] of Theme.COLORS)
       check(typeof colors[key] === 'string' && !!Theme.hex6(colors[key]), 'Choose a valid colour for ' + key + '.');
   }
+  if (settings.brandLogos !== undefined) brandLogos.validate(settings.brandLogos);
   if (settings.banner !== undefined) {
     const banner = settings.banner;
     check(banner && typeof banner === 'object' && !Array.isArray(banner), 'Invalid welcome banner.');
@@ -58,6 +60,8 @@ type SettingsPayload = {
   theme?: string;
   customColors?: Record<string, string>;
   banner?: Banner | null;
+  /** One brand's logo to keep, or { value, remove: true } (src/brand-logos.cjs). */
+  brandLogo?: Parameters<import('./brand-logos.cjs').BrandLogosApi['save']>[1];
 };
 function save(settings: Settings, p: SettingsPayload, columns: Column[] = []) {
   if (p.overviewLayout !== undefined) {
@@ -75,6 +79,7 @@ function save(settings: Settings, p: SettingsPayload, columns: Column[] = []) {
     validate({ ...settings, banner: p.banner }, columns);
     settings.banner = Object.fromEntries((['line1', 'line2', 'line3'] as const).map(k => [k, p.banner![k].trim()])) as Banner;
   }
+  if (p.brandLogo !== undefined) brandLogos.save(settings, p.brandLogo, new Date().toISOString());
   validate(settings, columns);
 }
 const api = { validate, save };

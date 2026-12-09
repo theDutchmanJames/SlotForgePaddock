@@ -67,7 +67,7 @@ function renderCarSide(c: import('../types/domain.js').Car, wish: boolean) {
       return `<button class="${section === s ? 'active' : ''}" data-action="section" data-id="${s}" aria-current="${section === s ? 'page' : 'false'}"><span class="car-side-no">${String(i).padStart(2, '0')}</span>${icon(uiSectionIcons[s as keyof typeof uiSectionIcons])}<span class="car-side-label">${s}</span>${n === null ? '' : `<em>${n}</em>`}</button>`;
     })
     .join('');
-  return `<aside class="car-side" aria-label="Car sections">${btn(icon('arrow') + (wish ? ' Wishlist' : ' Cars'), 'back-cars', 'ghost small car-side-back')}<div class="car-side-title"><span class="label">${esc([c.maker, c.scale].filter(Boolean).join(' · '))}</span><h1>${esc(c.name)}</h1>${c.number ? `<span class="tiny muted">${esc(c.number)}</span>` : ''}</div>${chips.length ? `<div class="car-side-chips">${chips.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}${actions}<nav class="car-side-nav"><span class="label">Sections</span>${list}</nav></aside>`;
+  return `<aside class="car-side" aria-label="Car sections">${btn(icon('arrow') + (wish ? ' Wishlist' : ' Cars'), 'back-cars', 'ghost small car-side-back')}<div class="car-side-title"><span class="label">${esc([c.maker, c.scale].filter(Boolean).join(' · '))}</span><h1>${esc(c.name)}</h1>${c.number ? `<span class="tiny muted">${esc(c.number)}</span>` : ''}</div>${carBrandCard(c)}${chips.length ? `<div class="car-side-chips">${chips.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''}${actions}<nav class="car-side-nav"><span class="label">Sections</span>${list}</nav></aside>`;
 }
 function carLap(ms: number | null) {
   return Number.isFinite(ms) ? (ms! / 1000).toFixed(3) : '';

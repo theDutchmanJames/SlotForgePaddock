@@ -434,7 +434,22 @@ export interface Settings {
   customColors?: Record<string, string>;
   /** The welcome banner's three lines (src/preferences.cjs). */
   banner?: Banner;
+  /** Car brand logos (src/brand-logos.cjs), one per marque value. */
+  brandLogos?: BrandLogo[];
   [key: string]: unknown;
+}
+
+/** A car brand's logo: shown on every car whose marque matches `value` (letter case and outer spaces ignored). */
+export interface BrandLogo {
+  value: string;
+  /** PNG, JPEG or WebP data URL (a paddock-media: URL in the window). */
+  picture: string;
+  /** The same logo with its dark parts drawn light, for dark themes. Its own `picture` key, so the window
+   * receives it as a paddock-media: URL like every photo. */
+  dark?: { picture: string };
+  /** clear: background removed; asis: the picture as uploaded; plate: see-through on a white disc. */
+  background: 'clear' | 'asis' | 'plate';
+  updated?: string;
 }
 
 /** A renamed choice value (Library > Choices). */

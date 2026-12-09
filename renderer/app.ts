@@ -498,7 +498,7 @@ function renderCarResults() {
     `<div class="car-grid per-row" data-per-row="cars" ${CardColumns.style('cars')}>${list
       .map(
         (c) =>
-          `<article class="car-card"><label class="car-check">${check(c)}</label><button class="card-photo" data-action="open-car" data-id="${c.id}" aria-label="Open ${esc(c.name)}">${photo(c, true)}</button><div class="card-body"><button class="car-title" data-action="open-car" data-id="${c.id}">${esc(c.name)}</button>${carCardRows(c)}</div><div class="card-foot">${btn('Open', 'open-car', 'small', c.id)}<span class="spacer"></span>${c.availability && c.availability !== 'Available' ? badge(c.availability) : ''}${carCardActions(c)}</div></article>`
+          `<article class="car-card"><label class="car-check">${check(c)}</label><button class="card-photo" data-action="open-car" data-id="${c.id}" aria-label="Open ${esc(c.name)}">${photo(c, true)}</button><div class="card-body"><button class="car-title" data-action="open-car" data-id="${c.id}">${esc(c.name)}</button>${brandLogoHtml(c.marque, 'bl-mark')}${carCardRows(c)}</div><div class="card-foot">${btn('Open', 'open-car', 'small', c.id)}<span class="spacer"></span>${c.availability && c.availability !== 'Available' ? badge(c.availability) : ''}${carCardActions(c)}</div></article>`
       )
       .join('')}</div>`
   );
@@ -1206,6 +1206,7 @@ document.addEventListener('click', async event => {
     id = target.dataset.id;
   try {
     actionBusy = true;
+    if (await brandLogoAction(action, id)) return;
     if (await carBrowserAction(action, id)) return;
     if (await carActionsAction(action, id)) return;
     if (await spreadsheetAction(action, id)) return;
@@ -1265,6 +1266,13 @@ document.addEventListener('click', async event => {
         selected.clear();
         page = 'Import & Export';
         carId = null;
+        break;
+      case 'brand-cars':
+        exportChoosing = false;
+        page = 'Cars';
+        carId = null;
+        query = id || '';
+        selected.clear();
         break;
       case 'garage-lens':
         if (!garageLensAction(id)) return;

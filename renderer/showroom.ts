@@ -114,7 +114,7 @@ function showroomGallery() {
   return `<div class="showroom-grid per-row" data-per-row="showroom" ${CardColumns.style('showroom')}>${list
     .map(
       c =>
-        `<article class="showroom-card"><button class="showroom-card-open" data-action="showroom-open" data-id="${esc(c.id)}" aria-label="View photographs of ${esc(c.name)}"><div class="showroom-card-photo">${showroomPhoto(c)}</div><div class="showroom-card-caption"><h3>${esc(c.name)}</h3><p>${esc([c.maker, c.scale].filter(Boolean).join(' · '))}</p><div class="row">${(
+        `<article class="showroom-card"><button class="showroom-card-open" data-action="showroom-open" data-id="${esc(c.id)}" aria-label="View photographs of ${esc(c.name)}"><div class="showroom-card-photo">${showroomPhoto(c)}</div><div class="showroom-card-caption">${brandLogoHtml(c.marque, 'bl-mark')}<h3>${esc(c.name)}</h3><p>${esc([c.maker, c.scale].filter(Boolean).join(' · '))}</p><div class="row">${(
           c.usage || []
         )
           .slice(0, 2)

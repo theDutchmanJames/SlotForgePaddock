@@ -249,6 +249,8 @@ function renameChoice(
   for (const a of db.choiceAliases) if (a.field === p.field && sources.has(a.to)) a.to = to;
   db.choiceAliases.push({ field: p.field, from: p.from, to });
   db.choices[p.field] = [...new Set<string>([...(db.choices[p.field] || []).filter(v => !sources.has(v)), to])];
+  if (p.field === 'marque')
+    for (const from of sources) (require('./brand-logos.cjs') as import('./brand-logos.cjs').BrandLogosApi).rename(db.settings, String(from), to);
   return { field: p.field, from: p.from, to, merging, rows, skipped, updateCars: p.updateCars === true };
 }
 function applyBulk(db: Collection, p: BulkPayload, preview = false) {
