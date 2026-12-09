@@ -133,6 +133,15 @@ p{margin:0}
 .sw{border-radius:10px;padding:14px;display:flex;align-items:center;gap:12px;font-size:12.5px}
 .sw.dk{background:#171b21;color:#c4c8ce;border:1px solid #343b47}
 .sw.lt{background:#f1efea;color:#3a414c;border:1px solid #d9d6cf}
+.bare{display:grid;place-items:center;flex:none}.bare .emb{width:100%;height:100%}
+.bare.inv svg{filter:invert(.92)}
+.filebar{display:flex;align-items:center;gap:10px;margin-top:14px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font-size:13px}
+.ftype{font:700 10.5px var(--mono);padding:3px 6px;border-radius:5px;background:color-mix(in srgb,var(--ok) 18%,var(--panel));color:var(--ok)}
+.ba{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;margin-top:14px}
+.ba .arrow{color:var(--faint);font-size:20px;margin-top:18px}
+.baimg{margin-top:6px;height:130px;border-radius:12px;display:grid;place-items:center;border:1px solid var(--line)}
+.baimg.asup{background:#fff}
+.checker{background:conic-gradient(#d9d6cf 25%,#f4f3ef 0 50%,#d9d6cf 0 75%,#f4f3ef 0) 0 0/18px 18px}
 .radio{display:flex;gap:10px;align-items:flex-start;margin-top:10px;font-size:13px;color:var(--ink2)}
 .radio i{flex:none;width:16px;height:16px;border-radius:50%;border:1.5px solid var(--faint);margin-top:2px}
 .radio i.on{border:5px solid var(--accent)}
@@ -217,7 +226,7 @@ p{margin:0}
       <h2>A logo for every car brand</h2>
       <p class="lead">You upload a logo once for a car brand (the <b>Car brand / marque</b> field, so the Mercedes in an NSR Mercedes-AMG GT3), and every car of that brand shows it. Three ideas for where it lives in the Garage and on the car page; the upload works the same in all three.</p>
     </div>
-    <div class="why"><b>Sample logos</b>The round emblems here are made-up stand-ins. In the app they are whatever you upload: a PNG, SVG, JPG or WebP. A logo with a transparent background looks best; others sit on a small white plate.</div>
+    <div class="why"><b>Sample logos</b>The round emblems here are made-up stand-ins. In the app they are whatever you upload: SVG (vector), PNG, WebP or JPG. Paddock can remove a logo's background so it's see-through.</div>
   </div>
 
   <!-- ===================== A ===================== -->
@@ -278,6 +287,7 @@ p{margin:0}
         <ul>
           <li><b>Slotcar makers too?</b> The same thing works for the Manufacturer field (NSR, Slot.it, Scalextric), for example as a small second badge. I'd start with car brands only, as you asked, and add makers later if you want them.</li>
           <li><b>Spelling.</b> “Mercedes-AMG”, “Mercedes” and “Mercedes-Benz” are different brands to the app. Names &amp; lists can already merge spellings, and merging would keep the logo.</li>
+          <li><b>Illustrator, EPS and PDF files.</b> These aren't accepted yet: reading them needs an extra converter in the app. Most logo packs include an SVG, and Illustrator can save one (File › Export › SVG). Say if you want .ai/.eps/.pdf anyway and I'll look at what it costs.</li>
           <li><b>Timing.</b> Logos stay in Paddock. Timing's export carries the car's brand name, not the picture.</li>
         </ul>
       </div>
@@ -294,6 +304,7 @@ const BR={
  Ford:{c:'#2f6fd6',shape:'oval',t:'F'},
  BMW:{c:'#3d8ee0',shape:'round',t:'B'},
  Lancia:{c:'#2a62b8',shape:'round',t:'L'},
+ MercInk:{c:'#1d2229',shape:'star',t:'M'},
  Mazda:{c:'#8a929c',shape:'oval',t:'MZ',none:1}};
 const CARS=[
  {id:'p917',n:'Porsche 917K Gulf',no:'2',m:'Slot.it',b:'Porsche',a:'#8fc8e8',s:'#f08a24'},
@@ -354,7 +365,7 @@ document.getElementById('A-manage').innerHTML=['amg','amg2','p962','787'].map(id
  <p class="note2">No logo yet? The badge spot on the hero shows a dashed “+ Add logo” circle; clicking it opens the logo window. Right-click or ⋯ on the badge: Replace logo, Remove logo.</p></div></div>`}
 
 /* ----- B ----- */
-const brands=Object.keys(BR);const count=b=>CARS.filter(c=>c.b===b).length;
+const brands=Object.keys(BR).filter(b=>b!=='MercInk');const count=b=>CARS.filter(c=>c.b===b).length;
 document.getElementById('B-rail').innerHTML=`<div class="B-m all"><div class="n">${CARS.length}</div><small>ALL CARS</small></div>`+brands.map(b=>`<div class="B-m ${b==='Porsche'?'on':''}">${plate(b,54)}<b>${b}</b><small>${count(b)} car${count(b)>1?'s':''}</small></div>`).join('');
 document.getElementById('B-display').innerHTML=['p917','p962','p935'].map(id=>{const c=C(id);return `<div class="pcard"><div class="ph">${img(id,520,390)}<span class="star">${I('star')}</span></div><div class="bd"><div class="B-title"><h3>${c.n}</h3><span class="mono-logo">${emblem(c.b)}</span></div><div class="mk">${c.m}</div></div></div>`}).join('');
 {const c=C('amg');document.getElementById('B-car').innerHTML=`<div class="carpage">${side(c,`<div class="B-sidecard" style="margin:-4px 0 14px">${plate('Mercedes-AMG',44)}<div class="grow"><b>Mercedes-AMG</b><small>2 cars in your garage · see them all</small></div></div>`,'NSR')}<div><div class="hero">${img('amg',1100,360)}<div class="shade"></div><span class="flag">In the garage</span><div class="ttl"><h2>Mercedes-AMG GT3</h2><p>NSR · 1:32</p></div><div class="tools"><span class="btn sm">Photos &amp; documents</span></div></div>${tiles}
@@ -369,14 +380,21 @@ document.getElementById('C-manage').innerHTML=[['Mercedes-AMG',['amg','amg2']],[
  <p class="note2">The big faded logo is drawn in one shade so it never fights the photo; a setting can turn it off. The badge above the name opens the brand's garage.</p></div></div>`}
 
 /* ----- shared: logo window ----- */
+const bare=(name,px,cls='')=>`<span class="bare ${cls}" style="width:${px}px;height:${px}px">${emblem(name)}</span>`;
 document.getElementById('S-dlg').innerHTML=`<div class="l"><div class="eye">Car brand logo</div><h3>Mercedes-AMG</h3>
- <div class="drop"><div>${plate('Mercedes-AMG',72)}<b style="color:var(--ink)">mercedes-amg.png</b><br>Drop, paste or <u>choose a file</u> to replace</div></div>
+ <div class="filebar"><span class="ftype">SVG</span><span class="grow"><b>mercedes-amg.svg</b><br><span class="muted tiny">Vector, so it stays sharp at any size</span></span><span class="btn sm bare" style="margin-left:auto">Replace…</span></div>
+ <div class="ba"><div><div class="eye">As uploaded</div><div class="baimg asup">${bare('MercInk',86)}</div></div><span class="arrow">→</span><div><div class="eye">Saved</div><div class="baimg checker">${bare('MercInk',86)}</div></div></div>
+ <p class="note2"><b style="color:var(--ok)">✓ White background removed.</b> The file had a white shape behind the logo; Paddock left it out, so the logo is see-through.</p>
  <div class="scope">Used by <b>every car with the brand Mercedes-AMG</b>: 2 cars now, and any you add later.</div></div>
- <div class="r"><div class="eye">How it looks</div><div class="swatches"><div class="sw dk">${plate('Mercedes-AMG',40)} Dark theme</div><div class="sw lt">${plate('Mercedes-AMG',40)} Light theme</div></div>
+ <div class="r"><div class="eye">How it looks</div><div class="swatches"><div class="sw dk">${bare('MercInk',40,'inv')} Dark theme</div><div class="sw lt">${bare('MercInk',40)} Light theme</div></div>
  <div class="eye" style="margin-top:18px">Background</div>
- <div class="radio"><i class="on"></i><span><b>White plate</b><br><span class="muted">For logos with a dark or solid background. Always readable.</span></span></div>
- <div class="radio"><i></i><span><b>No plate</b><br><span class="muted">For a logo with a transparent background, shown as it is.</span></span></div>
- <p class="note2">The image is trimmed and kept square. Large files are shrunk to 512 px, like car photos.</p></div>
+ <div class="radio"><i class="on"></i><span><b>See-through</b> <span class="tag">Found a white background</span><br><span class="muted">The background behind the logo is removed.</span></span></div>
+ <div class="radio"><i></i><span><b>Keep the file as it is</b><br><span class="muted">Shown exactly as uploaded, background and all.</span></span></div>
+ <div class="radio"><i></i><span><b>White plate</b><br><span class="muted">See-through logo on a small white disc. Always readable.</span></span></div>
+ <div class="eye" style="margin-top:18px">On the dark theme</div>
+ <div class="radio"><i class="on"></i><span><b>Draw dark parts light</b><br><span class="muted">A black logo would vanish on dark grey, so its black and dark grey parts turn off-white (as in the dark preview above). Colours stay as they are.</span></span></div>
+ <div class="radio"><i></i><span><b>Same as the light theme</b></span></div>
+ <p class="note2">Accepts SVG, PNG, WebP and JPG. For a photo-style file (PNG or JPG) “See-through” removes a plain white or single-colour background around the logo.</p></div>
  <div class="ft"><span class="btn danger">${I('bin')} Remove logo</span><span style="flex:1"></span><span class="btn">Cancel</span><span class="btn primary">Save logo</span></div>`;
 document.getElementById('S-nl').innerHTML=brands.map(b=>`<div class="r">${plate(b,34)}<b>${b}</b><span class="c">${count(b)} car${count(b)>1?'s':''}</span><span class="btn sm ghost">${BR[b].none?'Add logo':'Replace'}</span></div>`).join('');
 
