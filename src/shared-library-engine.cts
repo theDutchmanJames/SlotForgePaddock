@@ -280,6 +280,9 @@ function historyRead(store: LibraryStore, input: LibraryInput) {
       id(input.sessionId) +
       (input.kind === 'laps' ? '/laps/' + id(input.participantId) : '');
   else fail('INVALID_QUERY', 'Unknown history view.');
+  // (library 1.2.0) One session or its laps is already one source's: an application filter there would be ignored, so refuse it.
+  if (input.application !== undefined && !['sessions', 'statistics'].includes(input.kind))
+    fail('INVALID_QUERY', 'The application filter applies to session lists and statistics only.');
   const url = new URL('http://shared.local/v1/shared-history' + route);
   if (['sessions', 'statistics'].includes(input.kind)) url.searchParams.set('dateBasis', 'available');
   const names =

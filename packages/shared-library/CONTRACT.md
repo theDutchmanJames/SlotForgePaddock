@@ -155,9 +155,12 @@ Both applications should use the same updated engine artifact. Existing network 
 - `historyRead` kinds `sessions` and `statistics`;
 - `timingRead` kinds `home`, `records`, `carStatistics` and `resultSessions`.
 
-`classes`, `sessionState` and `sessionIds` reject it. It combines with every other filter. Page tokens include it, so continue a page with the same filter. Asking for `SlotForge Timing` includes Timing's unattributed and original-only sources. For example, Timing can pass `application:'SlotForge Timing'` to keep Grid's races (up to 39 cars, where `lane` is the car slot) out of its lane statistics.
+`historyRead` kinds `detail` and `laps`, and `timingRead` kinds `classes`, `sessionState` and `sessionIds`, reject it. It combines with every other filter. Page tokens include it, so continue a page with the same filter. Asking for `SlotForge Timing` includes Timing's unattributed and original-only sources. For example, Timing can pass `application:'SlotForge Timing'` to keep Grid's races (up to 39 cars, where `lane` is the car slot) out of its lane statistics.
 
 **Rollout.** An engine older than 1.2.0 rejects a stored audit row with an unknown application on its whole-library paths (store load, backup restore and the startup check), and so refuses the whole library. Paddock and Timing must both ship 1.2.0 before Grid, or any later application, writes its own name. Until then Grid writes `SlotForge Timing`. Its earlier rows keep that name; each of its sources moves to `SlotForge Grid` with Grid's next write to it under its own name. Libraries written by 1.2.0 without such rows open unchanged in 1.1.0.
+- **What 1.1.0 can still do with such a row:** open the library, status, ordinary reads, writes and `backup()` keep working, because opening skips the full load once the library has its capture key. Restore, a full store load and `ensureLoaded` reject with `INVALID_PAYLOAD`. So a 1.1.0 app can make a backup it cannot restore itself; 1.2.0 restores it.
+- **Before an application switches to its own name,** its sources count as `SlotForge Timing`, and Timing's `application:'SlotForge Timing'` filter still includes them. The filter separates an application's races from that application's first write under its own name onwards.
+- **Versions:** `status().engineVersion` is the engine protocol version and stays `1.0.0`. The library version is the entry's `version` (`1.2.0`). Detect this section by `capabilities.applications`, not by `engineVersion`.
 
 ### Wishlist compatibility, version 1
 

@@ -62,6 +62,7 @@ test('the application filter separates Timing and Grid races in every read',asyn
  await assert.rejects(h.timingRead({kind:'records',application:'Grid'}),(e: CodedError)=>e.code==='INVALID_QUERY');
  await assert.rejects(h.timingRead({kind:'classes',application:'SlotForge Grid'}),(e: CodedError)=>e.code==='INVALID_QUERY');
  await assert.rejects(h.historyRead({kind:'sessions',application:'SlotForge'}),(e: CodedError)=>e.code==='INVALID_QUERY');
+ await assert.rejects(h.historyRead({kind:'detail',sourceId:'grid-source',sessionId:'race-1',application:'SlotForge Timing'}),(e: CodedError)=>e.code==='INVALID_QUERY');
 });
 
 test('Timing original-only evidence stays with Timing under the application filter',async (t)=>{
