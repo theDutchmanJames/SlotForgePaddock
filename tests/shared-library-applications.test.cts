@@ -37,7 +37,8 @@ test('each race keeps the application that first recorded it, whoever edits it l
  await race('grid-early','grid-source','race-0','SlotForge Timing');
  // Paddock corrections never move a race: not Timing's to Paddock, not Grid's.
  await correct(timing,'fix-timing','SlotForge Paddock');
- await correct(grid,'fix-grid','SlotForge Paddock');
+ const fixedGrid=await correct(grid,'fix-grid','SlotForge Paddock');
+ await correct(fixedGrid,'timing-fixes-grid','SlotForge Timing');
  // Nor do edits by another racing application.
  const edited=await correct(await race('timing-race-2','timing-source','race-2','SlotForge Timing'),'grid-edits-timing','SlotForge Grid');
  await correct(edited,'timing-edits-back','SlotForge Timing');
