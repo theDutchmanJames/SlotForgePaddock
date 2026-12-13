@@ -25,7 +25,7 @@ const base = { version: { const: 1 }, databaseId: id, recoveryId: id },
 const accepted = object({ revision: integer(1000000, 1), contentHash: hash, state: { enum: ['active', 'withdrawn'] } });
 const editor = object({
   installationId: id,
-  application: { enum: ['SlotForge Timing', 'SlotForge Paddock'] },
+  application: (require('./slotforge-applications.cjs') as import('./slotforge-applications.cjs').SlotforgeApplicationsApi).written,
   name: text(200)
 });
 const identity = object({ id, name: text(200) });

@@ -284,11 +284,11 @@ function historyRead(store: LibraryStore, input: LibraryInput) {
   if (['sessions', 'statistics'].includes(input.kind)) url.searchParams.set('dateBasis', 'available');
   const names =
     input.kind === 'sessions'
-      ? ['carId', 'sourceId', 'trackId', 'from', 'to', 'q', 'state', 'limit', 'page']
+      ? ['carId', 'sourceId', 'trackId', 'from', 'to', 'q', 'state', 'limit', 'page', 'application']
       : input.kind === 'laps'
         ? ['offset', 'token']
         : input.kind === 'statistics'
-          ? ['sourceId', 'trackId', 'from', 'to', 'lane', 'driverId', 'sessionId', 'participantId', 'snapshot']
+          ? ['sourceId', 'trackId', 'from', 'to', 'lane', 'driverId', 'sessionId', 'participantId', 'snapshot', 'application']
           : [];
   for (const k of names) if (input[k] !== undefined) url.searchParams.set(k, String(input[k]));
   return require('./shared-history-read.cjs').read(store, url.href);
@@ -399,7 +399,7 @@ async function call(store: LibraryStore, options: LibraryOptions, method: string
           after: Number((r.db.prepare("SELECT value FROM state WHERE key='change_sequence'").get() as { value: string }).value)
         })
       ).toString('base64url'),
-      capabilities: { sharedLocal: true, cars: true, history: true, automaticAdoption: true, wishlistFiltering: 1 }
+      capabilities: { sharedLocal: true, cars: true, history: true, automaticAdoption: true, wishlistFiltering: 1, applications: 1 }
     })).value;
   if (method === 'carSchema') return C.schema(store);
   if (method === 'carIdentity') return Q.read(store, null, (r: LibraryReader) => r.merges.identity(input.carId)).value;
@@ -570,6 +570,7 @@ async function call(store: LibraryStore, options: LibraryOptions, method: string
       return attach(store, prepared, null, extra('timing.historyOriginals', raw, old));
     });
   if (method === 'historyRead') return historyRead(store, input);
+  if (method === 'sources') return require('./shared-library-sources.cjs').read(store, input);
   if (method === 'timingRead')
     return ['sessions', 'session'].includes(input.kind)
       ? historyRead(store, { ...input, kind: input.kind === 'session' ? 'detail' : 'sessions' })

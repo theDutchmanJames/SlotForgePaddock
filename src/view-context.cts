@@ -65,7 +65,8 @@ function viewerTiming(r: Reader, carId: string): ViewerTiming | null {
       averageLapMs: s.averageLapMs ?? null,
       validLaps: s.validLaps,
       distanceM: s.distanceComplete ? s.distanceM : null,
-      wins: s.overallWins
+      wins: s.overallWins,
+      applications: (require('./shared-library-sources.cjs') as import('./shared-library-sources.cjs').SharedLibrarySourcesApi).applicationsForCar(r as never, carId)
     };
   } catch {
     return null;
@@ -692,6 +693,8 @@ export interface ViewerTiming {
   /** Null when some race's distance is not known. */
   distanceM: number | null;
   wins: number;
+  /** The SlotForge applications that recorded these races (library 1.2.0), Timing first. */
+  applications: string[];
 }
 /** A measured pace run (Compare pace): a Timing run from the query index, or a manual test's. */
 type PaceRun = import('./query-timing.cjs').PaceRun;

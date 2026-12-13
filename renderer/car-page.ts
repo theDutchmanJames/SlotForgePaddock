@@ -123,7 +123,7 @@ function renderCarOverviewDesign(c: import('../types/domain.js').Car) {
   const record = t
     ? `<div class="car-record">${carLap(t.bestLapMs)}<small>s</small></div><div class="car-vs"><span>best</span><span>average ${carLap(t.averageLapMs)} s</span></div><div class="car-bar"><i data-style-width="${t.averageLapMs ? Math.round((t.bestLapMs! / t.averageLapMs) * 100) : 0}"></i></div><p class="cpg-card-note">${t.races} ${t.races === 1 ? 'race' : 'races'} · ${t.validLaps} valid laps</p>`
     : `<div class="car-record is-empty">–.–––<small>s</small></div><p class="cpg-card-note">Race it in SlotForge Timing and its best lap shows here.</p>`;
-  const odometer = `<div class="car-odo"><div>${carDigits(t?.laps || 0)}<small>laps in Timing</small></div><div>${carDigits(t?.races || 0)}<small>races</small></div><div>${carDigits(f.services)}<small>services</small></div><div>${carDigits(f.setups)}<small>saved setups</small></div></div>`;
+  const odometer = `<div class="car-odo"><div>${carDigits(t?.laps || 0)}<small>laps raced</small></div><div>${carDigits(t?.races || 0)}<small>races</small></div><div>${carDigits(f.services)}<small>services</small></div><div>${carDigits(f.setups)}<small>saved setups</small></div></div>`;
   const s = f.service as CarPageService | null;
   const service = s?.laps
     ? `<div class="car-service">${carGauge(s.laps.driven, s.laps.interval)}<div><strong>${esc(s.task)}</strong><p class="cpg-card-note">${s.laps.reached ? 'Due now.' : `Due in ${(s.laps.interval - s.laps.driven).toLocaleString()} laps.`}${s.done ? ' Last done ' + esc(date(s.done)) + '.' : ''}</p>${local() ? btn(icon('tool') + ' Record work', 'add-work', 'small', c.id) : ''}</div></div>`
@@ -153,7 +153,7 @@ function renderCarOverviewDesign(c: import('../types/domain.js').Car) {
       ? ''
       : carCard(
           'Record to beat',
-          t ? 'SlotForge Timing' : 'no races yet',
+          t ? racingLabel(t.applications) : 'no races yet',
           record,
           `<span>Lane records and pace</span>${carGo('Performance', 'Performance')}`,
           'car-record-card'

@@ -4,7 +4,7 @@
 
 /** what open() needs: who opens the library, and where things are (everything but the two functions goes to the library's worker, so it must be plain data) */
 export interface OpenOptions {
-  /** the app that opens it ('SlotForge Timing') */
+  /** the app that opens it ('SlotForge Timing', 'SlotForge Paddock', 'SlotForge Grid') */
   application: string;
   /** a persistent id of this installation (1–100 letters, digits, _ or -) */
   installationId: string;
@@ -57,6 +57,8 @@ export interface Handle {
   extensionRead: Call;
   extensionWrite: Call;
   profile: Call;
+  /** (1.2.0) which SlotForge application each race source belongs to: `{application?}` → `{version,databaseId,recoveryId,revision,rows:[{sourceId,application,sessions}]}` */
+  sources: Call;
   /** the thumbnail of a car's picture */
   thumbnail: Call;
   /** one car, by id */

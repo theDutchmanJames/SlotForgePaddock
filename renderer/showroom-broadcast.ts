@@ -34,7 +34,7 @@ function broadcastTower(c: import('../types/domain.js').Car) {
   if (timing)
     return {
       title: 'On track',
-      source: 'SlotForge Timing',
+      source: racingLabel(timing.applications),
       rows: [
         ['Races', String(timing.races)],
         ['Best lap', broadcastLap(timing.bestLapMs), 'best'],

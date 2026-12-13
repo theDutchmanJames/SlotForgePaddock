@@ -136,6 +136,15 @@ const timingSeconds = (value: unknown) =>
   value === null
     ? '—'
     : ((value as number) / 1000).toLocaleString('en-GB', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' s';
+/** The SlotForge application that recorded a race source (library 1.2.0); Timing unless the view says otherwise. */
+function sourceApplication(sourceId: string | undefined) {
+  return (sourceId && db?._view?.sourceApplications?.[sourceId]) || 'SlotForge Timing';
+}
+/** A label for races recorded by these applications: "SlotForge Timing", or "SlotForge Timing & Grid". */
+function racingLabel(applications: string[] | undefined) {
+  const names = (applications?.length ? applications : ['SlotForge Timing']).map(a => a.replace(/^SlotForge /, ''));
+  return 'SlotForge ' + (names.length > 1 ? names.slice(0, -1).join(', ') + ' & ' + names.at(-1) : names[0]);
+}
 function timingStatistics(s: TimingResultsModelStatistics) {
   return dl([
     ['Valid measured laps', String(s.validLaps)],
@@ -169,7 +178,7 @@ function renderTimingResults(car: import('../types/domain.js').Car) {
   const count = db._view?.timing?.total ?? records.length,
     total: TimingResultsModelAggregate = db._view?.timing?.aggregate || TimingResultsModel.aggregate(records, car.id);
   timingListPage = Math.min(timingListPage, Math.max(0, Math.ceil(count / 10) - 1));
-  return `<section class="timing-results"><div class="page-head"><div><h2>SlotForge Timing sessions</h2><p class="muted">Reviewed results received from Timing, with the configuration captured before racing.</p></div>${badge(timingCount(count, 'session'))}</div><p class="tiny muted">${timingCount(total.sessions, 'contributing session')} · ${timingCount(total.validLaps, 'valid lap')} · ${total.distanceM.toLocaleString('en-GB', { maximumFractionDigits: 2 })} m${total.distanceComplete ? '' : ' known distance (some distances missing)'} · ${timingCount(total.wins, 'classified win')}. Manual records remain separate.</p>${
+  return `<section class="timing-results"><div class="page-head"><div><h2>SlotForge race sessions</h2><p class="muted">Reviewed results from SlotForge Timing and Grid, with the configuration captured before racing. Each session says which app recorded it.</p></div>${badge(timingCount(count, 'session'))}</div><p class="tiny muted">${timingCount(total.sessions, 'contributing session')} · ${timingCount(total.validLaps, 'valid lap')} · ${total.distanceM.toLocaleString('en-GB', { maximumFractionDigits: 2 })} m${total.distanceComplete ? '' : ' known distance (some distances missing)'} · ${timingCount(total.wins, 'classified win')}. Manual records remain separate.</p>${
     records.length
       ? (db._view?.timing ? records : records.slice(timingListPage * 10, timingListPage * 10 + 10))
           .map(r => {
@@ -193,7 +202,7 @@ function renderTimingResults(car: import('../types/domain.js').Car) {
                         : 'Received';
             return panel(
               r.lastName,
-              `<div class="actions">${badge('SlotForge Timing', 'info')}${badge(status, s.state === 'active' && p && !needsCorrection ? 'good' : '')}<span class="tiny muted">Revision ${s.revision} · ${esc(s.source.name)}</span></div>${needsCorrection ? timingCorrectionNotice() : ''}${p ? `<p class="mt">${esc(s.track.name)} · ${date(s.startedAt)} · ${esc(s.type)}</p><p class="muted">${p.drivers.map(d => esc(d.name)).join(', ')}</p>${timingStatistics(r._query?.summaries.find(x => x.participantId === p.id)?.statistics || TimingResultsModel.statistics(s, p))}<p class="tiny muted">Captured configuration ${esc(p.configuration.revision.slice(0, 12))} · ${esc(connectionTime(p.configuration.capturedAt))}</p>` : `<p class="note mt">${esc(s.state === 'withdrawn' ? s.reason : 'This car was removed from the corrected session.')} This session contributes no statistics for this car.</p>`}${btn('Session details', 'timing-session', 'small', timingKey(r))}`
+              `<div class="actions">${badge(sourceApplication(s.source.id), 'info')}${badge(status, s.state === 'active' && p && !needsCorrection ? 'good' : '')}<span class="tiny muted">Revision ${s.revision} · ${esc(s.source.name)}</span></div>${needsCorrection ? timingCorrectionNotice() : ''}${p ? `<p class="mt">${esc(s.track.name)} · ${date(s.startedAt)} · ${esc(s.type)}</p><p class="muted">${p.drivers.map(d => esc(d.name)).join(', ')}</p>${timingStatistics(r._query?.summaries.find(x => x.participantId === p.id)?.statistics || TimingResultsModel.statistics(s, p))}<p class="tiny muted">Captured configuration ${esc(p.configuration.revision.slice(0, 12))} · ${esc(connectionTime(p.configuration.capturedAt))}</p>` : `<p class="note mt">${esc(s.state === 'withdrawn' ? s.reason : 'This car was removed from the corrected session.')} This session contributes no statistics for this car.</p>`}${btn('Session details', 'timing-session', 'small', timingKey(r))}`
             );
           })
           .join('')

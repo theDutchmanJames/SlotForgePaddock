@@ -142,6 +142,8 @@ function view(store: ViewStore, request: ViewRequest = {} as ViewRequest): ViewC
       due: summary.due,
       shopping: openShopping(r)
     };
+    if (request.page === 'Cars')
+      info.sourceApplications = (require('./shared-library-sources.cjs') as import('./shared-library-sources.cjs').SharedLibrarySourcesApi).otherApplications(r as never);
     info.resultInbox = store.resultInbox?.read(
       r,
       request.page === 'Review' && request.reviewTab === 'Race results' ? request.offset || 0 : null
@@ -642,6 +644,8 @@ export interface ViewInfo {
   review?: { incoming: number; jobs: number; due: number; maintenance: number; club: number };
   /** The figures in the header's timing ticker, on every page: cars, open jobs, part records owned, reminders due, shopping lines to buy. */
   ticker?: { cars: number; jobs: number; parts: number; due: number; shopping: number };
+  /** Race sources of another SlotForge application than Timing, by source ID (Cars page). */
+  sourceApplications?: Record<string, string>;
   resultInbox?: ReturnType<InstanceType<import('./result-inbox.cjs').ResultInboxApi['ResultInbox']>['read']>;
   historyImports?: ReturnType<import('./history-imports.cjs').HistoryImportsApi['inbox']>;
   timingCollection?: ReturnType<import('./timing-collection-review.cjs').TimingCollectionReviewApi['inbox']>;

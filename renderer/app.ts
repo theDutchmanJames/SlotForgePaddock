@@ -113,6 +113,7 @@ interface RendererView {
   usage?: string[];
   review?: import('../types/view.js').View['review'];
   ticker?: import('../types/view.js').View['ticker'];
+  sourceApplications?: import('../types/view.js').View['sourceApplications'];
   carMerges?: import('../types/view.js').View['carMerges'];
   info?: import('../types/view.js').View['info'];
   lanes?: PaceModelLaneRecord[];

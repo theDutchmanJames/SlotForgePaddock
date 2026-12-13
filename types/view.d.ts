@@ -16,6 +16,8 @@ export interface CarFigures {
     validLaps: number;
     laps: number;
     distanceM: number | null;
+    /** The SlotForge applications that recorded these races (src/shared-library-sources.cjs), Timing first. */
+    applications?: string[];
   } | null;
   setups: number;
   documents: number;
@@ -47,6 +49,8 @@ export interface View {
   review?: { incoming: number; jobs: number; due: number; maintenance: number; club: number };
   /** The header's timing ticker, on every page (src/view-query.cjs ViewInfo.ticker). */
   ticker?: { cars: number; jobs: number; parts: number; due: number; shopping: number };
+  /** Race sources that belong to another SlotForge application than Timing, by source ID (Cars page; src/shared-library-sources.cjs). */
+  sourceApplications?: Record<string, string>;
   resultInbox?: unknown;
   historyImports?: unknown;
   timingCollection?: unknown;

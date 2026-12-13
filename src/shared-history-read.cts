@@ -143,6 +143,12 @@ function where(p: Query, r: Reader) {
     }
   }
   if (p.sourceId) add('m.source=?', p.sourceId);
+  if (p.application !== undefined) {
+    // (library 1.2.0) Only one SlotForge application's sources.
+    const only = (require('./shared-library-sources.cjs') as import('./shared-library-sources.cjs').SharedLibrarySourcesApi).condition('m.source', p.application);
+    sql.push(only.sql);
+    args.push(...(only.args as string[]));
+  }
   if (p.trackId) add('m.track=?', p.trackId);
   const dateColumn = p.dateBasis === 'available' ? 'm.effectiveDate' : 'm.started';
   if (p.from) add('julianday(' + dateColumn + ')>=julianday(?)', p.from);
@@ -181,7 +187,7 @@ function open(r: Reader, raw: string) {
 }
 function list(r: Reader, url: URL) {
   const p = filters(
-      params(url, ['carId', 'sourceId', 'trackId', 'from', 'to', 'q', 'state', 'limit', 'page', 'dateBasis'])
+      params(url, ['carId', 'sourceId', 'trackId', 'from', 'to', 'q', 'state', 'limit', 'page', 'dateBasis', 'application'])
     ),
     limit = integer(p.limit, 1, 50, 50),
     page = p.page;
@@ -305,7 +311,8 @@ function statistics(r: Reader, url: URL, carId: string, { sessionScope = false }
       'sessionId',
       'participantId',
       'snapshot',
-      'dateBasis'
+      'dateBasis',
+      'application'
     ])
   );
   if (

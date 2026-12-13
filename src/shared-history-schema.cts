@@ -18,9 +18,16 @@ const accepted = object({
   contentHash: hash,
   state: { enum: ['active', 'withdrawn'] }
 });
+const apps: import('./slotforge-applications.cjs').SlotforgeApplicationsApi = require('./slotforge-applications.cjs');
+// A new write names a known application; a stored audit row may name any SlotForge application (library 1.2.0).
 const editor = object({
   installationId: id,
-  application: { enum: ['SlotForge Timing', 'SlotForge Paddock'] },
+  application: apps.written,
+  name: text(200)
+});
+const storedEditor = object({
+  installationId: id,
+  application: apps.stored,
   name: text(200)
 });
 const base = { version: { const: 1 }, databaseId: id, recoveryId: id },
@@ -57,7 +64,7 @@ const audit = object({
   contentHash: hash,
   payload: { anyOf: [T.schema.$defs.active, T.schema.$defs.withdrawal] },
   acceptedAt: date,
-  operation: nullable(object({ ...base, operationId: id, editor, requestHash: hash, reason: text(2000) }))
+  operation: nullable(object({ ...base, operationId: id, editor: storedEditor, requestHash: hash, reason: text(2000) }))
 });
 const root = '/v1/shared-history';
 const capability = {

@@ -11,6 +11,7 @@ const fail: (message: string) => never = (message) => {
   throw Object.assign(Error(message), { code: 'INVALID_QUERY' });
 };
 const owner: import('./car-merge-query.cjs').CarMergeQueryApi['owner'] = require('./car-merge-query.cjs').owner;
+const sources: import('./shared-library-sources.cjs').SharedLibrarySourcesApi = require('./shared-library-sources.cjs');
 function physical(includeUnselected = false, restricted = false, narrow = '') {
   // Inclusion controls attribution to the main car, not the historical race.
   // Global Timing records retain all evidence under its original
@@ -83,6 +84,12 @@ function prepare(r: LibraryReader, input: LibraryInput) {
   let narrow = '';
   const args = own.length ? [JSON.stringify(own)] : [];
   if (input.sourceId !== undefined) (narrow += ' AND s.source=?'), args.push(input.sourceId);
+  if (input.application !== undefined) {
+    // (library 1.2.0) Only the races of one application's sources, for example Timing leaving out Grid's.
+    const only = sources.condition('s.source', input.application);
+    narrow += ' AND ' + only.sql;
+    args.push(...(only.args as string[]));
+  }
   if (input.trackId !== undefined)
     (narrow += " AND json_extract(s.json,'$.payload.track.id')=?"), args.push(input.trackId);
   const dated =
@@ -163,7 +170,8 @@ function query(input: LibraryInput) {
     'sort',
     'grouping',
     'excludeSourceId',
-    'keepSessionIds'
+    'keepSessionIds',
+    'application'
   ];
   if (Object.keys(input).some(k => !allowed.includes(k))) fail('Unknown Timing projection option.');
   if (input.kind === 'classes' && Object.keys(input).some(k => !['kind', 'offset', 'limit', 'token'].includes(k)))
@@ -177,6 +185,11 @@ function query(input: LibraryInput) {
       args.push(input[k]);
     }
   if ((input.trackId || input.driverId) && !input.sourceId) fail('Track and driver identities require sourceId.');
+  if (input.application !== undefined) {
+    const only = sources.condition('sourceId', input.application);
+    terms.push(only.sql);
+    args.push(...only.args);
+  }
   if (input.lane !== undefined) {
     if (!Number.isInteger(input.lane) || input.lane < 1 || input.lane > 64) fail('Invalid lane.');
     terms.push('lane=?');
@@ -217,7 +230,7 @@ function query(input: LibraryInput) {
       Object.keys(input).some(
         k =>
           !['kind', 'sourceId', 'sessionId', 'offset', 'limit', 'token']
-            .concat(input.kind === 'resultSessions' ? ['excludeSourceId', 'keepSessionIds'] : [])
+            .concat(input.kind === 'resultSessions' ? ['excludeSourceId', 'keepSessionIds', 'application'] : [])
             .includes(k)
       )
     )
@@ -372,6 +385,11 @@ function read(store: LibraryStore, input: LibraryInput): TimingReadReply {
       if (input.excludeSourceId !== undefined) {
         where += ' AND (sourceId IS NOT ? OR sessionId IN (SELECT value FROM json_each(?)))';
         args.push(input.excludeSourceId, JSON.stringify(input.keepSessionIds || []));
+      }
+      if (input.application !== undefined) {
+        const only = sources.condition('sourceId', input.application);
+        where += ' AND ' + only.sql;
+        args.push(...(only.args as string[]));
       }
       const rows = r.db
         .prepare(

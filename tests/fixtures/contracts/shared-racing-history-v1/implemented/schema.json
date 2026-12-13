@@ -5108,7 +5108,8 @@
             "application": {
               "enum": [
                 "SlotForge Timing",
-                "SlotForge Paddock"
+                "SlotForge Paddock",
+                "SlotForge Grid"
               ]
             },
             "name": {
@@ -5678,7 +5679,8 @@
                 "application": {
                   "enum": [
                     "SlotForge Timing",
-                    "SlotForge Paddock"
+                    "SlotForge Paddock",
+                    "SlotForge Grid"
                   ]
                 },
                 "name": {
@@ -6297,7 +6299,8 @@
                 "application": {
                   "enum": [
                     "SlotForge Timing",
-                    "SlotForge Paddock"
+                    "SlotForge Paddock",
+                    "SlotForge Grid"
                   ]
                 },
                 "name": {
@@ -6939,7 +6942,8 @@
                 "application": {
                   "enum": [
                     "SlotForge Timing",
-                    "SlotForge Paddock"
+                    "SlotForge Paddock",
+                    "SlotForge Grid"
                   ]
                 },
                 "name": {
@@ -7057,7 +7061,8 @@
             "application": {
               "enum": [
                 "SlotForge Timing",
-                "SlotForge Paddock"
+                "SlotForge Paddock",
+                "SlotForge Grid"
               ]
             },
             "name": {

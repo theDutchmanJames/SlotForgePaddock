@@ -20,7 +20,8 @@ function timing(r: Reader, carId: string): CarFigures['timing'] {
       averageLapMs: s.averageLapMs ?? null,
       validLaps: s.validLaps || 0,
       laps: s.measuredLaps || 0,
-      distanceM: s.distanceComplete ? s.distanceM : null
+      distanceM: s.distanceComplete ? s.distanceM : null,
+      applications: (require('./shared-library-sources.cjs') as import('./shared-library-sources.cjs').SharedLibrarySourcesApi).applicationsForCar(r as never, carId)
     };
   } catch {
     return null;
