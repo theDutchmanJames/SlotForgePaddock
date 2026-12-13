@@ -1,5 +1,5 @@
 'use strict';
-// The SlotForge applications that write to the shared library (library 1.2.0).
+// The SlotForge applications that write to the shared library (library 1.2.1).
 // New writes name one of the known applications. Stored history accepts any "SlotForge <Name>", so an older engine copy is
 // the only thing a future application has to wait for once it ships its own name (CONTRACT.md, "Applications").
 const KNOWN = ['SlotForge Timing', 'SlotForge Paddock', 'SlotForge Grid'] as const;

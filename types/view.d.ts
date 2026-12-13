@@ -49,8 +49,8 @@ export interface View {
   review?: { incoming: number; jobs: number; due: number; maintenance: number; club: number };
   /** The header's timing ticker, on every page (src/view-query.cjs ViewInfo.ticker). */
   ticker?: { cars: number; jobs: number; parts: number; due: number; shopping: number };
-  /** Race sources that belong to another SlotForge application than Timing, by source ID (Cars page; src/shared-library-sources.cjs). */
-  sourceApplications?: Record<string, string>;
+  /** Races recorded by another SlotForge application than Timing: source ID → session ID → application (Cars page; src/shared-library-sources.cjs). */
+  sourceApplications?: Record<string, Record<string, string>>;
   resultInbox?: unknown;
   historyImports?: unknown;
   timingCollection?: unknown;

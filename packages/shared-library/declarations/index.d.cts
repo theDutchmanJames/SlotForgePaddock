@@ -57,7 +57,7 @@ export interface Handle {
   extensionRead: Call;
   extensionWrite: Call;
   profile: Call;
-  /** (1.2.0) which SlotForge application each race source belongs to: `{application?}` → `{version,databaseId,recoveryId,revision,rows:[{sourceId,application,sessions}]}` */
+  /** (1.2.1) which SlotForge applications recorded the races of each source: `{application?}` → `{version,databaseId,recoveryId,revision,rows:[{sourceId,application,sessions}]}` */
   sources: Call;
   /** the thumbnail of a car's picture */
   thumbnail: Call;

@@ -2,6 +2,7 @@
   "about": "Shared library versions already handed to SlotForge Timing, each with the fingerprint of its files (sha256 over the MANIFEST.json file list). scripts/package-shared-library.cts refuses to package a listed version with different files: raise the version in packages/shared-library/index.cts instead. Add a version here when it is handed over.",
   "releases": {
     "1.1.0": "f46cfeb078601f2127a4a76f50ec6ee49896370901406e486741ce9164401693",
-    "1.2.0": "327e67bb35e51be1aceedf6c61bd7bf5c3d8e8e52ab7205bb35c4843b996ec6f"
+    "1.2.0": "327e67bb35e51be1aceedf6c61bd7bf5c3d8e8e52ab7205bb35c4843b996ec6f",
+    "1.2.1": "9779921c444f268f6252ca3d6675e30896f587d1a0416c4fa8105aa2884f5a38"
   }
 }

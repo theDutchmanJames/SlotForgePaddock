@@ -30,6 +30,6 @@ async function open(options: OpenOptions): Promise<Handle>{
  handle.car=(id: string,options: Record<string, unknown>={})=>invoke('car',{id,...options});handle.close=()=>{if(closing)return closing;if(closed)return Promise.resolve();closing=(async()=>{await thumbnails.close();await invoke('close');closed=true;await worker.terminate();})();return closing;};
  try{const bootstrap=await invoke('open');handle.bootstrapInfo=async()=>structuredClone(bootstrap);return handle as unknown as Handle;}catch(e){await worker.terminate();throw e;}
 }
-const api={open,version:'1.2.0'};
+const api={open,version:'1.2.1'};
 module.exports=api;
 export type SharedLibraryApi=typeof api;

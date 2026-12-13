@@ -136,9 +136,9 @@ const timingSeconds = (value: unknown) =>
   value === null
     ? '—'
     : ((value as number) / 1000).toLocaleString('en-GB', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' s';
-/** The SlotForge application that recorded a race source (library 1.2.0); Timing unless the view says otherwise. */
-function sourceApplication(sourceId: string | undefined) {
-  return (sourceId && db?._view?.sourceApplications?.[sourceId]) || 'SlotForge Timing';
+/** The SlotForge application that recorded a race (library 1.2.1); Timing unless the view says otherwise. */
+function sourceApplication(sourceId: string | undefined, sessionId: string | undefined) {
+  return (sourceId && sessionId && db?._view?.sourceApplications?.[sourceId]?.[sessionId]) || 'SlotForge Timing';
 }
 /** A label for races recorded by these applications: "SlotForge Timing", or "SlotForge Timing & Grid". */
 function racingLabel(applications: string[] | undefined) {
@@ -202,7 +202,7 @@ function renderTimingResults(car: import('../types/domain.js').Car) {
                         : 'Received';
             return panel(
               r.lastName,
-              `<div class="actions">${badge(sourceApplication(s.source.id), 'info')}${badge(status, s.state === 'active' && p && !needsCorrection ? 'good' : '')}<span class="tiny muted">Revision ${s.revision} · ${esc(s.source.name)}</span></div>${needsCorrection ? timingCorrectionNotice() : ''}${p ? `<p class="mt">${esc(s.track.name)} · ${date(s.startedAt)} · ${esc(s.type)}</p><p class="muted">${p.drivers.map(d => esc(d.name)).join(', ')}</p>${timingStatistics(r._query?.summaries.find(x => x.participantId === p.id)?.statistics || TimingResultsModel.statistics(s, p))}<p class="tiny muted">Captured configuration ${esc(p.configuration.revision.slice(0, 12))} · ${esc(connectionTime(p.configuration.capturedAt))}</p>` : `<p class="note mt">${esc(s.state === 'withdrawn' ? s.reason : 'This car was removed from the corrected session.')} This session contributes no statistics for this car.</p>`}${btn('Session details', 'timing-session', 'small', timingKey(r))}`
+              `<div class="actions">${badge(sourceApplication(s.source.id, s.sessionId), 'info')}${badge(status, s.state === 'active' && p && !needsCorrection ? 'good' : '')}<span class="tiny muted">Revision ${s.revision} · ${esc(s.source.name)}</span></div>${needsCorrection ? timingCorrectionNotice() : ''}${p ? `<p class="mt">${esc(s.track.name)} · ${date(s.startedAt)} · ${esc(s.type)}</p><p class="muted">${p.drivers.map(d => esc(d.name)).join(', ')}</p>${timingStatistics(r._query?.summaries.find(x => x.participantId === p.id)?.statistics || TimingResultsModel.statistics(s, p))}<p class="tiny muted">Captured configuration ${esc(p.configuration.revision.slice(0, 12))} · ${esc(connectionTime(p.configuration.capturedAt))}</p>` : `<p class="note mt">${esc(s.state === 'withdrawn' ? s.reason : 'This car was removed from the corrected session.')} This session contributes no statistics for this car.</p>`}${btn('Session details', 'timing-session', 'small', timingKey(r))}`
             );
           })
           .join('')

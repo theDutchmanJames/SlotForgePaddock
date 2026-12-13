@@ -85,8 +85,8 @@ function prepare(r: LibraryReader, input: LibraryInput) {
   const args = own.length ? [JSON.stringify(own)] : [];
   if (input.sourceId !== undefined) (narrow += ' AND s.source=?'), args.push(input.sourceId);
   if (input.application !== undefined) {
-    // (library 1.2.0) Only the races of one application's sources, for example Timing leaving out Grid's.
-    const only = sources.condition('s.source', input.application);
+    // (library 1.2.1) Only the races one application recorded, for example Timing leaving out Grid's (src/shared-library-sources.cjs).
+    const only = sources.condition('s.source', 's.session', input.application);
     narrow += ' AND ' + only.sql;
     args.push(...(only.args as string[]));
   }
@@ -186,7 +186,7 @@ function query(input: LibraryInput) {
     }
   if ((input.trackId || input.driverId) && !input.sourceId) fail('Track and driver identities require sourceId.');
   if (input.application !== undefined) {
-    const only = sources.condition('sourceId', input.application);
+    const only = sources.condition('sourceId', 'sessionId', input.application);
     terms.push(only.sql);
     args.push(...only.args);
   }
@@ -387,7 +387,7 @@ function read(store: LibraryStore, input: LibraryInput): TimingReadReply {
         args.push(input.excludeSourceId, JSON.stringify(input.keepSessionIds || []));
       }
       if (input.application !== undefined) {
-        const only = sources.condition('sourceId', input.application);
+        const only = sources.condition('sourceId', 'sessionId', input.application);
         where += ' AND ' + only.sql;
         args.push(...(only.args as string[]));
       }

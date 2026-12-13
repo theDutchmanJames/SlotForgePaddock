@@ -644,8 +644,8 @@ export interface ViewInfo {
   review?: { incoming: number; jobs: number; due: number; maintenance: number; club: number };
   /** The figures in the header's timing ticker, on every page: cars, open jobs, part records owned, reminders due, shopping lines to buy. */
   ticker?: { cars: number; jobs: number; parts: number; due: number; shopping: number };
-  /** Race sources of another SlotForge application than Timing, by source ID (Cars page). */
-  sourceApplications?: Record<string, string>;
+  /** Races recorded by another SlotForge application than Timing: source ID → session ID → application (Cars page). */
+  sourceApplications?: Record<string, Record<string, string>>;
   resultInbox?: ReturnType<InstanceType<import('./result-inbox.cjs').ResultInboxApi['ResultInbox']>['read']>;
   historyImports?: ReturnType<import('./history-imports.cjs').HistoryImportsApi['inbox']>;
   timingCollection?: ReturnType<import('./timing-collection-review.cjs').TimingCollectionReviewApi['inbox']>;

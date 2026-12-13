@@ -1,26 +1,31 @@
 'use strict';
-// Which SlotForge application each race source belongs to (library 1.2.0, CONTRACT.md "Applications").
-// Nothing new is stored: the answer is worked out from the accepted-history audit, whose rows already record the editor
-// application of every write. A source belongs to the application of its most recent attributed write, so a source
-// whose application started signing with its own name moves to it with that write. Paddock's Historical
-// Review ('paddock-review') writes on behalf of the source it imports, so it never decides. A source with no attributed
-// write (adopted or imported before 1.2.0) belongs to SlotForge Timing, where all such history came from.
-// Because nothing is stored, an engine older than 1.2.0 opens the same library unchanged.
+// Which SlotForge application recorded each race (library 1.2.1, CONTRACT.md "Applications").
+// A race's "recorded by" application is fixed when the race first enters the library: it is the editor application of
+// the race's first accepted revision in the immutable history audit. Later edits never change it, whoever makes them
+// (Paddock corrections, Historical Review, merges, Timing or Grid edits), because the first audit row never changes.
+// Paddock does not race: a first revision written by Paddock (an adoption on a Paddock handle, Historical Review) counts
+// as SlotForge Timing, like an unattributed first revision (adopted or imported before 1.2.0), a race with no audit row
+// and original-only evidence. Nothing new is stored, so an engine older than 1.2.0 opens the same library unchanged.
 import type { LibraryReader, LibraryStore } from '../types/any-src-services.js';
 type SqlArg = string | number | null;
 const apps: import('./slotforge-applications.cjs').SlotforgeApplicationsApi = require('./slotforge-applications.cjs');
 const field = (alias: string, path: string[]) => `${alias}.path='${JSON.stringify(path)}'`;
-/** (source, application, sessions) for every source with accepted history. A complete SELECT; use it as a subquery. */
-const REGISTER = `SELECT q.source source,coalesce(f.application,'${apps.DEFAULT}') application,count(*) sessions FROM query_sessions q LEFT JOIN (
- SELECT source,application FROM (SELECT json_extract(s.json,'$') source,json_extract(a.json,'$') application,
-  row_number() OVER (PARTITION BY s.json ORDER BY json_extract(d.json,'$') DESC,a.json) n
-  FROM record_fields a
-  JOIN record_fields s ON s.record=a.record AND ${field('s', ['sourceId'])}
-  JOIN record_fields d ON d.record=a.record AND ${field('d', ['acceptedAt'])}
-  JOIN record_fields i ON i.record=a.record AND ${field('i', ['operation', 'editor', 'installationId'])}
-  WHERE ${field('a', ['operation', 'editor', 'application'])} AND length(a.json)<=512
-   AND substr(a.record,1,18)='["timing","audit",' AND i.json<>'"paddock-review"') WHERE n=1
-) f ON f.source=q.source GROUP BY q.source`;
+/** Applications that edit history but never record races: their first revisions count as the default (Timing). */
+const NOT_RECORDERS = ['SlotForge Paddock'];
+const recorder = (column: string) =>
+  `CASE WHEN ${column} IS NULL OR ${column} IN (${NOT_RECORDERS.map(a => `'${a}'`).join(',')}) THEN '${apps.DEFAULT}' ELSE ${column} END`;
+/** (source, session, application) for every race with an audit row: the recorder of its first accepted revision. */
+const FIRSTS = `SELECT source,session,${recorder('application')} application FROM (
+ SELECT json_extract(s.json,'$') source,json_extract(x.json,'$') session,json_extract(a.json,'$') application,
+  row_number() OVER (PARTITION BY s.json,x.json ORDER BY CAST(v.json AS INTEGER)) n
+ FROM record_fields s
+ JOIN record_fields x ON x.record=s.record AND ${field('x', ['sessionId'])}
+ JOIN record_fields v ON v.record=s.record AND ${field('v', ['revision'])}
+ LEFT JOIN record_fields a ON a.record=s.record AND ${field('a', ['operation', 'editor', 'application'])}
+ WHERE ${field('s', ['sourceId'])} AND length(s.json)<=512 AND substr(s.record,1,18)='["timing","audit",') WHERE n=1`;
+/** (source, session, application) for every accepted race, in any state. A complete SELECT; use it as a subquery. */
+const RACES = `SELECT q.source source,q.session session,coalesce(f.application,'${apps.DEFAULT}') application
+ FROM query_sessions q LEFT JOIN (${FIRSTS}) f ON f.source=q.source AND f.session=q.session`;
 const fail = (message: string): never => {
   throw Object.assign(new Error(message), { code: 'INVALID_QUERY' });
 };
@@ -29,37 +34,43 @@ function application(value: unknown): string {
   if (!apps.isApplication(value)) fail('Choose a SlotForge application, for example "SlotForge Timing".');
   return value as string;
 }
-/** An SQL condition limiting `column` (a source ID) to one application's sources, with its argument. A source missing from
- * the register (original-only evidence, which has no accepted history) belongs to SlotForge Timing like any other
- * unattributed source. The subquery is not correlated, so SQLite works it out once per statement. */
-function condition(column: string, value: unknown): { sql: string; args: SqlArg[] } {
+/** An SQL condition keeping the races (`source`, `session` columns) recorded by one application, with its argument. A race
+ * missing from the audit (original-only evidence) counts as SlotForge Timing. The subquery is not correlated, so SQLite
+ * works it out once per statement. */
+function condition(source: string, session: string, value: unknown): { sql: string; args: SqlArg[] } {
   const wanted = application(value);
   return wanted === apps.DEFAULT
-    ? { sql: `${column} NOT IN (SELECT source FROM (${REGISTER}) WHERE application<>?)`, args: [wanted] }
-    : { sql: `${column} IN (SELECT source FROM (${REGISTER}) WHERE application=?)`, args: [wanted] };
+    ? { sql: `(${source},${session}) NOT IN (SELECT source,session FROM (${FIRSTS}) WHERE application<>?)`, args: [wanted] }
+    : { sql: `(${source},${session}) IN (SELECT source,session FROM (${FIRSTS}) WHERE application=?)`, args: [wanted] };
 }
-/** Every source and its application, in source order. */
+/** Every source with each application that recorded races in it, and how many: in source then application order. */
 function rows(r: LibraryReader): { sourceId: string; application: string; sessions: number }[] {
   return (
-    r.db.prepare(`SELECT source,application,sessions FROM (${REGISTER}) ORDER BY source LIMIT 10000`).all() as {
-      source: string;
-      application: string;
-      sessions: number;
-    }[]
+    r.db
+      .prepare(
+        `SELECT source,application,count(*) sessions FROM (${RACES}) GROUP BY source,application ORDER BY source,application LIMIT 10000`
+      )
+      .all() as { source: string; application: string; sessions: number }[]
   ).map(row => ({ sourceId: row.source, application: row.application, sessions: Number(row.sessions) }));
 }
-/** The applications whose sources recorded a car's accepted races, Timing first then by name. Empty without races. */
+/** The applications that recorded a car's accepted races, Timing first then by name. Empty without races. */
 function applicationsForCar(r: LibraryReader, carId: string): string[] {
   const found = r.db
     .prepare(
-      `SELECT DISTINCT g.application application FROM query_car_results c JOIN query_sessions s ON s.key=c.key JOIN (${REGISTER}) g ON g.source=s.source WHERE c.car_id=?`
+      `SELECT DISTINCT g.application application FROM query_car_results c JOIN query_sessions s ON s.key=c.key JOIN (${RACES}) g ON g.source=s.source AND g.session=s.session WHERE c.car_id=?`
     )
     .all(carId) as { application: string }[];
   return found.map(x => x.application).sort((a, b) => (a === apps.DEFAULT ? -1 : b === apps.DEFAULT ? 1 : a.localeCompare(b)));
 }
-/** The sources that do not belong to SlotForge Timing, by source ID (Timing is what a window assumes when a source is missing). */
-function otherApplications(r: LibraryReader): Record<string, string> {
-  return Object.fromEntries(rows(r).filter(x => x.application !== apps.DEFAULT).map(x => [x.sourceId, x.application]));
+/** Races recorded by another application than SlotForge Timing: source ID → session ID → application. A window assumes
+ * Timing for any race missing here. */
+function otherApplications(r: LibraryReader): Record<string, Record<string, string>> {
+  const out: Record<string, Record<string, string>> = {};
+  for (const row of r.db
+    .prepare(`SELECT source,session,application FROM (${FIRSTS}) WHERE application<>? LIMIT 100000`)
+    .all(apps.DEFAULT) as { source: string; session: string; application: string }[])
+    (out[row.source] ??= {})[row.session] = row.application;
+  return out;
 }
 /** The `sources` handle method: `{version, databaseId, recoveryId, revision, rows}`, optionally for one application. */
 function read(store: LibraryStore, input: { application?: unknown } = {}) {
@@ -75,6 +86,6 @@ function read(store: LibraryStore, input: { application?: unknown } = {}) {
     rows: rows(r).filter(row => !wanted || row.application === wanted)
   })).value;
 }
-const api = { REGISTER, application, condition, rows, read, applicationsForCar, otherApplications };
+const api = { FIRSTS, RACES, application, condition, rows, read, applicationsForCar, otherApplications };
 module.exports = api;
 export type SharedLibrarySourcesApi = typeof api;

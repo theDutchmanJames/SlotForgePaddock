@@ -133,34 +133,37 @@ History list and Timing record/recent-session rows add `savedAt`, `effectiveDate
 
 Both applications should use the same updated engine artifact. Existing network Historical Review and measured delivery retain their separate validation and approval rules.
 
-### Applications (library 1.2.0)
+### Applications (library 1.2.1)
 
-`status().capabilities.applications === 1` identifies an engine with this section. Library version: `1.2.0`.
+`status().capabilities.applications === 1` identifies an engine with this section. Library version: `1.2.1`. Version 1.2.0 was never shipped by an application: it decided per source, and one Paddock correction could move a Timing installation's whole history to Paddock.
 
 **Names.** Three applications write to the library: `SlotForge Timing`, `SlotForge Paddock` and `SlotForge Grid`.
 - A new history write (`editor.application` in `historyWrite`, network operations, uploads and Historical Review import files) must name one of them.
-- Stored audit rows accept any SlotForge name: `SlotForge` followed by one to three capitalised words of letters and digits. A later application can then sign its own history once every engine is on 1.2.0 or later, without another library change.
+- Stored audit rows accept any SlotForge name: `SlotForge` followed by one to three capitalised words of letters and digits. A later application can then sign its own history once every engine is on 1.2.1 or later, without another library change.
 - Unchanged: the timing-v1 `source.application` stays `SlotForge Timing`, and so does the name automatic adoption writes.
 
-**Which application a source belongs to.** Nothing new is stored. The engine works it out from the accepted-history audit, which already records each write's editor:
-- A source belongs to the application of its most recent attributed write. A source moves to an application with that application's next write under its own name.
-- Paddock's Historical Review (installation `paddock-review`) writes on behalf of the source it imports, so it never decides.
-- A source without an attributed write (adopted or imported before 1.2.0, or original-only evidence) belongs to `SlotForge Timing`.
+**Recorded by.** Each race (session) has a "recorded by" application.
+- It is set once, when the race first enters the library: the editor application of its first accepted revision in the immutable history audit.
+- Later edits never change it, whoever makes them: Paddock corrections, Historical Review, car merges, Timing or Grid edits.
+- Paddock does not race. A first revision written by Paddock (an adoption on a Paddock handle, Historical Review) counts as `SlotForge Timing`. So do an unattributed first revision (adopted or imported before 1.2.0), a race with no audit row, and original-only evidence.
+- Nothing new is stored: the engine reads it from the audit, which already records each write's editor.
 
 | Method | Input and result |
 | --- | --- |
-| `sources({application?})` | `{version:1,databaseId,recoveryId,revision,rows:[{sourceId,application,sessions}]}`, in source order, for every source with accepted history. `sessions` counts its accepted sessions in any state. `application` limits the rows to one application. Any other option, or a name that is not a SlotForge application, rejects with `INVALID_QUERY`. |
+| `sources({application?})` | `{version:1,databaseId,recoveryId,revision,rows:[{sourceId,application,sessions}]}`: one row per source and recording application, in source then application order. `sessions` counts that application's accepted races in the source, in any state. `application` limits the rows to one application. Any other option, or a name that is not a SlotForge application, rejects with `INVALID_QUERY`. |
 
-**The `application` filter.** These reads accept an optional `application` (one SlotForge name) and then only use that application's sources:
+**The `application` filter.** These reads accept an optional `application` (one SlotForge name) and then only use the races that application recorded, whoever edited them later:
 - `historyRead` kinds `sessions` and `statistics`;
 - `timingRead` kinds `home`, `records`, `carStatistics` and `resultSessions`.
 
-`historyRead` kinds `detail` and `laps`, and `timingRead` kinds `classes`, `sessionState` and `sessionIds`, reject it. It combines with every other filter. Page tokens include it, so continue a page with the same filter. Asking for `SlotForge Timing` includes Timing's unattributed and original-only sources. For example, Timing can pass `application:'SlotForge Timing'` to keep Grid's races (up to 39 cars, where `lane` is the car slot) out of its lane statistics.
+`historyRead` kinds `detail` and `laps`, and `timingRead` kinds `classes`, `sessionState` and `sessionIds`, reject it. It combines with every other filter. Page tokens include it, so continue a page with the same filter.
+- `SlotForge Timing` gets exactly Timing's races, including the ones Paddock corrected, its unattributed races and its original-only evidence. Timing can pass it to keep Grid's races (up to 39 cars, where `lane` is the car slot) out of its lane statistics.
+- `SlotForge Grid` gets the races Grid recorded under its own name.
+- Without the filter, a read returns every race, as before.
 
-**Rollout.** An engine older than 1.2.0 rejects a stored audit row with an unknown application on its whole-library paths (store load, backup restore and the startup check), and so refuses the whole library. Paddock and Timing must both ship 1.2.0 before Grid, or any later application, writes its own name. Until then Grid writes `SlotForge Timing`. Its earlier rows keep that name; each of its sources moves to `SlotForge Grid` with Grid's next write to it under its own name. Libraries written by 1.2.0 without such rows open unchanged in 1.1.0.
-- **What 1.1.0 can still do with such a row:** open the library, status, ordinary reads, writes and `backup()` keep working, because opening skips the full load once the library has its capture key. Restore, a full store load and `ensureLoaded` reject with `INVALID_PAYLOAD`. So a 1.1.0 app can make a backup it cannot restore itself; 1.2.0 restores it.
-- **Before an application switches to its own name,** its sources count as `SlotForge Timing`, and Timing's `application:'SlotForge Timing'` filter still includes them. The filter separates an application's races from that application's first write under its own name onwards.
-- **Versions:** `status().engineVersion` is the engine protocol version and stays `1.0.0`. The library version is the entry's `version` (`1.2.0`). Detect this section by `capabilities.applications`, not by `engineVersion`.
+**Rollout.** An engine older than 1.2.0 rejects a stored audit row with an unknown application on its whole-library paths (store load, backup restore and the startup check), and so refuses the whole library. Paddock and Timing must both ship 1.2.1 before Grid, or any later application, writes its own name. Until then Grid writes `SlotForge Timing`, and those races stay Timing's; the races Grid writes after switching are Grid's. Libraries written by 1.2.1 without such rows open unchanged in 1.1.0.
+- **What 1.1.0 can still do with such a row:** open the library, status, ordinary reads, writes and `backup()` keep working, because opening skips the full load once the library has its capture key. Restore, a full store load and `ensureLoaded` reject with `INVALID_PAYLOAD`. So a 1.1.0 app can make a backup it cannot restore itself; 1.2.1 restores it.
+- **Versions:** `status().engineVersion` is the engine protocol version and stays `1.0.0`. The library version is the entry's `version` (`1.2.1`). Detect this section by `capabilities.applications`, not by `engineVersion`.
 
 ### Wishlist compatibility, version 1
 

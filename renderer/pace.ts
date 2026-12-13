@@ -135,7 +135,7 @@ function paceEvidence(id: string | undefined) {
   modal(
     'Recorded evidence',
     `<p>${esc(paceDescription(run))}</p>${dl([
-      ['Source', run.kind === 'manual' ? 'Manual test' : sourceApplication(run.sourceId)],
+      ['Source', run.kind === 'manual' ? 'Manual test' : sourceApplication(run.sourceId, run.sessionId)],
       ['Direction', run.direction],
       ['Voltage', run.voltage === 'Unknown' ? 'Unknown' : run.voltage + ' V'],
       ['Traction magnets', run.magnetStatus],

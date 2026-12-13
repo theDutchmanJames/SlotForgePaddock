@@ -144,8 +144,8 @@ function where(p: Query, r: Reader) {
   }
   if (p.sourceId) add('m.source=?', p.sourceId);
   if (p.application !== undefined) {
-    // (library 1.2.0) Only one SlotForge application's sources.
-    const only = (require('./shared-library-sources.cjs') as import('./shared-library-sources.cjs').SharedLibrarySourcesApi).condition('m.source', p.application);
+    // (library 1.2.1) Only the races one SlotForge application recorded.
+    const only = (require('./shared-library-sources.cjs') as import('./shared-library-sources.cjs').SharedLibrarySourcesApi).condition('m.source', 'm.session', p.application);
     sql.push(only.sql);
     args.push(...(only.args as string[]));
   }

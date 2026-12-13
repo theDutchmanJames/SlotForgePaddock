@@ -1,6 +1,6 @@
 'use strict';
-// Library 1.2.0: SlotForge Grid may sign its own history, stored history accepts any SlotForge application, and the
-// source register with its `application` filter separates the applications' races without storing anything new.
+// Library 1.2.1: SlotForge Grid may sign its own history, stored history accepts any SlotForge application, and each race's
+// "recorded by" application, with the `application` filter, separates the applications' races without storing anything new.
 import type { TestContext, CodedError, TempDir } from '../types/any-tests-b.js';
 const test: typeof import('node:test')=require('node:test'),assert: typeof import('node:assert/strict')=require('node:assert/strict'),fs: typeof import('node:fs')=require('node:fs'),path: typeof import('node:path')=require('node:path');
 const {open,version}: import('../packages/shared-library/index.cjs').SharedLibraryApi=require('../packages/shared-library/index.cjs');
@@ -17,27 +17,43 @@ async function fixture(t: TestContext){
   for(let i=0;i<bundle.race.participants.length;i++){
    if(i&&!others[i])others[i]=(await h.carWrite({...identity,operationId:'other-'+i,action:'create',set:{name:'Other car '+i}})).car;
    const c=i?others[i]:car;bundle.race.participants[i].carId=c.id;bundle.race.participants[i].configuration=(await h.profile({carId:c.id})).configuration;}
-  return h.historyWrite({version:1,...identity,operationId,sourceId,sessionId,editor:editor(application,installationId),reason:'Recorded evidence',action:'create',expected:null,bundle});};
- return {h,root,identity,car,race};}
+  const operation={version:1,...identity,operationId,sourceId,sessionId,editor:editor(application,installationId),reason:'Recorded evidence',action:'create',expected:null,bundle};
+  return {operation,receipt:await h.historyWrite(operation)};};
+ // A correction (replace) of a race by another editor.
+ const correct=async(previous: {operation: Record<string, unknown>;receipt: {accepted: unknown}},operationId: string,application: string)=>{
+  const operation={...previous.operation,operationId,action:'replace',expected:previous.receipt.accepted,editor:editor(application),reason:'Corrected time'};
+  return {operation,receipt:await h.historyWrite(operation)};};
+ return {h,root,identity,car,race,correct};}
 
-test('the library reports version 1.2.0 and the applications capability',async (t)=>{
- const {h}=await fixture(t);assert.equal(version,'1.2.0');assert.equal((await h.status()).capabilities.applications,1);
+test('the library reports version 1.2.1 and the applications capability',async (t)=>{
+ const {h}=await fixture(t);assert.equal(version,'1.2.1');assert.equal((await h.status()).capabilities.applications,1);
 });
 
-test('Grid signs its own races, and the register names each source by its latest application',async (t)=>{
- const {h,race}=await fixture(t);
- await race('timing-race','timing-source','race-1','SlotForge Timing');
- await race('grid-race','grid-source','race-1','SlotForge Grid');
- // Grid writes under the Timing name until every engine is on 1.2.0: its source then counts as Timing, and moves to Grid
- // with its next write under its own name.
+test('each race keeps the application that first recorded it, whoever edits it later',async (t)=>{
+ const {h,race,correct}=await fixture(t);
+ const timing=await race('timing-race','timing-source','race-1','SlotForge Timing');
+ const grid=await race('grid-race','grid-source','race-1','SlotForge Grid');
+ // Grid writes under the Timing name until every engine is on 1.2.1: those races stay Timing's.
  await race('grid-early','grid-source','race-0','SlotForge Timing');
- assert.equal((await h.sources()).rows.find((r: {sourceId: string})=>r.sourceId==='grid-source').application,'SlotForge Timing');
- await race('grid-race-2','grid-source','race-2','SlotForge Grid');
- // Paddock's Historical Review imports on behalf of a source, so it never decides the source's application.
+ // Paddock corrections never move a race: not Timing's to Paddock, not Grid's.
+ await correct(timing,'fix-timing','SlotForge Paddock');
+ await correct(grid,'fix-grid','SlotForge Paddock');
+ // Nor do edits by another racing application.
+ const edited=await correct(await race('timing-race-2','timing-source','race-2','SlotForge Timing'),'grid-edits-timing','SlotForge Grid');
+ await correct(edited,'timing-edits-back','SlotForge Timing');
+ // Paddock does not race: a race it writes first (Historical Review, an adoption on a Paddock handle) counts as Timing.
  await race('review','imported-source','race-1','SlotForge Paddock','paddock-review');
- const all=await h.sources();
- assert.deepEqual(all.rows,[{sourceId:'grid-source',application:'SlotForge Grid',sessions:3},{sourceId:'imported-source',application:'SlotForge Timing',sessions:1},{sourceId:'timing-source',application:'SlotForge Timing',sessions:1}]);
- assert.deepEqual((await h.sources({application:'SlotForge Grid'})).rows.map((r: {sourceId: string})=>r.sourceId),['grid-source']);
+ await race('paddock-first','timing-source','race-3','SlotForge Paddock','Paddock');
+ assert.deepEqual((await h.sources()).rows,[
+  {sourceId:'grid-source',application:'SlotForge Grid',sessions:1},
+  {sourceId:'grid-source',application:'SlotForge Timing',sessions:1},
+  {sourceId:'imported-source',application:'SlotForge Timing',sessions:1},
+  {sourceId:'timing-source',application:'SlotForge Timing',sessions:3}]);
+ assert.deepEqual((await h.sources({application:'SlotForge Grid'})).rows,[{sourceId:'grid-source',application:'SlotForge Grid',sessions:1}]);
+ const list=async(application: string)=>(await h.historyRead({kind:'sessions',application})).entries.map((e: {sourceId: string;sessionId: string})=>e.sourceId+'/'+e.sessionId).sort();
+ assert.deepEqual(await list('SlotForge Grid'),['grid-source/race-1']);
+ assert.deepEqual(await list('SlotForge Timing'),['grid-source/race-0','imported-source/race-1','timing-source/race-1','timing-source/race-2','timing-source/race-3']);
+ assert.deepEqual(await list('SlotForge Paddock'),[]);
  for(const bad of [{application:'Grid'},{application:'SlotForge'},{application:7},{sourceId:'x'}])
   await assert.rejects(h.sources(bad),(e: CodedError)=>e.code==='INVALID_QUERY');
 });
