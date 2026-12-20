@@ -119,7 +119,7 @@ function renderTickerHeader(remote: typeof db | null) {
       )
       .join('')}</nav>` +
     `<span class="tk-status">${net.sharing ? badge(net.hostingMode === 'dealership' ? 'Dealership online' : 'Sharing enabled', 'good') : ''}${updateNoticeHtml()}</span>` +
-    `<div class="header-tools">${paletteButtonHtml()}${reviewButton()}</div></div>`;
+    `<div class="header-tools">${paletteButtonHtml()}${helpButtonHtml()}${reviewButton()}</div></div>`;
 
   $('#database-bar').innerHTML = '';
 }

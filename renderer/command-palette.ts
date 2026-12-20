@@ -67,6 +67,7 @@ const PALETTE_COMMANDS: PaletteItem[] = [
     run: () => paletteGo('Settings', 'Database')
   },
   { label: 'Settings: Appearance', detail: 'Theme and interface size', run: () => paletteGo('Settings', 'Appearance') },
+  { label: 'Help & Guides', detail: 'Every guide, with search', keys: 'F1', run: () => openHelp() },
   { label: 'Keyboard shortcuts', detail: 'List of shortcuts', keys: '?', run: () => showShortcuts() }
 ];
 
@@ -354,6 +355,7 @@ async function paletteChoose(index: number) {
 
 function showShortcuts() {
   const rows = [
+    ['F1', 'Help for this page'],
     [`${MOD} K`, 'Search everything: cars, parts, jobs, manuals and commands'],
     ['/', 'Search everything (when not typing in a field)'],
     [`${MOD} F`, 'Search on this page, or search everything'],

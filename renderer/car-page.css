@@ -72,7 +72,7 @@
 .car-vs{display:flex;justify-content:space-between;margin-top:14px;font-size:12px;color:var(--muted)}
 .car-bar{height:8px;margin-top:5px;border-radius:5px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden}
 .car-bar i{display:block;height:100%;border-radius:5px;background:var(--purple,#b48cff)}
-.car-odo{display:grid;grid-template-columns:1fr 1fr}
+.car-odo{display:grid;grid-template-columns:1fr 1fr;container-type:inline-size}
 .car-odo>div{padding:12px 0}
 .car-odo>div:nth-child(odd){padding-right:14px;border-right:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 .car-odo>div:nth-child(even){padding-left:14px}
@@ -81,6 +81,7 @@
 .car-digits{display:inline-flex;gap:3px}
 .car-digits i{display:grid;place-items:center;min-width:24px;height:34px;padding:0 3px;border-radius:4px;background:#0b0e12;color:#fff;font:600 20px var(--car-mono);font-style:normal}
 :root[data-theme=light] .car-digits i{background:#1d2229}
+@container (max-width:265px){.car-digits{gap:2px}.car-digits i{min-width:19px;height:29px;padding:0 2px;font-size:16px}}
 .car-service{display:flex;align-items:center;gap:16px}
 .car-service strong{display:block}
 .car-service .btn{margin-top:10px}

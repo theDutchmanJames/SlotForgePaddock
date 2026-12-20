@@ -344,7 +344,9 @@ The **Overview** shows your **collection value**: what your cars are worth now (
 
 Produce **car cards**, **setup sheets**, **club scrutineering sheets** and a **collection inventory** through **Cars → Print / PDF**. Preview the report and save a PDF for printing. Purchase details are excluded unless explicitly selected. Car-card QR links open the matching collection in Paddock; they are not public web pages.
 
-Press **Ctrl+K** (⌘K on a Mac), or click **Search…** in the bar under the menu, to search everything at once: cars, parts, workshop jobs, manuals, pages and common commands. Every word you type must match, in any order, and accents don't matter. Other shortcuts: **Ctrl+N** adds a car, **Ctrl+F** searches the current page, **Ctrl+,** opens Settings, **Alt+1–9** opens the main menu pages and **?** lists them all.
+Press **Ctrl+K** (⌘K on a Mac), or click **Search…** in the bar under the menu, to search everything at once: cars, parts, workshop jobs, manuals, pages and common commands. Every word you type must match, in any order, and accents don't matter. Other shortcuts: **F1** opens help for the page, **Ctrl+N** adds a car, **Ctrl+F** searches the current page, **Ctrl+,** opens Settings, **Alt+1–9** opens the main menu pages and **?** lists them all.
+
+**Help & Guides** has an article for every page. Press **F1**, or click **? Help** beside a page's title, for the one about the page you are on; it opens at the side and follows you as you work. **Help** in the top bar opens all guides, with search.
 
 Choose from eight preset themes or create your own colours. Under **Settings → Appearance**, set **Interface size** from 80% to 200% to resize text, buttons and menus together, or reset to 100%. Interface size is saved on this computer independently of your collections. Edit the welcome banner, choose overview fields and save collection views. The **Review** button brings incoming cars, Dealership proposals, workshop jobs and maintenance reminders within reach.
 
