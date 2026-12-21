@@ -55,8 +55,8 @@ test('new owned and Wishlist cars append without reading existing cars or stock'
 
 test('technical and media editors, manual selectors and lane records leave unrelated collections cold',(t)=>{
  const f=fixture(t);act(f.s,'test.add',{carId:f.car,track:'Circuit',lane:'2',best:'6.5'});f.s.transact((d: import('../types/domain.js').Collection)=>{d.customFields.push({id:'paint',label:'Paint finish',type:'choice'});d.cars.at(-1)!.custom={paint:'Metallic'};});
- for(const action of ['edit-car','add-car','main-photo','add-photo','delete-photo','photo-focus','add-test','attach-document','guide-add','guide-edit','guide-remove','remove-document']){
-  const d=f.open(),state=d.deferredState,data=view(d,{page:'Cars',carId:f.car,section:'Performance',editor:{action,id:action.includes('guide')||action==='remove-document'?f.guide:action==='add-car'?undefined:action==='delete-photo'?'detail':f.car}});cold(state);
+ for(const action of ['edit-car','add-car','main-photo','add-photo','delete-photo','make-main-photo','delete-main-photo','photo-focus','add-test','attach-document','guide-add','guide-edit','guide-remove','remove-document']){
+  const d=f.open(),state=d.deferredState,data=view(d,{page:'Cars',carId:f.car,section:'Performance',editor:{action,id:action.includes('guide')||action==='remove-document'?f.guide:action==='add-car'?undefined:['delete-photo','make-main-photo'].includes(action)?'detail':f.car}});cold(state);
   if(action==='add-test'){assert.equal(data.setups.length,1);assert.equal(data.setups[0].id,f.setup);assert.equal(data.setups[0].installations,undefined);}
   if(action==='edit-car'||action==='add-car')assert.deepEqual(data._view.carCustomChoices!/* the car page builds it */.paint,['Metallic']);
   if(action==='guide-edit'){assert.equal(data.documents.length,1);assert.equal(data.documents[0].data,undefined);assert.equal(data.cars.length,81);}

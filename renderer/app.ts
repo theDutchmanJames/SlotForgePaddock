@@ -655,7 +655,7 @@ function profileSectionContent(c: AppCar) {
     }`;
   }
   if (section === 'Photos & documents')
-    return `<div class="page-head"><div><h2>Car photographs</h2><p class="muted">Photos are stored with your database and included in complete backups.</p></div>${local() ? btn('Add photo', 'add-photo', 'primary', c.id) : ''}</div><div class="photo-grid">${c.picture ? `<div class="panel">${photo(c)}<p>Main photograph</p>${local() ? btn('Replace', 'main-photo', 'small', c.id) : ''}</div>` : ''}${(c.photos || []).map((p) => `<div class="panel"><img src="${esc(p.data)}" alt="${esc(p.name)}"><p>${esc(p.name)}</p>${local() ? btn('Remove', 'delete-photo', 'small', p.id) : ''}</div>`).join('')}</div>${!c.picture && !c.photos?.length ? `<div class="compact-photo-empty">${empty('Add a photograph', 'Use a PNG, JPEG or WebP image of the car or its components.', local() ? btn('Choose main photo', 'main-photo', 'primary', c.id) : '')}</div>` : ''}${renderDocuments(c)}`;
+    return renderCarPhotos(c) + renderDocuments(c);
   return '';
 }
 function available(p: AppPart): number {
@@ -1483,15 +1483,15 @@ document.addEventListener('click', async event => {
         await change('car.save', { id, revision, data });
         break;
       }
-      case 'delete-photo': {
-        const c = car()!;
-        await change('car.save', {
-          id: c.id,
-          revision: c.revision,
-          data: { photos: c.photos.filter((p) => p.id !== id) }
-        });
+      case 'make-main-photo':
+        await makeMainPhoto(id!);
         break;
-      }
+      case 'delete-photo':
+        removeCarPhoto(id!);
+        return;
+      case 'delete-main-photo':
+        removeCarPhoto(null);
+        return;
       case 'parts-tab':
         if (id === 'Build from Scratch') page = id;
         else {

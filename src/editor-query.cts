@@ -43,6 +43,8 @@ const focused = (action: string) =>
     'main-photo',
     'add-photo',
     'delete-photo',
+    'make-main-photo',
+    'delete-main-photo',
     'photo-focus',
     'viewer-photo-focus',
     'add-test',

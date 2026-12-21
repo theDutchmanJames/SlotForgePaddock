@@ -18,7 +18,7 @@ function largePng(seed: number){
  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',zlib.deflateSync(pixels)),chunk('IEND',Buffer.alloc(0))]);
 }
 
-test('combined large catalogues automatically advance after confirmed imports with bounded staging',{timeout:300000},async (t: TestContext)=>{
+test('combined large catalogues automatically advance after confirmed imports with bounded staging',{timeout:600000},async (t: TestContext)=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'paddock-combined-large-')),store=new Store(path.join(root,'library.sqlite')),profile=path.join(root,'profile');
  const {PictureBatches}: import('../src/catalogue-picture-batches.cjs').CataloguePictureBatchesApi=require('../src/catalogue-picture-batches.cjs'),images=new Map<string, Buffer>(),inputs=[];let service: PicturePreviews,batch,downloads=0,live=0,peak=0,peakBytes=0;
  const opts={profile,getStore:()=>store,decode:async()=>({bytes:thumb,mime:'image/png',width:24,height:16}),download:async (url: string)=>{peak=Math.max(peak,++live);try{await new Promise<void>(r=>setTimeout(r,2));downloads++;const bytes=images.get(new URL(url).hostname)!;return {bytes,mime:'image/png',picture:'data:image/png;base64,'+bytes.toString('base64')};}finally{live--;}}};

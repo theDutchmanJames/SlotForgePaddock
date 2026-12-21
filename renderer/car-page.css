@@ -77,6 +77,10 @@
 .car-odo>div:nth-child(odd){padding-right:14px;border-right:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 .car-odo>div:nth-child(even){padding-left:14px}
 .car-odo>div:nth-child(-n+2){border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.photo-grid .actions{gap:6px}
+.photo-remove{display:grid;grid-template-columns:160px 1fr;gap:18px;align-items:center}
+.photo-remove img{width:100%;height:120px;object-fit:contain;background:var(--bg);border-radius:6px}
+.photo-remove p{margin:0}
 .car-odo small{display:block;margin-top:6px;color:var(--muted);font-size:12px}
 .car-digits{display:inline-flex;gap:3px}
 .car-digits i{display:grid;place-items:center;min-width:24px;height:34px;padding:0 3px;border-radius:4px;background:#0b0e12;color:#fff;font:600 20px var(--car-mono);font-style:normal}

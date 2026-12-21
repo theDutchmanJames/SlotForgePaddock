@@ -336,7 +336,8 @@ const HelpArticles = (() => {
       body:
         list(
           'Drop pictures from Explorer on a car card or on the car\'s page. The first one becomes the main photo.',
-          '<b>Add photo</b> adds to the gallery, <b>Replace</b> changes the main photo.',
+          '<b>Add photo</b> adds to the gallery. <b>Make main</b> puts that photo on the card and in the showroom; the old main photo stays as one of the others.',
+          '<b>Replace</b> swaps the main photo for a new file, and <b>Remove…</b> deletes a photo. Remove the main one, and the next photo takes over.',
           '<b>Fit</b> shows the whole photo at the top of the car\'s page, <b>Fill</b> fills the frame.',
           '<b>Attach document</b> keeps a manual, receipt or setup sheet with the car, up to 20 MB.'
         ) +
