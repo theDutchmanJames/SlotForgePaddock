@@ -15,7 +15,9 @@ async function build() {
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
   });
   await win.loadURL('data:text/html,<html><body></body></html>');
-  const sizes = [16, 24, 32, 48, 64, 128, 256, 512, 1024];
+  // Linux desktops look icons up in the standard sizes (up to 512 px), so the Linux
+  // build gets every size in build/icons; a lone 1024 px picture shows as blank there.
+  const sizes = [16, 24, 32, 48, 64, 96, 128, 256, 512, 1024];
   const images: string[] = await win.webContents.executeJavaScript(`(async () => {
     const image = new Image();
     image.src = ${JSON.stringify('data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64'))};
@@ -28,15 +30,21 @@ async function build() {
     });
   })()`);
   const pngs = images.map((value) => Buffer.from(value, 'base64'));
-  fs.writeFileSync(path.join(assets, 'icon.png'), pngs.at(-1)!);
-  const icoPngs = pngs.slice(0, 7);
+  const png = (size: number) => pngs[sizes.indexOf(size)];
+  fs.writeFileSync(path.join(assets, 'icon.png'), png(1024));
+  const linuxIcons = path.join(root, 'build', 'icons');
+  fs.mkdirSync(linuxIcons, { recursive: true });
+  for (const size of sizes.filter((size) => size <= 512))
+    fs.writeFileSync(path.join(linuxIcons, `${size}x${size}.png`), png(size));
+  const icoSizes = [16, 24, 32, 48, 64, 128, 256];
+  const icoPngs = icoSizes.map(png);
   const header = Buffer.alloc(6 + icoPngs.length * 16);
   header.writeUInt16LE(1, 2);
   header.writeUInt16LE(icoPngs.length, 4);
   let offset = header.length;
   icoPngs.forEach((png, i) => {
     const entry = 6 + i * 16;
-    header[entry] = header[entry + 1] = sizes[i] === 256 ? 0 : sizes[i];
+    header[entry] = header[entry + 1] = icoSizes[i] === 256 ? 0 : icoSizes[i];
     header.writeUInt16LE(1, entry + 4);
     header.writeUInt16LE(32, entry + 6);
     header.writeUInt32LE(png.length, entry + 8);
@@ -46,7 +54,7 @@ async function build() {
   fs.writeFileSync(path.join(assets, 'icon.ico'), Buffer.concat([header, ...icoPngs]));
   fs.writeFileSync(path.join(assets, 'icon-mac.svg'), svg);
   fs.writeFileSync(path.join(assets, 'brand-mark.svg'), svg.replace(/\s*<rect id="tile"[^>]*\/>/, ''));
-  console.log('Built icon.png (1024px), icon.ico (16–256px), icon-mac.svg and brand-mark.svg.');
+  console.log('Built icon.png (1024px), icon.ico (16–256px), build/icons (16–512px for Linux), icon-mac.svg and brand-mark.svg.');
   win.destroy();
 }
 build().then(

@@ -90,7 +90,7 @@
         "deb"
       ],
       "category": "Utility",
-      "icon": "assets/icon.png",
+      "icon": "build/icons",
       "maintainer": "theDutchmanJames <thedutchmanjames@gmail.com>",
       "synopsis": "Slotcar collection and workshop",
       "artifactName": "SlotForgePaddock-${version}-linux-${arch}.${ext}"
