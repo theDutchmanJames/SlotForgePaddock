@@ -59,9 +59,9 @@ test('Wishlist edits and purchases preserve existing Telemetry payloads and snap
 
 const timingRoot=process.env.SLOTFORGE_TIMING_SOURCE,telemetryRoot=process.env.SLOTFORGE_TELEMETRY_SOURCE;
 test('local Timing client reads and prepares purchased cars with the candidate bundled engine',{skip:!timingRoot},async (t)=>{
- const root=temp(t);fs.mkdirSync(path.join(root,'private'));const Database=require(path.join(timingRoot!,'db.js')),db=new Database(path.join(root,'private','slotforge-timing.json'));
- db.saveNow();const storage=new(require(path.join(timingRoot!,'paddock-storage.js')).JsonPaddockStorage)(db);
- const Client=require(path.join(timingRoot!,'shared-library-client.js')).SharedLibraryClient;
+ const root=temp(t),timingFile=(require('./support/timing-file.cjs') as typeof import('./support/timing-file.cjs'));fs.mkdirSync(path.join(root,'private'));const Database=require(timingFile(timingRoot!,'db.js')),db=new Database(path.join(root,'private','slotforge-timing.json'));
+ db.saveNow();const storage=new(require(timingFile(timingRoot!,'paddock-storage.js')).JsonPaddockStorage)(db);
+ const Client=require(timingFile(timingRoot!,'shared-library-client.js')).SharedLibraryClient;
  const options={installationId:'timing-qualification',storage,sharedRoot:path.join(root,'shared'),legacyProfiles:[],engine};
  let client=await Client.open(options);t.after(async()=>{await client.close();await db.writesIdle();});
  const state=await client.status(),s=await Store.open(state.file),wish=s.mutate('car.save',{data:{name:'Desired NSR',collectionStatus:'wishlist',reference:'REF-1'}}).result;

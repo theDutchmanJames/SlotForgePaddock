@@ -114,7 +114,7 @@ test('rich production fixtures cannot escape public gates or corrupt existing Ti
 });
 
 if(process.env.SLOTFORGE_TIMING_SOURCE)test('current Timing production mapper reproduces pinned fixtures and corrections',(t)=>{
- const timing=path.resolve(process.env.SLOTFORGE_TIMING_SOURCE!),generator=require(path.join(timing,'tools/qa/rich-mapper-fixtures.cjs')),mapper=require(path.join(timing,'paddock-rich-mapper.js'));
+ const timing=path.resolve(process.env.SLOTFORGE_TIMING_SOURCE!),mapper=require((require('./support/timing-file.cjs') as typeof import('./support/timing-file.cjs'))(timing,'paddock-rich-mapper.js')),generator=require(path.join(timing,'tools/qa/rich-mapper-fixtures.cjs'));
  for(const f of generator.generated()){
   const expected=fixture(f.name);
   // Timing corrected this editorial label: historical provenance does not mean

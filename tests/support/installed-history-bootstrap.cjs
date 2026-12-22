@@ -48,5 +48,4 @@ if(role==='paddock'){
  const {Store}=require('./src/store.cjs');new Store(file).replace(JSON.parse(fs.readFileSync(path.join(root,'seed.json'))));}
  // @ts-expect-error -- resolved inside the packaged QA app, where this bootstrap sits at the app root
  require('./src/main.cjs');
-// @ts-expect-error -- resolved inside the packaged QA app, where this bootstrap sits at the app root
-}else require('./main.js');
+}else require(fs.existsSync(path.join(app.getAppPath(),'main','main.js'))?'./main/main.js':'./main.js'); // Timing 2.12.2 and before: at the root

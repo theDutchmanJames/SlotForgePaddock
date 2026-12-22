@@ -11,11 +11,12 @@ const root = path.resolve(__dirname, '../.qa/installed-history'),
 for (const role of ['paddock', 'timing']) {
   const base = path.join(root, role),
     original = path.join(base, 'original-app.asar'),
-    qualified = path.join(base, 'win-unpacked/resources/app.asar'),
-    gates =
-      role === 'paddock' ? ['src/historical-approval-gate.cjs', 'src/rich-history-gate.cjs'] : ['paddock-rich-gate.js'];
+    qualified = path.join(base, 'win-unpacked/resources/app.asar');
   const files = (asar.listPackage as (archivePath: string, options?: import('@electron/asar').ListOptions) => string[])(original).map((f) => f.replace(/^[/\\]/, '').replaceAll('\\', '/')),
     next = (asar.listPackage as (archivePath: string, options?: import('@electron/asar').ListOptions) => string[])(qualified).map((f) => f.replace(/^[/\\]/, '').replaceAll('\\', '/'));
+  // Timing 2.12.2 and before keep their gate at the root of the package, later versions in main/.
+  const timingGate = files.includes('main/paddock-rich-gate.js') ? 'main/paddock-rich-gate.js' : 'paddock-rich-gate.js',
+    gates = role === 'paddock' ? ['src/historical-approval-gate.cjs', 'src/rich-history-gate.cjs'] : [timingGate];
   for (const gate of gates) assert(files.includes(gate), 'Required compiled gate missing: ' + role + ' ' + gate);
   assert.deepEqual(
     next.filter((f) => f !== 'installed-history-bootstrap.cjs').sort(),

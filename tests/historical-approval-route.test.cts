@@ -108,7 +108,7 @@ test('handoff receipts and hashes match production per-item decisions',async (t)
 });
 
 if(process.env.SLOTFORGE_TIMING_SOURCE)test('current Timing verifies pending and approved receipts without enabling host approval',()=>{
- const root=path.join(__dirname,'./fixtures/contracts/shared-racing-history-v1/historical-approval'),load=(name: string)=>JSON.parse(fs.readFileSync(path.join(root,name+'.json'))),client=require(path.join(path.resolve(process.env.SLOTFORGE_TIMING_SOURCE!),'paddock-historical-store.js'));
+ const root=path.join(__dirname,'./fixtures/contracts/shared-racing-history-v1/historical-approval'),load=(name: string)=>JSON.parse(fs.readFileSync(path.join(root,name+'.json'))),client=require((require('./support/timing-file.cjs') as typeof import('./support/timing-file.cjs'))(path.resolve(process.env.SLOTFORGE_TIMING_SOURCE!),'paddock-historical-store.js'));
  const request=load('request');assert.deepEqual(client.receipt(load('pending'),request),load('pending'));
  assert.deepEqual(client.receipt(load('mixed-decisions'),request),load('mixed-decisions'));
  const bad=load('mixed-decisions');bad.items.find((i: {status: string})=>i.status==='approved').accepted.contentHash='f'.repeat(64);assert.throws(()=>client.receipt(bad,request),code('RECEIPT_MISMATCH'));
