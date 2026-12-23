@@ -5,8 +5,15 @@ const fs: typeof import('node:fs') = require('node:fs'),
   assert: typeof import('node:assert/strict') = require('node:assert/strict'),
   { spawnSync }: typeof import('node:child_process') = require('node:child_process');
 (async () => {
-  const source = process.env.SF_TIMING_SOURCE;
-  if (!source) throw Error('Set SF_TIMING_SOURCE to the local Timing checkout.');
+  const checkout = process.env.SF_TIMING_SOURCE;
+  if (!checkout) throw Error('Set SF_TIMING_SOURCE to the local Timing checkout.');
+  // A TypeScript Timing runs from the app/ folder it builds. Its sources cannot run this check: Electron
+  // does not load Web Workers through Timing's TypeScript loader, so the preview worker is not found.
+  const builder = path.join(checkout, 'tools/build.cts'),
+    built = fs.existsSync(builder);
+  if (built && spawnSync(process.execPath, [builder, '--check'], { cwd: checkout, windowsHide: true }).status !== 0)
+    throw Error("Timing's app folder is not up to date. Run npm run build in the Timing checkout first.");
+  const source = built ? path.join(checkout, 'app') : checkout;
   const base = path.resolve(__dirname, '..'),
     root = fs.mkdtempSync(path.join(base, '.qa/thumbnail-joint-'));
   fs.mkdirSync(path.join(root, 'profiles'));
@@ -40,7 +47,7 @@ const fs: typeof import('node:fs') = require('node:fs'),
     JSON.stringify({ carId: car.carId, original, replacement })
   );
   console.log(root);
-  const env: NodeJS.ProcessEnv = { ...process.env, SF_THUMBNAIL_JOINT_ROOT: root };
+  const env: NodeJS.ProcessEnv = { ...process.env, SF_TIMING_SOURCE: source, SF_THUMBNAIL_JOINT_ROOT: root };
   delete env.ELECTRON_RUN_AS_NODE;
   const run = (name: string, exe: string, args: string[], extra = {}) => {
     const result = spawnSync(exe, args, {
@@ -56,7 +63,7 @@ const fs: typeof import('node:fs') = require('node:fs'),
     assert.equal(record.passed, true, JSON.stringify(record));
     return record;
   };
-  const timingElectron: string = require(path.join(source, 'node_modules/electron')),
+  const timingElectron: string = require(require.resolve('electron', { paths: [path.resolve(source)] })),
     cold = run('timing-cold', timingElectron, [path.join(base, 'tests/support/timing-thumbnail-joint.cts')], {
       SF_THUMBNAIL_STAGE: 'cold'
     }),

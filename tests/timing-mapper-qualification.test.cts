@@ -122,6 +122,10 @@ if(process.env.SLOTFORGE_TIMING_SOURCE)test('current Timing production mapper re
   // every evidence/statistics field to match; permit only this exact known edit.
   const old='Pending historical evidence, not accepted.',updated='Historical Timing evidence.';
   if(f.historical&&expected.bundle.context.notes.startsWith(old)&&f.bundle.context.notes===updated+expected.bundle.context.notes.slice(old.length))expected.bundle.context.notes=f.bundle.context.notes;
+  // Since 2.4.0 Timing's own journal says that it marks hardware-measured laps. It is mapper
+  // input only: the bundle Paddock receives must still match, and only this exact value is allowed.
+  const journal=f.evidence?.session?.paddockJournal,frozen=expected.evidence?.session?.paddockJournal;
+  if(journal&&frozen&&!('marks' in frozen)&&journal.marks===1)frozen.marks=1;
   assert.deepEqual(f,expected,'Production fixture drift: '+f.name);
  }
  for(const name of ['race','qualifying','endurance','classes','heats-finals','penalties']){
